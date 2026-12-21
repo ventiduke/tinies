@@ -77,6 +77,23 @@ lands" without hits. Both milestones were verified separately and merged togethe
 | E7 | **Enemies collect energy and get payoffs by the same rules.** | "Enemies use the same model." |
 | E8 | **Bristleback toned down** to 8 damage at 0.5 attacks per second (was 10 at 0.6). | See F7. Still a placeholder. |
 
+## The sack and eating (M5)
+
+| # | Decision | Why |
+|---|----------|-----|
+| K1 | **Starting numbers**: capacity 24 weight (about 12 light creatures or 4 heavy), containment 1.6, hand of 3, reach 0.4 s, full sack slows the player by 25% (in a straight line from empty). | The brief gives hand size and reach time; the rest are starting points, all in `tuning.json` under `sack`. |
+| K2 | **Layering is one swap at a time**: every 2 s the topmost creature sitting on a lighter one trades places with it. A jump makes 2 random neighbour swaps, each hit taken 2, sprinting 1 per 1.5 s; a shuffle delays the next settling step. | "Lighter drift to the top, heavier sink; sprinting, jumping and hits shuffle." Sprinting out-paces settling, so a long sprint scrambles the sack; standing still sorts it. |
+| K3 | **The hand tracks the creature, not the slot.** Picking 1–3 starts the reach; if a shuffle carries that creature out of the top three, the hand closes on nothing. After a throw or eat, the same slot is reached for again (another 0.4 s). | Simplest reading of "picking one starts a short reach". |
+| K4 | **Agitation**: each creature has one meter with one cause at a time, the strongest of: its statuses would react with a neighbour's (run the reaction check both ways) > it is a predator next to something smaller > its neighbour spreads Fear. The meter fills in 30 s while the cause lasts and drains over 60 s otherwise. | The brief lists the triggers but no timing. |
+| K5 | **A reaction in the sack** uses the reaction's own data: blast and cloud reach creatures within 2 places of it, chain damage reaches every creature carrying Wet or Charged, Shatter's bonus hits the target. Both creatures' reacting statuses are removed (innate ones come back after 4 s, as in the world), and the sack is shuffled 4 times. The player is not hurt. Steam has no damage, so in the sack it only shuffles and resets the pair. | "The reaction fires inside the sack and damages contents." |
+| K6 | **Fear makes the neighbour escape**, not the Fear creature itself. An escaped creature appears next to the player as a normal ally and can be scooped again. | "A Fear-status creature next to anything … or the creature escapes." |
+| K7 | **Charging in the sack is feeding, not agitation**: a creature next to something it feeds on gains energy at the touching rate and gets its payoff in the sack. Multiply grows a swarm (which gets heavier) or packs a copy if it fits; a copy that does not fit tumbles out. | "It charges inside the sack." See F9. |
+| K8 | **Containment**: a creature whose intensity is above the sack's containment fills an escape meter at (excess / 20) per second, so a Pebbleback (1.8 against 1.6) is out in 100 s. | "Slowly gain escape chance." A meter is easier to read and test than a hidden roll. |
+| K9 | **Chitin patch**: +0.4 containment, +6 capacity, toggled from the debug panel. Patches are data (`data/patches.json`). | The brief asks for one test patch. |
+| K10 | **Runtime state persists through the sack**: health, statuses, energy and buffs travel with a creature when scooped and thrown again. Statuses keep ticking while packed. | "Everything in it uses the same rules as the world." |
+| K11 | **Eating** applies the eat effect to the player through the same code path as payoffs, and sets the creature's first hit status (or innate status) on the player at 0.5 strength for 10 s. Eating something Burning or Toxic costs health while it lasts. | "Carry its hit status or innate status at 0.5 strength for 10 s." |
+| K12 | **Scooping needs room**: a creature that does not fit stays in the world. Until the packing station exists (M7) the game starts with a default loadout, and the debug panel can pack any species. | |
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
@@ -156,6 +173,22 @@ source (18 s for a Pebbleback), and the test fights end in 4 to 9 s. Energy does
 between fights, so payoffs arrive every second or third fight. If payoffs are meant to be a
 regular beat within a fight, `energy.ratePerSecond` or `capacityPerIntensity` needs to move.
 
+**F9. The sack is the best place to charge up.** Neighbours touch, so like-feeds-like runs
+at full rate: with the default loadout a Glowworm next to a Spark Moth is fully charged in
+9 s, an Ember Mite next to a Slick Beetle in 11 s, and they keep re-triggering every 10 s or so.
+In the field the same payoff takes two or three fights (F8). This makes packing order a real
+decision (pack an Ember Mite on a Slick Beetle for a x3 opening throw, but throw it within 30 s
+or the pair explodes), which seems in the spirit of the brief. It also means timed payoffs
+(Cloak 6 s, Grow 20 s) are mostly spent inside the sack, and Gnasher Grubs multiply for free
+next to anything Wet or Toxic.
+
+**F10. Statuses the player gets from eating rarely react.** At 0.5 strength, with an ordinary
+hit (strength 0.6), the combined intensity is 1.1, below every reaction's minimum except Steam
+(1.0). So a Wet player hit by fire makes Steam, but a Wet player hit by a Spark Moth does not
+Shock chain, and no eaten status leads to Explosion or Shatter unless the hit comes from a
+creature of intensity 1.8 or more. "Statuses on the player join reactions like anyone else's"
+holds by rule, but in practice eating is safe.
+
 ## Open questions
 
 None block work; defaults are in place and each is cheap to change.
@@ -165,3 +198,5 @@ None block work; defaults are in place and each is cheap to change.
 3. **C5**: should Charged zap the thing touched (current) or the carrier?
 4. **F1**: should the type cycle be stronger for blended creatures?
 5. **F8**: should payoffs land within a single fight?
+6. **F9**: is charging in the sack meant to be this quick, and should a creature holding an unspent payoff keep re-triggering it?
+7. **F10**: should eaten statuses be strong enough to set off reactions on the player?

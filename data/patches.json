@@ -1,0 +1,9 @@
+[
+  {
+    "id": "chitin",
+    "name": "Chitin",
+    "does": "Tougher lining: holds stronger creatures and carries more",
+    "containment": 0.4,
+    "capacity": 6
+  }
+]

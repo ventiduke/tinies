@@ -1,10 +1,9 @@
-// Heads-up display: hotbar, reticle and charge, player health and statuses, the target card,
+// Heads-up display: the hand and sack panel, reticle and charge, player health and statuses, the target card,
 // name tags over creatures and floating combat text.
 
-import { FUND_COLORS } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
-import { decode, baseVariant } from '../core/decoder.js';
 import { cardElement } from '../ui/card.js';
+import { createSackPanel } from '../ui/sackPanel.js';
 
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -17,11 +16,11 @@ const h = (tag, attrs = {}, ...kids) => {
 
 const DRIVE_LABEL = { attack: 'attacking', anchor: 'returning', attract: 'drawn', repel: 'fleeing', idle: '' };
 
-export function createHud(root, tagLayer, db, sim, variants) {
+export function createHud(root, tagLayer, db, sim) {
   const reticle = h('div', { id: 'reticle' });
   const chargeFill = h('i');
   const charge = h('div', { id: 'charge' }, chargeFill);
-  const hotbar = h('div', { id: 'hotbar' });
+  const sackPanel = createSackPanel(db, sim);
   const hpFill = h('i');
   const statuses = h('div', { id: 'player-statuses' });
   const statusLine = h('div', { id: 'status-line' }, statuses, h('div', { class: 'bar' }, hpFill));
@@ -29,24 +28,8 @@ export function createHud(root, tagLayer, db, sim, variants) {
   const toast = h('div', { id: 'toast' });
   const clickToPlay = h('div', { id: 'click-to-play', text: 'Click to look around with the mouse (or use the arrow keys)' });
   const help = h('div', { id: 'help' });
-  help.innerHTML = 'WASD move · Shift sprint · Space jump<br>Mouse or arrows look · hold click or F to throw<br>1–9 pick a creature · E scoop · Q auto-scoop · ` debug';
-  root.append(reticle, charge, hotbar, statusLine, targetCard, toast, clickToPlay, help);
-
-  const species = db.playerSpecies;
-  let selected = 0;
-  const slots = species.map((sp, i) => {
-    const slot = h('div', { class: 'slot' }, h('b', { text: String(i + 1) }), sp.name);
-    hotbar.append(slot);
-    return slot;
-  });
-  function refreshHotbar() {
-    species.forEach((sp, i) => {
-      const card = decode(db, sp, variants[sp.id] || baseVariant(sp));
-      slots[i].style.setProperty('--dom', FUND_COLORS[card.dominant]);
-      slots[i].classList.toggle('active', i === selected);
-    });
-  }
-  refreshHotbar();
+  help.innerHTML = 'WASD move · Shift sprint · Space jump<br>Mouse or arrows look · 1–3 reach into the sack<br>hold click or F to throw · G eat<br>E scoop · Q auto-scoop · C card · ` debug';
+  root.append(reticle, charge, sackPanel.hand, sackPanel.panel, sackPanel.heldCard, statusLine, targetCard, toast, clickToPlay, help);
 
   // Name tags, pooled by agent id.
   const tags = new Map();
@@ -63,9 +46,7 @@ export function createHud(root, tagLayer, db, sim, variants) {
   }
 
   return {
-    get selectedSpecies() { return species[selected].id; },
-    select(i) { if (i >= 0 && i < species.length) { selected = i; refreshHotbar(); } },
-    refreshHotbar,
+    toggleHeldCard() { sackPanel.heldCard.classList.toggle('off'); },
     setShowDrives(on) { showDrives = on; },
     toast(text, seconds = 1.6) { toast.textContent = text; toast.style.opacity = '1'; toastTimer = seconds; },
 
@@ -87,6 +68,20 @@ export function createHud(root, tagLayer, db, sim, variants) {
         floater([e.pos[0], e.pos[1] + 0.6, e.pos[2]], `${eff.icon} ${eff.name}`, eff.color, true);
       } else if (e.type === 'eat') {
         floater(e.pos, '🍖', '#ffffff');
+      } else if (e.type === 'sack') {
+        if (e.kind === 'reaction') {
+          const eff = db.effects[e.id];
+          this.toast(`${eff.icon} ${eff.name} in the sack!${e.lost.length ? ` Lost ${e.lost.join(', ')}.` : ''}`, 2.4);
+          sackPanel.panel.classList.remove('flash'); void sackPanel.panel.offsetWidth; sackPanel.panel.classList.add('flash');
+        } else if (e.kind === 'escape') {
+          this.toast(e.reason === 'fear' ? `${e.name} fled the sack, scared of ${e.from}` : e.reason === 'no room' ? `No room: a new ${e.name} tumbled out` : `${e.name} forced its way out of the sack`, 2.2);
+        } else if (e.kind === 'eaten') this.toast(`🍖 ${e.predator} ate ${e.prey} in the sack`, 2.2);
+        else if (e.kind === 'died') this.toast(`${e.name} died in the sack`, 2);
+        else if (e.kind === 'full') this.toast(`No room in the sack for ${e.name}`, 1.4);
+        else if (e.kind === 'ate') {
+          const got = [e.effect, e.status].filter(Boolean).map((id) => `${db.effects[id].icon} ${db.effects[id].name}`);
+          this.toast(`You ate ${e.name}${got.length ? `: ${got.join(' and ')}` : ''}`, 2);
+        }
       } else if (e.type === 'playerDown') {
         this.toast('You went down. (Death and the trip home arrive in a later milestone.)', 2.5);
       }
@@ -94,8 +89,9 @@ export function createHud(root, tagLayer, db, sim, variants) {
 
     update(dt, view, { chargeFraction, locked, uiOpen }) {
       const p = sim.player;
+      sackPanel.update();
       hpFill.style.width = `${Math.max(0, (p.rt.hp / p.rt.maxHp) * 100)}%`;
-      statuses.textContent = activeStatuses(p.rt).map((s) => db.effects[s.id].icon).join(' ');
+      statuses.textContent = activeStatuses(p.rt).map((s) => db.effects[s.id].icon).concat(Object.keys(p.rt.buffs).map((id) => db.effects[id]?.icon || '')).join(' ');
       charge.style.opacity = chargeFraction != null ? '1' : '0';
       if (chargeFraction != null) chargeFill.style.width = `${chargeFraction * 100}%`;
       clickToPlay.style.display = locked || uiOpen ? 'none' : '';

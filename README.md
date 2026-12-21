@@ -8,12 +8,18 @@ The aim is to prove the systems are fun in a browser, then hand the design to a 
 - **Run locally:** `npm run serve`, then open http://localhost:8080 (any static file server works; there is no build step).
 - **Test:** `npm test` (Node 22 or later, no dependencies).
 
+## Controls
+
+WASD move, Shift sprint, Space jump, mouse or arrow keys look. 1–3 reach for one of the top
+three creatures in the sack, hold click or F to throw, G to eat, E to scoop, Q auto-scoop,
+C hide the in-hand card, backquote opens the debug panel (spawn, statuses, sack, tuning, lab).
+
 ## Layout
 
 | Path | What it is |
 |------|------------|
-| `data/` | Species, innate traits, effects, materials and every tuning value, as JSON. |
-| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
+| `data/` | Species, innate traits, effects, materials, sack patches and every tuning value, as JSON. |
+| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
 | `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |
