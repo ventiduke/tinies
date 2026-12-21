@@ -17,6 +17,7 @@ export function createInput(canvas, { isUiOpen }) {
   addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     if (e.code === 'Backquote') { state.pressed.add('Backquote'); return; }
+    if (e.code === 'KeyJ' && !e.repeat) { state.pressed.add('KeyJ'); return; }
     if (isUiOpen()) return;
     if (!e.repeat) state.pressed.add(e.code);
     keys.add(e.code);

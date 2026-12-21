@@ -27,9 +27,11 @@ export function createHud(root, tagLayer, db, sim) {
   const targetCard = h('div', { id: 'target-card' });
   const toast = h('div', { id: 'toast' });
   const clickToPlay = h('div', { id: 'click-to-play', text: 'Click to look around with the mouse (or use the arrow keys)' });
+  const place = h('div', { id: 'place' });
+  const prompt = h('div', { id: 'prompt' });
   const help = h('div', { id: 'help' });
-  help.innerHTML = 'WASD move · Shift sprint · Space jump<br>Mouse or arrows look · 1–3 reach into the sack<br>hold click or F to throw · G eat<br>E scoop · Q auto-scoop · C card · ` debug';
-  root.append(reticle, charge, sackPanel.hand, sackPanel.panel, sackPanel.heldCard, statusLine, targetCard, toast, clickToPlay, help);
+  help.innerHTML = 'WASD move · Shift sprint · Space jump<br>Mouse or arrows look · 1–3 reach into the sack<br>hold click or F to throw · G eat<br>E scoop or gather · R net · L lantern · Q auto-scoop<br>J journal · C card · ` debug';
+  root.append(place, prompt, reticle, charge, sackPanel.hand, sackPanel.panel, sackPanel.heldCard, statusLine, targetCard, toast, clickToPlay, help);
 
   // Name tags, pooled by agent id.
   const tags = new Map();
@@ -82,6 +84,18 @@ export function createHud(root, tagLayer, db, sim) {
           const got = [e.effect, e.status].filter(Boolean).map((id) => `${db.effects[id].icon} ${db.effects[id].name}`);
           this.toast(`You ate ${e.name}${got.length ? `: ${got.join(' and ')}` : ''}`, 2);
         }
+      } else if (e.type === 'journal') {
+        if (e.kind === 'reaction') {
+          this.toast(e.tier === 'glimpse' ? '📖 Journal: something happened' : e.tier === 'observed' ? `📖 Journal: ${db.effects[e.id].name} observed. Its region is on the map.` : `📖 Journal: ${db.effects[e.id].name} understood`, 2.6);
+        } else if (e.kind === 'species') this.toast(`📖 Field note: ${e.name}`, 1.8);
+      } else if (e.type === 'gather') {
+        floater([e.pos[0], 0.8, e.pos[2]], `+ ${e.name}`, '#fff3b0', true);
+      } else if (e.type === 'net') {
+        if (e.caught) floater(e.pos, `Caught ${e.name}`, '#ffffff', true);
+      } else if (e.type === 'lantern') {
+        this.toast(e.placed ? '🏮 Lantern set down' : '🏮 Lantern picked up', 1);
+      } else if (e.type === 'run') {
+        this.toast(e.time === 'night' ? '🌙 Into the wild, by night' : '☀️ Into the wild, by day', 2);
       } else if (e.type === 'playerDown') {
         this.toast('You went down. (Death and the trip home arrive in a later milestone.)', 2.5);
       }
@@ -90,6 +104,18 @@ export function createHud(root, tagLayer, db, sim) {
     update(dt, view, { chargeFraction, locked, uiOpen }) {
       const p = sim.player;
       sackPanel.update();
+      // Where the player is, and what is in reach.
+      const terrain = sim.wild ? sim.terrainAt(p.pos) : null;
+      const where = sim.wild ? `${terrain ? terrain.name : 'Open ground'} · ${sim.wild.time === 'night' ? '🌙 night' : '☀️ day'}` : '';
+      if (place.textContent !== where) place.textContent = where;
+      let hint = '';
+      if (sim.wild && !uiOpen) {
+        const T = db.tuning.tools, dist = (pos) => Math.hypot(pos[0] - p.pos[0], pos[2] - p.pos[2]);
+        const node = sim.wild.nodes.find((n) => !n.taken && dist(n.pos) <= T.gatherRange);
+        const wildOne = sim.agents.find((a) => a.faction === 'neutral' && a.state === 'active' && dist(a.pos) - a.radius <= T.netRange);
+        hint = [node ? `E gather ${db.materials[node.materialId].name}` : '', wildOne ? `R net ${wildOne.card.name}` : ''].filter(Boolean).join(' · ');
+      }
+      if (prompt.textContent !== hint) prompt.textContent = hint;
       hpFill.style.width = `${Math.max(0, (p.rt.hp / p.rt.maxHp) * 100)}%`;
       statuses.textContent = activeStatuses(p.rt).map((s) => db.effects[s.id].icon).concat(Object.keys(p.rt.buffs).map((id) => db.effects[id]?.icon || '')).join(' ');
       charge.style.opacity = chargeFraction != null ? '1' : '0';

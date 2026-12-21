@@ -110,7 +110,8 @@ export function createWorldPanel(container, ctx) {
       check('Auto-scoop', () => sim().autoScoop, (v) => { sim().autoScoop = v; }, 'auto-scoop'),
       check('Show drives on name tags', () => game.showDrives, (v) => { game.showDrives = v; ctx.hud.setShowDrives(v); }, 'show-drives'),
     ),
-    row(button('Reset arena', () => game.resetArena(), 'reset-arena'), button('Remove all creatures and enemies', () => game.clearCreatures()),
+    row(button('Start a run by day', () => game.startRun('day'), 'run-day'), button('Start a run by night', () => game.startRun('night'), 'run-night'), button('Empty test arena', () => game.testArena(), 'test-arena')),
+    row(button('Restart this run', () => game.resetArena(), 'reset-arena'), button('Remove all creatures and enemies', () => game.clearCreatures()),
       button('Heal player', () => { const p = sim().player; p.rt.hp = p.rt.maxHp; })),
   ));
 
@@ -131,6 +132,10 @@ export function createWorldPanel(container, ctx) {
       else if (e.type === 'payoff') line = `PAYOFF ${db.effects[e.id].name} for ${e.name}`;
       else if (e.type === 'chargedAttack') line = `${e.name} spends its charged attack`;
       else if (e.type === 'eat') line = `${e.name} eats ${e.units} of ${e.preyName} (+${e.gain.toFixed(1)} energy)`;
+      else if (e.type === 'journal') line = e.kind === 'reaction' ? `JOURNAL ${db.effects[e.id].name}: ${e.tier}` : `JOURNAL field note: ${e.name}`;
+      else if (e.type === 'gather') line = `gathered ${e.name}`;
+      else if (e.type === 'net' && e.caught) line = `netted ${e.name}`;
+      else if (e.type === 'run') line = `RUN starts (${e.time})`;
       else if (e.type === 'sack') {
         if (e.kind === 'reaction') line = `SACK REACTION ${db.effects[e.id].name}: ${e.name} with ${e.other} (hurt ${e.hurt.length}${e.lost.length ? `, lost ${e.lost.join(', ')}` : ''})`;
         else if (e.kind === 'escape') line = `SACK ${e.name} escaped (${e.reason}${e.from ? ` of ${e.from}` : ''})`;

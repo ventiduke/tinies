@@ -1,0 +1,33 @@
+{
+  "start": [0, 0, -50],
+  "terrains": [
+    { "id": "sunlitClearing", "name": "Sunlit clearing", "center": [0, -24], "radius": 13, "composition": [0.05, 0.75, 0.05, 0.15], "strength": 0.6, "activeAt": "day", "color": "#cdbf5a" },
+    { "id": "tallGrass", "name": "Tall grass", "center": [-30, 2], "radius": 16, "composition": [0.10, 0.20, 0.15, 0.55], "strength": 0.4, "color": "#4f8f3a" },
+    { "id": "marsh", "name": "Marsh", "center": [28, 4], "radius": 17, "composition": [0.35, 0, 0.50, 0.15], "strength": 0.5, "color": "#3d6f78" },
+    { "id": "ashField", "name": "Ash field", "center": [-20, 38], "radius": 15, "composition": [0, 0.55, 0.35, 0.10], "strength": 0.4, "color": "#5b5350" },
+    { "id": "shadedRocks", "name": "Shaded rocks", "center": [24, 40], "radius": 14, "composition": [0.55, 0, 0.40, 0.05], "strength": 0.5, "color": "#454a63" }
+  ],
+  "spawns": [
+    { "id": "marshSlugs", "species": "puddleSlug", "as": "neutral", "terrain": "marsh", "time": "any", "initial": 2, "max": 3, "every": 40 },
+    { "id": "marshPuddlers", "species": "puddler", "as": "wild", "terrain": "marsh", "time": "any", "initial": 3, "max": 3, "every": 60 },
+    { "id": "ashBeetles", "species": "slickBeetle", "as": "neutral", "terrain": "ashField", "time": "day", "initial": 2, "max": 2, "every": 45 },
+    { "id": "ashMites", "species": "emberMite", "as": "neutral", "terrain": "ashField", "time": "any", "condition": "nearFire", "max": 2, "every": 8 },
+    { "id": "ashNibblers", "species": "nibblerSwarm", "as": "wild", "terrain": "ashField", "time": "night", "initial": 1, "max": 1, "every": 90 },
+    { "id": "rockSnails", "species": "frostSnail", "as": "neutral", "terrain": "shadedRocks", "time": "any", "initial": 1, "max": 2, "every": 50 },
+    { "id": "rockPebblebacks", "species": "pebbleback", "as": "neutral", "terrain": "shadedRocks", "time": "day", "initial": 1, "max": 1, "every": 90 },
+    { "id": "rockBristlebacks", "species": "bristleback", "as": "wild", "terrain": "shadedRocks", "time": "any", "initial": 2, "max": 2, "every": 90 },
+    { "id": "grassGlowworms", "species": "glowworm", "as": "neutral", "terrain": "tallGrass", "time": "night", "initial": 2, "max": 3, "every": 40 },
+    { "id": "grassGrubs", "species": "gnasherGrub", "as": "neutral", "terrain": "tallGrass", "time": "day", "initial": 1, "max": 2, "every": 50 },
+    { "id": "grassNibblers", "species": "nibblerSwarm", "as": "wild", "terrain": "tallGrass", "time": "any", "initial": 1, "max": 2, "every": 70 },
+    { "id": "lightMoths", "species": "sparkMoth", "as": "neutral", "time": "night", "condition": "light", "max": 2, "every": 10 },
+    { "id": "graveWisps", "species": "gloomwisp", "as": "neutral", "time": "night", "condition": "enemyDied", "max": 2, "chance": 1 }
+  ],
+  "materials": [
+    { "material": "ash", "terrain": "ashField", "time": "any", "nodes": 4 },
+    { "material": "marshWater", "terrain": "marsh", "time": "any", "nodes": 4 },
+    { "material": "bitterroot", "terrain": "marsh", "time": "any", "edge": true, "nodes": 3 },
+    { "material": "stoneDust", "terrain": "shadedRocks", "time": "any", "nodes": 3 },
+    { "material": "shadeMoss", "terrain": "shadedRocks", "time": "any", "nodes": 3 },
+    { "material": "glowResin", "terrain": "tallGrass", "time": "night", "nodes": 3 }
+  ]
+}

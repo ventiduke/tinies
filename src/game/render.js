@@ -2,11 +2,12 @@
 // Placeholder art: primitives tinted by dominant fundamental, statuses as orbiting orbs.
 
 import * as THREE from 'three';
-import { FUND_COLORS } from '../core/vec.js';
+import { FUND_COLORS, dominant } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
 
-const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a };
+const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a, neutral: 0xf4f4f4 };
+const SKY = { day: 0x8fb7d9, night: 0x10172b };
 
 function groundTexture() {
   const c = document.createElement('canvas');
@@ -32,7 +33,8 @@ export function createRenderer(canvas, db, sim) {
   scene.fog = new THREE.Fog(0x8fb7d9, 45, 120);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
 
-  scene.add(new THREE.HemisphereLight(0xdfeeff, 0x3a4a2a, 1.1));
+  const hemi = new THREE.HemisphereLight(0xdfeeff, 0x3a4a2a, 1.1);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
   sun.position.set(30, 50, 20);
   scene.add(sun);
@@ -55,6 +57,86 @@ export function createRenderer(canvas, db, sim) {
     const s = 0.3 + rand() * 0.9;
     r.position.set(x, s * 0.3, z); r.scale.set(s, s * 0.7, s); r.rotation.y = rand() * 6;
     scene.add(r);
+  }
+
+  // ---- The wild area: terrain, gate, material nodes, lantern --------------------------------
+  const terrainViews = [];
+  const propMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
+  const tuftGeo = new THREE.ConeGeometry(0.22, 1.1, 5), stumpGeo = new THREE.CylinderGeometry(0.12, 0.2, 0.9, 6);
+  for (const t of db.world.terrains) {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(t.radius, 48), new THREE.MeshStandardMaterial({ color: t.color, roughness: 1, transparent: true, opacity: 0.82 }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(t.center[0], 0.012, t.center[1]);
+    scene.add(disc);
+    terrainViews.push({ t, disc });
+    // A few props so each terrain reads from a distance.
+    const prop = t.id === 'tallGrass' ? [tuftGeo, propMat(0x6fae4a), 90, 0.55] : t.id === 'shadedRocks' ? [rockGeo, propMat(0x4b5068), 26, 0.5]
+      : t.id === 'ashField' ? [stumpGeo, propMat(0x2c2826), 22, 0.45] : t.id === 'marsh' ? [tuftGeo, propMat(0x35606a), 40, 0.5] : null;
+    if (!prop) continue;
+    for (let i = 0; i < prop[2]; i++) {
+      const ang = rand() * Math.PI * 2, r = Math.sqrt(rand()) * t.radius * 0.97;
+      const m = new THREE.Mesh(prop[0], prop[1]);
+      const s = 0.7 + rand() * 1.1;
+      m.scale.setScalar(s * (t.id === 'shadedRocks' ? 1.5 : 1));
+      m.position.set(t.center[0] + Math.cos(ang) * r, prop[3] * s, t.center[1] + Math.sin(ang) * r);
+      m.rotation.y = rand() * 6;
+      scene.add(m);
+    }
+  }
+  const gate = new THREE.Group();
+  const postGeo = new THREE.BoxGeometry(0.4, 3.2, 0.4), postMat = propMat(0x7a5a3a);
+  for (const x of [-2, 2]) { const post = new THREE.Mesh(postGeo, postMat); post.position.set(x, 1.6, 0); gate.add(post); }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.4, 0.5), postMat); lintel.position.y = 3.3; gate.add(lintel);
+  gate.position.set(db.world.start[0], 0, db.world.start[2] - 8.5);
+  scene.add(gate);
+
+  const nodeGeo = new THREE.IcosahedronGeometry(0.28, 0);
+  let nodeSource = null;
+  const nodeViews = [];
+  function syncNodes(time) {
+    const nodes = sim.wild ? sim.wild.nodes : null;
+    if (nodes !== nodeSource) {
+      for (const v of nodeViews) { scene.remove(v.m); v.m.material.dispose(); }
+      nodeViews.length = 0;
+      nodeSource = nodes;
+      for (const n of nodes || []) {
+        const color = FUND_COLORS[dominant(db.materials[n.materialId].composition)];
+        const m = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.4, flatShading: true }));
+        scene.add(m); nodeViews.push({ n, m });
+      }
+    }
+    for (const { n, m } of nodeViews) {
+      m.visible = !n.taken;
+      m.position.set(n.pos[0], 0.45 + Math.sin(time * 2 + n.id) * 0.08, n.pos[2]);
+      m.rotation.y = time * 0.8 + n.id;
+    }
+  }
+
+  const lantern = new THREE.Group();
+  const lampColor = db.effects[db.tuning.tools.lanternEffect].color;
+  const lampMat = new THREE.MeshStandardMaterial({ color: lampColor, emissive: lampColor, emissiveIntensity: 1.6 });
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), lampMat); lamp.position.y = 0.75;
+  const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.6, 6), propMat(0x3a3a3a)); lampPost.position.y = 0.3;
+  const lampLight = new THREE.PointLight(lampColor, 0, 16, 1.6); lampLight.position.y = 0.9;
+  lantern.add(lamp, lampPost, lampLight);
+  lantern.visible = false;
+  scene.add(lantern);
+
+  let shownTime = null;
+  function syncWorld(time) {
+    const tod = sim.wild ? sim.wild.time : 'day';
+    if (tod !== shownTime) {
+      shownTime = tod;
+      const night = tod === 'night';
+      scene.background.set(SKY[tod]); scene.fog.color.set(SKY[tod]);
+      scene.fog.near = night ? 22 : 45; scene.fog.far = night ? 75 : 120;
+      hemi.intensity = night ? 0.42 : 1.1;
+      sun.intensity = night ? 0.25 : 1.6;
+      sun.color.set(night ? 0x8fa6ff : 0xfff2d8);
+      for (const v of terrainViews) v.disc.material.opacity = v.t.activeAt && v.t.activeAt !== tod ? 0.3 : 0.82;
+    }
+    lantern.visible = !!sim.lantern;
+    if (sim.lantern) { lantern.position.set(sim.lantern.pos[0], 0, sim.lantern.pos[2]); lampLight.intensity = (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)); }
+    syncNodes(time);
   }
 
   // ---- Shared geometry --------------------------------------------------------------------
@@ -258,6 +340,10 @@ export function createRenderer(canvas, db, sim) {
       const size = eff.params.blast ? eff.params.blast.radius : eff.params.chain ? 1.6 : 2;
       burst(e.pos, eff.color, size, eff.params.blast ? 0.7 : 0.5);
       if (e.chain.length) lightning(e.chain, eff.color);
+    } else if (e.type === 'net') {
+      burst(e.pos, e.caught ? 0xffffff : 0x9aa6b8, e.caught ? 1.4 : 0.8, 0.3);
+    } else if (e.type === 'gather') {
+      burst([e.pos[0], 0.5, e.pos[2]], 0xfff3b0, 0.9, 0.35);
     } else if (e.type === 'death') {
       burst([e.pos[0], e.pos[1] + 0.4, e.pos[2]], 0x333333, 1.2, 0.5);
     } else if (e.type === 'attack' && e.style === 'pulse') {
@@ -301,6 +387,7 @@ export function createRenderer(canvas, db, sim) {
     aimRing.position.set(land[0], 0.03, land[2]);
     aimRing.material.opacity = charge != null ? 0.9 : 0.35;
 
+    syncWorld(time);
     syncAgents(time);
     syncZones(time);
     syncProjectiles();

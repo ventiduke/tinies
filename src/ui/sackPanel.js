@@ -36,6 +36,7 @@ export function createSackPanel(db, sim) {
   const weightFill = h('i');
   const patchText = h('div', 'sack-patches');
   const list = h('div', 'sack-list');
+  const materials = h('div', 'sack-materials');
   const empty = h('div', 'muted sack-empty', 'Empty. Scoop creatures with E, or add some from the debug panel (`).');
   const panel = h('div', 'sack-panel');
   panel.id = 'sack-panel';
@@ -43,7 +44,7 @@ export function createSackPanel(db, sim) {
   head.append(h('b', '', 'Sack'), weightText);
   const weightBar = h('div', 'sack-bar');
   weightBar.append(weightFill);
-  panel.append(head, weightBar, patchText, list, empty);
+  panel.append(head, weightBar, patchText, list, empty, materials);
 
   // The hand.
   const handEl = h('div', 'hand');
@@ -125,6 +126,9 @@ export function createSackPanel(db, sim) {
         ? `${sack.patches.map((id) => db.patches[id].name).join(', ')} patch · containment ${containment(db, sack).toFixed(1)}`
         : `containment ${containment(db, sack).toFixed(1)}`);
       empty.style.display = items.length ? 'none' : '';
+      const mats = Object.entries(sack.materials).filter(([, n]) => n > 0);
+      setText(materials, mats.length ? `Materials: ${mats.map(([id, n]) => `${db.materials[id].name} ×${n}`).join(', ')}` : '');
+      materials.style.display = mats.length ? '' : 'none';
 
       // Rebuild the order only when it changes.
       const key = items.map((it) => it.id).join();

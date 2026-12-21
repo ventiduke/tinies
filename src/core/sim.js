@@ -9,7 +9,9 @@ import {
 } from './combat.js';
 import { scoreDrives, chooseDrive } from './drives.js';
 import { proximity, addEnergy, applyPayoff, applyBuff, tickBuffs, empowerHit, multiplySwarm, sizeMultiplier, isCloaked } from './energy.js';
-import { createSack, makeItem, addItem, removeItem, shuffle, pick, held, hand, speedFactor, stepSack } from './sack.js';
+import { createSack, makeItem, addItem, removeItem, addMaterial, shuffle, pick, held, hand, speedFactor, stepSack } from './sack.js';
+import { startRun, stepWild, gather, feedSources, sourceSimilarity, terrainAt } from './wild.js';
+import { witnessReaction } from './journal.js';
 import { createRng } from './rng.js';
 
 export const FIXED_DT = 1 / 60;
@@ -17,13 +19,14 @@ export const FIXED_DT = 1 / 60;
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-export function createSim(db, { seed = 1, variants = {} } = {}) {
+export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) {
   const T = db.tuning;
   const sim = {
     db, variants, rng: createRng(seed), time: 0, nextId: 1,
     player: null, agents: [], zones: [], projectiles: [], events: [],
     autoScoop: false, contactTimer: 0,
     sack: createSack(), pendingShuffles: 0, sprintTimer: 0,
+    journal, wild: null, lantern: null, netCd: 0, listeners: [],
   };
 
   // ---- Construction -----------------------------------------------------------------------
@@ -78,7 +81,8 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
   const alive = (b) => b.state === 'active' && !b.rt.dead;
   sim.bodies = () => [sim.player, ...sim.agents].filter(alive);
   sim.byId = (id) => (id === 0 ? sim.player : sim.agents.find((a) => a.id === id));
-  const hostile = (a, b) => a.faction !== b.faction;
+  // Three sides: the player's, the wild's enemies, and neutral wild creatures that fight no one.
+  const hostile = (a, b) => a.faction !== b.faction && a.faction !== 'neutral' && b.faction !== 'neutral';
   const grounded = (b) => (b.kind === 'player' ? b.pos[1] < 0.5 : b.card.body.locomotion !== 'fly' && !b.burrowed);
   const center = (b) => [b.pos[0], b.pos[1] + (b.kind === 'player' ? 0.9 : b.radius), b.pos[2]];
   // A swarm's stats describe the whole group; one unit is worth an equal share of its health.
@@ -92,7 +96,7 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     for (const o of sim.bodies()) {
       if (o !== b && statusStrength(o.rt, 'glowing') > 0 && d2(o.pos, b.pos) <= T.combat.glowRevealRange) return true;
     }
-    return false;
+    return !!sim.lantern && d2(sim.lantern.pos, b.pos) <= T.combat.glowRevealRange;
   }
   /** Can `a` pick `b` as a target right now? */
   function targetable(a, b) {
@@ -105,7 +109,16 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
 
   // ---- Events and damage ------------------------------------------------------------------
 
-  const emit = (e) => { e.time = sim.time; sim.events.push(e); };
+  const emit = (e) => { e.time = sim.time; sim.events.push(e); for (const f of sim.listeners) f(e); return e; };
+  sim.emit = emit;
+
+  /** The journal records reactions the player was close enough to see. */
+  function witness(effectId, a, b, pos) {
+    if (!sim.journal) return;
+    if (pos && d2(pos, sim.player.pos) > T.journal.witnessRange) return;
+    const res = witnessReaction(db, sim.journal, effectId, a, b);
+    if (res.changed) emit({ type: 'journal', kind: 'reaction', id: effectId, tier: res.tier });
+  }
   sim.drainEvents = () => { const e = sim.events; sim.events = []; return e; };
 
   function kill(body, source) {
@@ -199,6 +212,8 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     const pos = target.pos.slice();
     const ev = { type: 'reaction', id: effect.id, name: effect.name, pos: center(target), targetId: target.id, targetName: target.card.name, sourceId: source ? source.id : null, composition: point.composition, intensity: point.intensity, chain: [], hitIds: [] };
     emit(ev);
+    const zone = hit.zoneId != null ? sim.zones.find((x) => x.id === hit.zoneId) : null;
+    witness(effect.id, target.card.speciesName, source ? source.card.speciesName : zone ? `a patch of ${db.effects[zone.statusId].name}` : null, pos);
 
     // The zone that set this off is used up if the reaction consumes its status.
     if (hit.zoneId != null) {
@@ -485,11 +500,50 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
         if (!addItem(db, sim.sack, copy)) { tumbleOut(copy); emit({ type: 'sack', kind: 'escape', name: copy.card.name, reason: 'no room' }); }
       } else if (o.type === 'reaction') {
         emit({ type: 'sack', kind: 'reaction', id: o.effect.id, name: o.name, other: o.other, hurt: o.hurt, lost: o.lost });
+        witness(o.effect.id, o.species, o.otherSpecies, null);
       } else {
         emit({ ...o, type: 'sack', kind: o.type });
       }
     }
   }
+
+  // ---- The wild: runs, tools and foraging -------------------------------------------------
+
+  /** Begin a run in the wild area by day or by night (chosen at the gate). */
+  sim.startRun = (opts) => startRun(sim, opts);
+  sim.terrainAt = (pos) => terrainAt(db, pos);
+  sim.addMaterial = (materialId, count = 1) => addMaterial(db, sim.sack, materialId, count);
+  /** Pick up the nearest material node in reach. */
+  sim.gather = () => gather(sim);
+
+  /** Swing the net: catch the nearest neutral creature in reach, if the sack has room. */
+  sim.useNet = () => {
+    const p = sim.player;
+    if (p.state !== 'active' || sim.netCd > 0) return null;
+    sim.netCd = T.tools.netCooldown;
+    let best = null, bestD = Infinity;
+    for (const a of sim.agents) {
+      if (a.faction !== 'neutral' || a.state !== 'active' || a.rt.dead) continue;
+      const d = d2(a.pos, p.pos) - a.radius;
+      if (d <= T.tools.netRange && d < bestD) { best = a; bestD = d; }
+    }
+    if (!best) { emit({ type: 'net', caught: false, pos: center(p) }); return null; }
+    const item = makeItem(sim.sack, best.speciesId, best.card, best.rt);
+    if (!addItem(db, sim.sack, item)) { emit({ type: 'sack', kind: 'full', name: best.card.name }); return null; }
+    best.state = 'scooped';
+    emit({ type: 'net', caught: true, id: best.id, speciesId: best.speciesId, name: best.card.name, pos: best.pos.slice() });
+    return best;
+  };
+
+  /** Set the lantern down here, or pick it up if it is in reach. A light source feeds and draws creatures like any other. */
+  sim.toggleLantern = () => {
+    const p = sim.player;
+    if (p.state !== 'active') return null;
+    if (sim.lantern && d2(sim.lantern.pos, p.pos) <= T.tools.lanternPickupRange) { sim.lantern = null; emit({ type: 'lantern', placed: false }); return null; }
+    sim.lantern = { pos: [p.pos[0], 0, p.pos[2]], radius: T.tools.lanternRadius };
+    emit({ type: 'lantern', placed: true, pos: sim.lantern.pos.slice() });
+    return sim.lantern;
+  };
 
   // ---- Creatures and enemies --------------------------------------------------------------
 
@@ -543,6 +597,14 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
         seen.attractors.push({ ref: z, d: dz, strength: z.strength });
         feedRate = Math.max(feedRate, z.strength * card.feedSimilarity[z.statusId] * proximity(db, dz));
       }
+    }
+    for (const src of feedSources(sim)) {
+      const like = sourceSimilarity(db, card, src.composition);
+      if (like <= 0) continue;
+      const ds = Math.max(0, d2(a.pos, src.pos) - src.radius - a.radius);
+      feedRate = Math.max(feedRate, src.strength * like * proximity(db, ds));
+      // Already inside a terrain that feeds it: content. Outside: drawn toward it.
+      if (ds > 0 || src.kind !== 'terrain') seen.attractors.push({ ref: src, d: ds, strength: src.strength });
     }
     a.feedRate = feedRate;
     const scores = scoreDrives(db, card.drives, seen);
@@ -728,6 +790,8 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     stepContacts(dt);
     separate();
     stepSackInWorld(dt);
+    sim.netCd = Math.max(0, sim.netCd - dt);
+    if (sim.wild) stepWild(sim, dt);
     if (sim.autoScoop) sim.scoop();
     sim.agents = sim.agents.filter((a) => a.state === 'active' || a.state === 'thrown');
   };
