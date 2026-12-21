@@ -147,7 +147,6 @@ export function beginRun(db, home, sim, { time = 'day' } = {}) {
   home.loadout = [];
   home.loadoutMaterials = {};
   sim.startRun({ time });
-  if (sim.sack.items.length) sim.pick(0);
 }
 
 /**

@@ -113,8 +113,7 @@ test('the net catches neutral creatures in reach, not enemies, and needs room in
   assert.equal(far.state, 'active');
   assert.equal(enemy.state, 'active');
   // A caught creature fights for the player once thrown.
-  sim.pick(0); sim.run(0.45, {});
-  assert.equal(sim.throwHeld(0.5).faction, 'player');
+  assert.equal(sim.deployOne(0, 0.5).faction, 'player');
   // No room: it stays in the world.
   while (sim.pack('pebbleback'));
   while (sim.pack('emberMite'));
@@ -186,14 +185,13 @@ test('Spark Moths come only to a light at night: the lantern, or a Glowing playe
 
   // Eating a Glowworm at night draws them too (the M5 criterion, now with the night rule).
   const glow = run('night').sim;
-  glow.pack('glowworm'); glow.pick(0); glow.run(0.45, {});
-  glow.eatHeld();
+  glow.pack('glowworm');
+  glow.eat();
   assert.ok(statusStrength(glow.player.rt, 'glowing') > 0);
-  glow.run(9.5, {});
-  assert.equal(count(glow, 'sparkMoth'), 0, 'ten seconds of Glowing is just short of the wait');
-  glow.pack('glowworm'); glow.pick(0); glow.run(0.45, {}); glow.eatHeld();
-  glow.run(1, {});
-  assert.equal(count(glow, 'sparkMoth'), 1, 'a second Glowworm keeps the light on long enough');
+  glow.run(7.5, {});
+  assert.equal(count(glow, 'sparkMoth'), 0, 'not at once');
+  glow.run(5.5, {});
+  assert.ok(count(glow, 'sparkMoth') >= 1, 'the Glowworm\'s nature lasts long enough to bring one in');
 });
 
 test('the lantern can be picked up again', () => {

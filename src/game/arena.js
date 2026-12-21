@@ -16,7 +16,6 @@ export const DEFAULT_LOADOUT = ['sparkMoth', 'glowworm', 'emberMite', 'emberMite
 export function packDefaultSack(sim) {
   sim.sack.items.length = 0;
   for (const id of DEFAULT_LOADOUT.slice().reverse()) sim.pack(id);
-  sim.pick(0);
 }
 
 export function populateTestArena(sim) {

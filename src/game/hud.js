@@ -23,14 +23,15 @@ export function createHud(root, tagLayer, db, sim) {
   const sackPanel = createSackPanel(db, sim);
   const hpFill = h('i');
   const statuses = h('div', { id: 'player-statuses' });
-  const statusLine = h('div', { id: 'status-line' }, statuses, h('div', { class: 'bar' }, hpFill));
+  const nature = h('div', { id: 'player-nature' });
+  const statusLine = h('div', { id: 'status-line' }, nature, statuses, h('div', { class: 'bar' }, hpFill));
   const targetCard = h('div', { id: 'target-card' });
   const toast = h('div', { id: 'toast' });
   const clickToPlay = h('div', { id: 'click-to-play', text: 'Click to look around with the mouse (or use the arrow keys)' });
   const place = h('div', { id: 'place' });
   const prompt = h('div', { id: 'prompt' });
   const help = h('div', { id: 'help' });
-  help.innerHTML = 'WASD move · Shift sprint · Space jump<br>Mouse or arrows look · 1–3 reach into the sack<br>hold click or F to throw · G eat<br>E scoop or gather · R net · L lantern · Q auto-scoop<br>J journal · C card · ` debug';
+  help.innerHTML = 'WASD move · Shift sprint · Space jump (jumbles the sack)<br>Mouse or arrows look · hold click or F: throw the top three<br>1–3 throw one · G eat the top one · right-click or V: attack<br>E scoop or gather · R net · L lantern · Q auto-scoop<br>J journal · C card · ` debug';
   root.append(place, prompt, reticle, charge, sackPanel.hand, sackPanel.panel, sackPanel.heldCard, statusLine, targetCard, toast, clickToPlay, help);
 
   // Name tags, pooled by agent id.
@@ -82,7 +83,9 @@ export function createHud(root, tagLayer, db, sim) {
         else if (e.kind === 'full') this.toast(`No room in the sack for ${e.name}`, 1.4);
         else if (e.kind === 'ate') {
           const got = [e.effect, e.status].filter(Boolean).map((id) => `${db.effects[id].icon} ${db.effects[id].name}`);
-          this.toast(`You ate ${e.name}${got.length ? `: ${got.join(' and ')}` : ''}`, 2);
+          this.toast(`You ate ${e.name}${got.length ? ` and took on its nature: ${got.join(' and ')}` : ''}${e.status ? '. Your attack carries it.' : ''}`, 2.8);
+        } else if (e.kind === 'jumbled') {
+          if (sim.sack.items.length > 1) this.toast('Sack jumbled', 0.6);
         }
       } else if (e.type === 'journal') {
         if (e.kind === 'reaction') {
@@ -118,6 +121,8 @@ export function createHud(root, tagLayer, db, sim) {
       }
       if (prompt.textContent !== hint) prompt.textContent = hint;
       hpFill.style.width = `${Math.max(0, (p.rt.hp / p.rt.maxHp) * 100)}%`;
+      const nat = p.nature ? `${p.nature.status ? db.effects[p.nature.status].icon : '🍽️'} ${p.nature.name}'s nature · ${Math.ceil(p.nature.time)}s` : '';
+      if (nature.textContent !== nat) nature.textContent = nat;
       statuses.textContent = activeStatuses(p.rt).map((s) => db.effects[s.id].icon).concat(Object.keys(p.rt.buffs).map((id) => db.effects[id]?.icon || '')).join(' ');
       charge.style.opacity = chargeFraction != null ? '1' : '0';
       if (chargeFraction != null) chargeFill.style.width = `${chargeFraction * 100}%`;

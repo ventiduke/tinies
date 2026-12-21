@@ -252,7 +252,7 @@ export function resolveHit(db, target, hit, rng) {
   }
 
   // 6. Reaction check, against what the target carried before this hit.
-  if (target.reactionCd <= 0) {
+  if (target.reactionCd <= 0 && !hit.noReaction) {
     const check = reactionCheck(db, before, hit);
     if (check) {
       result.reactionPoint = { composition: check.composition, intensity: check.intensity };

@@ -161,8 +161,9 @@ async function boot() {
     if (pressed.has('KeyJ')) { journalView.toggle(); if (journalView.open) input.releaseLock(); }
     const playing = mode === 'run' && !debug.open && !journalView.open;
     if (playing) {
-      for (let i = 1; i <= db.tuning.sack.handSize; i++) if (pressed.has(`Digit${i}`)) sim.pick(i - 1);
-      if (pressed.has('KeyG') && !sim.eatHeld() && sim.sack.items.length) hud.toast('Nothing in hand yet', 0.8);
+      for (let i = 1; i <= db.tuning.sack.handSize; i++) if (pressed.has(`Digit${i}`)) sim.deployOne(i - 1);
+      if (pressed.has('KeyG') && !sim.eat()) hud.toast('The sack is empty', 0.8);
+      if (input.attacking()) sim.playerAttack();
       if (pressed.has('KeyC')) hud.toggleHeldCard();
       if (pressed.has('KeyE')) { const n = sim.scoop().length; if (n) hud.toast(`Scooped ${n}`, 0.8); sim.gather(); }
       if (pressed.has('KeyR')) sim.useNet();
@@ -175,9 +176,7 @@ async function boot() {
     const released = input.takeThrow();
     const ctl = playing ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
     sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
-    if (released != null && playing && !sim.throwHeld(chargeOf(released))) {
-      hud.toast(sim.sack.items.length ? (sim.sack.heldId == null ? 'Press 1–3 to reach into the sack' : 'Still reaching') : 'The sack is empty', 0.9);
-    }
+    if (released != null && playing && !sim.deploy(chargeOf(released)).length && !sim.sack.items.length) hud.toast('The sack is empty', 0.9);
 
     // The world runs during a run and the carried-home scene; it waits at home and while the journal is open.
     const running = (mode === 'run' || mode === 'carried') && !journalView.open;

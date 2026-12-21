@@ -1,11 +1,12 @@
-// Keyboard and mouse. Mouse look uses pointer lock; arrow keys and F are a fallback so the
-// game is playable on a trackpad (and drivable from automated checks).
+// Keyboard and mouse. Mouse look uses pointer lock; arrow keys, F (throw) and V (attack) are a
+// fallback so the game is playable on a trackpad (and drivable from automated checks).
 
 export function createInput(canvas, { isUiOpen }) {
   const keys = new Set();
   const state = {
     yaw: 0, pitch: -0.16, locked: false,
     throwHeld: false, throwStart: 0, throwReleased: null, // seconds held, set on release
+    attackHeld: false, // right mouse button
     pressed: new Set(), // one-shot key presses, cleared by the game each frame
   };
   const SENS = 0.0025, PITCH_MIN = -0.6, PITCH_MAX = 1.0;
@@ -29,17 +30,19 @@ export function createInput(canvas, { isUiOpen }) {
     keys.delete(e.code);
     if (e.code === 'KeyF') endThrow();
   });
-  addEventListener('blur', () => { keys.clear(); state.throwHeld = false; });
+  addEventListener('blur', () => { keys.clear(); state.throwHeld = false; state.attackHeld = false; });
 
   canvas.addEventListener('mousedown', (e) => {
     if (isUiOpen()) return;
     if (!state.locked) { canvas.requestPointerLock?.(); return; }
     if (e.button === 0) startThrow();
+    if (e.button === 2) state.attackHeld = true;
   });
-  addEventListener('mouseup', (e) => { if (e.button === 0) endThrow(); });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('mouseup', (e) => { if (e.button === 0) endThrow(); if (e.button === 2) state.attackHeld = false; });
   document.addEventListener('pointerlockchange', () => {
     state.locked = document.pointerLockElement === canvas;
-    if (!state.locked) state.throwHeld = false;
+    if (!state.locked) { state.throwHeld = false; state.attackHeld = false; }
   });
   document.addEventListener('mousemove', (e) => {
     if (!state.locked) return;
@@ -62,6 +65,8 @@ export function createInput(canvas, { isUiOpen }) {
         yaw: state.yaw, pitch: state.pitch,
       };
     },
+    /** Is the attack button down? (right mouse button, or V) */
+    attacking() { return state.attackHeld || keys.has('KeyV'); },
     /** Seconds the throw has been held, or null. */
     chargeHeld() { return state.throwHeld ? now() - state.throwStart : null; },
     takeThrow() { const t = state.throwReleased; state.throwReleased = null; return t; },
