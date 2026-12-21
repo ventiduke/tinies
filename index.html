@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tinies prototype</title>
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="tags" id="tags"></div>
+<div id="hud"></div>
+<button id="debug-toggle" title="Toggle the debug panel">Debug (`)</button>
+<div id="boot">Loading…</div>
+<script type="module" src="src/game/main.js"></script>
+</body>
+</html>
