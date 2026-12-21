@@ -129,6 +129,24 @@ lands" without hits. Both milestones were verified separately and merged togethe
 | H10 | **Saving**: one local save (browser storage) holding home and the journal, written on every change at home and at the end of a run. `?fresh` in the URL erases it; so does a button on the home screen. | The brief's default. |
 | H11 | **Free runs** (debug panel, or `?time=day` / `?time=night`): a default sack, no effect on storage, the gate closed, and a fall restarts the run. | For testing systems without spending creatures. |
 
+## Evolution (M8)
+
+| # | Decision | Why |
+|---|----------|-----|
+| V1 | **Innate modifiers on harm** are data on traits: `harmFrom` multiplies harm from exposures like a named status (flammable fur: Burning-like ×1.5), and a creature that always carries a status takes half harm from exposures like that status (an Ember Mite in ash). | The brief says "with innate modifiers" without listing any. This reuses each material's `like` field and needs no per-species code. |
+| V2 | **The shift**: composition moves by magnitude × normalize(bias + 0.5 × random), where the random part is a random unit direction that keeps the shares adding up to 1. The bias for a harmful exposure points at the pure fundamental that beats the exposure's dominant one; for a benign exposure it points at the exposure's composition. | The brief's formula, with "random direction" read as a direction inside composition space. |
+| V3 | **Intensity** is multiplied by 1 ± 5% (± 15% on a large draw), uniformly. | "Intensity also moves ±5% (±15% on a large draw)." |
+| V4 | **The stored offset is the clamped result.** After adding the shift, the effective vector is clamped and renormalized, and the offset is rewritten as (clamped vector − species base). | "Whatever the clamp removes is lost." Otherwise a strain pinned at a floor would silently bank shift that later exposures could cash in. |
+| V5 | **Pockets** are checked against every Status, Control and Self effect, using the same affinity the decoder uses and its 0.35 threshold as "below before". Two at most; kept for good. Finding one reveals its region on the journal's map. | The brief's rule. |
+| V6 | **Evolving uses up the plot's crop**: the plot is emptied whether or not anything survives. Storage is not touched; the crop is the 10 individuals growing in the plot. | "With zero survivors the crop is lost." Losing it on success too makes each exposure a real spend (a member to replant, and a run's yield from that plot). |
+| V7 | **Exposure cost**: 2 portions of a material per point of intensity (1, 2, 3, 4 for the four strengths). A living creature as the exposure uses one member whatever the strength. | An open decision in the brief. Material nodes give 1 to 3 portions, so a normal exposure is roughly one node. Tuning: `evolution.materialPerIntensity`. |
+| V8 | **Strengths** are Light 0.5, Normal 1.0, Strong 1.5, Overwhelming 2.0. The last two need the "stronger exposures" unlock. | Four steps cover the brief's 0.5 to 2.0 range; H9 already gated strong exposures. |
+| V9 | **A creature exposure** uses the creature's own composition, and counts as "like" the status its hits apply (or one it always carries). | "A living creature can also be the exposure." |
+| V10 | **The station tells the player, in words, what to expect**: whether the exposure is harmful, roughly how much of the crop will live, and which way survivors lean. No numbers. | One of the playtest questions is whether players choose an exposure to chase a result; they cannot if the rule is hidden. |
+| V11 | **One strain waits at a time.** The new strain is held (and saved) until the player keeps or discards it; the station makes no new exposure until then. | Keeps the decision in front of the player, and a reload cannot be used to reroll: the dice are seeded from the game seed and the number of exposures made so far. |
+| V12 | **Names**: prefix for the fundamental gained most plus the species name ("Wild Spark Moth"), with a number added if that name is taken. The player can rename before keeping. | The brief's naming rule; numbers keep generations apart. |
+| V13 | **"What changed"** lists differences between the two cards in words: more or less of each fundamental, pips up or down, statuses, feeding, matchups, payoff and eat effect gained or lost. | "Show parent and child cards side by side with changes highlighted", and cards show no numbers. |
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
@@ -231,6 +249,36 @@ near fire in the ash field (A6), the practical recipe is: net the beetles first,
 when they are not there, or bring a Burning creature rather than a fire patch. Nobody scripted
 this; whether it is a good puzzle or an annoyance needs a playtest.
 
+**F12. Breeding out a weakness works, and costs the creature its signature.** Spark Moths
+exposed to stone dust at normal strength lose about half the crop each time and lean toward
+Soul. In a played sequence of six generations the Matter multiplier went 1.30, 1.23, 1.19,
+1.13, 1.09, 1.04, 1.01 while Light fell from 0.60 toward its 0.40 floor, and "weak against
+Matter" left the card at generation 4. Along the way the moth stopped applying Charged with
+its hits (generation 2) and lost its Haste eat effect (generation 3), because both regions sit
+near where it started. It is still always Charged and still a flyer. So a strain can feel
+meaningfully different from its parent, though mostly through what it loses.
+
+**F13. Most single steps are small.** With the 80 / 17 / 3 split, four exposures in five move
+the composition by 0.03 to 0.08, which usually changes one line on the card or none. A
+visible change in matchups takes three or four generations, and each generation costs a run
+(to regrow the crop) plus about one material node. Whether that pace feels like patient
+breeding or like grinding is a playtest question; `evolution.sizes` and the crop yield are the
+levers.
+
+**F14. Acquired traits are rare, and almost never come from a small step.** A pocket needs
+affinity to go from under 0.35 to 0.6 or more in one step, and effect regions are narrow, so
+it takes a medium or large draw. Over about 80,000 seeded steps (each player species, each
+material, four generations, normal strength) 2.4% gave an acquired trait: 1,216 on medium
+draws, 687 on large, 38 on small. The common ones were Frost Snail or Gloomwisp with
+bitterroot (Toxic), Slick Beetle with ash (Burning), Gnasher Grub with marsh water (Wet) and
+Ember Mite with glow resin (Glowing). A player might breed for an evening and see one.
+
+**F15. Strong exposures of anything harmful kill the crop.** At strength 2.0, harm above
+about 1.1 gives the 2% floor: the crop is almost always lost. Strong exposures are only
+useful with benign materials, where they make bigger steps. That may be the intent ("more
+intensity uses more material" for a bigger shift), but the station's forecast is the only
+thing warning the player.
+
 ## Open questions
 
 None block work; defaults are in place and each is cheap to change.
@@ -245,3 +293,7 @@ None block work; defaults are in place and each is cheap to change.
 8. **A4**: should wild creatures of player species be passive (current), or defend themselves and need weakening before the net works?
 9. **H1**: is a home screen enough for the prototype, or should home be walkable before handoff?
 10. **H3**: which creatures should the player start with?
+11. **V6**: should a successful exposure use up the plot's crop (current), or leave the plot growing?
+12. **V7**: is 2 portions of material per point of exposure intensity the right cost?
+13. **F12 / F13**: is "several generations to remove a weakness, losing some abilities on the way" the intended feel?
+14. **V10**: should the station forecast the outcome in words (current), or leave it to be learned?

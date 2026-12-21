@@ -20,7 +20,7 @@ const h = (tag, cls, text) => {
 const button = (text, fn, cls = '') => { const b = h('button', cls, text); b.addEventListener('click', fn); return b; };
 
 /**
- * @param ctx { db, getHome(), onChange(), onGo(time), onJournal(), onReset(), extraStations?: (host) => void }
+ * @param ctx { db, getHome(), onChange(), onGo(time), onJournal(), onReset(), onEvolve(plotIndex?) }
  */
 export function createHomeView(parent, ctx) {
   const { db } = ctx;
@@ -101,12 +101,24 @@ export function createHomeView(parent, ctx) {
       select.dataset.plot = String(i);
       const tools = h('div', 'home-plot-tools');
       tools.append(select);
-      if (plot.variantId) tools.append(button('Clear', () => { clearPlot(home, i); changed(); }));
+      if (plot.variantId) {
+        const evolve = button('Evolve', () => ctx.onEvolve(i)); evolve.dataset.evolve = String(i);
+        tools.append(evolve, button('Clear', () => { clearPlot(home, i); changed(); }));
+      }
       box.append(tools);
       plots.append(box);
     });
     plots.append(h('div', 'muted home-note', 'Each planted plot adds members to storage after every run, whether you walk home or are carried.'));
-    ctx.extraStations?.(plots, { home, render, changed });
+    // ---- Evolution station (its own screen)
+    plots.append(h('h3', '', 'Evolution station'));
+    const station = h('div', `home-plot${home.pendingStrain ? ' waiting' : ''}`);
+    station.append(h('div', '', home.pendingStrain
+      ? `A new strain is waiting: ${home.pendingStrain.variant.name}. Keep it or let it go.`
+      : 'Expose a planted crop to a material and breed a new strain from the survivors.'));
+    const open = button(home.pendingStrain ? 'Decide' : 'Open the station', () => ctx.onEvolve()); open.id = 'home-evolve';
+    const stationTools = h('div', 'home-plot-tools'); stationTools.append(open);
+    station.append(stationTools);
+    plots.append(station);
 
     // ---- Packing station
     const packing = h('div', 'home-col');

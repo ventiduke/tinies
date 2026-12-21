@@ -164,5 +164,48 @@
     "observedSightings": 3,
     "understoodPairings": 2,
     "witnessRange": 30
+  },
+  "evolution": {
+    "survivalBase": 1.1,
+    "survivalSlope": 0.5,
+    "survivalMin": 0.02,
+    "survivalMax": 0.95,
+    "randomWeight": 0.5,
+    "sizes": [
+      {
+        "id": "small",
+        "chance": 0.8,
+        "min": 0.03,
+        "max": 0.08
+      },
+      {
+        "id": "medium",
+        "chance": 0.17,
+        "min": 0.08,
+        "max": 0.2
+      },
+      {
+        "id": "large",
+        "chance": 0.03,
+        "min": 0.2,
+        "max": 0.4
+      }
+    ],
+    "intensityJitter": 0.05,
+    "intensityJitterLarge": 0.15,
+    "pocketAffinity": 0.6,
+    "maxAcquired": 2,
+    "intensityMin": 0.5,
+    "intensityMax": 2.0,
+    "intensityStep": 0.5,
+    "intensityMaxLocked": 1.0,
+    "materialPerIntensity": 2,
+    "innateLikeHarmMult": 0.5,
+    "prefixes": {
+      "L": "Bright",
+      "M": "Stout",
+      "N": "Hollow",
+      "S": "Wild"
+    }
   }
 }

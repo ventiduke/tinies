@@ -15,7 +15,8 @@ three creatures in the sack, hold click or F to throw, G to eat, E to scoop crea
 materials, R to swing the net at a wild creature, L to set down or pick up the lantern,
 Q auto-scoop, J opens the journal, C hides the in-hand card, and backquote opens the debug
 panel (spawn, statuses, sack, day or night run, tuning, lab). The game starts at home: pack a sack,
-then go out by day or by night. Progress is saved in the browser; add `?fresh` to the URL to
+then go out by day or by night. At home, the evolution station exposes a planted crop to a
+material and breeds a new strain from the survivors. Progress is saved in the browser; add `?fresh` to the URL to
 start over, or `?time=day` / `?time=night` to skip home and try the wild with a default sack.
 
 ## Layout
@@ -23,7 +24,7 @@ start over, or `?time=day` / `?time=night` to skip home and try the wild with a 
 | Path | What it is |
 |------|------------|
 | `data/` | Species, innate traits, effects, materials, sack patches, the wild area and every tuning value, as JSON. |
-| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
+| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal, home, evolution and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
 | `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |
