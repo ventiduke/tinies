@@ -11,6 +11,7 @@ import { scoreDrives, chooseDrive } from './drives.js';
 import { proximity, addEnergy, applyPayoff, applyBuff, tickBuffs, empowerHit, multiplySwarm, sizeMultiplier, isCloaked } from './energy.js';
 import { createSack, makeItem, addItem, removeItem, addMaterial, shuffle, jumble, hand, speedFactor, stepSack } from './sack.js';
 import { startRun, stepWild, gather, feedSources, sourceSimilarity, terrainAt } from './wild.js';
+import { stepYard } from './yard.js';
 import { witnessReaction } from './journal.js';
 import { createRng } from './rng.js';
 
@@ -26,7 +27,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     player: null, agents: [], zones: [], projectiles: [], events: [],
     autoScoop: false, contactTimer: 0,
     sack: createSack(), pendingShuffles: 0, pendingJumble: false, sprintTimer: 0,
-    journal, wild: null, lantern: null, netCd: 0, listeners: [],
+    journal, wild: null, yard: null, lantern: null, netCd: 0, listeners: [],
   };
 
   // ---- Construction -----------------------------------------------------------------------
@@ -587,6 +588,8 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   sim.startRun = (opts) => startRun(sim, opts);
   /** A fresh player and an empty sack, for the start of a run. */
   sim.resetPlayer = () => { sim.player = makePlayer(); sim.sack = createSack(); sim.pendingShuffles = 0; sim.pendingJumble = false; sim.droppedSack = null; };
+  /** Empty the sack in place (at home it mirrors the packed loadout). */
+  sim.clearSack = () => { sim.sack = createSack(); };
   sim.terrainAt = (pos) => terrainAt(db, pos);
   sim.addMaterial = (materialId, count = 1) => addMaterial(db, sim.sack, materialId, count);
   /** Pick up the nearest material node in reach. */
@@ -895,6 +898,14 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   /** One fixed step. `input`: { forward, strafe, jump, sprint, yaw, pitch }. */
   sim.step = (dt = FIXED_DT, input = {}) => {
     sim.time += dt;
+    if (sim.yard) {
+      // Home is peaceful: the player walks, creatures amble, and nothing else is simulated.
+      stepPlayer(dt, input);
+      stepYard(sim, dt);
+      separate();
+      sim.pendingShuffles = 0; sim.pendingJumble = false;
+      return;
+    }
     stepPlayer(dt, input);
     for (const a of sim.agents.slice()) stepAgent(a, dt);
     stepProjectiles(dt);

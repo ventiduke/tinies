@@ -65,6 +65,7 @@ export function startRun(sim, { time = 'day' } = {}) {
   const db = sim.db, world = db.world;
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.lantern = null;
+  sim.yard = null;
   sim.player.pos = world.start.slice();
   sim.player.vel = [0, 0, 0];
   sim.wild = { time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };

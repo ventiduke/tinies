@@ -1,5 +1,5 @@
 // Entry point: load data and the save, create the sim, renderer, HUD and screens, and run the
-// loop. The game is either at home (a screen), out on a run, or being carried home.
+// loop. The game is either at home (a yard to walk around), out on a run, or being carried home.
 
 import { loadDb } from './loadData.js';
 import { createSim, FIXED_DT } from '../core/sim.js';
@@ -15,6 +15,7 @@ import { createHomeView } from '../ui/homeView.js';
 import { createEvolutionStation } from '../ui/evolutionView.js';
 import { createJournal } from '../core/journal.js';
 import { createHome, cardOf, beginRun, finishRun, syncUnlocks, serialize, deserialize } from '../core/home.js';
+import { enterYard, refreshYard, nearby, pettable, pickUp, letOut, pet } from '../core/yard.js';
 
 const SAVE_KEY = 'tinies.save.v1';
 const CARRIED_SECONDS = 4.5;
@@ -43,38 +44,50 @@ async function boot() {
 
   const canvas = document.getElementById('game');
   const debug = createDebugPanel(document.body, { onToggle: (open) => { if (open) input.releaseLock(); } });
-  const uiOpen = () => debug.open || journalView.open || mode !== 'run';
+  const panelOpen = () => homeView.open || station.isOpen;
+  const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
   const view = createRenderer(canvas, db, sim);
   const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim);
   const carried = document.getElementById('carried');
 
-  // 'home': the home screen. 'run': out in the wild (or the debug test arena). 'carried': the scene after a fall.
+  // 'home': the yard. 'run': out in the wild (or the debug test arena). 'carried': the scene after a fall.
   let mode = 'home', carriedTimer = 0, freePlay = false;
   const setMode = (m) => { mode = m; document.body.dataset.mode = m; };
 
   function goHome(summary = null) {
     const unlocked = syncUnlocks(db, home, journal);
     persist();
+    enterYard(db, home, sim);
+    input.state.yaw = sim.player.yaw;
+    homeView.hide();
+    station.close();
     setMode('home');
-    input.releaseLock();
-    homeView.show(summary, unlocked);
+    homeView.welcome(summary, unlocked);
+  }
+  /** Home changed (packing, planting, a new strain, a patch): save, and bring the yard in line. */
+  function homeChanged() {
+    persist();
+    if (mode === 'home') refreshYard(db, home, sim);
   }
   function goOut(time) {
     freePlay = false;
     beginRun(db, home, sim, { time });
     persist();
     homeView.hide();
+    homeView.hideWelcome();
     station.close();
     setMode('run');
   }
   /** Debug: a run that does not touch storage. */
   function freeRun(time, arena = false) {
     freePlay = true;
+    sim.yard = null;
     sim.resetPlayer();
     if (arena) { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; sim.wild = null; sim.lantern = null; populateTestArena(sim); } else sim.startRun({ time });
     packDefaultSack(sim);
     homeView.hide();
+    homeView.hideWelcome();
     station.close();
     setMode('run');
   }
@@ -89,10 +102,10 @@ async function boot() {
     clearCreatures() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; },
     packDefaultSack: () => packDefaultSack(sim),
     /** Debug: stock the home stores so the evolution station can be tried straight away. */
-    giveMaterials() { for (const m of db.materialList) home.storage.materials[m.id] = (home.storage.materials[m.id] || 0) + 6; persist(); if (homeView.open) homeView.render(); if (station.isOpen) station.render(); },
+    giveMaterials() { for (const m of db.materialList) home.storage.materials[m.id] = (home.storage.materials[m.id] || 0) + 6; homeChanged(); if (homeView.open) homeView.render(); if (station.isOpen) station.render(); },
     unlockAll() {
       for (const u of db.home.unlocks) if (!home.unlocked.includes(u.id)) { home.unlocked.push(u.id); if (u.kind === 'plot') home.plots.push({ type: u.plotType, variantId: null }); }
-      persist(); if (homeView.open) homeView.render(); if (station.isOpen) station.render();
+      homeChanged(); if (homeView.open) homeView.render(); if (station.isOpen) station.render();
     },
   };
 
@@ -102,7 +115,7 @@ async function boot() {
   };
   const journalView = createJournalView(document.body, { db, journal, getOwned: owned });
   const homeView = createHomeView(document.body, {
-    db, getHome: () => home, onChange: persist, onGo: goOut,
+    db, getHome: () => home, onChange: homeChanged, onGo: goOut,
     onJournal: () => journalView.toggle(true),
     onEvolve: (plot) => station.open(plot),
     onReset: () => {
@@ -119,13 +132,13 @@ async function boot() {
 
   const station = createEvolutionStation(document.body, {
     db, seed, getHome: () => home, getJournal: () => journal,
-    onChange: () => { persist(); if (homeView.open) homeView.render(); },
+    onChange: () => { homeChanged(); if (homeView.open) homeView.render(); },
   });
 
   const world = createWorldPanel(debug.addTab('world', 'World'), { db, getSim: () => sim, game, hud });
   const lab = createLab(debug.addTab('lab', 'Lab'), {
     db, variants: home.variants,
-    onVariantChange: (speciesId) => { sim.refreshSpecies(speciesId); persist(); if (homeView.open) homeView.render(); },
+    onVariantChange: (speciesId) => { sim.refreshSpecies(speciesId); homeChanged(); if (homeView.open) homeView.render(); },
   });
   const tuning = createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => {
     lab.refresh();
@@ -159,7 +172,31 @@ async function boot() {
     const pressed = input.takePressed();
     if (pressed.has('Backquote')) debug.toggle();
     if (pressed.has('KeyJ')) { journalView.toggle(); if (journalView.open) input.releaseLock(); }
-    const playing = mode === 'run' && !debug.open && !journalView.open;
+    const free = !debug.open && !journalView.open && !panelOpen();
+    const playing = mode === 'run' && free, atHome = mode === 'home' && free;
+    // At home: walk up to things and use them. E on a creature picks it up, E at a station opens it.
+    let homeHint = '';
+    if (atHome) {
+      const near = nearby(db, home, sim), friend = pettable(db, sim);
+      if (near && near.kind === 'creature') homeHint = `E pick up ${near.agent.card.name}`;
+      else if (near && near.kind === 'station') homeHint = `E ${near.station.name}: ${near.station.prompt}`;
+      else if (near && near.kind === 'plot') {
+        const plot = home.plots[near.index];
+        homeHint = `E ${db.plotTypes[plot.type].name} ${near.index + 1}: ${plot.variantId ? `growing ${cardOf(db, home, plot.variantId).name}` : 'nothing planted'}`;
+      }
+      if (friend) homeHint += `${homeHint ? ' · ' : ''}T pet ${friend.card.name}`;
+      if (pressed.has('KeyE') && near) {
+        if (near.kind === 'creature') { if (!pickUp(db, home, sim, near.agent)) hud.toast('It does not fit in the sack', 1.2); else persist(); }
+        else {
+          const kind = near.kind === 'plot' ? 'plot' : near.station.kind;
+          if (kind === 'evolution') station.open(); else homeView.show(kind, near.kind === 'plot' ? near.index : null);
+          homeView.hideWelcome();
+          input.releaseLock();
+        }
+      }
+      if (pressed.has('KeyT')) pet(db, sim);
+      if (pressed.has('KeyC')) hud.toggleHeldCard();
+    }
     if (playing) {
       for (let i = 1; i <= db.tuning.sack.handSize; i++) if (pressed.has(`Digit${i}`)) sim.deployOne(i - 1);
       if (pressed.has('KeyG') && !sim.eat()) hud.toast('The sack is empty', 0.8);
@@ -174,12 +211,13 @@ async function boot() {
     const P = db.tuning.player, C = db.tuning.combat;
     const chargeOf = (held) => C.throwChargeMin + (C.throwChargeMax - C.throwChargeMin) * Math.min(1, held / P.throwChargeTime);
     const released = input.takeThrow();
-    const ctl = playing ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
+    const ctl = playing || atHome ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
     sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
     if (released != null && playing && !sim.deploy(chargeOf(released)).length && !sim.sack.items.length) hud.toast('The sack is empty', 0.9);
+    if (released != null && atHome) { if (letOut(db, home, sim)) persist(); else hud.toast('The sack is empty', 0.9); }
 
-    // The world runs during a run and the carried-home scene; it waits at home and while the journal is open.
-    const running = (mode === 'run' || mode === 'carried') && !journalView.open;
+    // The world runs during a run, the carried-home scene and at home (where it is peaceful); it waits while the journal is open.
+    const running = !journalView.open;
     acc += running ? dt * game.timeScale : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
@@ -205,7 +243,7 @@ async function boot() {
     view.render(dt, { charge });
     hud.update(dt, view, {
       chargeFraction: held != null ? Math.min(1, held / P.throwChargeTime) : null,
-      locked: input.state.locked, uiOpen: !playing,
+      locked: input.state.locked, uiOpen: !(playing || atHome), homeHint,
     });
     journalView.tick(dt);
     if (debug.open) { lab.tick(dt); world.tick(); }

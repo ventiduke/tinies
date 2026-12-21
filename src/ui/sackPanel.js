@@ -176,9 +176,11 @@ export function createSackPanel(db, sim) {
         setText(slot.icons, activeStatuses(it.rt).map((s) => db.effects[s.id].icon).join('') + Object.keys(it.rt.buffs).map((id) => db.effects[id]?.icon || '').join(''));
         const c = it.card;
         const gives = [c.eatStatus ? `${db.effects[c.eatStatus].icon} shots` : '', c.eatEffect ? db.effects[c.eatEffect].icon : ''].filter(Boolean).join(' ');
-        setText(slot.eat, i === 0 && gives ? `G eat: ${gives}` : '');
+        setText(slot.eat, i === 0 && gives && !sim.yard ? `G eat: ${gives}` : '');
       });
-      setText(hint, !items.length ? 'Sack empty · right-click: attack · E: scoop them back'
+      setText(empty, sim.yard ? 'Empty. Pick creatures up in the meadow with E, or pack at the bench by the gate.' : 'Empty. Scoop creatures with E, or add some from the debug panel (`).');
+      setText(hint, sim.yard ? (items.length ? 'Packed for the next run · click: let the top one out' : 'Sack empty · E: pick a creature up, or pack at the bench')
+        : !items.length ? 'Sack empty · right-click: attack · E: scoop them back'
         : 'Click: throw these · 1–3: throw one · G: eat the top · Space: jumble');
 
       // Full card for the creature on top.

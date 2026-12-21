@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { FUND_COLORS, dominant } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
+import { createYardScene } from './yardScene.js';
 
 const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a, neutral: 0xf4f4f4 };
-const SKY = { day: 0x8fb7d9, night: 0x10172b };
+const SKY = { day: 0x8fb7d9, night: 0x10172b, home: 0xf0b48a };
 
 function groundTexture() {
   const c = document.createElement('canvas');
@@ -45,6 +46,9 @@ export function createRenderer(canvas, db, sim) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
+  // Everything that belongs to the wild area sits in one group, hidden while at home.
+  const wildGroup = new THREE.Group();
+  scene.add(wildGroup);
   // Scattered rocks, purely for a sense of place and motion.
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x6f7480, roughness: 1, flatShading: true });
@@ -56,7 +60,7 @@ export function createRenderer(canvas, db, sim) {
     const r = new THREE.Mesh(rockGeo, rockMat);
     const s = 0.3 + rand() * 0.9;
     r.position.set(x, s * 0.3, z); r.scale.set(s, s * 0.7, s); r.rotation.y = rand() * 6;
-    scene.add(r);
+    wildGroup.add(r);
   }
 
   // ---- The wild area: terrain, gate, material nodes, lantern --------------------------------
@@ -66,7 +70,7 @@ export function createRenderer(canvas, db, sim) {
   for (const t of db.world.terrains) {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(t.radius, 48), new THREE.MeshStandardMaterial({ color: t.color, roughness: 1, transparent: true, opacity: 0.82 }));
     disc.rotation.x = -Math.PI / 2; disc.position.set(t.center[0], 0.012, t.center[1]);
-    scene.add(disc);
+    wildGroup.add(disc);
     terrainViews.push({ t, disc });
     // A few props so each terrain reads from a distance.
     const prop = t.id === 'tallGrass' ? [tuftGeo, propMat(0x6fae4a), 90, 0.55] : t.id === 'shadedRocks' ? [rockGeo, propMat(0x4b5068), 26, 0.5]
@@ -79,7 +83,7 @@ export function createRenderer(canvas, db, sim) {
       m.scale.setScalar(s * (t.id === 'shadedRocks' ? 1.5 : 1));
       m.position.set(t.center[0] + Math.cos(ang) * r, prop[3] * s, t.center[1] + Math.sin(ang) * r);
       m.rotation.y = rand() * 6;
-      scene.add(m);
+      wildGroup.add(m);
     }
   }
   const gate = new THREE.Group();
@@ -89,11 +93,11 @@ export function createRenderer(canvas, db, sim) {
   gate.position.set(db.world.gate[0], 0, db.world.gate[2] - 1.5);
   const gateRing = new THREE.Mesh(new THREE.RingGeometry(db.tuning.wild.gateRadius - 0.15, db.tuning.wild.gateRadius, 40), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
   gateRing.rotation.x = -Math.PI / 2; gateRing.position.set(db.world.gate[0], 0.03, db.world.gate[2]);
-  scene.add(gateRing);
+  wildGroup.add(gateRing);
   const droppedSack = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 1 }));
   droppedSack.scale.set(1, 0.75, 1); droppedSack.visible = false;
-  scene.add(droppedSack);
-  scene.add(gate);
+  wildGroup.add(droppedSack);
+  wildGroup.add(gate);
 
   const nodeGeo = new THREE.IcosahedronGeometry(0.28, 0);
   let nodeSource = null;
@@ -179,17 +183,26 @@ export function createRenderer(canvas, db, sim) {
   lantern.visible = false;
   scene.add(lantern);
 
+  // Home: a fenced yard in late-afternoon light.
+  const yard = createYardScene(db);
+  yard.group.visible = false;
+  scene.add(yard.group);
+
   let shownTime = null;
   function syncWorld(time) {
-    const tod = sim.wild ? sim.wild.time : 'day';
+    const tod = sim.yard ? 'home' : sim.wild ? sim.wild.time : 'day';
     if (tod !== shownTime) {
       shownTime = tod;
-      const night = tod === 'night';
+      const night = tod === 'night', atHome = tod === 'home';
+      wildGroup.visible = !atHome;
+      yard.group.visible = atHome;
       scene.background.set(SKY[tod]); scene.fog.color.set(SKY[tod]);
-      scene.fog.near = night ? 22 : 45; scene.fog.far = night ? 75 : 120;
-      hemi.intensity = night ? 0.42 : 1.1;
-      sun.intensity = night ? 0.25 : 1.6;
-      sun.color.set(night ? 0x8fa6ff : 0xfff2d8);
+      scene.fog.near = night ? 22 : atHome ? 26 : 45; scene.fog.far = night ? 75 : atHome ? 85 : 120;
+      hemi.intensity = night ? 0.42 : atHome ? 0.95 : 1.1;
+      hemi.color.set(atHome ? 0xffe3c4 : 0xdfeeff); hemi.groundColor.set(atHome ? 0x5a4630 : 0x3a4a2a);
+      sun.intensity = night ? 0.25 : atHome ? 1.25 : 1.6;
+      sun.color.set(night ? 0x8fa6ff : atHome ? 0xffb777 : 0xfff2d8);
+      sun.position.set(...(atHome ? [-40, 22, -18] : [30, 50, 20]));
       for (const v of terrainViews) v.disc.material.opacity = v.t.activeAt && v.t.activeAt !== tod ? 0.3 : 0.82;
     }
     gateRing.material.opacity = sim.wild && sim.wild.leftGate ? 0.55 + 0.25 * Math.sin(time * 3) : 0;
@@ -199,6 +212,7 @@ export function createRenderer(canvas, db, sim) {
     if (sim.lantern) { lantern.position.set(sim.lantern.pos[0], 0, sim.lantern.pos[2]); lampLight.intensity = (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)); }
     syncNodes(time);
     syncHusks(time);
+    if (sim.yard) yard.sync(sim, time);
   }
 
   // ---- Shared geometry --------------------------------------------------------------------
@@ -301,7 +315,7 @@ export function createRenderer(canvas, db, sim) {
       v.mat.transparent = isCloaked(a.rt);
       v.mat.opacity = isCloaked(a.rt) ? 0.3 : 1;
       v.ring.position.set(a.pos[0], 0.04, a.pos[2]);
-      v.ring.visible = a.state === 'active';
+      v.ring.visible = a.state === 'active' && !sim.yard;
       const alive = sim.unitsAlive(a);
       const moving = Math.hypot(a.vel[0], a.vel[2]) > 0.3;
       v.units.forEach((u, i) => {
@@ -448,6 +462,7 @@ export function createRenderer(canvas, db, sim) {
     const land = sim.throwLanding(charge ?? 1);
     aimRing.position.set(land[0], 0.03, land[2]);
     aimRing.material.opacity = charge != null ? 0.9 : 0.35;
+    aimRing.visible = !sim.yard;
 
     syncWorld(time);
     syncAgents(time);

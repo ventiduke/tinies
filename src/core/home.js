@@ -138,12 +138,19 @@ export const hasUnlock = (home, id) => home.unlocked.includes(id);
 // ---- The run loop ---------------------------------------------------------------------------
 
 /** Leave through the gate: the loadout becomes the sack, in packing order, and the wild is set up. */
-export function beginRun(db, home, sim, { time = 'day' } = {}) {
+/** Fill the sim's sack from the packed loadout: patches, creatures in order (first is on top), materials. */
+export function fillSack(db, home, sim) {
   for (const id of new Set(home.loadout)) sim.variants[id] = variantOf(db, home, id);
-  sim.resetPlayer();
+  sim.clearSack();
   sim.sack.patches = home.patches.slice();
   for (const id of home.loadout.slice().reverse()) sim.pack(id);
   for (const [id, n] of Object.entries(home.loadoutMaterials)) if (n > 0) sim.addMaterial(id, n);
+}
+
+export function beginRun(db, home, sim, { time = 'day' } = {}) {
+  sim.yard = null;
+  sim.resetPlayer();
+  fillSack(db, home, sim);
   home.loadout = [];
   home.loadoutMaterials = {};
   sim.startRun({ time });

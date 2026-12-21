@@ -119,7 +119,7 @@ lands" without hits. Both milestones were verified separately and merged togethe
 
 | # | Decision | Why |
 |---|----------|-----|
-| H1 | **Home is a screen, not a place to walk around.** Storage, plots, the packing station and the gate are four columns of one screen. | The systems are what needs proving; a walkable home adds art and navigation but no rules. Worth revisiting in the Unity build. |
+| H1 | *(Replaced by P9 after the first playtest.)* **Home is a screen, not a place to walk around.** Storage, plots, the packing station and the gate are four columns of one screen. | The systems are what needs proving; a walkable home adds art and navigation but no rules. Worth revisiting in the Unity build. |
 | H2 | **Creatures at home are counted as members of a strain.** A strain (variant) has an id: the species id for the base strain, a generated id for one bred later. A swarm is one member. | "Storage: every creature the player owns." Runtime state resets at home, so a count is all that is kept. |
 | H3 | **Starter set**: 4 Ember Mites, 3 Puddle Slugs, 2 Spark Moths, and three garden plots with Ember Mites and Puddle Slugs already growing. | The brief names no starters. These give Steam and Shock chain from the first run, and Ember Mites are needed to make the fire that finds more of them (A6). |
 | H4 | **Plots**: planting takes one member from storage; each planted plot adds 3 members (a deep bed 5) after every run. Replanting clears what was there. | "Each holds a crop of one variant and yields 3 new members per completed run." |
@@ -194,6 +194,12 @@ brief** (and the decisions noted), at the designer's direction.
 | P6 | **A defeated hostile creature lies dazed for 12 s.** Net it (R) in that time and it is yours: it goes into the sack at half health, as a creature of its species like any other (it can be thrown, stored, planted and evolved). Dazed bodies show a ring of stars; the prompt counts down. | Playtest: "It wasn't clear why I would attack something… Do they drop materials, or turn into a creature I can collect?" Both. Capture after a win was chosen over "weaken it, then net it alive" because the player's creatures cannot be told to stop short of a kill. |
 | P7 | **It also drops a material** (E), listed per species in `species.json` under `drops`: Bristle plate, Puddler jelly, Nibbler teeth, two portions each. Taking the drop uses up the body, so it is a choice between the creature and the material. Once the daze ends only the drop is left. Drops are ordinary materials, so they also work as exposures at the evolution station. | A heavy creature often does not fit the sack, and the drop is the consolation; the choice costs sack weight either way. |
 | P8 | **Sack patches are sewn at home from drops**: Chitin (4 Bristle plate: +0.4 containment, +6 weight) and Jelly (4 Puddler jelly: +8 weight). Costs are in `patches.json`; a patch is permanent. Replaces the debug-only toggle of K9 as the way to get one. | Gives drops a use the player can plan for. With the Chitin patch the sack holds a Bristleback (intensity 2.0 against containment 1.6 + 0.4), which without it breaks out in under a minute, so the first captured Bristleback teaches why the patch is worth sewing. |
+| P9 | **Home is a yard you walk around**, not a screen. It is the same sim in a peaceful mode: the player walks, creatures amble, and nothing fights, feeds, reacts or is hurt. The layout is data (`home.json`, `yard`): a cottage, garden plots, a meadow with a pond, a fire pit, a packing bench by the gate, the evolution station, and the gate. Replaces H1; answers open question 9. | Playtest: "we need that to feel like a Space, not a menu. It should be a cozy home + farm, personal social space kinda." |
+| P10 | **What is in storage is out in the yard.** Up to two of each stored strain (twelve in all) roam the meadow, and each planted plot shows three of its crop among the sprouts. They are a view of storage and plots, kept in step after every change; the counts stay in the save as before. | The farm should look like what you own. A cap keeps a big store from crowding the yard. |
+| P11 | **Packing can be done by hand.** E next to a roaming creature picks it up into the sack (the same as Pack at the bench, weight limit included); click or F lets the top one out again. The sack on the HUD at home is the packed loadout. The bench still gives the full list, the order, materials and patches. | Makes the sack a thing you fill in the world. The bench stays because ordering and neighbour warnings need a list. |
+| P12 | **Stations open as panels over the yard** when you walk up and press E: a plot (plant, clear, take the crop to the evolution station), the bench, the cottage (last run, journal, what the journal has unlocked, start over) and the gate (day or night). The evolution station keeps its own screen. Coming home shows the run summary as a card in the yard instead of a results screen. | The existing panels already worked; they are now reached by walking to a place, one at a time. |
+| P13 | **T pets a creature**: it hops, and follows you for 10 s before wandering back. Creatures at rest turn to look at you when you are close. No game effect. | "Cozy" needs something to do that is not a task. Costs nothing in the rules. |
+| P14 | **Not built: the social side** (visitors, showing the yard to someone, trading strains). The yard is laid out with room for it, and a strain is already a small piece of data that could be shared. | "Personal social space kinda" was read as the mood to aim for, and anything with other players is a design decision of its own. See open question 18. |
 
 ## Findings
 
@@ -381,7 +387,7 @@ None block work; defaults are in place and each is cheap to change.
 6. **F9**: is charging in the sack meant to be this quick, and should a creature holding an unspent payoff keep re-triggering it?
 7. ~~F10: should eaten statuses set off reactions on the player?~~ Yes, see P4.
 8. **A4**: should wild creatures of player species be passive (current), or defend themselves and need weakening before the net works?
-9. **H1**: is a home screen enough for the prototype, or should home be walkable before handoff?
+9. ~~H1: should home be walkable before handoff?~~ Yes, see P9.
 10. **H3**: which creatures should the player start with?
 11. **V6**: should a successful exposure use up the plot's crop (current), or leave the plot growing?
 12. **V7**: is 2 portions of material per point of exposure intensity the right cost?
@@ -390,3 +396,7 @@ None block work; defaults are in place and each is cheap to change.
 15. **T3**: energy rate was doubled on scripted evidence. Does it feel right in play, or should the stated rate apply across the whole feeding range instead?
 16. **F19 / F20**: should a run be more dangerous, and the home economy tighter, before handoff?
 17. **F21**: should the starter set be one that can be packed together safely?
+18. **P14**: what should "social" mean for home: visiting a friend's yard, sharing strains by code, or creatures and a visitor character that respond to you?
+19. **P6 / P7**: is "defeat it, then choose the creature or its drop" the right reason to fight, or should capture need more (weakening, bait, a better net)?
+20. **P4**: G eats only the top creature. Is the jumble enough control over what gets eaten, or should eating pick from the top three?
+21. **P3**: the player's own attack is weak without a nature (about a third of the damage in scripted play). Right balance against the creatures?

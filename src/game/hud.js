@@ -31,7 +31,11 @@ export function createHud(root, tagLayer, db, sim) {
   const place = h('div', { id: 'place' });
   const prompt = h('div', { id: 'prompt' });
   const help = h('div', { id: 'help' });
-  help.innerHTML = 'WASD move · Shift sprint · Space jump (jumbles the sack)<br>Mouse or arrows look · hold click or F: throw the top three<br>1–3 throw one · G eat the top one · right-click or V: attack<br>E scoop or gather · R net (wild or dazed) · L lantern · Q auto-scoop<br>J journal · C card · ` debug';
+  const HELP = {
+    run: 'WASD move · Shift sprint · Space jump (jumbles the sack)<br>Mouse or arrows look · hold click or F: throw the top three<br>1–3 throw one · G eat the top one · right-click or V: attack<br>E scoop or gather · R net (wild or dazed) · L lantern · Q auto-scoop<br>J journal · C card · ` debug',
+    home: 'WASD move · Shift sprint · Mouse or arrows look<br>E use what you are standing at, or pick a creature up<br>Click or F: let the top creature out of the sack · T pet<br>J journal · C card · ` debug',
+  };
+  let helpShown = null;
   root.append(place, prompt, reticle, charge, sackPanel.hand, sackPanel.panel, sackPanel.heldCard, statusLine, targetCard, toast, clickToPlay, help);
 
   // Name tags, pooled by agent id.
@@ -98,6 +102,10 @@ export function createHud(root, tagLayer, db, sim) {
         if (e.captured) this.toast(`${e.name} is yours now: it is in the sack, hurt but alive`, 2.4);
       } else if (e.type === 'death') {
         if (e.faction === 'wild' && sim.wild) floater([e.pos[0], 1.1, e.pos[2]], '💫 dazed', '#ffffff', true);
+      } else if (e.type === 'yard') {
+        if (e.kind === 'pet') floater(e.pos, '♥', '#ff8fb0', true);
+        else if (e.kind === 'pickedUp') floater([e.pos[0], 0.8, e.pos[2]], `${e.name} hops into the sack`, '#fff3b0', true);
+        else if (e.kind === 'letOut') floater([e.pos[0], 0.8, e.pos[2]], `${e.name} is out`, '#fff3b0', true);
       } else if (e.type === 'lantern') {
         this.toast(e.placed ? '🏮 Lantern set down' : '🏮 Lantern picked up', 1);
       } else if (e.type === 'run') {
@@ -107,14 +115,16 @@ export function createHud(root, tagLayer, db, sim) {
       }
     },
 
-    update(dt, view, { chargeFraction, locked, uiOpen }) {
+    update(dt, view, { chargeFraction, locked, uiOpen, homeHint = '' }) {
       const p = sim.player;
       sackPanel.update();
+      const helpMode = sim.yard ? 'home' : 'run';
+      if (helpMode !== helpShown) { helpShown = helpMode; help.innerHTML = HELP[helpMode]; }
       // Where the player is, and what is in reach.
       const terrain = sim.wild ? sim.terrainAt(p.pos) : null;
-      const where = sim.wild ? `${terrain ? terrain.name : 'Open ground'} · ${sim.wild.time === 'night' ? '🌙 night' : '☀️ day'}` : '';
+      const where = sim.yard ? '🏡 Home' : sim.wild ? `${terrain ? terrain.name : 'Open ground'} · ${sim.wild.time === 'night' ? '🌙 night' : '☀️ day'}` : '';
       if (place.textContent !== where) place.textContent = where;
-      let hint = '';
+      let hint = sim.yard && !uiOpen ? homeHint : '';
       if (sim.wild && !uiOpen) {
         const T = db.tuning.tools, dist = (pos) => Math.hypot(pos[0] - p.pos[0], pos[2] - p.pos[2]);
         const node = sim.wild.nodes.find((n) => !n.taken && dist(n.pos) <= T.gatherRange);

@@ -1,5 +1,6 @@
-// Home base screen: storage, plots, the packing station and the gate. For the prototype home
-// is a screen rather than a place to walk around (see DECISIONS.md, H1).
+// Home panels. Home is a yard the player walks around (src/core/yard.js); each station in it
+// opens one of these panels over the scene: the packing bench, a garden plot, the gate, the
+// cottage. A welcome card greets the player on the way in from a run.
 
 import { FUND_COLORS } from '../core/vec.js';
 import { createRuntime } from '../core/combat.js';
@@ -19,18 +20,24 @@ const h = (tag, cls, text) => {
 const button = (text, fn, cls = '') => { const b = h('button', cls, text); b.addEventListener('click', fn); return b; };
 
 /**
- * @param ctx { db, getHome(), onChange(), onGo(time), onJournal(), onReset(), onEvolve(plotIndex?) }
+ * @param ctx { db, getHome(), onChange(), onGo(time), onJournal(), onReset(), onEvolve(plotIndex?), onClose() }
  */
 export function createHomeView(parent, ctx) {
   const { db } = ctx;
   const root = h('div', 'home');
   root.id = 'home';
   root.hidden = true;
-  parent.append(root);
-  let summary = null, news = [];
+  const welcome = h('div', 'home-welcome');
+  welcome.id = 'home-welcome';
+  welcome.hidden = true;
+  parent.append(root, welcome);
+  let current = null, summary = null, news = [], welcomeTimer = 0;
 
   const strainName = (home, id) => cardOf(db, home, id).name;
   const changed = () => { ctx.onChange(); render(); };
+  const close = () => { if (root.hidden) return; root.hidden = true; current = null; ctx.onClose?.(); };
+  root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
+  document.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !root.hidden) close(); });
 
   function summaryBox(home) {
     if (!summary) return null;
@@ -51,15 +58,13 @@ export function createHomeView(parent, ctx) {
     return box;
   }
 
-  function render() {
-    const home = ctx.getHome();
-    const detail = h('div', 'home-detail');
-    const show = (id) => detail.replaceChildren(cardElement(db, cardOf(db, home, id)));
+  const storedIds = (home) => Object.keys(home.storage.creatures).filter((id) => stored(home, id) > 0);
 
-    // ---- Storage
+  // ---- The packing bench: storage on one side, the sack on the other
+  function packingPanel(home, show) {
+    const ids = storedIds(home);
     const storage = h('div', 'home-col');
     storage.append(h('h3', '', 'Storage'));
-    const ids = Object.keys(home.storage.creatures).filter((id) => stored(home, id) > 0);
     if (!ids.length) storage.append(h('div', 'muted', 'No creatures in storage.'));
     for (const id of ids) {
       const card = cardOf(db, home, id);
@@ -75,7 +80,7 @@ export function createHomeView(parent, ctx) {
     }
     storage.append(h('h4', '', 'Materials'));
     const mats = Object.entries(home.storage.materials).filter(([, n]) => n > 0);
-    if (!mats.length) storage.append(h('div', 'muted', 'None yet. Gather them in the wild.'));
+    if (!mats.length) storage.append(h('div', 'muted', 'None yet. Gather them in the wild, or take them from creatures you defeat.'));
     for (const [id, n] of mats) {
       const row = h('div', 'home-row');
       const main = h('div', 'home-row-main');
@@ -84,46 +89,10 @@ export function createHomeView(parent, ctx) {
       storage.append(row);
     }
 
-    // ---- Plots
-    const plots = h('div', 'home-col');
-    plots.append(h('h3', '', 'Plots'));
-    home.plots.forEach((plot, i) => {
-      const type = db.plotTypes[plot.type];
-      const box = h('div', 'home-plot');
-      box.title = type.does;
-      box.append(h('div', 'home-plot-head', `${type.name} ${i + 1}`));
-      box.append(h('div', '', plot.variantId ? `Growing ${strainName(home, plot.variantId)}: +${type.yield} each run` : 'Empty'));
-      const select = h('select');
-      select.append(new Option(plot.variantId ? 'Replant with…' : 'Plant…', ''));
-      for (const id of ids) if (id !== plot.variantId) select.append(new Option(`${strainName(home, id)} (uses one)`, id));
-      select.addEventListener('change', () => { if (select.value && plant(db, home, i, select.value)) changed(); });
-      select.dataset.plot = String(i);
-      const tools = h('div', 'home-plot-tools');
-      tools.append(select);
-      if (plot.variantId) {
-        const evolve = button('Evolve', () => ctx.onEvolve(i)); evolve.dataset.evolve = String(i);
-        tools.append(evolve, button('Clear', () => { clearPlot(home, i); changed(); }));
-      }
-      box.append(tools);
-      plots.append(box);
-    });
-    plots.append(h('div', 'muted home-note', 'Each planted plot adds members to storage after every run, whether you walk home or are carried.'));
-    // ---- Evolution station (its own screen)
-    plots.append(h('h3', '', 'Evolution station'));
-    const station = h('div', `home-plot${home.pendingStrain ? ' waiting' : ''}`);
-    station.append(h('div', '', home.pendingStrain
-      ? `A new strain is waiting: ${home.pendingStrain.variant.name}. Keep it or let it go.`
-      : 'Expose a planted crop to a material and breed a new strain from the survivors.'));
-    const open = button(home.pendingStrain ? 'Decide' : 'Open the station', () => ctx.onEvolve()); open.id = 'home-evolve';
-    const stationTools = h('div', 'home-plot-tools'); stationTools.append(open);
-    station.append(stationTools);
-    plots.append(station);
-
-    // ---- Packing station
     const packing = h('div', 'home-col');
     const w = loadoutWeight(db, home), cap = loadoutCapacity(db, home);
-    packing.append(h('h3', '', 'Packing station'));
-    packing.append(h('div', 'muted', `Sack: ${w.toFixed(1)} / ${cap} weight. Top of the list is the top of the sack; the top three are your hand.`));
+    packing.append(h('h3', '', 'The sack'));
+    packing.append(h('div', 'muted', `${w.toFixed(1)} / ${cap} weight. Top of the list is the top of the sack; a throw sends out the top three.`));
     const bar = h('div', 'sack-bar'); const fill = h('i'); fill.style.width = `${Math.min(100, (w / cap) * 100)}%`; bar.append(fill); packing.append(bar);
     const items = home.loadout.map((id) => { const card = cardOf(db, home, id); return { card, rt: createRuntime(db, card) }; });
     home.loadout.forEach((id, i) => {
@@ -147,13 +116,15 @@ export function createHomeView(parent, ctx) {
       row.append(main, button('✕', () => { unpackMaterial(home, id); changed(); }, 'tiny'));
       packing.append(row);
     }
-    if (!home.loadout.length) packing.append(h('div', 'muted home-note', 'Nothing packed. Use Pack on a creature in storage.'));
+    if (!home.loadout.length) packing.append(h('div', 'muted home-note', 'Nothing packed. Use Pack on a creature in storage, or pick one up in the meadow.'));
     const fillAll = button('Pack one of each that fits', () => {
       for (const id of Object.keys(home.storage.creatures)) packCreature(db, home, id);
       changed();
     });
     fillAll.id = 'home-fill';
-    packing.append(h('div', 'home-tools'), fillAll, button('Empty the sack', () => { unpackAll(home); changed(); }));
+    const tools = h('div', 'home-tools');
+    tools.append(fillAll, button('Empty the sack', () => { unpackAll(home); changed(); }));
+    packing.append(tools);
     packing.append(h('div', 'muted home-note', 'In the wild, lighter creatures drift up and heavier ones sink, so this order is only where they start.'));
     // Sack patches, sewn from what defeated creatures leave behind.
     packing.append(h('h4', '', 'Sack patches'));
@@ -175,29 +146,81 @@ export function createHomeView(parent, ctx) {
       }
       packing.append(row);
     }
+    return { title: 'Packing bench', sub: 'What goes out with you, and in what order.', cols: [storage, packing], first: home.loadout[0] || ids[0] };
+  }
 
-    // ---- Gate
-    const gate = h('div', 'home-col');
-    gate.append(h('h3', '', 'Gate'));
+  // ---- One garden plot
+  function plotPanel(home, i, show) {
+    const plot = home.plots[i], type = db.plotTypes[plot.type], ids = storedIds(home);
+    const col = h('div', 'home-col');
+    const box = h('div', 'home-plot');
+    box.append(h('div', 'home-plot-head', plot.variantId ? `Growing ${strainName(home, plot.variantId)}` : 'Nothing planted'));
+    box.append(h('div', 'muted', plot.variantId ? `Adds ${type.yield} to storage after every run, whether you walk home or are carried.` : `${type.does}`));
+    const select = h('select');
+    select.append(new Option(plot.variantId ? 'Replant with…' : 'Plant…', ''));
+    for (const id of ids) if (id !== plot.variantId) select.append(new Option(`${strainName(home, id)} (uses one from storage)`, id));
+    select.addEventListener('change', () => { if (select.value && plant(db, home, i, select.value)) changed(); });
+    select.dataset.plot = String(i);
+    const tools = h('div', 'home-plot-tools');
+    tools.append(select);
+    if (plot.variantId) {
+      const evolve = button('Take the crop to the evolution station', () => { close(); ctx.onEvolve(i); }); evolve.dataset.evolve = String(i);
+      tools.append(evolve, button('Clear', () => { clearPlot(home, i); changed(); }));
+    }
+    box.append(tools);
+    col.append(box);
+    if (!ids.length && !plot.variantId) col.append(h('div', 'muted home-note', 'There is nothing in storage to plant. Bring creatures home from the wild.'));
+    return { title: `${type.name} ${i + 1}`, sub: type.does, cols: [col], first: plot.variantId || ids[0] };
+  }
+
+  // ---- The gate
+  function gatePanel(home) {
+    const col = h('div', 'home-col');
+    const w = loadoutWeight(db, home), cap = loadoutCapacity(db, home), n = home.loadout.length;
+    col.append(h('div', n ? '' : 'home-warn', n ? `In the sack: ${n} creature${n === 1 ? '' : 's'}, ${w.toFixed(1)} / ${cap} weight.`
+      : 'The sack is empty. Pick creatures up in the meadow, or pack at the bench, before you go.'));
     const day = button('☀️ Go out by day', () => ctx.onGo('day'), 'big'); day.id = 'go-day';
     const night = button('🌙 Go out by night', () => ctx.onGo('night'), 'big'); night.id = 'go-night';
-    gate.append(day, night);
-    gate.append(h('div', 'muted home-note', 'Different creatures are about by day and by night. Walk back through the gate to bring your sack home. If you fall, the sack and everything in it is lost.'));
-    const journal = button('📖 Journal (J)', () => ctx.onJournal()); journal.id = 'home-journal';
-    gate.append(journal);
-    gate.append(h('h4', '', 'Card (hover a creature)'));
-    gate.append(detail);
-    const reset = button('Start over (erase the save)', () => { if (confirm('Erase storage, strains and the journal, and start again?')) ctx.onReset(); }, 'danger');
-    gate.append(reset);
+    col.append(day, night);
+    col.append(h('div', 'muted home-note', 'Different creatures are about by day and by night. Walk back through the gate to bring your sack home. If you fall, the sack and everything in it is lost.'));
+    return { title: 'The gate', sub: 'The wild is on the other side.', cols: [col], first: home.loadout[0] };
+  }
 
+  // ---- The cottage: the last run, the journal, what the journal has opened up
+  function cottagePanel(home) {
+    const col = h('div', 'home-col');
+    const last = summaryBox(home);
+    col.append(last || h('div', 'muted', home.runs ? `${home.runs} run${home.runs === 1 ? '' : 's'} so far.` : 'No runs yet. The gate is at the far end of the yard.'));
+    const journal = button('📖 Open the journal (J)', () => ctx.onJournal(), 'big'); journal.id = 'home-journal';
+    col.append(journal);
+    col.append(h('h4', '', 'What understanding has opened up'));
+    for (const u of db.home.unlocks) {
+      const have = home.unlocked.includes(u.id);
+      col.append(h('div', have ? 'home-unlock' : 'muted', `${have ? '✓' : '·'} ${u.text}${have ? '' : ` (understand ${u.understood} reaction${u.understood === 1 ? '' : 's'})`}`));
+    }
+    const reset = button('Start over (erase the save)', () => { if (confirm('Erase storage, strains and the journal, and start again?')) ctx.onReset(); }, 'danger');
+    col.append(reset);
+    return { title: 'The cottage', sub: home.runs ? `${home.runs} run${home.runs === 1 ? '' : 's'} so far` : 'Home.', cols: [col] };
+  }
+
+  function render() {
+    if (!current) return;
+    const home = ctx.getHome();
+    const detail = h('div', 'home-detail');
+    const show = (id) => detail.replaceChildren(cardElement(db, cardOf(db, home, id)));
+    const kind = current.kind;
+    const p = kind === 'packing' ? packingPanel(home, show) : kind === 'plot' ? plotPanel(home, current.arg, show) : kind === 'gate' ? gatePanel(home) : cottagePanel(home);
     const head = h('div', 'home-head');
-    head.append(h('h2', '', 'Home'), h('span', 'muted', home.runs ? `${home.runs} run${home.runs === 1 ? '' : 's'} so far` : 'Safe ground. Pack a sack and head out through the gate.'));
-    const cols = h('div', 'home-cols');
-    cols.append(storage, plots, packing, gate);
+    const shut = button('Close (Esc)', close); shut.id = 'home-close';
+    head.append(h('h2', '', p.title), h('span', 'muted', p.sub || ''), shut);
     const note = h('div', 'home-flash');
     note.id = 'home-flash';
-    root.replaceChildren(...[head, summaryBox(home), note, cols].filter(Boolean));
-    if (ids.length) show(home.loadout[0] || ids[0]);
+    const cols = h('div', `home-cols cols-${p.cols.length + (p.first ? 1 : 0)}`);
+    cols.append(...p.cols);
+    if (p.first) { const side = h('div', 'home-col'); side.append(detail); cols.append(side); show(p.first); }
+    const panel = h('div', `home-panel panel-${kind}`);
+    panel.append(head, note, cols);
+    root.replaceChildren(panel);
   }
 
   function flash(text) {
@@ -206,8 +229,28 @@ export function createHomeView(parent, ctx) {
 
   return {
     get open() { return !root.hidden; },
-    show(lastSummary = null, unlocked = []) { summary = lastSummary; news = unlocked; root.hidden = false; render(); },
-    hide() { root.hidden = true; },
+    get kind() { return current ? current.kind : null; },
+    /** Open a panel: 'packing', 'plot' (with its index), 'gate' or 'cottage'. */
+    show(kind, arg = null) { current = { kind, arg }; root.hidden = false; render(); },
+    hide: close,
     render,
+    /** The card that greets the player in the yard: how the last run went, or how home works. */
+    welcome(lastSummary = null, unlocked = []) {
+      summary = lastSummary; news = unlocked;
+      const home = ctx.getHome();
+      const box = summaryBox(home) || h('div', 'home-summary');
+      if (!summary) {
+        box.append(h('b', '', home.runs ? 'Home.' : 'Welcome home.'));
+        box.append(h('div', '', 'Your creatures roam the meadow, and each planted plot grows more of its crop while you are out.'));
+        box.append(h('div', '', 'Pick up the ones you want to take (E) or pack at the bench, then walk to the gate.'));
+      }
+      box.append(h('div', 'muted home-dismiss', 'Click to dismiss'));
+      welcome.replaceChildren(box);
+      welcome.hidden = false;
+      welcome.onclick = () => { welcome.hidden = true; };
+      clearTimeout(welcomeTimer);
+      welcomeTimer = setTimeout(() => { welcome.hidden = true; }, 16000);
+    },
+    hideWelcome() { welcome.hidden = true; },
   };
 }
