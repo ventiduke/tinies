@@ -1,30 +1,93 @@
-// Entry point. Loads the data, builds the debug panel, and (from M2 on) starts the game.
+// Entry point: load data, create the sim, renderer, HUD and debug panel, and run the loop.
 
 import { loadDb } from './loadData.js';
+import { createSim, FIXED_DT } from '../core/sim.js';
+import { populateTestArena } from './arena.js';
+import { createRenderer } from './render.js';
+import { createInput } from './input.js';
+import { createHud } from './hud.js';
 import { createDebugPanel, createTuningEditor } from '../ui/debug.js';
 import { createLab } from '../ui/lab.js';
+import { createWorldPanel } from '../ui/worldPanel.js';
 
 async function boot() {
   const db = await loadDb();
   const variants = {}; // species id -> the variant currently in use for that species
-  const debug = createDebugPanel(document.body);
-  const lab = createLab(debug.addTab('lab', 'Lab'), { db, variants });
-  createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => lab.refresh());
+  const seed = Number(new URLSearchParams(location.search).get('seed')) || 20261221;
+  let sim = createSim(db, { seed, variants });
+  populateTestArena(sim);
 
+  const canvas = document.getElementById('game');
+  const debug = createDebugPanel(document.body, { onToggle: (open) => { if (open) input.releaseLock(); } });
+  const input = createInput(canvas, { isUiOpen: () => debug.open });
+  let view = createRenderer(canvas, db, sim);
+  const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim, variants);
+
+  const game = {
+    timeScale: 1, godMode: false, showDrives: true,
+    lookedAt: () => view.lookedAt(0.2),
+    resetArena() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; populateTestArena(sim); },
+    clearCreatures() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; },
+  };
+
+  const world = createWorldPanel(debug.addTab('world', 'World'), { db, getSim: () => sim, game, hud });
+  const lab = createLab(debug.addTab('lab', 'Lab'), {
+    db, variants,
+    onVariantChange: (speciesId) => { sim.refreshSpecies(speciesId); hud.refreshHotbar(); },
+  });
+  createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => {
+    lab.refresh();
+    for (const sp of db.speciesList) sim.refreshSpecies(sp.id);
+  });
   document.getElementById('debug-toggle').addEventListener('click', () => debug.toggle());
-  addEventListener('keydown', (e) => { if (e.code === 'Backquote') debug.toggle(); });
-  debug.setOpen(true);
   document.getElementById('boot').remove();
 
-  let last = performance.now();
-  const frame = (now) => {
+  let last = performance.now(), acc = 0;
+  function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (debug.open) lab.tick(dt);
+
+    const pressed = input.takePressed();
+    if (pressed.has('Backquote')) debug.toggle();
+    for (let i = 1; i <= 9; i++) if (pressed.has(`Digit${i}`)) hud.select(i - 1);
+    if (pressed.has('KeyE')) { const n = sim.scoop().length; if (n) hud.toast(`Scooped ${n}`, 0.8); }
+    if (pressed.has('KeyQ')) { sim.autoScoop = !sim.autoScoop; hud.toast(`Auto-scoop ${sim.autoScoop ? 'on' : 'off'}`, 0.9); }
+
+    const P = db.tuning.player, C = db.tuning.combat;
+    const chargeOf = (held) => C.throwChargeMin + (C.throwChargeMax - C.throwChargeMin) * Math.min(1, held / P.throwChargeTime);
+    const released = input.takeThrow();
+    const ctl = debug.open ? { yaw: input.state.yaw, pitch: input.state.pitch } : input.read(dt);
+    sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
+    if (released != null && !debug.open) sim.throwCreature(hud.selectedSpecies, chargeOf(released));
+
+    acc += dt * game.timeScale;
+    let steps = 0;
+    while (acc >= FIXED_DT && steps < 12) {
+      sim.step(FIXED_DT, ctl);
+      if (game.godMode) sim.player.rt.hp = sim.player.rt.maxHp;
+      acc -= FIXED_DT; steps++;
+    }
+    if (steps === 12) acc = 0;
+
+    for (const e of sim.drainEvents()) {
+      view.onEvent(e); hud.onEvent(e); world.onEvent(e);
+      if (e.type === 'check' && e.fired) lab.viewer.addEvent(e.composition, db.effects[e.fired].color);
+    }
+
+    const held = debug.open ? null : input.chargeHeld();
+    const charge = held != null ? chargeOf(held) : null;
+    view.render(dt, { charge });
+    hud.update(dt, view, {
+      chargeFraction: held != null ? Math.min(1, held / P.throwChargeTime) : null,
+      locked: input.state.locked, uiOpen: debug.open,
+    });
+    if (debug.open) { lab.tick(dt); world.tick(); }
     requestAnimationFrame(frame);
-  };
+  }
   requestAnimationFrame(frame);
-  globalThis.tinies = { db, variants, debug, lab };
+
+  // For poking at from the console.
+  globalThis.tinies = { db, variants, debug, lab, hud, game, input, get sim() { return sim; }, get view() { return view; } };
 }
 
 boot().catch((err) => {

@@ -30,6 +30,40 @@ anything that looks like it wants a rule change is listed under **Open questions
 | D8 | **Material vectors**: ash, marsh water, glow resin and bitterroot sit exactly on the Burning, Wet, Glowing and Toxic anchors. Stone dust is 0/.05/.90/.05 and shade moss is .85/0/.05/.10. | "Burning-like", "Matter", "Null" in the brief. |
 | D9 | **Pips** map each stat linearly onto 1 to 5 between a low and high value held in tuning. A shield of zero shows no pips. | Not specified. |
 
+## World, drives and throwing (M2)
+
+| # | Decision | Why |
+|---|----------|-----|
+| W1 | **Throwing**: hold to charge from 0.5 to 1.0 over 0.8 s; launch speed runs from 9 to 19 m/s along the aim with a little added lift. A thrown creature deals its impact hit on the first hostile it touches in flight, or the nearest one within 1 m of where it lands. | The brief gives the charge range only. |
+| W2 | **The hotbar is unlimited and scooping just removes the creature** until the sack replaces it in M5. | "A temporary hotbar to throw any species." |
+| W3 | **Enemy Guard** scores as loyalty x leash(distance to its patrol point), the same curve as Follow. | "Follow replaced by Guard (return to a patrol point)." |
+| W4 | **"Like feeds like" never counts a creature's own species**: it is not drawn to (or, in M4, fed by) its own kind's innate statuses or the zones its own kind leaves. | Otherwise Puddlers sit in their own puddles and ignore the player until about 6 m, and two Ember Mite swarms would charge each other forever. |
+| W5 | **Threat strength for Repel is the type multiplier itself** (1.25 and up). Lure and Fear sources use status strength x 3. | The brief says "threat strength" without defining it. |
+| W6 | **Ranged attacks are homing projectiles** at 14 m/s; area pulses hit every hostile within range of the attacker. | Not specified. |
+| W7 | **Burrowers** are buried, and cannot be targeted, except for 1.2 s after each attack or while another Glowing thing is within 5 m. **Flyers** ignore ground zones but can still be hit by melee. | "Can hide underground between attacks"; keeps melee enemies able to fight flyers. |
+| W8 | **Player death is a placeholder**: you respawn at the start after 2 s. The real death and return arrive in M7. | |
+| W9 | **Creatures push each other apart** so they do not stack, and everything stays inside a 120 m square arena. | |
+
+## Combat, statuses and reactions (M3)
+
+M3's rules were written before M2's world, because a thrown creature cannot "fight where it
+lands" without hits. Both milestones were verified separately and merged together.
+
+| # | Decision | Why |
+|---|----------|-----|
+| C1 | **The reaction check sums the statuses the target had before the hit**, plus the hit's aspect x strength. The hit's own status is applied first so that a firing reaction can remove it. | The brief lists "status application" before "reaction check" but also says "a target with no statuses never reacts"; counting the just-applied status would double-count the hit and make that rule meaningless. |
+| C2 | **A target can react at most once every 1.5 s**, and **an innate status removed by a reaction is suppressed for 4 s**, then returns. | Without these, a Spark Moth stun-locks a Puddler, and Steam could never "remove Wet" from something that is always wet. |
+| C3 | **Statuses keep their strength until they expire.** Frozen at full strength holds the target for 2 s, then drops to 0.5. | "Builds up; at full strength the target can't move for 2 s." This gives a clear 2 s window to Shatter something. |
+| C4 | **A creature's innate statuses do not hurt or slow it.** Ember Mites do not burn down; Puddlers are not slowed by being Wet. | Otherwise Always burning is a death sentence. |
+| C5 | **Charged: the carrier zaps whatever it next touches in melee**, in either direction (3 damage x strength, counted as a Charged hit for reactions). A temporary charge is used up; an innate one recharges after 1 s. | "Next contact zaps for small damage" does not say who is zapped. The other reading is that the carrier takes the zap, which would make Charged a pure debuff. Easy to flip. |
+| C6 | **Contact rules**: Burning spreads to Oiled things and Flammable fur it touches; Sticky spreads to creatures under 70% of the carrier's size; Cold body drains Light-heavy statuses (and energy of Light-dominant creatures) from what it touches. Checked twice a second. | The brief's one-line descriptions, made concrete. |
+| C7 | **Shock chain conducts through zones** that carry Wet or Charged, and hits anything standing in a conducting zone. The creature that caused the chain is skipped. | "Chains Shock through nearby puddles." Skipping the source stops a thrown Spark Moth (always Charged) from shocking itself. |
+| C8 | **Reaction damage is flat**: no type multiplier, no status, and it cannot trigger another reaction. It hits both sides. | Keeps reactions from cascading without limit. Friendly fire is deliberate: packing choices should matter. |
+| C9 | **Mist** hides anything inside it from anything more than 2 m away. **Glowing** things are seen from 1.5x the usual range and reveal buried things within 5 m. | "Blocks vision"; "visible from far away". |
+| C10 | **Shell shields refill after 8 s without taking damage.** | "Starts each fight with a shield." |
+| C11 | **A zone that sets off a reaction is used up** if that reaction removes its status (a puddle that makes Steam is gone). | |
+| C12 | **Reaction effects are data**: each reaction's parameters say whether it chains, blasts, adds bonus damage, or leaves a mist or a status cloud. The core never names a species or a reaction; a test enforces this. | "No per-species special-case code." |
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
@@ -47,6 +81,65 @@ roster composition needed changing. The closest call is the Glowworm, whose Hast
 0.30 against the 0.35 threshold; a small radius or threshold change would give it an eat effect
 the brief says it should not have.
 
+**F3. The five listed combos and all the listed non-combos behave as the brief says**, across
+unequal strengths. Reactions also need enough total intensity, so a single weak status does
+not react: one Puddle Slug spit (Wet 0.4) is not enough for a Shock chain, and a target must be
+nearly frozen solid to Shatter.
+
+**F4. The math also produces reactions the brief does not list.** Some are natural, some are
+thematically odd because the reaction regions crowd the middle of the tetrahedron:
+
+| Hit | On a target with | Fires |
+|-----|------------------|-------|
+| Wet (Puddle Slug, Puddler) | Burning | Steam (natural mirror of the listed combo) |
+| Wet | Charged | Shock chain (a Puddler biting a Spark Moth shocks the moth) |
+| Toxic (Gnasher Grub) | Burning | Toxic cloud (mirror) |
+| Burning (Ember Mite) | Frozen | **Shock chain** |
+| Charged (Spark Moth) | Sticky | **Toxic cloud** |
+| Oiled (Slick Beetle) | Sticky, or weak Toxic | **Steam** |
+| Glowing (Glowworm) | Wet | **Toxic cloud** |
+| Glowing | Frozen | **Shock chain** |
+| Fear (Gloomwisp) | Oiled | **Shock chain** |
+
+The bold rows are the ones to decide on: keep them as discoveries, or move anchors and radii
+so they stop. The latent viewer shows the crowding; reaction checks are plotted there live.
+
+**F5. Slow and defensive creatures will not fight far from you.** Null lowers aggression and
+Matter raises loyalty, so with the default leash the Follow drive beats Attack once you are
+this far from the fight, even with an enemy in reach:
+
+| Species | Keeps fighting while you are within |
+|---------|-------------------------------------|
+| Ember Mite | 12.2 m |
+| Glowworm | 10.3 m |
+| Slick Beetle | 10.1 m |
+| Pebbleback | 9.1 m |
+| Gnasher Grub | 9.0 m |
+| Spark Moth | 8.4 m |
+| Frost Snail | 8.2 m |
+| Gloomwisp | 7.8 m |
+| Puddle Slug | 6.7 m |
+
+A full-charge throw lands about 12 m out, so most species turn round and walk back unless you
+follow the throw in. That may be the intended pressure to stay close, or it may read as
+creatures ignoring orders. The values are `drives.leash*` and the aggression and loyalty
+coefficients.
+
+**F6. "Drawn to what feeds it" causes friendly accidents.** Ember Mites feed on Oiled, so an
+idle swarm drifts over to a Slick Beetle, sets it alight on contact and both explode, every few
+seconds. Bristlebacks feed on Wet, so they wander over to Puddlers. This is the unscripted
+behaviour the brief asks for, but it will need a playtest to see whether it reads as funny or
+as a bug.
+
+**F7. Placeholder body numbers make the Bristleback very strong**: it kills most small
+creatures in two hits. Body plan stats are the least-considered numbers in the build and are
+the first thing to tune in M9.
+
 ## Open questions
 
-None yet that block work. See the brief's own open decisions; defaults are in place.
+None block work; defaults are in place and each is cheap to change.
+
+1. **F4**: keep the unlisted reactions, or re-place anchors so only the five listed ones fire?
+2. **F5**: is the short fight radius for defensive creatures intended?
+3. **C5**: should Charged zap the thing touched (current) or the carrier?
+4. **F1**: should the type cycle be stronger for blended creatures?

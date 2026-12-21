@@ -22,6 +22,7 @@ export function createDebugPanel(root, { onToggle } = {}) {
 
   function show(name) {
     active = name;
+    panel.dataset.tab = name;
     for (const [n, p] of pages) {
       p.el.hidden = n !== name;
       p.tab.classList.toggle('active', n === name);
