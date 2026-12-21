@@ -116,7 +116,7 @@ test('a creature does not feed on its own species, and feeds less at a distance'
   near.rt.stun = far.rt.stun = 99; // hold them in place
   sim.run(3);
   assert.ok(near.rt.energy > far.rt.energy && far.rt.energy > 0, `near ${near.rt.energy.toFixed(2)} far ${far.rt.energy.toFixed(2)}`);
-  assert.ok(near.rt.energy <= 3.01, 'at most 1 energy per second x similarity');
+  assert.ok(near.rt.energy <= 3 * db.tuning.energy.ratePerSecond + 0.01, 'at most the tuned rate x similarity');
 });
 
 test('M4 acceptance: Gnasher Grubs multiply after eating, and their copies can be scooped', () => {

@@ -244,10 +244,11 @@ test('an energy source next to a creature that feeds on it charges it inside the
   const sack = packed(db, ['sparkMoth', 'glowworm']);
   const worm = sack.items.find((it) => it.speciesId === 'glowworm');
   assert.equal(agitationCause(db, worm, sack.items[0]), null);
-  const out = runSack(db, sack, 5);
+  const rate = db.tuning.energy.ratePerSecond; // times below are written for 1 energy per second
+  const out = runSack(db, sack, 5 / rate);
   assert.ok(worm.rt.energy > 3, `energy ${worm.rt.energy}`);
   assert.equal(out.length, 0);
-  const more = runSack(db, sack, 8);
+  const more = runSack(db, sack, 8 / rate);
   assert.ok(more.some((o) => o.type === 'payoff' && o.name === 'Glowworm'), 'it reaches its payoff in the sack');
 });
 

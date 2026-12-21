@@ -7,7 +7,7 @@ import { populateTestArena, packDefaultSack } from './arena.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
-import { createDebugPanel, createTuningEditor } from '../ui/debug.js';
+import { createDebugPanel, createTuningEditor, loadSavedTuning } from '../ui/debug.js';
 import { createLab } from '../ui/lab.js';
 import { createWorldPanel } from '../ui/worldPanel.js';
 import { createJournalView } from '../ui/journalView.js';
@@ -29,6 +29,7 @@ function loadSave(db) {
 
 async function boot() {
   const db = await loadDb();
+  loadSavedTuning(db); // tuning changes made in the debug panel carry over between sessions
   const params = new URLSearchParams(location.search);
   const seed = Number(params.get('seed')) || 20261221;
   if (params.has('fresh')) { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
@@ -126,10 +127,10 @@ async function boot() {
     db, variants: home.variants,
     onVariantChange: (speciesId) => { sim.refreshSpecies(speciesId); persist(); if (homeView.open) homeView.render(); },
   });
-  createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => {
+  const tuning = createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => {
     lab.refresh();
     for (const sp of db.speciesList) sim.refreshSpecies(sp.id);
-  });
+  }, { onCount: (n) => { document.getElementById('debug-toggle').textContent = n ? `Debug (\`) · ${n} tuned` : 'Debug (`)'; } });
   document.getElementById('debug-toggle').addEventListener('click', () => debug.toggle());
   document.getElementById('boot').remove();
 
@@ -214,7 +215,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // For poking at from the console.
-  globalThis.tinies = { db, sim, view, journal, journalView, homeView, station, debug, lab, hud, game, input, get home() { return home; }, get mode() { return mode; }, variants: home.variants };
+  globalThis.tinies = { db, sim, view, journal, journalView, homeView, station, tuning, debug, lab, hud, game, input, get home() { return home; }, get mode() { return mode; }, variants: home.variants };
 }
 
 boot().catch((err) => {

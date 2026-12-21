@@ -87,7 +87,7 @@
     "repelFleeDistance": 6
   },
   "energy": {
-    "ratePerSecond": 1,
+    "ratePerSecond": 2,
     "capacityPerIntensity": 10,
     "nearRange": 3,
     "predationPerIntensity": 5
