@@ -110,7 +110,8 @@ export function createWorldPanel(container, ctx) {
       check('Auto-scoop', () => sim().autoScoop, (v) => { sim().autoScoop = v; }, 'auto-scoop'),
       check('Show drives on name tags', () => game.showDrives, (v) => { game.showDrives = v; ctx.hud.setShowDrives(v); }, 'show-drives'),
     ),
-    row(button('Start a run by day', () => game.startRun('day'), 'run-day'), button('Start a run by night', () => game.startRun('night'), 'run-night'), button('Empty test arena', () => game.testArena(), 'test-arena')),
+    row(h('span', { class: 'muted', text: 'Free runs use a default sack and do not touch storage.' })),
+    row(button('Free run by day', () => game.startRun('day'), 'run-day'), button('Free run by night', () => game.startRun('night'), 'run-night'), button('Empty test arena', () => game.testArena(), 'test-arena'), button('Go home', () => game.goHome(), 'go-home')),
     row(button('Restart this run', () => game.resetArena(), 'reset-arena'), button('Remove all creatures and enemies', () => game.clearCreatures()),
       button('Heal player', () => { const p = sim().player; p.rt.hp = p.rt.maxHp; })),
   ));

@@ -113,6 +113,22 @@ lands" without hits. Both milestones were verified separately and merged togethe
 | A13 | **Latent map**: the tetrahedron starts fogged and unlabelled. Reactions at Observed or better appear as named regions; owned creatures appear as dots. Acquired-trait pockets will appear the same way once evolution exists (M8). The world pauses while the journal is open. | |
 | A14 | **Journal text is authored per reaction per tier** in `effects.json` and contains no numbers (a test checks this). | "No raw numbers anywhere in the journal." |
 
+## Home base and the loop (M7)
+
+| # | Decision | Why |
+|---|----------|-----|
+| H1 | **Home is a screen, not a place to walk around.** Storage, plots, the packing station and the gate are four columns of one screen. | The systems are what needs proving; a walkable home adds art and navigation but no rules. Worth revisiting in the Unity build. |
+| H2 | **Creatures at home are counted as members of a strain.** A strain (variant) has an id: the species id for the base strain, a generated id for one bred later. A swarm is one member. | "Storage: every creature the player owns." Runtime state resets at home, so a count is all that is kept. |
+| H3 | **Starter set**: 4 Ember Mites, 3 Puddle Slugs, 2 Spark Moths, and three garden plots with Ember Mites and Puddle Slugs already growing. | The brief names no starters. These give Steam and Shock chain from the first run, and Ember Mites are needed to make the fire that finds more of them (A6). |
+| H4 | **Plots**: planting takes one member from storage; each planted plot adds 3 members (a deep bed 5) after every run. Replanting clears what was there. | "Each holds a crop of one variant and yields 3 new members per completed run." |
+| H5 | **A death counts as a completed run for plot yields.** | The brief's stated default. |
+| H6 | **Packing station**: Pack puts a creature on top of the sack; arrows reorder; the list shows the same neighbour warnings the sack will act on (reaction building, predator, Fear), computed with the sack's own check. Materials can be packed too. | "Packing order sets the starting layers." The warnings are there because the sack's events need to feel fair. |
+| H7 | **Return**: after going at least 12 m from the gate, walking back within 3 m of it ends the run. Everything in the sack goes to storage; a multiplied swarm counts one member per full group; creatures left out in the world are left behind. | "Walking back through the gate: everything in the sack goes to storage." |
+| H8 | **Death**: the run ends, a sack is left where the player fell, the screen fades to a short scene of the player being carried, then home. Everything in the sack is lost, materials included. Journal and storage are untouched. | The brief's rule and its default for materials. |
+| H9 | **Unlocks from the journal**: 1 Understood reaction gives a fourth garden plot and creature exposures; 2 give a deep bed; 3 give stronger exposures. Data in `data/home.json`. | "Understood entries unlock new plot types and exposure options." |
+| H10 | **Saving**: one local save (browser storage) holding home and the journal, written on every change at home and at the end of a run. `?fresh` in the URL erases it; so does a button on the home screen. | The brief's default. |
+| H11 | **Free runs** (debug panel, or `?time=day` / `?time=night`): a default sack, no effect on storage, the gate closed, and a fall restarts the run. | For testing systems without spending creatures. |
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
@@ -227,3 +243,5 @@ None block work; defaults are in place and each is cheap to change.
 6. **F9**: is charging in the sack meant to be this quick, and should a creature holding an unspent payoff keep re-triggering it?
 7. **F10**: should eaten statuses be strong enough to set off reactions on the player?
 8. **A4**: should wild creatures of player species be passive (current), or defend themselves and need weakening before the net works?
+9. **H1**: is a home screen enough for the prototype, or should home be walkable before handoff?
+10. **H3**: which creatures should the player start with?

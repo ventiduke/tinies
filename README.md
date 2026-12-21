@@ -14,8 +14,9 @@ WASD move, Shift sprint, Space jump, mouse or arrow keys look. 1–3 reach for o
 three creatures in the sack, hold click or F to throw, G to eat, E to scoop creatures or gather
 materials, R to swing the net at a wild creature, L to set down or pick up the lantern,
 Q auto-scoop, J opens the journal, C hides the in-hand card, and backquote opens the debug
-panel (spawn, statuses, sack, day or night run, tuning, lab). Add `?time=night` to the URL to
-start at night.
+panel (spawn, statuses, sack, day or night run, tuning, lab). The game starts at home: pack a sack,
+then go out by day or by night. Progress is saved in the browser; add `?fresh` to the URL to
+start over, or `?time=day` / `?time=night` to skip home and try the wild with a default sack.
 
 ## Layout
 

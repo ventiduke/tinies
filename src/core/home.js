@@ -1,0 +1,192 @@
+// Home base: storage, plots, the packing station and the run loop. Plain data plus pure
+// functions, so the whole thing saves as JSON and ports directly.
+//
+// Creatures at home are counted as members of a strain (a variant). A strain's id is the
+// species id for the base strain, or a generated id for one bred at the evolution station.
+
+import { decode, baseVariant } from './decoder.js';
+import { membersOf } from './sack.js';
+import { understoodReactions } from './journal.js';
+
+export const SAVE_VERSION = 1;
+
+export function createHome(db) {
+  const S = db.home.starter;
+  return {
+    version: SAVE_VERSION,
+    variants: {},                 // strain id -> variant (base strains are added as they are met)
+    storage: { creatures: { ...S.creatures }, materials: {} },
+    plots: S.plots.map((p) => ({ type: p.type, variantId: p.variant })),
+    loadout: [],                  // strain ids, top of the sack first
+    loadoutMaterials: {},
+    patches: [],
+    unlocked: [],
+    runs: 0,
+    nextStrain: 1,
+  };
+}
+
+/** The variant for a strain id. Base strains are created on first use. */
+export function variantOf(db, home, variantId) {
+  if (home.variants[variantId]) return home.variants[variantId];
+  if (!db.species[variantId]) throw new Error(`Unknown strain ${variantId}`);
+  return (home.variants[variantId] = baseVariant(db.species[variantId]));
+}
+export const cardOf = (db, home, variantId) => {
+  const v = variantOf(db, home, variantId);
+  return decode(db, db.species[v.speciesId], v);
+};
+export const stored = (home, variantId) => home.storage.creatures[variantId] || 0;
+
+function addCreatures(home, variantId, n) {
+  if (n > 0) home.storage.creatures[variantId] = stored(home, variantId) + n;
+}
+function takeCreature(home, variantId) {
+  if (stored(home, variantId) < 1) return false;
+  home.storage.creatures[variantId] -= 1;
+  if (home.storage.creatures[variantId] === 0) delete home.storage.creatures[variantId];
+  return true;
+}
+
+// ---- Packing station ------------------------------------------------------------------------
+
+const patchSum = (db, home, key) => home.patches.reduce((s, id) => s + (db.patches[id]?.[key] || 0), 0);
+export const loadoutCapacity = (db, home) => db.tuning.sack.capacity + patchSum(db, home, 'capacity');
+export function loadoutWeight(db, home) {
+  let w = 0;
+  for (const id of home.loadout) w += cardOf(db, home, id).stats.weight;
+  for (const [id, n] of Object.entries(home.loadoutMaterials)) w += db.materials[id].weight * n;
+  return w;
+}
+
+/** Move one member from storage into the sack, on top. Returns false if none is stored or it does not fit. */
+export function packCreature(db, home, variantId) {
+  if (stored(home, variantId) < 1) return false;
+  if (loadoutWeight(db, home) + cardOf(db, home, variantId).stats.weight > loadoutCapacity(db, home) + 1e-9) return false;
+  takeCreature(home, variantId);
+  home.loadout.unshift(variantId);
+  return true;
+}
+export function unpackCreature(home, index) {
+  const [id] = home.loadout.splice(index, 1);
+  if (id == null) return false;
+  addCreatures(home, id, 1);
+  return true;
+}
+/** Packing order sets the starting layers: move an entry up (-1) or down (+1). */
+export function moveInLoadout(home, index, delta) {
+  const j = index + delta;
+  if (index < 0 || index >= home.loadout.length || j < 0 || j >= home.loadout.length) return false;
+  [home.loadout[index], home.loadout[j]] = [home.loadout[j], home.loadout[index]];
+  return true;
+}
+export function packMaterial(db, home, materialId) {
+  if (!(home.storage.materials[materialId] > 0)) return false;
+  if (loadoutWeight(db, home) + db.materials[materialId].weight > loadoutCapacity(db, home) + 1e-9) return false;
+  home.storage.materials[materialId] -= 1;
+  home.loadoutMaterials[materialId] = (home.loadoutMaterials[materialId] || 0) + 1;
+  return true;
+}
+export function unpackMaterial(home, materialId) {
+  if (!(home.loadoutMaterials[materialId] > 0)) return false;
+  home.loadoutMaterials[materialId] -= 1;
+  home.storage.materials[materialId] = (home.storage.materials[materialId] || 0) + 1;
+  return true;
+}
+/** Put everything in the loadout back into storage. */
+export function unpackAll(home) {
+  while (home.loadout.length) unpackCreature(home, 0);
+  for (const id of Object.keys(home.loadoutMaterials)) while (unpackMaterial(home, id));
+}
+
+// ---- Plots ----------------------------------------------------------------------------------
+
+/** Plant a strain in a plot. It takes one member from storage; whatever grew there before is cleared. */
+export function plant(db, home, plotIndex, variantId) {
+  const plot = home.plots[plotIndex];
+  if (!plot || plot.variantId === variantId) return false;
+  variantOf(db, home, variantId);
+  if (!takeCreature(home, variantId)) return false;
+  plot.variantId = variantId;
+  return true;
+}
+export function clearPlot(home, plotIndex) {
+  const plot = home.plots[plotIndex];
+  if (!plot || !plot.variantId) return false;
+  plot.variantId = null;
+  return true;
+}
+
+/** Journal progress unlocks things at home. Returns the unlocks that are new since the last call. */
+export function syncUnlocks(db, home, journal) {
+  const understood = understoodReactions(db, journal).length;
+  const fresh = [];
+  for (const u of db.home.unlocks) {
+    if (home.unlocked.includes(u.id) || understood < u.understood) continue;
+    home.unlocked.push(u.id);
+    if (u.kind === 'plot') home.plots.push({ type: u.plotType, variantId: null });
+    fresh.push(u);
+  }
+  return fresh;
+}
+export const hasUnlock = (home, id) => home.unlocked.includes(id);
+
+// ---- The run loop ---------------------------------------------------------------------------
+
+/** Leave through the gate: the loadout becomes the sack, in packing order, and the wild is set up. */
+export function beginRun(db, home, sim, { time = 'day' } = {}) {
+  for (const id of new Set(home.loadout)) sim.variants[id] = variantOf(db, home, id);
+  sim.resetPlayer();
+  sim.sack.patches = home.patches.slice();
+  for (const id of home.loadout.slice().reverse()) sim.pack(id);
+  for (const [id, n] of Object.entries(home.loadoutMaterials)) if (n > 0) sim.addMaterial(id, n);
+  home.loadout = [];
+  home.loadoutMaterials = {};
+  sim.startRun({ time });
+  if (sim.sack.items.length) sim.pick(0);
+}
+
+/**
+ * End a run. Return: everything in the sack goes to storage, copies and materials included.
+ * Death: the sack and everything in it is lost. Either way the plots yield and runtime state
+ * is gone (only counts are kept). Returns a summary for the home screen.
+ */
+export function finishRun(db, home, sim, outcome) {
+  const summary = { outcome, creatures: {}, copies: 0, materials: {}, yields: [], run: home.runs + 1 };
+  const tally = summary.creatures;
+  for (const it of sim.sack.items) {
+    const n = membersOf(it);
+    tally[it.variantId] = (tally[it.variantId] || 0) + n;
+    if (it.isCopy) summary.copies += 1;
+    if (n > 1) summary.copies += n - 1;
+  }
+  Object.assign(summary.materials, sim.sack.materials);
+  if (outcome === 'return') {
+    for (const [id, n] of Object.entries(tally)) { variantOf(db, home, id); addCreatures(home, id, n); }
+    for (const [id, n] of Object.entries(summary.materials)) home.storage.materials[id] = (home.storage.materials[id] || 0) + n;
+  }
+  // Plots yield for every completed run (a death counts: the brief's default).
+  home.plots.forEach((plot, i) => {
+    if (!plot.variantId) return;
+    const n = db.plotTypes[plot.type].yield;
+    addCreatures(home, plot.variantId, n);
+    summary.yields.push({ plot: i, variantId: plot.variantId, count: n });
+  });
+  home.runs += 1;
+  sim.resetPlayer();
+  sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
+  sim.wild = null; sim.lantern = null;
+  return summary;
+}
+
+// ---- Saving ---------------------------------------------------------------------------------
+
+export const serialize = (home, journal) => JSON.stringify({ version: SAVE_VERSION, home, journal });
+/** Returns { home, journal } or null if the text is not a save this build can read. */
+export function deserialize(text) {
+  try {
+    const data = JSON.parse(text);
+    if (!data || data.version !== SAVE_VERSION || !data.home || !data.journal) return null;
+    return { home: data.home, journal: data.journal };
+  } catch { return null; }
+}

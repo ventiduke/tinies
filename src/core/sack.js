@@ -6,18 +6,28 @@ import { clamp } from './vec.js';
 import { activeStatuses, statusStrength, statusHit, reactionCheck, removeStatus, applyStatus, dealDamage, tickRuntime } from './combat.js';
 import { addEnergy, applyPayoff, tickBuffs, sizeMultiplier } from './energy.js';
 
+// Item ids are unique across sacks, so a view can tell a new run's items from the last run's.
+let nextItemId = 1;
+
 export function createSack() {
-  return { items: [], materials: {}, materialWeight: 0, patches: [], selected: null, heldId: null, reach: 0, settleTimer: 0, nextId: 1 };
+  return { items: [], materials: {}, materialWeight: 0, patches: [], selected: null, heldId: null, reach: 0, settleTimer: 0 };
 }
 
 /** A sack entry wraps a creature's card and its runtime state, which persists while packed. */
 export function makeItem(sack, speciesId, card, rt, extra = {}) {
-  return { id: sack.nextId++, speciesId, card, rt, agitation: 0, cause: null, escape: 0, ...extra };
+  return { id: nextItemId++, speciesId, variantId: speciesId, card, rt, agitation: 0, cause: null, escape: 0, ...extra };
 }
 
 const patchSum = (db, sack, key) => sack.patches.reduce((s, id) => s + (db.patches[id]?.[key] || 0), 0);
 export const capacity = (db, sack) => db.tuning.sack.capacity + patchSum(db, sack, 'capacity');
 export const containment = (db, sack) => db.tuning.sack.containment + patchSum(db, sack, 'containment');
+
+/** How many members of its strain an item is worth at home: a multiplied swarm counts once per full group. */
+export function membersOf(item) {
+  const n = item.card.body.swarmSize;
+  if (n <= 1) return 1;
+  return Math.max(1, Math.floor(Math.ceil(item.rt.hp / (item.card.stats.health / n) - 1e-9) / n));
+}
 
 /** Weight comes from body plan x intensity; a swarm that has multiplied weighs more. */
 export function itemWeight(item) {

@@ -1,0 +1,20 @@
+{
+  "starter": {
+    "creatures": { "emberMite": 4, "puddleSlug": 3, "sparkMoth": 2 },
+    "plots": [
+      { "type": "garden", "variant": "emberMite" },
+      { "type": "garden", "variant": "puddleSlug" },
+      { "type": "garden", "variant": null }
+    ]
+  },
+  "plotTypes": [
+    { "id": "garden", "name": "Garden plot", "yield": 3, "crop": 10, "does": "Grows a crop of one strain. Each completed run adds new members to storage." },
+    { "id": "deepBed", "name": "Deep bed", "yield": 5, "crop": 10, "does": "A richer plot: a bigger yield from each run." }
+  ],
+  "unlocks": [
+    { "id": "fourthPlot", "understood": 1, "kind": "plot", "plotType": "garden", "text": "A fourth garden plot" },
+    { "id": "creatureExposure", "understood": 1, "kind": "exposure", "option": "creature", "text": "Living creatures can be used as an exposure at the evolution station" },
+    { "id": "deepBed", "understood": 2, "kind": "plot", "plotType": "deepBed", "text": "A deep bed, which yields more each run" },
+    { "id": "strongExposure", "understood": 3, "kind": "exposure", "option": "strong", "text": "Stronger exposures at the evolution station" }
+  ]
+}
