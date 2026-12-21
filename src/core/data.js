@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -20,6 +20,8 @@ export function createDb(raw) {
     materialList: raw.materials || [],
     patches: byId(raw.patches || []),
     patchList: raw.patches || [],
+    world: raw.world || { start: [0, 0, 0], terrains: [], spawns: [], materials: [] },
+    terrains: byId((raw.world && raw.world.terrains) || []),
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
@@ -49,6 +51,21 @@ export function validate(db) {
   }
   for (const m of db.materialList) {
     if (!near1(m.composition)) problems.push(`material ${m.id}: composition does not sum to 1`);
+  }
+  for (const t of db.world.terrains) {
+    if (!near1(t.composition)) problems.push(`terrain ${t.id}: composition does not sum to 1`);
+  }
+  for (const r of db.world.spawns) {
+    if (!db.species[r.species]) problems.push(`spawn ${r.id}: unknown species ${r.species}`);
+    if (r.terrain && !db.terrains[r.terrain]) problems.push(`spawn ${r.id}: unknown terrain ${r.terrain}`);
+    if (!r.terrain && !r.condition) problems.push(`spawn ${r.id}: needs a terrain or a condition`);
+  }
+  for (const r of db.world.materials) {
+    if (!db.materials[r.material]) problems.push(`material node: unknown material ${r.material}`);
+    if (!db.terrains[r.terrain]) problems.push(`material node: unknown terrain ${r.terrain}`);
+  }
+  for (const r of db.reactions) {
+    if (!r.journal) problems.push(`reaction ${r.id}: no journal text`);
   }
   if (problems.length) throw new Error('Bad game data:\n' + problems.join('\n'));
 }

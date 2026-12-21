@@ -157,3 +157,30 @@ canvas.latent { width: 100%; height: 400px; background: #090b10; border: 1px sol
 .floater.big { font-size: 20px; }
 
 @media (max-width: 820px) { .lab { grid-template-columns: 1fr; } }
+
+/* Wild area: place name, prompts, materials */
+#place { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px #000; }
+#prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font-size: 13px; background: rgba(0,0,0,.55); padding: 4px 12px; border-radius: 6px; }
+#prompt:empty { display: none; }
+.sack-materials { font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 6px; padding-top: 5px; }
+
+/* Journal */
+.journal { position: fixed; inset: 5vh 6vw; z-index: 45; background: rgba(13,16,23,.97); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; padding: 14px 18px; }
+.journal[hidden] { display: none; }
+.journal-head { display: flex; justify-content: space-between; align-items: center; }
+.journal-head h2 { margin: 0; font-size: 18px; }
+.journal-body { display: grid; grid-template-columns: 1.1fr 1fr 1.1fr; gap: 18px; flex: 1; min-height: 0; margin-top: 8px; }
+.journal-col { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
+.journal-col h3 { margin: 4px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.journal-col h4 { margin: 10px 0 4px; font-size: 12px; }
+.journal-entry { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; }
+.journal-entry.tier-unknown { opacity: .5; }
+.journal-entry.tier-glimpse { border-left-color: #8e99ad; }
+.journal-entry.tier-observed { border-left-color: #ffe14a; }
+.journal-entry.tier-understood { border-left-color: #5fe08a; }
+.journal-title { display: flex; justify-content: space-between; font-weight: 600; }
+.journal-tier { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 400; }
+.journal-text { font-size: 12px; margin-top: 3px; line-height: 1.45; }
+.journal-hint { font-size: 11px; margin-top: 4px; }
+.journal-map { flex: 1; min-height: 260px; width: 100%; background: #0a0c11; border-radius: 8px; cursor: grab; }
+.journal-legend { font-size: 11px; margin-top: 6px; }

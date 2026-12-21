@@ -7,7 +7,7 @@ import { activeStatuses, statusStrength, statusHit, reactionCheck, removeStatus,
 import { addEnergy, applyPayoff, tickBuffs, sizeMultiplier } from './energy.js';
 
 export function createSack() {
-  return { items: [], patches: [], selected: null, heldId: null, reach: 0, settleTimer: 0, nextId: 1 };
+  return { items: [], materials: {}, materialWeight: 0, patches: [], selected: null, heldId: null, reach: 0, settleTimer: 0, nextId: 1 };
 }
 
 /** A sack entry wraps a creature's card and its runtime state, which persists while packed. */
@@ -25,7 +25,16 @@ export function itemWeight(item) {
   const units = n > 1 ? Math.max(1, Math.ceil(item.rt.hp / (item.card.stats.health / n) - 1e-9)) : 1;
   return item.card.stats.weight * Math.max(1, units / n);
 }
-export const totalWeight = (sack) => sack.items.reduce((s, it) => s + itemWeight(it), 0);
+export const totalWeight = (sack) => sack.items.reduce((s, it) => s + itemWeight(it), 0) + sack.materialWeight;
+
+/** Materials take weight too. Returns false if the sack cannot carry it. */
+export function addMaterial(db, sack, materialId, count = 1) {
+  const w = db.materials[materialId].weight * count;
+  if (totalWeight(sack) + w > capacity(db, sack) + 1e-9) return false;
+  sack.materials[materialId] = (sack.materials[materialId] || 0) + count;
+  sack.materialWeight += w;
+  return true;
+}
 export const fits = (db, sack, item) => totalWeight(sack) + itemWeight(item) <= capacity(db, sack) + 1e-9;
 
 /** Movement multiplier: the player slows as the sack fills. */
@@ -119,7 +128,7 @@ function fireReaction(db, sack, target, cause, rng, outcomes) {
   const lost = sack.items.filter((it) => it.rt.dead);
   for (const it of lost) removeItem(sack, it);
   shuffle(sack, rng, 4);
-  outcomes.push({ type: 'reaction', effect, name: target.card.name, other: cause.other.card.name, hurt: [...hurt.keys()].map((it) => it.card.name), lost: lost.map((it) => it.card.name) });
+  outcomes.push({ type: 'reaction', effect, name: target.card.name, other: cause.other.card.name, species: target.card.speciesName, otherSpecies: cause.other.card.speciesName, hurt: [...hurt.keys()].map((it) => it.card.name), lost: lost.map((it) => it.card.name) });
 }
 
 /**

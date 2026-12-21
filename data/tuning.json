@@ -137,5 +137,30 @@
     "blastReach": 2,
     "eatStatusStrength": 0.5,
     "eatStatusSeconds": 10
+  },
+  "wild": {
+    "spawnClearance": 14,
+    "sightRange": 12,
+    "sightInterval": 0.5,
+    "graveDelay": 2,
+    "fireSpawnMin": 2,
+    "fireSpawnMax": 4,
+    "lightSpawnMin": 8,
+    "lightSpawnMax": 12,
+    "edgeInner": 0.8
+  },
+  "tools": {
+    "netRange": 2.5,
+    "netCooldown": 0.6,
+    "lanternEffect": "glowing",
+    "lanternStrength": 1,
+    "lanternRadius": 1.2,
+    "lanternPickupRange": 3,
+    "gatherRange": 2
+  },
+  "journal": {
+    "observedSightings": 3,
+    "understoodPairings": 2,
+    "witnessRange": 30
   }
 }

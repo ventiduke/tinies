@@ -11,15 +11,18 @@ The aim is to prove the systems are fun in a browser, then hand the design to a 
 ## Controls
 
 WASD move, Shift sprint, Space jump, mouse or arrow keys look. 1–3 reach for one of the top
-three creatures in the sack, hold click or F to throw, G to eat, E to scoop, Q auto-scoop,
-C hide the in-hand card, backquote opens the debug panel (spawn, statuses, sack, tuning, lab).
+three creatures in the sack, hold click or F to throw, G to eat, E to scoop creatures or gather
+materials, R to swing the net at a wild creature, L to set down or pick up the lantern,
+Q auto-scoop, J opens the journal, C hides the in-hand card, and backquote opens the debug
+panel (spawn, statuses, sack, day or night run, tuning, lab). Add `?time=night` to the URL to
+start at night.
 
 ## Layout
 
 | Path | What it is |
 |------|------------|
-| `data/` | Species, innate traits, effects, materials, sack patches and every tuning value, as JSON. |
-| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
+| `data/` | Species, innate traits, effects, materials, sack patches, the wild area and every tuning value, as JSON. |
+| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
 | `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |

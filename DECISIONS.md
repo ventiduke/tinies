@@ -94,6 +94,25 @@ lands" without hits. Both milestones were verified separately and merged togethe
 | K11 | **Eating** applies the eat effect to the player through the same code path as payoffs, and sets the creature's first hit status (or innate status) on the player at 0.5 strength for 10 s. Eating something Burning or Toxic costs health while it lasts. | "Carry its hit status or innate status at 0.5 strength for 10 s." |
 | K12 | **Scooping needs room**: a creature that does not fit stays in the world. Until the packing station exists (M7) the game starts with a default loadout, and the debug panel can pack any species. | |
 
+## Wild area, foraging and journal (M6)
+
+| # | Decision | Why |
+|---|----------|-----|
+| A1 | **The wild area is five round terrains on a 120 m square**, with the gate at the south edge. Layout, terrain vectors, spawn rules and material nodes are all in `data/world.json`. Terrains do not overlap. | Simplest shape that gives "where it lives" a clear answer. |
+| A2 | **Terrain vectors feed creatures**: marsh is Wet-like, the ash field Burning-like, shaded rocks Null and Matter, tall grass mostly Soul, the sunlit clearing Light (by day only). A terrain is an energy source of strength 0.4 to 0.6 for any creature whose composition is at least 0.8 similar, at full rate inside it. Creatures outside are drawn toward it; creatures inside are content. | "Terrain zones carry vectors"; "sources include terrain zones, such as a sunlit clearing by day." |
+| A3 | **Day or night is fixed for a whole run.** Until the gate exists (M7) it is picked from the debug panel or `?time=night`. Night changes which spawn rules and material nodes are active, and the lighting. | "Day or night (chosen at the gate)." |
+| A4 | **Wild creatures of player species are a third, neutral side**: they attack no one, no one targets them, and they keep to their spawn point by the same leash enemies use. Area effects still hurt them. | The brief needs them to exist in the world to be netted, but says nothing about them fighting. |
+| A5 | **Spawn rules** are data: species, side, terrain, time of day, an optional condition, a cap, and a refill time. Plain rules place a starting population and top it up out of sight (14 m or more from the player). | "Wild spawns by rule: terrain, day or night, conditions, lures." |
+| A6 | **Three species can only be found by doing something**: Ember Mites appear in the ash field while something there is Burning (a fire patch, or any Burning creature that is not an Ember Mite) for 8 s; Spark Moths come at night to a light (the lantern, or a Glowing player) after 10 s; Gloomwisps rise at night where an enemy died. | Acceptance: "at least one species can only be found by doing something specific." |
+| A7 | **Where the rest live**: Puddle Slugs in the marsh; Slick Beetles in the ash field by day; Frost Snails in the shaded rocks; Pebblebacks there by day; Glowworms in the tall grass at night; Gnasher Grubs there by day. Puddlers guard the marsh, Bristlebacks the rocks, Nibbler swarms the tall grass (and the ash field at night). | Placed so each terrain feeds what lives in it. |
+| A8 | **Net** (R): catches the nearest neutral creature within 2.5 m into the sack, if it fits; 0.6 s between swings. It does not work on enemies. | The brief names the tool only. |
+| A9 | **Lantern** (L): set down at your feet, picked up again from within 3 m. It is a Glowing-like light source of strength 1: it feeds and draws creatures that feed on Glowing-like things, reveals cloaked and burrowed creatures within 5 m, and counts as a light for spawn rules. It does not apply the Glowing status. | "Light sources" are listed as energy sources; lures are listed as a spawn condition. |
+| A10 | **Materials** sit in nodes (E to gather, one portion each, within 2 m) and take sack weight. Glow resin nodes exist only at night; bitterroot grows along the marsh edge. | "Materials to gather"; `foundIn` in the materials data. |
+| A11 | **Journal tiers**: Glimpse at 1 sighting, Observed at 3, Understood at 3 sightings across 2 or more different pairings (a pairing is the two species involved, or a species and "a patch of X"). A reaction counts if it happens within 30 m of the player or inside the sack. | The brief gives the three thresholds; this fixes how they combine. |
+| A12 | **Field notes** are written when a wild creature is within 12 m of the player, or a material is gathered: place, time of day and condition. Burrowed or cloaked creatures still count as seen. | "Where each species and material was found, and under what conditions." |
+| A13 | **Latent map**: the tetrahedron starts fogged and unlabelled. Reactions at Observed or better appear as named regions; owned creatures appear as dots. Acquired-trait pockets will appear the same way once evolution exists (M8). The world pauses while the journal is open. | |
+| A14 | **Journal text is authored per reaction per tier** in `effects.json` and contains no numbers (a test checks this). | "No raw numbers anywhere in the journal." |
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
@@ -189,6 +208,13 @@ Shock chain, and no eaten status leads to Explosion or Shatter unless the hit co
 creature of intensity 1.8 or more. "Statuses on the player join reactions like anyone else's"
 holds by rule, but in practice eating is safe.
 
+**F11. The ash field's own Slick Beetles put fires out by exploding.** They feed on Burning,
+so a fire patch in the ash field by day draws them in, they catch fire, explode, and the
+explosion uses the fire up, usually within a second or two. Since Ember Mites only appear
+near fire in the ash field (A6), the practical recipe is: net the beetles first, go at night
+when they are not there, or bring a Burning creature rather than a fire patch. Nobody scripted
+this; whether it is a good puzzle or an annoyance needs a playtest.
+
 ## Open questions
 
 None block work; defaults are in place and each is cheap to change.
@@ -200,3 +226,4 @@ None block work; defaults are in place and each is cheap to change.
 5. **F8**: should payoffs land within a single fight?
 6. **F9**: is charging in the sack meant to be this quick, and should a creature holding an unspent payoff keep re-triggering it?
 7. **F10**: should eaten statuses be strong enough to set off reactions on the player?
+8. **A4**: should wild creatures of player species be passive (current), or defend themselves and need weakening before the net works?
