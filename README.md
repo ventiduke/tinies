@@ -20,17 +20,22 @@ materials, R to swing the net at a wild creature or at a hostile one you have ju
 L to set down or pick up the lantern,
 Q auto-scoop, J opens the journal, C hides the creature card, and backquote opens the debug
 panel (spawn, statuses, sack, day or night run, tuning, lab). Tuning changes made there are
-kept in the browser until reset and can be copied out as JSON. The game starts at home: pack a sack,
-then go out by day or by night. At home, the evolution station exposes a planted crop to a
-material and breeds a new strain from the survivors. Progress is saved in the browser; add `?fresh` to the URL to
-start over, or `?time=day` / `?time=night` to skip home and try the wild with a default sack.
+kept in the browser until reset and can be copied out as JSON.
+
+The game starts at home, a yard you walk around. Your stored creatures roam the meadow and
+each planted plot shows its crop. E uses whatever you are standing at (a plot, the packing
+bench, the evolution station, the cottage, the gate) or picks a roaming creature up into the
+sack; click or F lets the top one out again; T pets a creature. Go out through the gate by
+day or by night, and walk back through the gate in the wild to come home. Progress is saved
+in the browser; add `?fresh` to the URL to start over, or `?time=day` / `?time=night` to skip
+home and try the wild with a default sack.
 
 ## Layout
 
 | Path | What it is |
 |------|------------|
 | `data/` | Species, innate traits, effects, materials, sack patches, the wild area and every tuning value, as JSON. |
-| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal, home, evolution and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
+| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal, home, the home yard, evolution and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
 | `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
 | `tools/` | The headless playtest script. |

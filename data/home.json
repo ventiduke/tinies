@@ -1,20 +1,176 @@
 {
   "starter": {
-    "creatures": { "emberMite": 4, "puddleSlug": 3, "sparkMoth": 2 },
+    "creatures": {
+      "emberMite": 4,
+      "puddleSlug": 3,
+      "sparkMoth": 2
+    },
     "plots": [
-      { "type": "garden", "variant": "emberMite" },
-      { "type": "garden", "variant": "puddleSlug" },
-      { "type": "garden", "variant": null }
+      {
+        "type": "garden",
+        "variant": "emberMite"
+      },
+      {
+        "type": "garden",
+        "variant": "puddleSlug"
+      },
+      {
+        "type": "garden",
+        "variant": null
+      }
     ]
   },
   "plotTypes": [
-    { "id": "garden", "name": "Garden plot", "yield": 3, "crop": 10, "does": "Grows a crop of one strain. Each completed run adds new members to storage." },
-    { "id": "deepBed", "name": "Deep bed", "yield": 5, "crop": 10, "does": "A richer plot: a bigger yield from each run." }
+    {
+      "id": "garden",
+      "name": "Garden plot",
+      "yield": 3,
+      "crop": 10,
+      "does": "Grows a crop of one strain. Each completed run adds new members to storage."
+    },
+    {
+      "id": "deepBed",
+      "name": "Deep bed",
+      "yield": 5,
+      "crop": 10,
+      "does": "A richer plot: a bigger yield from each run."
+    }
   ],
   "unlocks": [
-    { "id": "fourthPlot", "understood": 1, "kind": "plot", "plotType": "garden", "text": "A fourth garden plot" },
-    { "id": "creatureExposure", "understood": 1, "kind": "exposure", "option": "creature", "text": "Living creatures can be used as an exposure at the evolution station" },
-    { "id": "deepBed", "understood": 2, "kind": "plot", "plotType": "deepBed", "text": "A deep bed, which yields more each run" },
-    { "id": "strongExposure", "understood": 3, "kind": "exposure", "option": "strong", "text": "Stronger exposures at the evolution station" }
-  ]
+    {
+      "id": "fourthPlot",
+      "understood": 1,
+      "kind": "plot",
+      "plotType": "garden",
+      "text": "A fourth garden plot"
+    },
+    {
+      "id": "creatureExposure",
+      "understood": 1,
+      "kind": "exposure",
+      "option": "creature",
+      "text": "Living creatures can be used as an exposure at the evolution station"
+    },
+    {
+      "id": "deepBed",
+      "understood": 2,
+      "kind": "plot",
+      "plotType": "deepBed",
+      "text": "A deep bed, which yields more each run"
+    },
+    {
+      "id": "strongExposure",
+      "understood": 3,
+      "kind": "exposure",
+      "option": "strong",
+      "text": "Stronger exposures at the evolution station"
+    }
+  ],
+  "yard": {
+    "radius": 17,
+    "start": [
+      0,
+      0,
+      -3.5
+    ],
+    "startYaw": 0,
+    "interactRange": 1.6,
+    "pickUpRange": 1.3,
+    "petRange": 2.4,
+    "roamersPerStrain": 2,
+    "roamersMax": 12,
+    "cropShown": 3,
+    "ambleSpeed": 1.5,
+    "restMin": 1.2,
+    "restMax": 5,
+    "followSeconds": 10,
+    "noticeRange": 3.5,
+    "meadow": {
+      "center": [
+        -7,
+        3
+      ],
+      "radius": 5
+    },
+    "firePit": [
+      0,
+      1
+    ],
+    "stations": [
+      {
+        "id": "cottage",
+        "kind": "cottage",
+        "name": "Cottage",
+        "pos": [
+          0,
+          -12.5
+        ],
+        "radius": 3.2,
+        "solid": 3.0,
+        "prompt": "journal and keepsakes"
+      },
+      {
+        "id": "bench",
+        "kind": "packing",
+        "name": "Packing bench",
+        "pos": [
+          -4.5,
+          11
+        ],
+        "radius": 1.2,
+        "solid": 1.0,
+        "prompt": "pack the sack"
+      },
+      {
+        "id": "station",
+        "kind": "evolution",
+        "name": "Evolution station",
+        "pos": [
+          -12,
+          -5.5
+        ],
+        "radius": 1.6,
+        "solid": 1.3,
+        "prompt": "breed a new strain"
+      },
+      {
+        "id": "gate",
+        "kind": "gate",
+        "name": "Gate",
+        "pos": [
+          0,
+          16.4
+        ],
+        "radius": 1.8,
+        "prompt": "head out into the wild"
+      }
+    ],
+    "plots": [
+      [
+        6,
+        -3
+      ],
+      [
+        10.5,
+        -3
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        10.5,
+        2
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        10.5,
+        7
+      ]
+    ],
+    "plotRadius": 1.7
+  }
 }
