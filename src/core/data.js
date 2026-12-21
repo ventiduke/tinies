@@ -1,0 +1,52 @@
+// Builds the game database from raw JSON. The core never reads files itself: the browser
+// fetches the JSON and the tests read it from disk, then both hand it to createDb().
+
+import { sum } from './vec.js';
+
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials'];
+
+const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
+
+export function createDb(raw) {
+  const db = {
+    tuning: raw.tuning,
+    effects: byId(raw.effects),
+    effectList: raw.effects,
+    traits: byId(raw.traits),
+    traitList: raw.traits,
+    species: byId(raw.species),
+    speciesList: raw.species,
+    materials: byId(raw.materials || []),
+    materialList: raw.materials || [],
+  };
+  db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
+  db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
+  db.reactions = raw.effects.filter((e) => e.kind === 'reaction');
+  db.payoffs = raw.effects.filter((e) => e.kind === 'payoff');
+  db.playerSpecies = raw.species.filter((s) => s.faction === 'player');
+  db.enemySpecies = raw.species.filter((s) => s.faction === 'wild');
+  validate(db);
+  return db;
+}
+
+/** Throws on data that would make the core misbehave. Cheap enough to run at every load. */
+export function validate(db) {
+  const problems = [];
+  const near1 = (v) => Math.abs(sum(v) - 1) < 1e-6;
+  for (const e of db.effectList) {
+    if (e.anchor && !near1(e.anchor)) problems.push(`effect ${e.id}: anchor does not sum to 1`);
+    for (const r of e.removes || []) if (!db.effects[r]) problems.push(`effect ${e.id}: removes unknown ${r}`);
+  }
+  for (const s of db.speciesList) {
+    if (!near1(s.composition)) problems.push(`species ${s.id}: composition does not sum to 1`);
+    for (const t of s.traits) if (!db.traits[t]) problems.push(`species ${s.id}: unknown trait ${t}`);
+    if (!(s.intensity > 0)) problems.push(`species ${s.id}: intensity must be positive`);
+  }
+  for (const t of db.traitList) {
+    if (t.permanentStatus && !db.effects[t.permanentStatus]) problems.push(`trait ${t.id}: unknown status`);
+  }
+  for (const m of db.materialList) {
+    if (!near1(m.composition)) problems.push(`material ${m.id}: composition does not sum to 1`);
+  }
+  if (problems.length) throw new Error('Bad game data:\n' + problems.join('\n'));
+}

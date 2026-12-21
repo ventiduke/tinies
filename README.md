@@ -1,2 +1,21 @@
-# tinies
-Prototyping repo for critter sack game
+# Tinies
+
+Web prototype of the creature systems for a game with the working title *Critter Sack*:
+grow tiny creatures at home, pack them into a sack, and fight in the wild by throwing them.
+The aim is to prove the systems are fun in a browser, then hand the design to a Unity build.
+
+- **Play:** GitHub Pages serves `index.html` from `main`.
+- **Run locally:** `npm run serve`, then open http://localhost:8080 (any static file server works; there is no build step).
+- **Test:** `npm test` (Node 22 or later, no dependencies).
+
+## Layout
+
+| Path | What it is |
+|------|------------|
+| `data/` | Species, innate traits, effects, materials and every tuning value, as JSON. |
+| `src/core/` | The sim core: decoder, combat, statuses, reactions, drives and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
+| `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. |
+| `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
+| `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |
+| `vendor/` | three.js, vendored so the page needs no network beyond this repo. |
+| `DECISIONS.md` | Choices made where the brief was silent, plus findings from building it. |
