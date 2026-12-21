@@ -97,7 +97,7 @@ export function createHud(root, tagLayer, db, sim) {
       } else if (e.type === 'run') {
         this.toast(e.time === 'night' ? '🌙 Into the wild, by night' : '☀️ Into the wild, by day', 2);
       } else if (e.type === 'playerDown') {
-        this.toast('You went down. (Death and the trip home arrive in a later milestone.)', 2.5);
+        if (!sim.wild) this.toast('You went down.', 2);
       }
     },
 
@@ -113,7 +113,8 @@ export function createHud(root, tagLayer, db, sim) {
         const T = db.tuning.tools, dist = (pos) => Math.hypot(pos[0] - p.pos[0], pos[2] - p.pos[2]);
         const node = sim.wild.nodes.find((n) => !n.taken && dist(n.pos) <= T.gatherRange);
         const wildOne = sim.agents.find((a) => a.faction === 'neutral' && a.state === 'active' && dist(a.pos) - a.radius <= T.netRange);
-        hint = [node ? `E gather ${db.materials[node.materialId].name}` : '', wildOne ? `R net ${wildOne.card.name}` : ''].filter(Boolean).join(' · ');
+        const nearGate = sim.wild.leftGate && !sim.wild.ended && dist(db.world.gate) <= 12;
+        hint = [node ? `E gather ${db.materials[node.materialId].name}` : '', wildOne ? `R net ${wildOne.card.name}` : '', nearGate ? 'Walk through the gate to go home' : ''].filter(Boolean).join(' · ');
       }
       if (prompt.textContent !== hint) prompt.textContent = hint;
       hpFill.style.width = `${Math.max(0, (p.rt.hp / p.rt.maxHp) * 100)}%`;

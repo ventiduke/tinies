@@ -86,7 +86,13 @@ export function createRenderer(canvas, db, sim) {
   const postGeo = new THREE.BoxGeometry(0.4, 3.2, 0.4), postMat = propMat(0x7a5a3a);
   for (const x of [-2, 2]) { const post = new THREE.Mesh(postGeo, postMat); post.position.set(x, 1.6, 0); gate.add(post); }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.4, 0.5), postMat); lintel.position.y = 3.3; gate.add(lintel);
-  gate.position.set(db.world.start[0], 0, db.world.start[2] - 8.5);
+  gate.position.set(db.world.gate[0], 0, db.world.gate[2] - 1.5);
+  const gateRing = new THREE.Mesh(new THREE.RingGeometry(db.tuning.wild.gateRadius - 0.15, db.tuning.wild.gateRadius, 40), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
+  gateRing.rotation.x = -Math.PI / 2; gateRing.position.set(db.world.gate[0], 0.03, db.world.gate[2]);
+  scene.add(gateRing);
+  const droppedSack = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 1 }));
+  droppedSack.scale.set(1, 0.75, 1); droppedSack.visible = false;
+  scene.add(droppedSack);
   scene.add(gate);
 
   const nodeGeo = new THREE.IcosahedronGeometry(0.28, 0);
@@ -134,6 +140,9 @@ export function createRenderer(canvas, db, sim) {
       sun.color.set(night ? 0x8fa6ff : 0xfff2d8);
       for (const v of terrainViews) v.disc.material.opacity = v.t.activeAt && v.t.activeAt !== tod ? 0.3 : 0.82;
     }
+    gateRing.material.opacity = sim.wild && sim.wild.leftGate ? 0.55 + 0.25 * Math.sin(time * 3) : 0;
+    droppedSack.visible = !!sim.droppedSack;
+    if (sim.droppedSack) droppedSack.position.set(sim.droppedSack.pos[0], 0.3, sim.droppedSack.pos[2]);
     lantern.visible = !!sim.lantern;
     if (sim.lantern) { lantern.position.set(sim.lantern.pos[0], 0, sim.lantern.pos[2]); lampLight.intensity = (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)); }
     syncNodes(time);

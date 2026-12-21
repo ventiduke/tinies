@@ -67,7 +67,8 @@ export function startRun(sim, { time = 'day' } = {}) {
   sim.lantern = null;
   sim.player.pos = world.start.slice();
   sim.player.vel = [0, 0, 0];
-  sim.wild = { time, timers: {}, nodes: [], graves: [], sightTimer: 0 };
+  sim.wild = { time, timers: {}, nodes: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
+  sim.droppedSack = null;
   for (const rule of world.materials) {
     if (!timeMatches(rule, time)) continue;
     const terrain = db.terrains[rule.terrain];
@@ -140,6 +141,13 @@ export function stepWild(sim, dt) {
     if (d2(pos, p.pos) < W.spawnClearance) continue; // try again next step
     wild.timers[rule.id] = 0;
     spawnBy(sim, rule, pos);
+  }
+
+  // The gate: once the player has been out, walking back through it ends the run.
+  if (!wild.ended && p.state === 'active') {
+    const dGate = d2(p.pos, db.world.gate);
+    if (!wild.leftGate && dGate > W.gateLeaveDistance) wild.leftGate = true;
+    else if (wild.leftGate && dGate <= W.gateRadius) { wild.ended = 'return'; sim.emit({ type: 'runEnd', outcome: 'return' }); }
   }
 
   // Field notes: what the player has seen, where, and under what conditions.

@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -20,8 +20,10 @@ export function createDb(raw) {
     materialList: raw.materials || [],
     patches: byId(raw.patches || []),
     patchList: raw.patches || [],
-    world: raw.world || { start: [0, 0, 0], terrains: [], spawns: [], materials: [] },
+    world: raw.world || { start: [0, 0, 0], gate: [0, 0, 0], terrains: [], spawns: [], materials: [] },
     terrains: byId((raw.world && raw.world.terrains) || []),
+    home: raw.home || { starter: { creatures: {}, plots: [] }, plotTypes: [], unlocks: [] },
+    plotTypes: byId((raw.home && raw.home.plotTypes) || []),
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');

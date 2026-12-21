@@ -147,7 +147,9 @@
     "fireSpawnMax": 4,
     "lightSpawnMin": 8,
     "lightSpawnMax": 12,
-    "edgeInner": 0.8
+    "edgeInner": 0.8,
+    "gateRadius": 3,
+    "gateLeaveDistance": 12
   },
   "tools": {
     "netRange": 2.5,
