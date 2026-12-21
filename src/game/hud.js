@@ -31,7 +31,7 @@ export function createHud(root, tagLayer, db, sim) {
   const place = h('div', { id: 'place' });
   const prompt = h('div', { id: 'prompt' });
   const help = h('div', { id: 'help' });
-  help.innerHTML = 'WASD move · Shift sprint · Space jump (jumbles the sack)<br>Mouse or arrows look · hold click or F: throw the top three<br>1–3 throw one · G eat the top one · right-click or V: attack<br>E scoop or gather · R net · L lantern · Q auto-scoop<br>J journal · C card · ` debug';
+  help.innerHTML = 'WASD move · Shift sprint · Space jump (jumbles the sack)<br>Mouse or arrows look · hold click or F: throw the top three<br>1–3 throw one · G eat the top one · right-click or V: attack<br>E scoop or gather · R net (wild or dazed) · L lantern · Q auto-scoop<br>J journal · C card · ` debug';
   root.append(place, prompt, reticle, charge, sackPanel.hand, sackPanel.panel, sackPanel.heldCard, statusLine, targetCard, toast, clickToPlay, help);
 
   // Name tags, pooled by agent id.
@@ -92,9 +92,12 @@ export function createHud(root, tagLayer, db, sim) {
           this.toast(e.tier === 'glimpse' ? '📖 Journal: something happened' : e.tier === 'observed' ? `📖 Journal: ${db.effects[e.id].name} observed. Its region is on the map.` : `📖 Journal: ${db.effects[e.id].name} understood`, 2.6);
         } else if (e.kind === 'species') this.toast(`📖 Field note: ${e.name}`, 1.8);
       } else if (e.type === 'gather') {
-        floater([e.pos[0], 0.8, e.pos[2]], `+ ${e.name}`, '#fff3b0', true);
+        floater([e.pos[0], 0.8, e.pos[2]], `+ ${e.count > 1 ? `${e.count} ` : ''}${e.name}`, '#fff3b0', true);
       } else if (e.type === 'net') {
         if (e.caught) floater(e.pos, `Caught ${e.name}`, '#ffffff', true);
+        if (e.captured) this.toast(`${e.name} is yours now: it is in the sack, hurt but alive`, 2.4);
+      } else if (e.type === 'death') {
+        if (e.faction === 'wild' && sim.wild) floater([e.pos[0], 1.1, e.pos[2]], '💫 dazed', '#ffffff', true);
       } else if (e.type === 'lantern') {
         this.toast(e.placed ? '🏮 Lantern set down' : '🏮 Lantern picked up', 1);
       } else if (e.type === 'run') {
@@ -115,9 +118,13 @@ export function createHud(root, tagLayer, db, sim) {
       if (sim.wild && !uiOpen) {
         const T = db.tuning.tools, dist = (pos) => Math.hypot(pos[0] - p.pos[0], pos[2] - p.pos[2]);
         const node = sim.wild.nodes.find((n) => !n.taken && dist(n.pos) <= T.gatherRange);
+        const husks = sim.wild.husks.filter((x) => !x.taken);
+        const dazed = husks.find((x) => x.dazed > 0 && dist(x.pos) - x.radius <= T.netRange);
+        const drop = husks.find((x) => x.count > 0 && dist(x.pos) <= T.gatherRange);
         const wildOne = sim.agents.find((a) => a.faction === 'neutral' && a.state === 'active' && dist(a.pos) - a.radius <= T.netRange);
         const nearGate = sim.wild.leftGate && !sim.wild.ended && dist(db.world.gate) <= 12;
-        hint = [node ? `E gather ${db.materials[node.materialId].name}` : '', wildOne ? `R net ${wildOne.card.name}` : '', nearGate ? 'Walk through the gate to go home' : ''].filter(Boolean).join(' · ');
+        hint = [dazed ? `R net the dazed ${dazed.name} to keep it (${Math.ceil(dazed.dazed)}s)` : '', drop ? `E take ${drop.count} ${db.materials[drop.materialId].name}${dazed === drop ? ' instead' : ''}` : '',
+          node ? `E gather ${db.materials[node.materialId].name}` : '', wildOne ? `R net ${wildOne.card.name}` : '', nearGate ? 'Walk through the gate to go home' : ''].filter(Boolean).join(' · ');
       }
       if (prompt.textContent !== hint) prompt.textContent = hint;
       hpFill.style.width = `${Math.max(0, (p.rt.hp / p.rt.maxHp) * 100)}%`;

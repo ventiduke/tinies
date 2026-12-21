@@ -89,7 +89,7 @@ function aimAt(sim, target) {
 
 function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
   const m = {
-    time, outcome: null, seconds: 0, throws: 0, scoops: 0, kills: 0, lost: 0, damageTaken: 0, gathered: 0,
+    time, outcome: null, seconds: 0, throws: 0, scoops: 0, kills: 0, lost: 0, damageTaken: 0, gathered: 0, drops: 0, captured: 0,
     reactions: {}, reactionsOnPlayer: 0, payoffs: {}, payoffsOwn: 0, sack: {}, firstSackEvent: null,
     handBlocked: 0, handChoices: 0, sighted: new Set(), payoffBy: {}, volleys: 0, shots: 0, shotDamage: 0, damageDealt: 0, noRoom: 0, fights: 0, fightSeconds: 0, firstKill: [], tiers: 0, leftBehind: 0, packed: 0,
   };
@@ -138,7 +138,8 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
       }
     } else {
       if (fightStart != null && (quiet += STEP) > 3) { m.fightSeconds += t - fightStart - 3; fightStart = null; }
-      const node = sim.wild.nodes.filter((n) => !n.taken && dist(n.pos, p.pos) < 12).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+      const drops = sim.wild.husks.filter((x) => !x.taken && x.count > 0 && !givenUp.has(x.id));
+      const node = [...drops, ...sim.wild.nodes].filter((n) => !n.taken && dist(n.pos, p.pos) < 12).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
       const stray = mine.filter((a) => !givenUp.has(a.id) && dist(a.pos, p.pos) < 40).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
       let target;
       if (stray) {
@@ -150,7 +151,13 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
         }
       } else if (node && !back) {
         target = node.pos;
-        if (dist(node.pos, p.pos) < db.tuning.tools.gatherRange && sim.gather()) m.gathered++;
+        if (dist(node.pos, p.pos) < db.tuning.tools.gatherRange) {
+          // A dazed creature is netted if it fits; otherwise its drop is taken.
+          const caught = node.dazed > 0 && sim.netCd <= 0 && sim.useNet();
+          if (caught) m.captured++;
+          else if (sim.gather()) { m.gathered++; if (node.speciesId) m.drops++; }
+          else if (node.speciesId) givenUp.add(node.id); // no room: leave it
+        }
       } else if (back || wp >= points.length) {
         back = true; target = gate;
       } else {
@@ -224,7 +231,7 @@ console.log(`\nCreatures`);
 console.log(`  packed ${avg((r) => r.packed).toFixed(1)}, thrown ${avg((r) => r.throws).toFixed(1)}, scooped back ${avg((r) => r.scoops).toFixed(1)}, died ${avg((r) => r.lost).toFixed(1)}, left behind ${avg((r) => r.leftBehind).toFixed(1)}, brought home ${avg((r) => r.broughtHome).toFixed(1)}`);
 console.log(`  volleys ${avg((r) => r.volleys).toFixed(1)}; the player's own shots ${avg((r) => r.shots).toFixed(0)}, doing ${Math.round((100 * runs.reduce((x, r) => x + r.shotDamage, 0)) / Math.max(1, runs.reduce((x, r) => x + r.damageDealt, 0)))}% of the damage to enemies`);
 console.log(`  enemies sighted ${avg((r) => r.sighted.size).toFixed(1)}, killed ${avg((r) => r.kills).toFixed(1)}; could not scoop for lack of room ${avg((r) => r.noRoom).toFixed(1)}; seconds from sighting to a kill: median ${median(kills).toFixed(1)}, 90th percentile ${(kills[Math.floor(kills.length * 0.9)] ?? NaN).toFixed(1)}`);
-console.log(`  materials gathered ${avg((r) => r.gathered).toFixed(1)}`);
+console.log(`  materials gathered ${avg((r) => r.gathered).toFixed(1)} (${avg((r) => r.drops).toFixed(1)} of them drops), defeated creatures netted ${avg((r) => r.captured).toFixed(1)}`);
 console.log(`\nReactions and payoffs (per run)`);
 console.log(`  in the world: ${perRun(sumObj('reactions'))}`);
 console.log(`  runs with at least one reaction ${share((r) => Object.keys(r.reactions).length > 0)}; reactions that hit the player ${avg((r) => r.reactionsOnPlayer).toFixed(2)}`);

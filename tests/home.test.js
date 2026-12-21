@@ -238,3 +238,19 @@ test('saving: storage, strains and the journal survive a round trip', () => {
   assert.equal(deserialize('not json'), null);
   assert.equal(deserialize(JSON.stringify({ version: 999, home: {}, journal: {} })), null);
 });
+
+test('a sack patch is sewn from what defeated creatures drop, and goes out on the next run', async () => {
+  const { canCraftPatch, craftPatch } = await import('../src/core/home.js');
+  const { db, home, sim } = setup();
+  assert.equal(canCraftPatch(db, home, 'chitin'), false, 'no plates yet');
+  home.storage.materials.bristlePlate = db.patches.chitin.cost.bristlePlate + 1;
+  const before = loadoutCapacity(db, home);
+  assert.equal(craftPatch(db, home, 'chitin'), true);
+  assert.equal(home.storage.materials.bristlePlate, 1);
+  assert.equal(loadoutCapacity(db, home), before + db.patches.chitin.capacity);
+  assert.equal(craftPatch(db, home, 'chitin'), false, 'only one of each');
+  const { db: _d, journal } = setup();
+  assert.deepEqual(deserialize(serialize(home, journal)).home.patches, ['chitin']);
+  beginRun(db, home, sim, 'day');
+  assert.deepEqual(sim.sack.patches, ['chitin']);
+});

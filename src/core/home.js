@@ -182,6 +182,19 @@ export function finishRun(db, home, sim, outcome) {
   return summary;
 }
 
+/** Sew a sack patch from materials in storage. Returns true if it was made. */
+export function canCraftPatch(db, home, patchId) {
+  const patch = db.patches[patchId];
+  if (!patch || !patch.cost || home.patches.includes(patchId)) return false;
+  return Object.entries(patch.cost).every(([id, n]) => (home.storage.materials[id] || 0) >= n);
+}
+export function craftPatch(db, home, patchId) {
+  if (!canCraftPatch(db, home, patchId)) return false;
+  for (const [id, n] of Object.entries(db.patches[patchId].cost)) home.storage.materials[id] -= n;
+  home.patches.push(patchId);
+  return true;
+}
+
 // ---- Evolution station --------------------------------------------------------------------
 
 /** How many portions of a material an exposure of this intensity uses. */

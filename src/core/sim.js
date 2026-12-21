@@ -125,7 +125,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
 
   function kill(body, source) {
     if (body.state === 'dead') return;
-    emit({ type: 'death', id: body.id, name: body.card.name, pos: body.pos.slice(), faction: body.faction, by: source ? source.id : null });
+    emit({ type: 'death', id: body.id, name: body.card.name, speciesId: body.speciesId, pos: body.pos.slice(), faction: body.faction, by: source ? source.id : null });
     if (body.kind === 'player') {
       body.state = 'down';
       body.respawn = T.player.respawnSeconds;
@@ -592,16 +592,35 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   /** Pick up the nearest material node in reach. */
   sim.gather = () => gather(sim);
 
-  /** Swing the net: catch the nearest neutral creature in reach, if the sack has room. */
+  /**
+   * Swing the net: catch the nearest creature in reach that can be caught, if the sack has room.
+   * That is a neutral creature, or a hostile one that has just been defeated and lies dazed.
+   */
   sim.useNet = () => {
     const p = sim.player;
     if (p.state !== 'active' || sim.netCd > 0) return null;
     sim.netCd = T.tools.netCooldown;
-    let best = null, bestD = Infinity;
+    let best = null, bestD = Infinity, husk = null;
     for (const a of sim.agents) {
       if (a.faction !== 'neutral' || a.state !== 'active' || a.rt.dead) continue;
       const d = d2(a.pos, p.pos) - a.radius;
       if (d <= T.tools.netRange && d < bestD) { best = a; bestD = d; }
+    }
+    for (const h of sim.wild ? sim.wild.husks : []) {
+      if (h.taken || h.dazed <= 0) continue;
+      const d = d2(h.pos, p.pos) - h.radius;
+      if (d <= T.tools.netRange && d < bestD) { best = null; husk = h; bestD = d; }
+    }
+    if (husk) {
+      const species = db.species[husk.speciesId];
+      const card = decode(db, species, variantFor(species, species.id));
+      const rt = createRuntime(db, card);
+      rt.hp = Math.max(1, rt.maxHp * T.wild.captureHealth);
+      const item = makeItem(sim.sack, species.id, card, rt, { variantId: species.id });
+      if (!addItem(db, sim.sack, item)) { emit({ type: 'sack', kind: 'full', name: card.name }); return null; }
+      husk.taken = true;
+      emit({ type: 'net', caught: true, captured: true, speciesId: species.id, name: card.name, pos: husk.pos.slice() });
+      return item;
     }
     if (!best) { emit({ type: 'net', caught: false, pos: center(p) }); return null; }
     const item = makeItem(sim.sack, best.speciesId, best.card, best.rt, { variantId: best.variantId });
