@@ -1,0 +1,608 @@
+// The world simulation: a headless, seeded, fixed-step model of the player, creatures,
+// enemies, projectiles and status zones. The renderer only reads this state; tests step it
+// directly. Positions are [x, y, z] with y up and the ground at y = 0.
+
+import { decode, baseVariant, playerCard, typeMultiplier } from './decoder.js';
+import {
+  createRuntime, setCard, makeHit, statusHit, resolveHit, tickRuntime, speedMultiplier, canAct,
+  statusStrength, activeStatuses, dealDamage, removeStatus,
+} from './combat.js';
+import { scoreDrives, chooseDrive } from './drives.js';
+import { createRng } from './rng.js';
+
+export const FIXED_DT = 1 / 60;
+
+const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+export function createSim(db, { seed = 1, variants = {} } = {}) {
+  const T = db.tuning;
+  const sim = {
+    db, variants, rng: createRng(seed), time: 0, nextId: 1,
+    player: null, agents: [], zones: [], projectiles: [], events: [],
+    autoScoop: false, contactTimer: 0,
+  };
+
+  // ---- Construction -----------------------------------------------------------------------
+
+  function makePlayer() {
+    const card = playerCard(db);
+    return {
+      id: 0, kind: 'player', faction: 'player', speciesId: 'player', card, rt: createRuntime(db, card),
+      pos: [0, 0, 0], vel: [0, 0, 0], yaw: 0, pitch: 0, onGround: true, radius: T.player.radius,
+      state: 'active', respawn: 0, burrowed: false, zapCd: 0,
+    };
+  }
+  sim.player = makePlayer();
+
+  const variantFor = (species) => (variants[species.id] ||= baseVariant(species));
+  const bodyRadius = (card) => (card.body.swarmSize > 1 ? card.stats.size * (0.8 + 0.9 * Math.sqrt(card.body.swarmSize)) : card.stats.size);
+
+  /** Add a creature or enemy to the world. `faction` defaults to the species' own. */
+  sim.spawn = (speciesId, { faction, pos = [0, 0, 0], home = null, state = 'active' } = {}) => {
+    const species = db.species[speciesId];
+    const card = decode(db, species, variantFor(species));
+    const a = {
+      id: sim.nextId++, kind: 'agent', speciesId, faction: faction || species.faction, card,
+      rt: createRuntime(db, card), pos: pos.slice(), vel: [0, 0, 0], yaw: 0, radius: bodyRadius(card),
+      state, home: home ? home.slice() : pos.slice(),
+      drive: 'idle', driveTarget: null, scores: null, driveTimer: sim.rng.range(0, T.drives.tick),
+      attackCd: 0, lastAttack: -99, burrowed: false, trailTimer: sim.rng.range(0, T.combat.puddleInterval),
+      throwCharge: 1, zapCd: 0,
+    };
+    sim.agents.push(a);
+    return a;
+  };
+
+  /** Re-decode every creature of a species after its variant changed (debug lab). */
+  sim.refreshSpecies = (speciesId) => {
+    const species = db.species[speciesId];
+    for (const a of sim.agents) {
+      if (a.speciesId !== speciesId) continue;
+      setCard(a.rt, decode(db, species, variantFor(species)));
+      a.card = a.rt.card;
+      a.radius = bodyRadius(a.card);
+    }
+  };
+
+  // ---- Queries ----------------------------------------------------------------------------
+
+  const alive = (b) => b.state === 'active' && !b.rt.dead;
+  sim.bodies = () => [sim.player, ...sim.agents].filter(alive);
+  sim.byId = (id) => (id === 0 ? sim.player : sim.agents.find((a) => a.id === id));
+  const hostile = (a, b) => a.faction !== b.faction;
+  const grounded = (b) => (b.kind === 'player' ? b.pos[1] < 0.5 : b.card.body.locomotion !== 'fly' && !b.burrowed);
+  const center = (b) => [b.pos[0], b.pos[1] + (b.kind === 'player' ? 0.9 : b.radius), b.pos[2]];
+  sim.unitsAlive = (a) => (a.card.body.swarmSize > 1 ? Math.max(1, Math.ceil(a.card.body.swarmSize * (a.rt.hp / a.rt.maxHp))) : 1);
+  const unitsFraction = (a) => (a.card.body.swarmSize > 1 ? sim.unitsAlive(a) / a.card.body.swarmSize : 1);
+
+  const inMist = (b) => sim.zones.some((z) => z.kind === 'mist' && d2(z.pos, b.pos) <= z.radius);
+  function revealed(b) {
+    for (const o of sim.bodies()) {
+      if (o !== b && statusStrength(o.rt, 'glowing') > 0 && d2(o.pos, b.pos) <= T.combat.glowRevealRange) return true;
+    }
+    return false;
+  }
+  /** Can `a` pick `b` as a target right now? */
+  function targetable(a, b) {
+    if (!alive(b) || b === a) return false;
+    if (b.burrowed && !revealed(b)) return false;
+    if ((inMist(a) || inMist(b)) && d2(a.pos, b.pos) > T.combat.mistSightRange) return false;
+    return true;
+  }
+  sim.targetable = targetable;
+
+  // ---- Events and damage ------------------------------------------------------------------
+
+  const emit = (e) => { e.time = sim.time; sim.events.push(e); };
+  sim.drainEvents = () => { const e = sim.events; sim.events = []; return e; };
+
+  function kill(body, source) {
+    if (body.state === 'dead') return;
+    emit({ type: 'death', id: body.id, name: body.card.name, pos: body.pos.slice(), faction: body.faction, by: source ? source.id : null });
+    if (body.kind === 'player') {
+      body.state = 'down';
+      body.respawn = T.player.respawnSeconds;
+      emit({ type: 'playerDown' });
+    } else {
+      body.state = 'dead';
+    }
+  }
+
+  /** Damage that is not a hit (reaction bursts, chains): no type multiplier, no status. */
+  function flatDamage(body, amount, source, label) {
+    if (!alive(body)) return;
+    const res = dealDamage(body.rt, amount);
+    emit({ type: 'hit', targetId: body.id, targetName: body.card.name, sourceId: source ? source.id : null, sourceName: source ? source.card.name : null, damage: res.taken, absorbed: res.absorbed, mult: 1, pos: center(body), label });
+    if (res.killed) kill(body, source);
+  }
+
+  /** Resolve a hit on a body, then apply everything that follows from it in the world. */
+  function applyHit(target, hit, source) {
+    if (!alive(target)) return null;
+    const res = resolveHit(db, target.rt, hit, sim.rng);
+    if (hit.damage > 0 || res.evaded) {
+      emit({ type: 'hit', targetId: target.id, targetName: target.card.name, sourceId: source ? source.id : null, sourceName: source ? source.card.name : null, damage: res.damage, absorbed: res.absorbed, mult: res.mult, evaded: res.evaded, kind: hit.kind, label: hit.label, pos: center(target) });
+    }
+    for (const a of res.applied) emit({ type: 'status', targetId: target.id, targetName: target.card.name, id: a.id, strength: a.strength, froze: a.froze, pos: center(target) });
+    if (res.reactionPoint) emit({ type: 'check', composition: res.reactionPoint.composition, intensity: res.reactionPoint.intensity, fired: res.reaction ? res.reaction.id : null });
+    if (res.reaction) applyReaction(res.reaction, target, hit, source, res.reactionPoint);
+
+    // Charged: the next contact zaps. A melee hit is a contact in both directions.
+    if (hit.kind === 'melee' && source && alive(source) && !res.evaded) {
+      zap(target, source);
+      if (!hit.statusIds.includes('charged')) zap(source, target);
+    }
+    if (res.killed) kill(target, source);
+    return res;
+  }
+  sim.applyHit = applyHit;
+
+  function zap(carrier, victim) {
+    const s = statusStrength(carrier.rt, 'charged');
+    if (s <= 0 || carrier.zapCd > 0 || !alive(victim)) return;
+    const innate = carrier.card.permanentStatuses.includes('charged');
+    if (innate) carrier.zapCd = 1; else removeStatus(db, carrier.rt, 'charged');
+    const anchor = db.effects.charged.anchor;
+    applyHit(victim, {
+      kind: 'contact', sourceId: carrier.id, damage: db.effects.charged.params.zapDamage * s, attackerComp: null,
+      statusIds: [], aspect: anchor, strength: s, statusGain: 0, full: false, label: 'zap',
+    }, carrier);
+  }
+
+  /** World effects of a reaction, read from its data. No species or reaction ids in here. */
+  function applyReaction(effect, target, hit, source, point) {
+    const P = effect.params;
+    const pos = target.pos.slice();
+    const ev = { type: 'reaction', id: effect.id, name: effect.name, pos: center(target), targetId: target.id, targetName: target.card.name, sourceId: source ? source.id : null, composition: point.composition, intensity: point.intensity, chain: [], hitIds: [] };
+    emit(ev);
+
+    // The zone that set this off is used up if the reaction consumes its status.
+    if (hit.zoneId != null) {
+      const z = sim.zones.find((x) => x.id === hit.zoneId);
+      if (z && effect.removes.includes(z.statusId)) z.ttl = 0;
+    }
+
+    if (P.chain) {
+      // Jump to every target carrying one of the chain statuses within range; zones carrying
+      // them conduct, so a chain runs through puddles to whatever stands in them.
+      const carries = (b) => P.chain.statuses.some((id) => statusStrength(b.rt, id) > 0);
+      const seenBodies = new Set([target]);
+      const seenZones = new Set();
+      const queue = [{ pos: center(target), flat: target.pos, r: target.radius }];
+      while (queue.length) {
+        const node = queue.shift();
+        for (const z of sim.zones) {
+          if (seenZones.has(z) || z.kind !== 'status' || !P.chain.statuses.includes(z.statusId)) continue;
+          if (d2(node.flat, z.pos) - node.r - z.radius > P.chain.range) continue;
+          seenZones.add(z);
+          ev.chain.push([node.pos, [z.pos[0], 0.1, z.pos[2]]]);
+          queue.push({ pos: [z.pos[0], 0.1, z.pos[2]], flat: z.pos, r: z.radius });
+        }
+        for (const b of sim.bodies()) {
+          if (seenBodies.has(b) || b === source) continue;
+          const inZone = node.r > 0 && grounded(b) && [...seenZones].some((z) => d2(z.pos, b.pos) <= z.radius + b.radius * 0.5);
+          if (!(carries(b) || inZone)) continue;
+          if (d2(node.flat, b.pos) - node.r - b.radius > P.chain.range) continue;
+          seenBodies.add(b);
+          ev.chain.push([node.pos, center(b)]);
+          queue.push({ pos: center(b), flat: b.pos, r: b.radius });
+        }
+      }
+      for (const b of seenBodies) {
+        ev.hitIds.push(b.id);
+        b.rt.stun = Math.max(b.rt.stun, P.chain.stun);
+        flatDamage(b, P.chain.damage, source, effect.name);
+      }
+    }
+    if (P.blast) {
+      for (const b of sim.bodies()) {
+        const d = d2(pos, b.pos) - b.radius;
+        if (d > P.blast.radius) continue;
+        ev.hitIds.push(b.id);
+        const noKnock = b.card.innateTraits.some((t) => db.traits[t]?.noKnockback);
+        if (!noKnock && b !== target) {
+          const dx = b.pos[0] - pos[0], dz = b.pos[2] - pos[2], l = Math.hypot(dx, dz) || 1;
+          b.vel[0] += (dx / l) * P.blast.knockback; b.vel[2] += (dz / l) * P.blast.knockback;
+          if (b.kind === 'player') { b.vel[1] = Math.max(b.vel[1], 4); b.onGround = false; }
+        }
+        flatDamage(b, P.blast.damage, source, effect.name);
+      }
+    }
+    if (P.bonusDamage) { ev.hitIds.push(target.id); flatDamage(target, P.bonusDamage, source, effect.name); }
+    if (P.mist) sim.addZone({ kind: 'mist', pos, radius: P.mist.radius, ttl: P.mist.seconds, airborne: true });
+    if (P.cloud) sim.addZone({ kind: 'status', statusId: P.cloud.status, pos, radius: P.cloud.radius, ttl: P.cloud.seconds, strength: P.cloud.strength, airborne: true });
+  }
+
+  // ---- Zones ------------------------------------------------------------------------------
+
+  /** A status zone (fire patch, puddle, toxic cloud) or a mist cloud. */
+  sim.addZone = ({ kind = 'status', statusId = null, pos, radius = 1.5, strength = 1, ttl = 10, airborne = false, ownerSpecies = null }) => {
+    const z = { id: sim.nextId++, kind, statusId, pos: [pos[0], 0, pos[2]], radius, strength, ttl, life: ttl, airborne, ownerSpecies, hitTimer: 0 };
+    sim.zones.push(z);
+    return z;
+  };
+
+  function stepZones(dt) {
+    for (const z of sim.zones) {
+      z.ttl -= dt;
+      if (z.kind !== 'status' || z.ttl <= 0) continue;
+      z.hitTimer -= dt;
+      if (z.hitTimer > 0) continue;
+      z.hitTimer = T.combat.zoneHitInterval;
+      for (const b of sim.bodies()) {
+        if (z.ttl <= 0) break;
+        if (!(z.airborne || grounded(b))) continue;
+        if (d2(z.pos, b.pos) > z.radius + b.radius * 0.5) continue;
+        // Touching a zone counts as a hit with no damage, using the zone's status and strength.
+        applyHit(b, { ...statusHit(db, z.statusId, z.strength), zoneId: z.id }, null);
+      }
+    }
+    sim.zones = sim.zones.filter((z) => z.ttl > 0);
+  }
+
+  /** Things that happen when two bodies touch: statuses spreading, cold bodies draining Light. */
+  function stepContacts(dt) {
+    sim.contactTimer -= dt;
+    if (sim.contactTimer > 0) return;
+    sim.contactTimer = T.combat.contactInterval;
+    const bodies = sim.bodies();
+    for (const a of bodies) {
+      for (const b of bodies) {
+        if (a === b || !alive(a) || !alive(b) || a.burrowed || b.burrowed) continue;
+        if (Math.abs(a.pos[1] - b.pos[1]) > 1) continue;
+        if (d2(a.pos, b.pos) > a.radius + b.radius + T.combat.contactRange) continue;
+        for (const s of activeStatuses(a.rt)) {
+          const P = db.effects[s.id].params || {};
+          const spreads = (P.spreadsToStatus || []).some((id) => statusStrength(b.rt, id) > 0)
+            || (P.spreadsToTrait || []).some((t) => b.card.innateTraits.includes(t))
+            || (P.sticksToSmaller && b.card.stats.size < a.card.stats.size * P.sticksToSmaller);
+          if (spreads && statusStrength(b.rt, s.id) < 0.99) {
+            applyHit(b, statusHit(db, s.id, s.strength, { kind: 'contact', sourceId: a.id }), a);
+          }
+        }
+        // Cold body: slowly drains Light from what it touches (Light-heavy statuses fade faster).
+        for (const t of a.card.innateTraits) {
+          const drain = db.traits[t]?.drainsLight;
+          if (!drain) continue;
+          for (const id of Object.keys(b.rt.statuses)) {
+            if (db.effects[id].anchor[1] < 0.5) continue;
+            b.rt.statuses[id].strength -= drain * T.combat.contactInterval;
+            if (b.rt.statuses[id].strength <= 0) delete b.rt.statuses[id];
+          }
+          if (b.card.dominant === 'L') b.rt.energy = Math.max(0, b.rt.energy - drain * T.combat.contactInterval * 4);
+        }
+      }
+    }
+  }
+
+  // ---- Player -----------------------------------------------------------------------------
+
+  /** Unit aim vector from the player's yaw and pitch. Yaw 0 looks along +z. */
+  sim.aimDirection = () => {
+    const p = sim.player, cp = Math.cos(p.pitch);
+    return [Math.sin(p.yaw) * cp, Math.sin(p.pitch), Math.cos(p.yaw) * cp];
+  };
+
+  function stepPlayer(dt, input) {
+    const p = sim.player, P = T.player;
+    if (p.state === 'down') {
+      p.respawn -= dt;
+      if (p.respawn <= 0) { // Temporary until M7 adds death and the return home.
+        const fresh = makePlayer();
+        fresh.yaw = p.yaw; fresh.pitch = p.pitch;
+        sim.player = fresh;
+        emit({ type: 'playerRespawn' });
+      }
+      return;
+    }
+    p.zapCd = Math.max(0, p.zapCd - dt);
+    tickRuntime(db, p.rt, dt);
+    if (p.rt.dead) { kill(p, null); return; }
+    if (input.yaw != null) p.yaw = input.yaw;
+    if (input.pitch != null) p.pitch = input.pitch;
+
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    let mx = fx * (input.forward || 0) + -fz * (input.strafe || 0);
+    let mz = fz * (input.forward || 0) + fx * (input.strafe || 0);
+    const ml = Math.hypot(mx, mz);
+    if (ml > 1) { mx /= ml; mz /= ml; }
+    const sm = speedMultiplier(db, p.rt);
+    const speed = (input.sprint ? P.sprintSpeed : P.walkSpeed) * sm;
+    const slides = statusStrength(p.rt, 'oiled') > 0;
+    const k = Math.min(1, (slides ? T.world.oiledAccel : 30) * dt);
+    p.vel[0] += (mx * speed - p.vel[0]) * k;
+    p.vel[2] += (mz * speed - p.vel[2]) * k;
+    if (input.jump && p.onGround && sm > 0) { p.vel[1] = P.jumpSpeed; p.onGround = false; }
+    p.vel[1] -= P.gravity * dt;
+    for (let i = 0; i < 3; i++) p.pos[i] += p.vel[i] * dt;
+    if (p.pos[1] <= 0) { p.pos[1] = 0; p.vel[1] = 0; p.onGround = true; }
+    clampToArena(p);
+  }
+
+  function clampToArena(b) {
+    const h = T.world.arenaHalfSize;
+    b.pos[0] = Math.max(-h, Math.min(h, b.pos[0]));
+    b.pos[2] = Math.max(-h, Math.min(h, b.pos[2]));
+  }
+
+  /** Throw a creature of a species from the player's hand along the aim. charge is 0.5 to 1. */
+  sim.throwCreature = (speciesId, charge = 1) => {
+    const p = sim.player, P = T.player, C = T.combat;
+    if (p.state !== 'active' || !canAct(p.rt)) return null;
+    const c = Math.max(C.throwChargeMin, Math.min(C.throwChargeMax, charge));
+    const aim = sim.aimDirection();
+    let dir = [aim[0], aim[1] + P.throwLift, aim[2]];
+    const l = Math.hypot(...dir);
+    dir = dir.map((x) => x / l);
+    const speed = P.throwSpeedMin + (P.throwSpeedMax - P.throwSpeedMin) * ((c - C.throwChargeMin) / (C.throwChargeMax - C.throwChargeMin));
+    const a = sim.spawn(speciesId, {
+      faction: 'player', state: 'thrown',
+      pos: [p.pos[0] + aim[0] * 0.6, p.pos[1] + 1.4, p.pos[2] + aim[2] * 0.6],
+    });
+    a.vel = dir.map((x) => x * speed);
+    a.throwCharge = c;
+    emit({ type: 'throw', id: a.id, speciesId });
+    return a;
+  };
+
+  /** Where a throw at this charge would land, for the aim marker. */
+  sim.throwLanding = (charge = 1) => {
+    const p = sim.player, P = T.player, C = T.combat;
+    const aim = sim.aimDirection();
+    let dir = [aim[0], aim[1] + P.throwLift, aim[2]];
+    const l = Math.hypot(...dir);
+    dir = dir.map((x) => x / l);
+    const c = Math.max(C.throwChargeMin, Math.min(C.throwChargeMax, charge));
+    const speed = P.throwSpeedMin + (P.throwSpeedMax - P.throwSpeedMin) * ((c - C.throwChargeMin) / (C.throwChargeMax - C.throwChargeMin));
+    const vy = dir[1] * speed, y0 = p.pos[1] + 1.4;
+    const t = (vy + Math.sqrt(vy * vy + 2 * P.gravity * y0)) / P.gravity;
+    return [p.pos[0] + aim[0] * 0.6 + dir[0] * speed * t, 0, p.pos[2] + aim[2] * 0.6 + dir[2] * speed * t];
+  };
+
+  /** Scoop up the player's creatures within reach. Returns the creatures taken out of the world. */
+  sim.scoop = () => {
+    const p = sim.player, taken = [];
+    if (p.state !== 'active') return taken;
+    for (const a of sim.agents) {
+      if (a.faction !== 'player' || a.state !== 'active' || a.rt.dead) continue;
+      if (d2(a.pos, p.pos) > T.player.scoopRange + a.radius) continue;
+      a.state = 'scooped';
+      taken.push(a);
+      emit({ type: 'scoop', id: a.id, speciesId: a.speciesId, pos: a.pos.slice() });
+    }
+    return taken;
+  };
+
+  // ---- Creatures and enemies --------------------------------------------------------------
+
+  const anchorPos = (a) => (a.faction === 'player' ? sim.player.pos : a.home);
+
+  /** Gather what a creature perceives and score its drives (every drive tick). */
+  function think(a) {
+    const D = T.drives, card = a.card;
+    const seen = { hostiles: [], anchorDistance: d2(a.pos, anchorPos(a)), attractors: [], threats: [] };
+    const aGrounded = card.body.locomotion !== 'fly';
+    for (const b of sim.bodies()) {
+      if (b === a) continue;
+      const d = Math.max(0, d2(a.pos, b.pos) - a.radius - b.radius);
+      const visible = targetable(a, b);
+      if (hostile(a, b) && visible) {
+        const glow = statusStrength(b.rt, 'glowing') > 0 ? db.effects.glowing.params.visibilityMult : 1;
+        seen.hostiles.push({ ref: b, d, visibility: glow });
+        if (b.card.stats.damage > 0) {
+          const mult = typeMultiplier(db, b.card.composition, card.composition);
+          if (mult >= D.threatMultiplier) seen.threats.push({ ref: b, d, strength: mult });
+        }
+      }
+      if (!visible) continue;
+      // Like feeds like: carriers of statuses it can feed on (never its own kind).
+      if (b.speciesId !== a.speciesId) {
+        let feed = 0;
+        for (const id of card.feedsOn) feed = Math.max(feed, statusStrength(b.rt, id));
+        if (feed > 0) seen.attractors.push({ ref: b, d, strength: feed });
+      }
+      // Control statuses turn their carrier into a Lure or Fear source for everyone nearby.
+      for (const s of activeStatuses(b.rt)) {
+        const e = db.effects[s.id];
+        if (e.kind !== 'control') continue;
+        const entry = { ref: b, d, strength: s.strength * D.controlBoost, range: D.controlRange };
+        if (e.params.control === 'attract') seen.attractors.push(entry); else seen.threats.push({ ...entry, range: D.repelRange });
+      }
+    }
+    for (const z of sim.zones) {
+      if (z.kind !== 'status' || !(z.airborne || aGrounded)) continue;
+      // Never its own kind: a Puddler is not drawn to (or fed by) puddles its own species left.
+      if (z.ownerSpecies === a.speciesId) continue;
+      if (card.feedsOn.includes(z.statusId)) {
+        seen.attractors.push({ ref: z, d: Math.max(0, d2(a.pos, z.pos) - z.radius), strength: z.strength });
+      }
+    }
+    const scores = scoreDrives(db, card.drives, seen);
+    a.scores = scores;
+    a.drive = chooseDrive(db, a.drive, scores);
+    a.driveTarget = a.drive === 'idle' || a.drive === 'anchor' ? null : scores[a.drive].target;
+  }
+
+  function attack(a, t) {
+    const card = a.card;
+    a.attackCd = 1 / card.stats.attackRate;
+    a.lastAttack = sim.time;
+    a.burrowed = false;
+    const scaleBy = unitsFraction(a);
+    const style = card.body.attackStyle;
+    emit({ type: 'attack', id: a.id, targetId: t.id, style, pos: center(a) });
+    if (style === 'ranged') {
+      sim.projectiles.push({
+        id: sim.nextId++, pos: center(a), targetId: t.id, sourceId: a.id, speed: T.combat.projectileSpeed,
+        hit: makeHit(db, card, { kind: 'ranged', damageScale: scaleBy, sourceId: a.id }),
+        color: card.hitStatus ? db.effects[card.hitStatus].color : '#ffffff',
+      });
+    } else if (style === 'pulse') {
+      for (const b of sim.bodies()) {
+        if (!hostile(a, b) || !targetable(a, b)) continue;
+        if (d2(a.pos, b.pos) - b.radius > card.stats.range) continue;
+        applyHit(b, makeHit(db, card, { kind: 'pulse', damageScale: scaleBy, sourceId: a.id }), a);
+      }
+    } else {
+      applyHit(t, makeHit(db, card, { kind: 'melee', damageScale: scaleBy, sourceId: a.id }), a);
+    }
+  }
+
+  function act(a, dt) {
+    const card = a.card;
+    const speed = card.stats.speed * speedMultiplier(db, a.rt);
+    let wx = 0, wz = 0;
+    const toward = (pos, stop) => {
+      const dx = pos[0] - a.pos[0], dz = pos[2] - a.pos[2], d = Math.hypot(dx, dz);
+      if (d > stop && d > 1e-6) { wx = (dx / d) * speed; wz = (dz / d) * speed; }
+      return d;
+    };
+    let t = a.driveTarget;
+    if (t && t.rt && !alive(t)) t = a.driveTarget = null;
+    if (t && t.ttl != null && t.ttl <= 0) t = a.driveTarget = null;
+
+    if (a.drive === 'attack' && t) {
+      const reach = card.stats.range + a.radius + t.radius;
+      const d = toward(t.pos, reach * 0.85);
+      if (d <= reach && a.attackCd <= 0 && canAct(a.rt)) attack(a, t);
+      if (d > 1e-6) a.yaw = Math.atan2(t.pos[0] - a.pos[0], t.pos[2] - a.pos[2]);
+    } else if (a.drive === 'anchor') {
+      toward(anchorPos(a), T.drives.leashInner * 0.6);
+    } else if (a.drive === 'attract' && t) {
+      toward(t.pos, t.rt ? a.radius + t.radius : Math.max(0.2, t.radius * 0.4));
+    } else if (a.drive === 'repel' && t) {
+      const dx = a.pos[0] - t.pos[0], dz = a.pos[2] - t.pos[2], d = Math.hypot(dx, dz) || 1;
+      wx = (dx / d) * speed; wz = (dz / d) * speed;
+    }
+
+    const slides = statusStrength(a.rt, 'oiled') > 0 && !card.permanentStatuses.includes('oiled');
+    const k = Math.min(1, (slides ? T.world.oiledAccel : T.world.agentAccel) * dt);
+    a.vel[0] += (wx - a.vel[0]) * k;
+    a.vel[2] += (wz - a.vel[2]) * k;
+    a.pos[0] += a.vel[0] * dt;
+    a.pos[2] += a.vel[2] * dt;
+    const targetY = card.body.locomotion === 'fly' ? T.world.flyHeight : 0;
+    a.pos[1] += (targetY - a.pos[1]) * Math.min(1, 6 * dt);
+    if (Math.hypot(a.vel[0], a.vel[2]) > 0.3 && !(a.drive === 'attack' && t)) a.yaw = Math.atan2(a.vel[0], a.vel[2]);
+    clampToArena(a);
+  }
+
+  function stepThrown(a, dt) {
+    a.vel[1] -= T.player.gravity * dt;
+    for (let i = 0; i < 3; i++) a.pos[i] += a.vel[i] * dt;
+    const land = () => {
+      a.state = 'active'; a.vel = [0, 0, 0]; a.driveTimer = 0; a.home = a.pos.slice();
+      if (a.pos[1] < 0) a.pos[1] = 0;
+      emit({ type: 'land', id: a.id, pos: a.pos.slice() });
+    };
+    const impact = (b) => {
+      a.attackCd = 0.4;
+      applyHit(b, makeHit(db, a.card, { kind: 'impact', damageScale: a.throwCharge * unitsFraction(a), sourceId: a.id }), a);
+    };
+    // Hitting something hostile in flight.
+    for (const b of sim.bodies()) {
+      if (!hostile(a, b) || b.burrowed) continue;
+      if (d3(a.pos, center(b)) <= a.radius + b.radius + 0.2) { impact(b); land(); return; }
+    }
+    if (a.pos[1] <= 0) {
+      let best = null, bestD = Infinity;
+      for (const b of sim.bodies()) {
+        if (!hostile(a, b) || b.burrowed) continue;
+        const d = d2(a.pos, b.pos) - b.radius - a.radius;
+        if (d <= T.player.impactRadius && d < bestD) { best = b; bestD = d; }
+      }
+      if (best) impact(best);
+      land();
+    }
+  }
+
+  function stepAgent(a, dt) {
+    if (a.state === 'thrown') { stepThrown(a, dt); return; }
+    if (a.state !== 'active') return;
+    tickRuntime(db, a.rt, dt);
+    if (a.rt.dead) { kill(a, null); return; }
+    a.attackCd = Math.max(0, a.attackCd - dt);
+    a.zapCd = Math.max(0, a.zapCd - dt);
+    a.driveTimer -= dt;
+    if (a.driveTimer <= 0) { a.driveTimer += T.drives.tick; think(a); }
+    act(a, dt);
+    a.burrowed = a.card.body.locomotion === 'burrow' && sim.time - a.lastAttack > 1.2;
+
+    // Trails: Always wet leaves puddles.
+    for (const id of a.card.innateTraits) {
+      const zoneStatus = db.traits[id].leavesZone;
+      if (!zoneStatus || statusStrength(a.rt, zoneStatus) <= 0) continue;
+      a.trailTimer -= dt;
+      if (a.trailTimer <= 0) {
+        a.trailTimer = T.combat.puddleInterval;
+        const near = sim.zones.some((z) => z.statusId === zoneStatus && d2(z.pos, a.pos) < z.radius * 0.5 && z.ttl > T.combat.puddleLife * 0.5);
+        if (!near) sim.addZone({ statusId: zoneStatus, pos: a.pos, radius: T.combat.puddleRadius, strength: T.combat.puddleStrength, ttl: T.combat.puddleLife, ownerSpecies: a.speciesId });
+      }
+    }
+  }
+
+  function stepProjectiles(dt) {
+    for (const p of sim.projectiles) {
+      const t = sim.byId(p.targetId);
+      if (!t || !alive(t)) { p.dead = true; continue; }
+      const c = center(t);
+      const dx = c[0] - p.pos[0], dy = c[1] - p.pos[1], dz = c[2] - p.pos[2];
+      const d = Math.hypot(dx, dy, dz), stepLen = p.speed * dt;
+      if (d <= stepLen + t.radius) {
+        applyHit(t, p.hit, sim.byId(p.sourceId) || null);
+        p.dead = true;
+      } else {
+        p.pos[0] += (dx / d) * stepLen; p.pos[1] += (dy / d) * stepLen; p.pos[2] += (dz / d) * stepLen;
+      }
+    }
+    sim.projectiles = sim.projectiles.filter((p) => !p.dead);
+  }
+
+  /** Keep bodies from stacking on top of each other. */
+  function separate() {
+    const list = sim.agents.filter((a) => a.state === 'active' && !a.rt.dead);
+    const k = T.world.separation;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (Math.abs(a.pos[1] - b.pos[1]) > 1) continue;
+        const dx = b.pos[0] - a.pos[0], dz = b.pos[2] - a.pos[2];
+        const d = Math.hypot(dx, dz), min = (a.radius + b.radius) * 0.9;
+        if (d >= min) continue;
+        const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0, push = (min - d) * 0.5 * k;
+        a.pos[0] -= nx * push; a.pos[2] -= nz * push; b.pos[0] += nx * push; b.pos[2] += nz * push;
+      }
+      const p = sim.player;
+      if (p.state === 'active' && Math.abs(a.pos[1] - p.pos[1]) < 1) {
+        const dx = a.pos[0] - p.pos[0], dz = a.pos[2] - p.pos[2];
+        const d = Math.hypot(dx, dz), min = a.radius + p.radius;
+        if (d < min && d > 1e-6) { a.pos[0] += (dx / d) * (min - d) * k; a.pos[2] += (dz / d) * (min - d) * k; }
+      }
+    }
+  }
+
+  // ---- Stepping ---------------------------------------------------------------------------
+
+  /** One fixed step. `input`: { forward, strafe, jump, sprint, yaw, pitch }. */
+  sim.step = (dt = FIXED_DT, input = {}) => {
+    sim.time += dt;
+    stepPlayer(dt, input);
+    for (const a of sim.agents.slice()) stepAgent(a, dt);
+    stepProjectiles(dt);
+    stepZones(dt);
+    stepContacts(dt);
+    separate();
+    if (sim.autoScoop) sim.scoop();
+    sim.agents = sim.agents.filter((a) => a.state === 'active' || a.state === 'thrown');
+  };
+
+  /** Step for a number of seconds at the fixed rate (tests and fast-forward). */
+  sim.run = (seconds, input = {}) => {
+    const n = Math.round(seconds / FIXED_DT);
+    for (let i = 0; i < n; i++) sim.step(FIXED_DT, input);
+  };
+
+  return sim;
+}

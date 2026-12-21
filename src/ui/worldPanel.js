@@ -1,0 +1,112 @@
+// Debug tools for the running world: spawn anything, apply any status, drop zones,
+// change time scale, and read an event log.
+
+import { applyStatus, removeStatus, activeStatuses } from '../core/combat.js';
+
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids);
+  return e;
+};
+const button = (text, fn, id) => { const b = h('button', { text, ...(id ? { id } : {}) }); b.addEventListener('click', fn); return b; };
+const group = (title, ...rows) => h('fieldset', {}, h('legend', { text: title }), ...rows);
+const row = (...kids) => h('div', { class: 'tool-row' }, ...kids);
+
+/**
+ * @param ctx { db, getSim, game: { timeScale, godMode, showDrives, lookedAt(), resetArena(), clearCreatures() }, hud }
+ */
+export function createWorldPanel(container, ctx) {
+  const { db, game } = ctx;
+  const sim = () => ctx.getSim();
+  container.classList.add('world-tools');
+
+  // Spawn.
+  const species = h('select', { id: 'spawn-species' }, ...db.speciesList.map((s) => h('option', { value: s.id, text: s.name })));
+  const faction = h('select', { id: 'spawn-faction' }, h('option', { value: '', text: 'own side' }), h('option', { value: 'player', text: 'as ally' }), h('option', { value: 'wild', text: 'as enemy' }));
+  const count = h('input', { type: 'number', value: '1', min: '1', max: '10', style: 'width:52px' });
+  const spawn = () => {
+    const s = sim(), aim = s.aimDirection(), p = s.player.pos;
+    for (let i = 0; i < Number(count.value || 1); i++) {
+      const side = (i - (Number(count.value) - 1) / 2) * 1.6;
+      s.spawn(species.value, {
+        faction: faction.value || undefined,
+        pos: [p[0] + aim[0] * 7 - aim[2] * side, 0, p[2] + aim[2] * 7 + aim[0] * side],
+      });
+    }
+  };
+  container.append(group('Spawn', row(species, faction, count, button('Spawn 7 m ahead', spawn, 'spawn-go'))));
+
+  // Statuses.
+  const statusList = db.effectList.filter((e) => e.kind === 'status' || e.kind === 'control');
+  const status = h('select', { id: 'status-id' }, ...statusList.map((e) => h('option', { value: e.id, text: `${e.icon} ${e.name}` })));
+  const target = h('select', { id: 'status-target' },
+    h('option', { value: 'look', text: 'creature under reticle' }), h('option', { value: 'player', text: 'player' }),
+    h('option', { value: 'allies', text: 'all allies' }), h('option', { value: 'enemies', text: 'all enemies' }));
+  const targets = () => {
+    const s = sim();
+    if (target.value === 'player') return [s.player];
+    if (target.value === 'look') { const t = game.lookedAt(); return t ? [t] : []; }
+    return s.agents.filter((a) => a.state === 'active' && a.faction === (target.value === 'allies' ? 'player' : 'wild'));
+  };
+  const note = h('span', { class: 'muted' });
+  const apply = () => {
+    const list = targets();
+    for (const b of list) applyStatus(db, b.rt, status.value, 1, { full: true });
+    note.textContent = list.length ? `Applied to ${list.map((b) => b.card.name).join(', ')}` : 'No target: aim the reticle at a creature first, then press ` again.';
+  };
+  const clear = () => { for (const b of targets()) for (const s of activeStatuses(b.rt)) removeStatus(db, b.rt, s.id); };
+  container.append(group('Statuses', row(status, target, button('Apply at full strength', apply, 'status-apply'), button('Clear', clear)), row(note)));
+
+  // Zones.
+  const zoneStatus = h('select', { id: 'zone-status' }, ...db.effectList.filter((e) => e.kind === 'status').map((e) => h('option', { value: e.id, text: `${e.icon} ${e.name}` })));
+  const dropZone = () => {
+    const s = sim(), aim = s.aimDirection(), p = s.player.pos;
+    s.addZone({ statusId: zoneStatus.value, pos: [p[0] + aim[0] * 6, 0, p[2] + aim[2] * 6], radius: 2, ttl: 20 });
+  };
+  container.append(group('Status zones', row(zoneStatus, button('Drop a zone 6 m ahead (20 s)', dropZone, 'zone-drop'))));
+
+  // Time and toggles.
+  const scale = h('input', { type: 'range', min: '0', max: '3', step: '0.1', value: '1', id: 'time-scale' });
+  const scaleOut = h('span', { class: 'lab-readout', text: '1.0x' });
+  scale.addEventListener('input', () => { game.timeScale = Number(scale.value); scaleOut.textContent = `${game.timeScale.toFixed(1)}x${game.timeScale === 0 ? ' (paused)' : ''}`; });
+  const check = (label, get, set, id) => {
+    const box = h('input', { type: 'checkbox', id });
+    box.checked = get();
+    box.addEventListener('change', () => set(box.checked));
+    return h('label', {}, box, ` ${label}`);
+  };
+  container.append(group('World',
+    row(h('span', { text: 'Time scale' }), scale, scaleOut),
+    row(
+      check('Player takes no damage', () => game.godMode, (v) => { game.godMode = v; }, 'god-mode'),
+      check('Auto-scoop', () => sim().autoScoop, (v) => { sim().autoScoop = v; }, 'auto-scoop'),
+      check('Show drives on name tags', () => game.showDrives, (v) => { game.showDrives = v; ctx.hud.setShowDrives(v); }, 'show-drives'),
+    ),
+    row(button('Reset arena', () => game.resetArena(), 'reset-arena'), button('Remove all creatures and enemies', () => game.clearCreatures()),
+      button('Heal player', () => { const p = sim().player; p.rt.hp = p.rt.maxHp; })),
+  ));
+
+  // Event log.
+  const log = h('div', { class: 'event-log', id: 'event-log' });
+  container.append(group('Event log', log));
+  const lines = [];
+
+  return {
+    onEvent(e) {
+      let line = null;
+      if (e.type === 'reaction') line = `REACTION ${e.name} on ${e.targetName} (hit ${e.hitIds.length}, intensity ${e.intensity.toFixed(2)})`;
+      else if (e.type === 'death') line = `${e.name} died`;
+      else if (e.type === 'hit' && (e.damage + (e.absorbed || 0)) >= 0.5) line = `${e.sourceName || 'world'} -> ${e.targetName}: ${(e.damage + e.absorbed).toFixed(1)}${e.label ? ` (${e.label})` : ` x${e.mult.toFixed(2)}`}`;
+      else if (e.type === 'hit' && e.evaded) line = `${e.targetName} evaded ${e.sourceName}`;
+      else if (e.type === 'status' && e.froze) line = `${e.targetName} frozen solid`;
+      else if (e.type === 'scoop') line = `scooped ${db.species[e.speciesId].name}`;
+      if (!line) return;
+      lines.push(`${e.time.toFixed(1).padStart(6)}  ${line}`);
+      if (lines.length > 60) lines.shift();
+    },
+    tick() { if (!container.hidden) { const t = lines.join('\n'); if (log.textContent !== t) { log.textContent = t; log.scrollTop = log.scrollHeight; } } },
+  };
+}

@@ -1,0 +1,325 @@
+// three.js view of the sim. Reads sim state every frame and never writes game rules.
+// Placeholder art: primitives tinted by dominant fundamental, statuses as orbiting orbs.
+
+import * as THREE from 'three';
+import { FUND_COLORS } from '../core/vec.js';
+import { activeStatuses } from '../core/combat.js';
+
+const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a };
+
+function groundTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#5f8a4a'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = `rgba(${70 + Math.random() * 50},${120 + Math.random() * 60},${55 + Math.random() * 35},0.5)`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 4, 2 + Math.random() * 4);
+  }
+  g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createRenderer(canvas, db, sim) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8fb7d9);
+  scene.fog = new THREE.Fog(0x8fb7d9, 45, 120);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
+
+  scene.add(new THREE.HemisphereLight(0xdfeeff, 0x3a4a2a, 1.1));
+  const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
+  sun.position.set(30, 50, 20);
+  scene.add(sun);
+
+  const half = db.tuning.world.arenaHalfSize;
+  const tex = groundTexture();
+  tex.repeat.set(half / 2, half / 2);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+  // Scattered rocks, purely for a sense of place and motion.
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6f7480, roughness: 1, flatShading: true });
+  let seed = 12345;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 60; i++) {
+    const x = (rand() - 0.5) * half * 1.9, z = (rand() - 0.5) * half * 1.9;
+    if (Math.hypot(x, z) < 5) continue;
+    const r = new THREE.Mesh(rockGeo, rockMat);
+    const s = 0.3 + rand() * 0.9;
+    r.position.set(x, s * 0.3, z); r.scale.set(s, s * 0.7, s); r.rotation.y = rand() * 6;
+    scene.add(r);
+  }
+
+  // ---- Shared geometry --------------------------------------------------------------------
+  const sphere = new THREE.SphereGeometry(1, 14, 10);
+  const geoms = {
+    walk: sphere,
+    crawl: sphere,
+    fly: new THREE.OctahedronGeometry(1, 0),
+    burrow: new THREE.CylinderGeometry(0.7, 1, 1.6, 10),
+    float: sphere,
+  };
+  const bodyScale = { walk: [1, 0.85, 1.15], crawl: [1.05, 0.5, 1.4], fly: [1, 0.55, 1.3], burrow: [0.8, 0.8, 0.8], float: [1, 1, 1] };
+  const ringGeo = new THREE.RingGeometry(1.0, 1.15, 28);
+  const orbGeo = new THREE.SphereGeometry(0.09, 8, 6);
+  const noseGeo = new THREE.SphereGeometry(0.28, 8, 6);
+  const wingGeo = new THREE.BoxGeometry(2.6, 0.06, 0.7);
+  const discGeo = new THREE.CircleGeometry(1, 32);
+  const dark = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.6 });
+
+  // ---- Player -----------------------------------------------------------------------------
+  const playerView = new THREE.Group();
+  const playerMat = new THREE.MeshStandardMaterial({ color: 0xe9dcc3, roughness: 0.8 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 10), playerMat);
+  torso.position.y = 0.85;
+  const sack = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 1 }));
+  sack.scale.set(0.34, 0.42, 0.3); sack.position.set(0, 0.95, -0.38);
+  const face = new THREE.Mesh(noseGeo, dark);
+  face.scale.setScalar(0.5); face.position.set(0, 1.35, 0.3);
+  playerView.add(torso, sack, face);
+  scene.add(playerView);
+
+  const aimRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
+  aimRing.rotation.x = -Math.PI / 2; aimRing.position.y = 0.03;
+  scene.add(aimRing);
+
+  // ---- Agents -----------------------------------------------------------------------------
+  const views = new Map();
+
+  function buildAgent(a) {
+    const group = new THREE.Group();
+    const loco = a.card.body.locomotion;
+    const mat = new THREE.MeshStandardMaterial({ color: FUND_COLORS[a.card.dominant], roughness: 0.65, flatShading: loco === 'fly' });
+    const n = a.card.body.swarmSize;
+    const units = [];
+    const size = a.card.stats.size;
+    for (let i = 0; i < n; i++) {
+      const u = new THREE.Group();
+      const body = new THREE.Mesh(geoms[loco] || sphere, mat);
+      body.scale.set(...bodyScale[loco].map((s) => s * size));
+      body.position.y = size * bodyScale[loco][1];
+      const nose = new THREE.Mesh(noseGeo, dark);
+      nose.scale.setScalar(size);
+      nose.position.set(0, size * bodyScale[loco][1] * 1.1, size * bodyScale[loco][2] * 0.9);
+      u.add(body, nose);
+      if (loco === 'fly') {
+        const wing = new THREE.Mesh(wingGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+        wing.scale.setScalar(size); wing.position.y = size * 0.7;
+        u.add(wing); u.userData.wing = wing;
+      }
+      // Swarm units sit on a disc around the centre.
+      const ang = i * 2.399963, r = n > 1 ? a.radius * 0.75 * Math.sqrt((i + 0.5) / n) : 0;
+      u.userData.base = [Math.cos(ang) * r, Math.sin(ang) * r];
+      u.userData.phase = i * 1.7;
+      group.add(u); units.push(u);
+    }
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: FACTION_RING[a.faction], transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(a.radius * 1.15);
+    scene.add(ring);
+    const orbs = [];
+    for (let i = 0; i < 4; i++) {
+      const o = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      o.visible = false; group.add(o); orbs.push(o);
+    }
+    scene.add(group);
+    return { group, units, ring, orbs, mat, baseColor: new THREE.Color(FUND_COLORS[a.card.dominant]), dominant: a.card.dominant, radius: a.radius };
+  }
+
+  function dropAgent(id) {
+    const v = views.get(id);
+    scene.remove(v.group, v.ring);
+    v.mat.dispose();
+    views.delete(id);
+  }
+
+  const ICE = new THREE.Color(0xc8f4ff), FLASH = new THREE.Color(0xffffff);
+
+  function syncAgents(time) {
+    const seen = new Set();
+    for (const a of sim.agents) {
+      seen.add(a.id);
+      let v = views.get(a.id);
+      if (v && (v.dominant !== a.card.dominant || Math.abs(v.radius - a.radius) > 1e-6)) { dropAgent(a.id); v = null; }
+      if (!v) { v = buildAgent(a); views.set(a.id, v); }
+      const sink = a.burrowed ? -a.card.stats.size * 1.1 : 0;
+      v.group.position.set(a.pos[0], a.pos[1] + sink, a.pos[2]);
+      v.group.rotation.y = a.yaw;
+      v.ring.position.set(a.pos[0], 0.04, a.pos[2]);
+      v.ring.visible = a.state === 'active';
+      const alive = sim.unitsAlive(a);
+      const moving = Math.hypot(a.vel[0], a.vel[2]) > 0.3;
+      v.units.forEach((u, i) => {
+        u.visible = i < alive;
+        const [bx, bz] = u.userData.base;
+        const wob = v.units.length > 1 ? 0.06 : 0;
+        u.position.set(bx + Math.sin(time * 5 + u.userData.phase) * wob, moving ? Math.abs(Math.sin(time * 9 + u.userData.phase)) * 0.06 : 0, bz + Math.cos(time * 4 + u.userData.phase) * wob);
+        if (u.userData.wing) u.userData.wing.rotation.z = Math.sin(time * 22 + u.userData.phase) * 0.5;
+      });
+      // Tint: frozen solid goes icy, stunned flickers.
+      v.mat.color.copy(v.baseColor);
+      if (a.rt.frozenLock > 0) v.mat.color.lerp(ICE, 0.8);
+      else if (a.rt.stun > 0 && Math.sin(time * 40) > 0) v.mat.color.lerp(FLASH, 0.6);
+      // Status orbs.
+      const st = activeStatuses(a.rt);
+      v.orbs.forEach((o, i) => {
+        const s = st[i];
+        o.visible = !!s && a.state === 'active';
+        if (!s) return;
+        o.material.color.set(db.effects[s.id].color);
+        const ang = time * 2.5 + (i * Math.PI * 2) / Math.max(1, st.length);
+        const r = a.radius + 0.22;
+        o.position.set(Math.cos(ang) * r, a.radius * 0.9 + Math.sin(time * 3 + i) * 0.08 - sink, Math.sin(ang) * r);
+        o.scale.setScalar(0.7 + s.strength * 1.1);
+      });
+    }
+    for (const id of [...views.keys()]) if (!seen.has(id)) dropAgent(id);
+  }
+
+  // ---- Zones and projectiles --------------------------------------------------------------
+  const zoneViews = new Map();
+  function syncZones(time) {
+    const seen = new Set();
+    for (const z of sim.zones) {
+      seen.add(z.id);
+      let m = zoneViews.get(z.id);
+      if (!m) {
+        if (z.kind === 'mist' || z.airborne) {
+          const color = z.kind === 'mist' ? 0xe6edf2 : new THREE.Color(db.effects[z.statusId].color);
+          m = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, depthWrite: false }));
+          m.scale.set(z.radius, z.radius * 0.55, z.radius);
+          m.position.set(z.pos[0], 0.2, z.pos[2]);
+        } else {
+          m = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: db.effects[z.statusId].color, transparent: true, opacity: 0.5, depthWrite: false }));
+          m.rotation.x = -Math.PI / 2; m.scale.setScalar(z.radius);
+          m.position.set(z.pos[0], 0.02 + (z.id % 7) * 0.002, z.pos[2]);
+        }
+        scene.add(m); zoneViews.set(z.id, m);
+      }
+      const fade = Math.min(1, z.ttl / 1.5);
+      m.material.opacity = (z.kind === 'mist' ? 0.5 : z.airborne ? 0.3 : 0.45) * fade * (0.9 + 0.1 * Math.sin(time * 3 + z.id));
+    }
+    for (const [id, m] of zoneViews) if (!seen.has(id)) { scene.remove(m); m.material.dispose(); zoneViews.delete(id); }
+  }
+
+  const shotViews = new Map();
+  function syncProjectiles() {
+    const seen = new Set();
+    for (const p of sim.projectiles) {
+      seen.add(p.id);
+      let m = shotViews.get(p.id);
+      if (!m) { m = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: p.color })); m.scale.setScalar(1.6); scene.add(m); shotViews.set(p.id, m); }
+      m.position.set(...p.pos);
+    }
+    for (const [id, m] of shotViews) if (!seen.has(id)) { scene.remove(m); m.material.dispose(); shotViews.delete(id); }
+  }
+
+  // ---- Effects ----------------------------------------------------------------------------
+  const fx = [];
+  function burst(pos, color, size, ttl = 0.6) {
+    const m = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false }));
+    m.position.set(...pos);
+    scene.add(m);
+    fx.push({ m, age: 0, ttl, update(k) { m.scale.setScalar(0.2 + size * k); m.material.opacity = 0.7 * (1 - k); } });
+  }
+  function lightning(segments, color) {
+    const pts = [];
+    for (const [a, b] of segments) {
+      // A jagged bolt between the two ends.
+      let prev = a;
+      for (let i = 1; i <= 5; i++) {
+        const t = i / 5, j = i < 5 ? 0.25 : 0;
+        const p = [a[0] + (b[0] - a[0]) * t + (Math.random() - 0.5) * j, a[1] + (b[1] - a[1]) * t + Math.random() * j, a[2] + (b[2] - a[2]) * t + (Math.random() - 0.5) * j];
+        pts.push(...prev, ...p); prev = p;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true }));
+    scene.add(m);
+    fx.push({ m, age: 0, ttl: 0.45, update(k) { m.material.opacity = 1 - k; }, dispose: () => g.dispose() });
+  }
+
+  /** Turn sim events into visual effects. */
+  function onEvent(e) {
+    if (e.type === 'reaction') {
+      const eff = db.effects[e.id];
+      const size = eff.params.blast ? eff.params.blast.radius : eff.params.chain ? 1.6 : 2;
+      burst(e.pos, eff.color, size, eff.params.blast ? 0.7 : 0.5);
+      if (e.chain.length) lightning(e.chain, eff.color);
+    } else if (e.type === 'death') {
+      burst([e.pos[0], e.pos[1] + 0.4, e.pos[2]], 0x333333, 1.2, 0.5);
+    } else if (e.type === 'attack' && e.style === 'pulse') {
+      const a = sim.byId(e.id);
+      if (a) burst(e.pos, a.card.hitStatus ? db.effects[a.card.hitStatus].color : '#ffffff', a.card.stats.range, 0.35);
+    }
+  }
+
+  // ---- Frame ------------------------------------------------------------------------------
+  const tmp = new THREE.Vector3();
+
+  /** Project a world position to screen pixels; returns null if behind the camera. */
+  function project(pos) {
+    tmp.set(pos[0], pos[1], pos[2]).project(camera);
+    if (tmp.z > 1 || tmp.z < -1) return null;
+    return { x: (tmp.x * 0.5 + 0.5) * canvas.clientWidth, y: (-tmp.y * 0.5 + 0.5) * canvas.clientHeight };
+  }
+
+  function render(dt, { charge = null } = {}) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+    const time = sim.time;
+    const p = sim.player;
+    playerView.visible = p.state === 'active';
+    playerView.position.set(...p.pos);
+    playerView.rotation.y = p.yaw;
+    playerMat.color.set(p.rt.frozenLock > 0 ? 0xc8f4ff : p.rt.stun > 0 ? 0xffffff : 0xe9dcc3);
+
+    // Over-the-shoulder camera looking exactly along the aim, so the reticle is the aim.
+    const aim = sim.aimDirection();
+    const rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw);
+    const focus = [p.pos[0] + rx * 1.2, p.pos[1] + 2.1, p.pos[2] + rz * 1.2];
+    const dist = 6.5;
+    camera.position.set(focus[0] - aim[0] * dist, Math.max(0.3, focus[1] - aim[1] * dist), focus[2] - aim[2] * dist);
+    camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
+
+    const land = sim.throwLanding(charge ?? 1);
+    aimRing.position.set(land[0], 0.03, land[2]);
+    aimRing.material.opacity = charge != null ? 0.9 : 0.35;
+
+    syncAgents(time);
+    syncZones(time);
+    syncProjectiles();
+    for (const f of fx) { f.age += dt; f.update(Math.min(1, f.age / f.ttl)); }
+    for (let i = fx.length - 1; i >= 0; i--) {
+      if (fx[i].age >= fx[i].ttl) { scene.remove(fx[i].m); fx[i].m.material.dispose(); fx[i].dispose?.(); fx.splice(i, 1); }
+    }
+    renderer.render(scene, camera);
+  }
+
+  /** The creature nearest the reticle, for the target card. */
+  function lookedAt(maxAngle = 0.12) {
+    const aim = sim.aimDirection();
+    let best = null, bestA = maxAngle;
+    for (const a of sim.agents) {
+      if (a.state !== 'active') continue;
+      const dx = a.pos[0] - camera.position.x, dy = a.pos[1] + a.radius - camera.position.y, dz = a.pos[2] - camera.position.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d < 0.5 || d > 45) continue;
+      const cos = (dx * aim[0] + dy * aim[1] + dz * aim[2]) / d;
+      const ang = Math.acos(Math.min(1, cos)) - Math.atan2(a.radius, d);
+      if (ang < bestA) { best = a; bestA = ang; }
+    }
+    return best;
+  }
+
+  return { render, onEvent, project, lookedAt, camera, scene };
+}
