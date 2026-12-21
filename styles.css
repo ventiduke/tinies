@@ -105,6 +105,8 @@ canvas.latent { width: 100%; height: 400px; background: #090b10; border: 1px sol
 .nametag .hp i { display: block; height: 100%; background: #5fe08a; }
 .nametag.wild .hp i { background: #e2574c; }
 .nametag .sh { height: 2px; background: #b0b7c3; }
+.nametag .en { width: 44px; height: 2px; background: rgba(0,0,0,.5); margin: 1px auto 0; overflow: hidden; }
+.nametag .en i { display: block; height: 100%; background: #ffe14a; }
 .nametag .st { font-size: 12px; }
 .nametag .drive { color: var(--muted); font-size: 9px; }
 .floater { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 13px; text-shadow: 0 1px 3px #000; white-space: nowrap; }

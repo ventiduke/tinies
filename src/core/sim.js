@@ -8,6 +8,7 @@ import {
   statusStrength, activeStatuses, dealDamage, removeStatus,
 } from './combat.js';
 import { scoreDrives, chooseDrive } from './drives.js';
+import { proximity, addEnergy, applyPayoff, tickBuffs, empowerHit, sizeMultiplier, isCloaked } from './energy.js';
 import { createRng } from './rng.js';
 
 export const FIXED_DT = 1 / 60;
@@ -48,7 +49,7 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
       state, home: home ? home.slice() : pos.slice(),
       drive: 'idle', driveTarget: null, scores: null, driveTimer: sim.rng.range(0, T.drives.tick),
       attackCd: 0, lastAttack: -99, burrowed: false, trailTimer: sim.rng.range(0, T.combat.puddleInterval),
-      throwCharge: 1, zapCd: 0,
+      throwCharge: 1, zapCd: 0, feedRate: 0,
     };
     sim.agents.push(a);
     return a;
@@ -73,7 +74,10 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
   const hostile = (a, b) => a.faction !== b.faction;
   const grounded = (b) => (b.kind === 'player' ? b.pos[1] < 0.5 : b.card.body.locomotion !== 'fly' && !b.burrowed);
   const center = (b) => [b.pos[0], b.pos[1] + (b.kind === 'player' ? 0.9 : b.radius), b.pos[2]];
-  sim.unitsAlive = (a) => (a.card.body.swarmSize > 1 ? Math.max(1, Math.ceil(a.card.body.swarmSize * (a.rt.hp / a.rt.maxHp))) : 1);
+  // A swarm's stats describe the whole group; one unit is worth an equal share of its health.
+  const unitHealth = (a) => a.card.stats.health / a.card.body.swarmSize;
+  sim.unitsAlive = (a) => (a.card.body.swarmSize > 1 ? Math.max(1, Math.ceil(a.rt.hp / unitHealth(a) - 1e-9)) : 1);
+  const sizeOf = (b) => b.card.stats.size * sizeMultiplier(b.rt);
   const unitsFraction = (a) => (a.card.body.swarmSize > 1 ? sim.unitsAlive(a) / a.card.body.swarmSize : 1);
 
   const inMist = (b) => sim.zones.some((z) => z.kind === 'mist' && d2(z.pos, b.pos) <= z.radius);
@@ -86,7 +90,7 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
   /** Can `a` pick `b` as a target right now? */
   function targetable(a, b) {
     if (!alive(b) || b === a) return false;
-    if (b.burrowed && !revealed(b)) return false;
+    if ((b.burrowed || (isCloaked(b.rt) && hostile(a, b))) && !revealed(b)) return false;
     if ((inMist(a) || inMist(b)) && d2(a.pos, b.pos) > T.combat.mistSightRange) return false;
     return true;
   }
@@ -120,6 +124,7 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
   /** Resolve a hit on a body, then apply everything that follows from it in the world. */
   function applyHit(target, hit, source) {
     if (!alive(target)) return null;
+    const unitsBefore = target.kind === 'agent' ? sim.unitsAlive(target) : 0;
     const res = resolveHit(db, target.rt, hit, sim.rng);
     if (hit.damage > 0 || res.evaded) {
       emit({ type: 'hit', targetId: target.id, targetName: target.card.name, sourceId: source ? source.id : null, sourceName: source ? source.card.name : null, damage: res.damage, absorbed: res.absorbed, mult: res.mult, evaded: res.evaded, kind: hit.kind, label: hit.label, pos: center(target) });
@@ -133,10 +138,43 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
       zap(target, source);
       if (!hit.statusIds.includes('charged')) zap(source, target);
     }
+    // Predators gain energy from eating smaller creatures: each unit their bite finishes off.
+    if (source && alive(source) && source.card.isPredator && target.kind === 'agent' && (hit.kind === 'melee' || hit.kind === 'impact')
+      && sizeOf(target) < sizeOf(source)) {
+      const eaten = unitsBefore - (res.killed ? 0 : sim.unitsAlive(target));
+      if (eaten > 0) {
+        const gain = T.energy.predationPerIntensity * target.card.intensity * (eaten / target.card.body.swarmSize);
+        emit({ type: 'eat', id: source.id, name: source.card.name, preyName: target.card.name, units: eaten, gain, pos: center(source) });
+        if (addEnergy(db, source.rt, gain)) firePayoff(source);
+      }
+    }
     if (res.killed) kill(target, source);
     return res;
   }
   sim.applyHit = applyHit;
+
+  // ---- Energy and payoffs -----------------------------------------------------------------
+
+  function firePayoff(a) {
+    const id = applyPayoff(db, a.rt);
+    emit({ type: 'payoff', id, agentId: a.id, name: a.card.name, pos: center(a) });
+    if (id !== 'multiply' || a.kind !== 'agent') return;
+    const n = a.card.body.swarmSize;
+    if (n > 1) {
+      // Swarms add units, up to a cap.
+      const cap = n * db.effects.multiply.params.swarmCapMult;
+      const add = Math.max(0, Math.min(Math.ceil(n / 2), cap - Math.round(a.rt.maxHp / unitHealth(a))));
+      a.rt.maxHp += add * unitHealth(a);
+      a.rt.hp += add * unitHealth(a);
+    } else {
+      // Single creatures split into two: a full member of the same variant.
+      const copy = sim.spawn(a.speciesId, { faction: a.faction, pos: [a.pos[0] + a.radius * 2, a.pos[1], a.pos[2]], home: a.home });
+      copy.rt.hp = copy.rt.maxHp * (a.rt.hp / a.rt.maxHp);
+      copy.isCopy = true;
+    }
+  }
+  /** Debug: fill a creature's energy and fire its payoff now. */
+  sim.fillEnergy = (a) => { if (alive(a) && a.kind === 'agent' && a.card.payoff) { a.rt.energy = a.card.energyCapacity; firePayoff(a); } };
 
   function zap(carrier, victim) {
     const s = statusStrength(carrier.rt, 'charged');
@@ -298,6 +336,7 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     }
     p.zapCd = Math.max(0, p.zapCd - dt);
     tickRuntime(db, p.rt, dt);
+    tickBuffs(db, p.rt, dt);
     if (p.rt.dead) { kill(p, null); return; }
     if (input.yaw != null) p.yaw = input.yaw;
     if (input.pitch != null) p.pitch = input.pitch;
@@ -369,7 +408,8 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
       if (d2(a.pos, p.pos) > T.player.scoopRange + a.radius) continue;
       a.state = 'scooped';
       taken.push(a);
-      emit({ type: 'scoop', id: a.id, speciesId: a.speciesId, pos: a.pos.slice() });
+      const units = sim.unitsAlive(a);
+      emit({ type: 'scoop', id: a.id, speciesId: a.speciesId, units, members: Math.max(1, Math.floor(units / a.card.body.swarmSize)), isCopy: !!a.isCopy, pos: a.pos.slice() });
     }
     return taken;
   };
@@ -383,6 +423,7 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     const D = T.drives, card = a.card;
     const seen = { hostiles: [], anchorDistance: d2(a.pos, anchorPos(a)), attractors: [], threats: [] };
     const aGrounded = card.body.locomotion !== 'fly';
+    let feedRate = 0;
     for (const b of sim.bodies()) {
       if (b === a) continue;
       const d = Math.max(0, d2(a.pos, b.pos) - a.radius - b.radius);
@@ -399,8 +440,14 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
       // Like feeds like: carriers of statuses it can feed on (never its own kind).
       if (b.speciesId !== a.speciesId) {
         let feed = 0;
-        for (const id of card.feedsOn) feed = Math.max(feed, statusStrength(b.rt, id));
+        for (const id of card.feedsOn) {
+          const s = statusStrength(b.rt, id);
+          feed = Math.max(feed, s);
+          feedRate = Math.max(feedRate, s * card.feedSimilarity[id] * proximity(db, d));
+        }
         if (feed > 0) seen.attractors.push({ ref: b, d, strength: feed });
+        // Predators are drawn to prey.
+        if (card.isPredator && hostile(a, b) && b.kind === 'agent' && sizeOf(b) < sizeOf(a)) seen.attractors.push({ ref: b, d, strength: 1 });
       }
       // Control statuses turn their carrier into a Lure or Fear source for everyone nearby.
       for (const s of activeStatuses(b.rt)) {
@@ -415,9 +462,12 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
       // Never its own kind: a Puddler is not drawn to (or fed by) puddles its own species left.
       if (z.ownerSpecies === a.speciesId) continue;
       if (card.feedsOn.includes(z.statusId)) {
-        seen.attractors.push({ ref: z, d: Math.max(0, d2(a.pos, z.pos) - z.radius), strength: z.strength });
+        const dz = Math.max(0, d2(a.pos, z.pos) - z.radius - a.radius);
+        seen.attractors.push({ ref: z, d: dz, strength: z.strength });
+        feedRate = Math.max(feedRate, z.strength * card.feedSimilarity[z.statusId] * proximity(db, dz));
       }
     }
+    a.feedRate = feedRate;
     const scores = scoreDrives(db, card.drives, seen);
     a.scores = scores;
     a.drive = chooseDrive(db, a.drive, scores);
@@ -432,20 +482,22 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     const scaleBy = unitsFraction(a);
     const style = card.body.attackStyle;
     emit({ type: 'attack', id: a.id, targetId: t.id, style, pos: center(a) });
+    const hit = empowerHit(db, a.rt, makeHit(db, card, { kind: style, damageScale: scaleBy, sourceId: a.id }));
+    if (hit.charged) emit({ type: 'chargedAttack', id: a.id, name: card.name, pos: center(a) });
     if (style === 'ranged') {
       sim.projectiles.push({
         id: sim.nextId++, pos: center(a), targetId: t.id, sourceId: a.id, speed: T.combat.projectileSpeed,
-        hit: makeHit(db, card, { kind: 'ranged', damageScale: scaleBy, sourceId: a.id }),
+        hit,
         color: card.hitStatus ? db.effects[card.hitStatus].color : '#ffffff',
       });
     } else if (style === 'pulse') {
       for (const b of sim.bodies()) {
         if (!hostile(a, b) || !targetable(a, b)) continue;
         if (d2(a.pos, b.pos) - b.radius > card.stats.range) continue;
-        applyHit(b, makeHit(db, card, { kind: 'pulse', damageScale: scaleBy, sourceId: a.id }), a);
+        applyHit(b, { ...hit }, a);
       }
     } else {
-      applyHit(t, makeHit(db, card, { kind: 'melee', damageScale: scaleBy, sourceId: a.id }), a);
+      applyHit(t, hit, a);
     }
   }
 
@@ -498,7 +550,8 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     };
     const impact = (b) => {
       a.attackCd = 0.4;
-      applyHit(b, makeHit(db, a.card, { kind: 'impact', damageScale: a.throwCharge * unitsFraction(a), sourceId: a.id }), a);
+      const hit = empowerHit(db, a.rt, makeHit(db, a.card, { kind: 'impact', damageScale: a.throwCharge * unitsFraction(a), sourceId: a.id }));
+      applyHit(b, hit, a);
     };
     // Hitting something hostile in flight.
     for (const b of sim.bodies()) {
@@ -521,7 +574,10 @@ export function createSim(db, { seed = 1, variants = {} } = {}) {
     if (a.state === 'thrown') { stepThrown(a, dt); return; }
     if (a.state !== 'active') return;
     tickRuntime(db, a.rt, dt);
+    tickBuffs(db, a.rt, dt);
     if (a.rt.dead) { kill(a, null); return; }
+    // Like feeds like: charge from the best nearby source (found on the last drive tick).
+    if (a.feedRate > 0 && addEnergy(db, a.rt, a.feedRate * T.energy.ratePerSecond * dt)) firePayoff(a);
     a.attackCd = Math.max(0, a.attackCd - dt);
     a.zapCd = Math.max(0, a.zapCd - dt);
     a.driveTimer -= dt;
