@@ -226,3 +226,29 @@ body[data-mode=carried] #carried { display: grid; }
 .carried-scene .you { transform: rotate(90deg); font-size: 40px; animation: none; position: relative; top: -18px; }
 @keyframes carried-bob { from { translate: 0 0; } to { translate: 0 -5px; } }
 #carried p { margin-top: 28px; font-size: 15px; line-height: 1.6; color: #9aa6b8; }
+
+/* Evolution station */
+.evo { position: fixed; inset: 0; z-index: 22; background: rgba(11,14,20,.985); display: flex; flex-direction: column; padding: 16px 22px; overflow-y: auto; }
+.evo[hidden] { display: none; }
+.evo-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; padding-right: 130px; }
+.evo-head h2 { margin: 0; font-size: 22px; }
+.evo-head button { margin-left: auto; }
+.evo-setup { display: grid; grid-template-columns: minmax(320px, 460px) 320px; gap: 28px; align-items: start; }
+.evo-controls { display: grid; gap: 8px; }
+.evo-field { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.evo-field select { width: 100%; }
+.evo-forecast { margin: 12px 0; padding: 9px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.55; min-height: 60px; }
+.evo-harm { color: #ff9c8a; }
+.evo-benign { color: #8fe3a8; }
+.evo-lost { margin-top: 10px; padding: 8px 12px; border-left: 4px solid #e2574c; background: var(--panel); border-radius: 6px; font-size: 13px; }
+.evo button.big { font-size: 15px; padding: 9px 16px; }
+.evo-side h4, .evo-changes h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.evo-lead { font-size: 15px; margin-bottom: 6px; }
+.evo-new { color: #ffe14a; font-size: 13px; margin-bottom: 4px; }
+.evo-cards { display: grid; grid-template-columns: 300px minmax(180px, 240px) 300px; gap: 20px; align-items: start; margin-top: 8px; }
+.evo-change { font-size: 13px; line-height: 1.7; }
+.evo-change.up, .evo-change.new { color: #8fe3a8; }
+.evo-change.down, .evo-change.lost { color: #ff9c8a; }
+.evo-tools { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.evo-name { background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; width: 240px; }
+.home-plot.waiting { border-color: #ffe14a; }

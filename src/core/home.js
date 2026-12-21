@@ -6,7 +6,9 @@
 
 import { decode, baseVariant } from './decoder.js';
 import { membersOf } from './sack.js';
-import { understoodReactions } from './journal.js';
+import { understoodReactions, notePocket } from './journal.js';
+import { evolve, materialExposure, creatureExposure } from './evolution.js';
+import { createRng } from './rng.js';
 
 export const SAVE_VERSION = 1;
 
@@ -22,6 +24,8 @@ export function createHome(db) {
     patches: [],
     unlocked: [],
     runs: 0,
+    evolutions: 0,
+    pendingStrain: null,
     nextStrain: 1,
   };
 }
@@ -177,6 +181,75 @@ export function finishRun(db, home, sim, outcome) {
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.wild = null; sim.lantern = null;
   return summary;
+}
+
+// ---- Evolution station --------------------------------------------------------------------
+
+/** How many portions of a material an exposure of this intensity uses. */
+export const exposureCost = (db, intensity) => Math.ceil(intensity * db.tuning.evolution.materialPerIntensity - 1e-9);
+/** The strongest exposure the player can make yet (stronger ones unlock from the journal). */
+export const maxExposure = (db, home) => (hasUnlock(home, 'strongExposure') ? db.tuning.evolution.intensityMax : db.tuning.evolution.intensityMaxLocked);
+
+/** The station's dice: seeded from the game seed and how many exposures have been made, so a reload cannot reroll. */
+export const evolutionRng = (seed, home) => createRng(((seed >>> 0) ^ Math.imul((home.evolutions || 0) + 1, 0x9e3779b1)) >>> 0);
+
+/**
+ * Expose the crop in a plot. `source` is { kind: 'material', id } or { kind: 'creature', id: strainId }.
+ * Spends the material (or one creature) and the crop. If anything survives, the new strain waits in
+ * home.pendingStrain until the player keeps or discards it. Returns the evolve() result, or
+ * { error } if the exposure cannot be made.
+ */
+export function exposeCrop(db, home, rng, plotIndex, source, intensity) {
+  const plot = home.plots[plotIndex];
+  if (home.pendingStrain) return { error: 'Decide what to do with the last strain first.' };
+  if (!plot || !plot.variantId) return { error: 'That plot has no crop.' };
+  if (intensity > maxExposure(db, home) + 1e-9) return { error: 'That strength is not unlocked yet.' };
+  const parentId = plot.variantId, parent = variantOf(db, home, parentId), species = db.species[parent.speciesId];
+  let exposure;
+  if (source.kind === 'material') {
+    const cost = exposureCost(db, intensity);
+    if ((home.storage.materials[source.id] || 0) < cost) return { error: `Not enough ${db.materials[source.id].name}: this needs ${cost}.` };
+    home.storage.materials[source.id] -= cost;
+    exposure = materialExposure(db, source.id);
+  } else {
+    if (!hasUnlock(home, 'creatureExposure')) return { error: 'Creature exposures are not unlocked yet.' };
+    if (!takeCreature(home, source.id)) return { error: 'None of that creature in storage.' };
+    exposure = creatureExposure(cardOf(db, home, source.id), source.id);
+  }
+  const result = evolve(db, rng, species, parent, exposure, intensity, db.plotTypes[plot.type].crop);
+  plot.variantId = null; // the crop is used up either way
+  home.evolutions = (home.evolutions || 0) + 1;
+  result.parentId = parentId;
+  result.exposure = exposure;
+  if (result.child) {
+    // Do not repeat a name already in use.
+    const taken = new Set(Object.values(home.variants).map((v) => v.name));
+    const base = result.child.name;
+    for (let n = 2; taken.has(result.child.name); n++) result.child.name = `${base} ${n}`;
+    home.pendingStrain = {
+      variant: result.child, survivors: result.survivors, crop: result.crop, parentId, newTraits: result.newTraits,
+      exposureName: exposure.name, harmful: result.harmful, size: result.shift.size,
+    };
+  }
+  return result;
+}
+
+/** Keep the waiting strain: it gets an id, and the survivors become its first members. */
+export function keepStrain(db, home, journal, name) {
+  const p = home.pendingStrain;
+  if (!p) return null;
+  const id = `${p.variant.speciesId}-${home.nextStrain++}`;
+  if (name && name.trim()) p.variant.name = name.trim().slice(0, 40);
+  home.variants[id] = p.variant;
+  addCreatures(home, id, p.survivors);
+  if (journal) for (const e of p.variant.acquired) notePocket(journal, e);
+  home.pendingStrain = null;
+  return id;
+}
+export function discardStrain(home) {
+  const had = !!home.pendingStrain;
+  home.pendingStrain = null;
+  return had;
 }
 
 // ---- Saving ---------------------------------------------------------------------------------

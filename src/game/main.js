@@ -12,6 +12,7 @@ import { createLab } from '../ui/lab.js';
 import { createWorldPanel } from '../ui/worldPanel.js';
 import { createJournalView } from '../ui/journalView.js';
 import { createHomeView } from '../ui/homeView.js';
+import { createEvolutionStation } from '../ui/evolutionView.js';
 import { createJournal } from '../core/journal.js';
 import { createHome, cardOf, beginRun, finishRun, syncUnlocks, serialize, deserialize } from '../core/home.js';
 
@@ -63,6 +64,7 @@ async function boot() {
     beginRun(db, home, sim, { time });
     persist();
     homeView.hide();
+    station.close();
     setMode('run');
   }
   /** Debug: a run that does not touch storage. */
@@ -72,6 +74,7 @@ async function boot() {
     if (arena) { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; sim.wild = null; sim.lantern = null; populateTestArena(sim); } else sim.startRun({ time });
     packDefaultSack(sim);
     homeView.hide();
+    station.close();
     setMode('run');
   }
 
@@ -84,6 +87,12 @@ async function boot() {
     goHome() { if (mode === 'run' && !freePlay) goHome(finishRun(db, home, sim, 'return')); else { sim.resetPlayer(); sim.wild = null; sim.agents.length = 0; goHome(); } },
     clearCreatures() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; },
     packDefaultSack: () => packDefaultSack(sim),
+    /** Debug: stock the home stores so the evolution station can be tried straight away. */
+    giveMaterials() { for (const m of db.materialList) home.storage.materials[m.id] = (home.storage.materials[m.id] || 0) + 6; persist(); if (homeView.open) homeView.render(); if (station.isOpen) station.render(); },
+    unlockAll() {
+      for (const u of db.home.unlocks) if (!home.unlocked.includes(u.id)) { home.unlocked.push(u.id); if (u.kind === 'plot') home.plots.push({ type: u.plotType, variantId: null }); }
+      persist(); if (homeView.open) homeView.render(); if (station.isOpen) station.render();
+    },
   };
 
   const owned = () => {
@@ -94,6 +103,7 @@ async function boot() {
   const homeView = createHomeView(document.body, {
     db, getHome: () => home, onChange: persist, onGo: goOut,
     onJournal: () => journalView.toggle(true),
+    onEvolve: (plot) => station.open(plot),
     onReset: () => {
       // Keep the same strains object: the sim and the lab hold on to it.
       const blank = createHome(db), strains = home.variants;
@@ -104,6 +114,11 @@ async function boot() {
       Object.assign(journal, createJournal());
       goHome();
     },
+  });
+
+  const station = createEvolutionStation(document.body, {
+    db, seed, getHome: () => home, getJournal: () => journal,
+    onChange: () => { persist(); if (homeView.open) homeView.render(); },
   });
 
   const world = createWorldPanel(debug.addTab('world', 'World'), { db, getSim: () => sim, game, hud });
@@ -199,7 +214,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // For poking at from the console.
-  globalThis.tinies = { db, sim, view, journal, journalView, homeView, debug, lab, hud, game, input, get home() { return home; }, get mode() { return mode; }, variants: home.variants };
+  globalThis.tinies = { db, sim, view, journal, journalView, homeView, station, debug, lab, hud, game, input, get home() { return home; }, get mode() { return mode; }, variants: home.variants };
 }
 
 boot().catch((err) => {
