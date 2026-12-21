@@ -82,6 +82,11 @@ export function createHud(root, tagLayer, db, sim, variants) {
         floater([e.pos[0], e.pos[1] + 0.8, e.pos[2]], `${eff.icon} ${eff.name}!`, eff.color, true);
       } else if (e.type === 'status' && e.froze) {
         floater(e.pos, '❄️ Frozen solid', '#c8f4ff', true);
+      } else if (e.type === 'payoff') {
+        const eff = db.effects[e.id];
+        floater([e.pos[0], e.pos[1] + 0.6, e.pos[2]], `${eff.icon} ${eff.name}`, eff.color, true);
+      } else if (e.type === 'eat') {
+        floater(e.pos, '🍖', '#ffffff');
       } else if (e.type === 'playerDown') {
         this.toast('You went down. (Death and the trip home arrive in a later milestone.)', 2.5);
       }
@@ -117,9 +122,10 @@ export function createHud(root, tagLayer, db, sim, variants) {
           const name = h('div', { text: a.card.name });
           const hp = h('i'), sh = h('div', { class: 'sh' });
           const st = h('div', { class: 'st' }), drive = h('div', { class: 'drive' });
-          const el = h('div', { class: `nametag ${a.faction}` }, st, name, sh, h('div', { class: 'hp' }, hp), drive);
+          const en = h('i');
+          const el = h('div', { class: `nametag ${a.faction}` }, st, name, sh, h('div', { class: 'hp' }, hp), h('div', { class: 'en' }, en), drive);
           tagLayer.append(el);
-          t = { el, hp, sh, st, drive };
+          t = { el, hp, sh, st, drive, en };
           tags.set(a.id, t);
         }
         t.el.style.left = `${at.x}px`; t.el.style.top = `${at.y}px`;
@@ -127,7 +133,9 @@ export function createHud(root, tagLayer, db, sim, variants) {
         t.hp.style.width = `${(a.rt.hp / a.rt.maxHp) * 100}%`;
         t.sh.style.width = a.rt.maxShield > 0 ? `${(a.rt.shield / a.rt.maxShield) * 44}px` : '0';
         t.sh.style.margin = '0 auto';
-        const icons = activeStatuses(a.rt).map((s) => db.effects[s.id].icon).join('') + (a.rt.stun > 0 ? '💫' : '');
+        t.en.style.width = `${a.card.energyCapacity > 0 ? Math.min(100, (a.rt.energy / a.card.energyCapacity) * 100) : 0}%`;
+        const buffs = Object.keys(a.rt.buffs).map((id) => db.effects[id]?.icon || '').join('');
+        const icons = activeStatuses(a.rt).map((s) => db.effects[s.id].icon).join('') + buffs + (a.rt.stun > 0 ? '💫' : '');
         if (t.st.textContent !== icons) t.st.textContent = icons;
         const d = showDrives ? DRIVE_LABEL[a.drive] || '' : '';
         if (t.drive.textContent !== d) t.drive.textContent = d;

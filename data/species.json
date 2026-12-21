@@ -8,7 +8,7 @@
 
   { "id": "sparkMoth", "name": "Spark Moth", "faction": "player",
     "body": { "locomotion": "fly", "attackStyle": "ranged", "swarmSize": 1,
-      "speed": 5.5, "health": 18, "damage": 5, "attackRate": 1.0, "range": 7.0, "size": 0.3, "weight": 1.5, "shield": 0 },
+      "speed": 5.5, "health": 18, "damage": 5, "attackRate": 1.0, "range": 7.0, "size": 0.2, "weight": 1.5, "shield": 0 },
     "traits": ["winged", "alwaysCharged"],
     "composition": [0.20, 0.60, 0, 0.20], "intensity": 1.0,
     "expect": { "hits": "charged", "payoff": "chargedAttack", "eat": "haste", "weak": "M" } },
@@ -43,7 +43,7 @@
 
   { "id": "gnasherGrub", "name": "Gnasher Grub", "faction": "player",
     "body": { "locomotion": "crawl", "attackStyle": "melee", "swarmSize": 6,
-      "speed": 3.5, "health": 30, "damage": 6, "attackRate": 1.5, "range": 1.0, "size": 0.18, "weight": 2.0, "shield": 0 },
+      "speed": 3.5, "health": 30, "damage": 6, "attackRate": 1.5, "range": 1.0, "size": 0.26, "weight": 2.0, "shield": 0 },
     "traits": ["predator", "swarm"],
     "composition": [0.30, 0.05, 0.25, 0.40], "intensity": 1.0,
     "expect": { "hits": "toxic", "payoff": "multiply", "eat": null, "eatStatus": "toxic", "weak": "N" } },
@@ -64,7 +64,7 @@
 
   { "id": "bristleback", "name": "Bristleback", "faction": "wild",
     "body": { "locomotion": "walk", "attackStyle": "melee", "swarmSize": 1,
-      "speed": 2.8, "health": 90, "damage": 10, "attackRate": 0.6, "range": 1.8, "size": 1.0, "weight": 5.0, "shield": 0 },
+      "speed": 2.8, "health": 90, "damage": 8, "attackRate": 0.5, "range": 1.8, "size": 1.0, "weight": 5.0, "shield": 0 },
     "traits": ["flammableFur"],
     "composition": [0.10, 0.20, 0.60, 0.10], "intensity": 2.0,
     "role": "Slow bruiser; rewards Burning and Soul-heavy attackers" },
@@ -78,7 +78,7 @@
 
   { "id": "nibblerSwarm", "name": "Nibbler swarm", "faction": "wild",
     "body": { "locomotion": "walk", "attackStyle": "melee", "swarmSize": 8,
-      "speed": 4.5, "health": 40, "damage": 8, "attackRate": 1.5, "range": 1.0, "size": 0.2, "weight": 2.0, "shield": 0 },
+      "speed": 4.5, "health": 40, "damage": 8, "attackRate": 1.5, "range": 1.0, "size": 0.24, "weight": 2.0, "shield": 0 },
     "traits": ["predator", "swarm"],
     "composition": [0.30, 0.25, 0.15, 0.30], "intensity": 1.0,
     "role": "Eats small thrown creatures; pressures the player to scoop" }

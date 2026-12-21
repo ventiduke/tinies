@@ -58,7 +58,13 @@ export function createWorldPanel(container, ctx) {
     note.textContent = list.length ? `Applied to ${list.map((b) => b.card.name).join(', ')}` : 'No target: aim the reticle at a creature first, then press ` again.';
   };
   const clear = () => { for (const b of targets()) for (const s of activeStatuses(b.rt)) removeStatus(db, b.rt, s.id); };
-  container.append(group('Statuses', row(status, target, button('Apply at full strength', apply, 'status-apply'), button('Clear', clear)), row(note)));
+  const fill = () => {
+    const list = targets().filter((b) => b.kind === 'agent');
+    for (const b of list) sim().fillEnergy(b);
+    note.textContent = list.length ? `Payoff triggered for ${list.map((b) => b.card.name).join(', ')}` : 'No creature targeted.';
+  };
+  container.append(group('Statuses and payoffs', row(status, target, button('Apply at full strength', apply, 'status-apply'), button('Clear', clear)),
+    row(button('Fill energy and trigger payoff (same target)', fill, 'energy-fill')), row(note)));
 
   // Zones.
   const zoneStatus = h('select', { id: 'zone-status' }, ...db.effectList.filter((e) => e.kind === 'status').map((e) => h('option', { value: e.id, text: `${e.icon} ${e.name}` })));
@@ -102,7 +108,10 @@ export function createWorldPanel(container, ctx) {
       else if (e.type === 'hit' && (e.damage + (e.absorbed || 0)) >= 0.5) line = `${e.sourceName || 'world'} -> ${e.targetName}: ${(e.damage + e.absorbed).toFixed(1)}${e.label ? ` (${e.label})` : ` x${e.mult.toFixed(2)}`}`;
       else if (e.type === 'hit' && e.evaded) line = `${e.targetName} evaded ${e.sourceName}`;
       else if (e.type === 'status' && e.froze) line = `${e.targetName} frozen solid`;
-      else if (e.type === 'scoop') line = `scooped ${db.species[e.speciesId].name}`;
+      else if (e.type === 'scoop') line = `scooped ${db.species[e.speciesId].name}${e.units > 1 ? ` (${e.units} units)` : ''}`;
+      else if (e.type === 'payoff') line = `PAYOFF ${db.effects[e.id].name} for ${e.name}`;
+      else if (e.type === 'chargedAttack') line = `${e.name} spends its charged attack`;
+      else if (e.type === 'eat') line = `${e.name} eats ${e.units} of ${e.preyName} (+${e.gain.toFixed(1)} energy)`;
       if (!line) return;
       lines.push(`${e.time.toFixed(1).padStart(6)}  ${line}`);
       if (lines.length > 60) lines.shift();

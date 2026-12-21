@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { FUND_COLORS } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
+import { sizeMultiplier, isCloaked } from '../core/energy.js';
 
 const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a };
 
@@ -99,7 +100,8 @@ export function createRenderer(canvas, db, sim) {
     const n = a.card.body.swarmSize;
     const units = [];
     const size = a.card.stats.size;
-    for (let i = 0; i < n; i++) {
+    const maxUnits = n > 1 ? n * 2 : 1; // room for Multiply
+    for (let i = 0; i < maxUnits; i++) {
       const u = new THREE.Group();
       const body = new THREE.Mesh(geoms[loco] || sphere, mat);
       body.scale.set(...bodyScale[loco].map((s) => s * size));
@@ -115,6 +117,7 @@ export function createRenderer(canvas, db, sim) {
       }
       // Swarm units sit on a disc around the centre.
       const ang = i * 2.399963, r = n > 1 ? a.radius * 0.75 * Math.sqrt((i + 0.5) / n) : 0;
+      u.visible = false;
       u.userData.base = [Math.cos(ang) * r, Math.sin(ang) * r];
       u.userData.phase = i * 1.7;
       group.add(u); units.push(u);
@@ -150,6 +153,9 @@ export function createRenderer(canvas, db, sim) {
       const sink = a.burrowed ? -a.card.stats.size * 1.1 : 0;
       v.group.position.set(a.pos[0], a.pos[1] + sink, a.pos[2]);
       v.group.rotation.y = a.yaw;
+      v.group.scale.setScalar(sizeMultiplier(a.rt));
+      v.mat.transparent = isCloaked(a.rt);
+      v.mat.opacity = isCloaked(a.rt) ? 0.3 : 1;
       v.ring.position.set(a.pos[0], 0.04, a.pos[2]);
       v.ring.visible = a.state === 'active';
       const alive = sim.unitsAlive(a);

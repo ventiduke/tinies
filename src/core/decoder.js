@@ -188,6 +188,8 @@ export function decode(db, species, variant = baseVariant(species)) {
   const payoff = species.payoffOverride || variant.payoffOverride || PAYOFF_BY_DOMINANT[dom];
 
   // Like feeds like: status vectors similar enough to its own composition.
+  const feedSimilarity = {};
+  for (const e of db.statusEffects) { const s = cosine(c, e.anchor); if (s >= T.feedSimilarity) feedSimilarity[e.id] = s; }
   const feedsOn = db.statusEffects
     .filter((e) => cosine(c, e.anchor) >= T.feedSimilarity)
     .sort((x, y) => cosine(c, y.anchor) - cosine(c, x.anchor))
@@ -216,6 +218,7 @@ export function decode(db, species, variant = baseVariant(species)) {
     eatStatus,
     payoff,
     feedsOn,
+    feedSimilarity,
     isPredator,
     strongAgainst,
     weakAgainst,
@@ -248,7 +251,7 @@ export function playerCard(db) {
       evasion: 0, statusResist: T.statusResistPerNull * c[0], size: p.radius, weight: 0,
     },
     pips: {}, hitStatus: null, hitStatuses: [], eatEffect: null, eatStatus: null, payoff: null,
-    feedsOn: [], isPredator: false, strongAgainst: [], weakAgainst: [], permanentStatuses: [],
+    feedsOn: [], feedSimilarity: {}, isPredator: false, strongAgainst: [], weakAgainst: [], permanentStatuses: [],
     innateTraits: [], acquiredTraits: [],
     drives: { aggression: 0, loyalty: 0, pull: 0, fear: 0 },
     energyCapacity: 0, affinities: {},

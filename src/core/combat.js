@@ -157,6 +157,7 @@ export function speedMultiplier(db, rt) {
     const sm = db.effects[s.id].params?.speedMult;
     if (sm && !s.innate) m *= sm;
   }
+  if (rt.buffs.grow > 0) m *= db.effects.grow.params.speedMult;
   return m;
 }
 

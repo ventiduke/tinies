@@ -64,6 +64,19 @@ lands" without hits. Both milestones were verified separately and merged togethe
 | C11 | **A zone that sets off a reaction is used up** if that reaction removes its status (a puddle that makes Steam is gone). | |
 | C12 | **Reaction effects are data**: each reaction's parameters say whether it chains, blasts, adds bonus damage, or leaves a mist or a status cloud. The core never names a species or a reaction; a test enforces this. | "No per-species special-case code." |
 
+## Energy and payoffs (M4)
+
+| # | Decision | Why |
+|---|----------|-----|
+| E1 | **Energy comes from the single best source at a time**: 1 per second x similarity x the source's status strength x proximity (1 when touching, falling in a straight line to 0 at 3 m). Energy never drains on its own. | "Full rate when touching and partial within 3 m." Summing every source would let a crowd charge something instantly. |
+| E2 | **Predation**: when a predator's melee hit or thrown impact finishes off units of a smaller creature, it gains 5 x the prey's intensity x the share of the swarm eaten. "Smaller" compares body size (x1.25 while grown). | "Predators gain energy from eating a smaller creature: 5 x the prey's intensity." |
+| E3 | **Body sizes were set so the food chain works**: Ember Mite 0.14, Spark Moth 0.20, Nibbler 0.24, Gnasher Grub 0.26. Nibblers eat Ember Mites and Spark Moths; Gnasher Grubs eat those and Nibblers. Predators are drawn to hostile prey (Attract strength 1). | The brief says Nibblers "eat small thrown creatures" and Gnashers "multiply after eating", so each needs something smaller. |
+| E4 | **Multiply**: a single creature splits into two with the same share of health. A swarm adds half its base size in units, up to twice its base size; when scooped, it counts as one member per full base-size group. | "Splits into two (swarms add units up to a cap)." |
+| E5 | **Grow** adds 30% maximum health (and heals that amount), a shield worth 30% of base health, x1.3 damage, x0.85 speed and x1.25 size for 20 s. Filling up again while grown refreshes the timer. | |
+| E6 | **Cloak** hides a creature from the other side only, ends when it attacks, and is seen through if something Glowing is within 5 m. | |
+| E7 | **Enemies collect energy and get payoffs by the same rules.** | "Enemies use the same model." |
+| E8 | **Bristleback toned down** to 8 damage at 0.5 attacks per second (was 10 at 0.6). | See F7. Still a placeholder. |
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
@@ -135,6 +148,14 @@ as a bug.
 creatures in two hits. Body plan stats are the least-considered numbers in the build and are
 the first thing to tune in M9.
 
+**F8. Payoffs take about 10 seconds of contact, and most fights are shorter.** Any creature
+with a hit status charges itself by fighting what it has marked: Ember Mites feed on the Burning
+they apply, Gnasher Grubs on their own Toxic, Spark Moths on Charged. That loop works. But at
+1 energy per second against a capacity of 10 x intensity, a payoff needs about 10 s next to the
+source (18 s for a Pebbleback), and the test fights end in 4 to 9 s. Energy does carry over
+between fights, so payoffs arrive every second or third fight. If payoffs are meant to be a
+regular beat within a fight, `energy.ratePerSecond` or `capacityPerIntensity` needs to move.
+
 ## Open questions
 
 None block work; defaults are in place and each is cheap to change.
@@ -143,3 +164,4 @@ None block work; defaults are in place and each is cheap to change.
 2. **F5**: is the short fight radius for defensive creatures intended?
 3. **C5**: should Charged zap the thing touched (current) or the carrier?
 4. **F1**: should the type cycle be stronger for blended creatures?
+5. **F8**: should payoffs land within a single fight?
