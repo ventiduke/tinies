@@ -66,6 +66,25 @@ export function createWorldPanel(container, ctx) {
   container.append(group('Statuses and payoffs', row(status, target, button('Apply at full strength', apply, 'status-apply'), button('Clear', clear)),
     row(button('Fill energy and trigger payoff (same target)', fill, 'energy-fill')), row(note)));
 
+  // Sack.
+  const sackSpecies = h('select', { id: 'sack-species' }, ...db.playerSpecies.map((s) => h('option', { value: s.id, text: s.name })));
+  const sackNote = h('span', { class: 'muted' });
+  const addToSack = () => { sackNote.textContent = sim().pack(sackSpecies.value) ? `Packed ${db.species[sackSpecies.value].name} on top.` : 'It does not fit: the sack is at capacity.'; };
+  const patchBoxes = db.patchList.map((p) => {
+    const box = h('input', { type: 'checkbox', id: `patch-${p.id}` });
+    box.addEventListener('change', () => {
+      const list = sim().sack.patches, i = list.indexOf(p.id);
+      if (box.checked && i < 0) list.push(p.id); else if (!box.checked && i >= 0) list.splice(i, 1);
+    });
+    const label = h('label', {}, box, ` ${p.name} patch (+${p.containment} containment, +${p.capacity} weight)`);
+    label.title = p.does || '';
+    return label;
+  });
+  container.append(group('Sack',
+    row(sackSpecies, button('Pack on top', addToSack, 'sack-add'), button('Empty the sack', () => { sim().sack.items.length = 0; sackNote.textContent = 'Emptied.'; }, 'sack-clear'),
+      button('Default loadout', () => { game.packDefaultSack(); sackNote.textContent = 'Default loadout packed.'; }, 'sack-default')),
+    row(...patchBoxes), row(sackNote)));
+
   // Zones.
   const zoneStatus = h('select', { id: 'zone-status' }, ...db.effectList.filter((e) => e.kind === 'status').map((e) => h('option', { value: e.id, text: `${e.icon} ${e.name}` })));
   const dropZone = () => {
@@ -112,6 +131,15 @@ export function createWorldPanel(container, ctx) {
       else if (e.type === 'payoff') line = `PAYOFF ${db.effects[e.id].name} for ${e.name}`;
       else if (e.type === 'chargedAttack') line = `${e.name} spends its charged attack`;
       else if (e.type === 'eat') line = `${e.name} eats ${e.units} of ${e.preyName} (+${e.gain.toFixed(1)} energy)`;
+      else if (e.type === 'sack') {
+        if (e.kind === 'reaction') line = `SACK REACTION ${db.effects[e.id].name}: ${e.name} with ${e.other} (hurt ${e.hurt.length}${e.lost.length ? `, lost ${e.lost.join(', ')}` : ''})`;
+        else if (e.kind === 'escape') line = `SACK ${e.name} escaped (${e.reason}${e.from ? ` of ${e.from}` : ''})`;
+        else if (e.kind === 'eaten') line = `SACK ${e.predator} ate ${e.prey}`;
+        else if (e.kind === 'payoff') line = `SACK payoff ${db.effects[e.id].name} for ${e.name}`;
+        else if (e.kind === 'ate') line = `player ate ${e.name}`;
+        else if (e.kind === 'died') line = `SACK ${e.name} died`;
+        else if (e.kind === 'full') line = `sack full: ${e.name} left out`;
+      }
       if (!line) return;
       lines.push(`${e.time.toFixed(1).padStart(6)}  ${line}`);
       if (lines.length > 60) lines.shift();

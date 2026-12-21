@@ -22,11 +22,26 @@
     "feedSimilarity": 0.8
   },
   "pips": {
-    "speed": [2.0, 7.0],
-    "health": [15, 110],
-    "shield": [0, 30],
-    "damage": [3, 16],
-    "range": [1.0, 8.0]
+    "speed": [
+      2.0,
+      7.0
+    ],
+    "health": [
+      15,
+      110
+    ],
+    "shield": [
+      0,
+      30
+    ],
+    "damage": [
+      3,
+      16
+    ],
+    "range": [
+      1.0,
+      8.0
+    ]
   },
   "combat": {
     "typeStrength": 0.75,
@@ -78,7 +93,12 @@
     "predationPerIntensity": 5
   },
   "player": {
-    "composition": [0.25, 0.25, 0.25, 0.25],
+    "composition": [
+      0.25,
+      0.25,
+      0.25,
+      0.25
+    ],
     "intensity": 1.5,
     "health": 100,
     "walkSpeed": 6,
@@ -100,5 +120,22 @@
     "oiledAccel": 1.5,
     "separation": 0.6,
     "flyHeight": 1.6
+  },
+  "sack": {
+    "capacity": 24,
+    "containment": 1.6,
+    "handSize": 3,
+    "reachTime": 0.4,
+    "slowAtFull": 0.25,
+    "settleInterval": 2,
+    "sprintShuffleInterval": 1.5,
+    "jumpShuffles": 2,
+    "hitShuffles": 2,
+    "agitationSeconds": 30,
+    "agitationDecaySeconds": 60,
+    "escapeSeconds": 20,
+    "blastReach": 2,
+    "eatStatusStrength": 0.5,
+    "eatStatusSeconds": 10
   }
 }

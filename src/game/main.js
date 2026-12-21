@@ -2,7 +2,7 @@
 
 import { loadDb } from './loadData.js';
 import { createSim, FIXED_DT } from '../core/sim.js';
-import { populateTestArena } from './arena.js';
+import { populateTestArena, packDefaultSack } from './arena.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
@@ -16,24 +16,26 @@ async function boot() {
   const seed = Number(new URLSearchParams(location.search).get('seed')) || 20261221;
   let sim = createSim(db, { seed, variants });
   populateTestArena(sim);
+  packDefaultSack(sim);
 
   const canvas = document.getElementById('game');
   const debug = createDebugPanel(document.body, { onToggle: (open) => { if (open) input.releaseLock(); } });
   const input = createInput(canvas, { isUiOpen: () => debug.open });
   let view = createRenderer(canvas, db, sim);
-  const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim, variants);
+  const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim);
 
   const game = {
     timeScale: 1, godMode: false, showDrives: true,
     lookedAt: () => view.lookedAt(0.2),
     resetArena() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; populateTestArena(sim); },
     clearCreatures() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; },
+    packDefaultSack: () => packDefaultSack(sim),
   };
 
   const world = createWorldPanel(debug.addTab('world', 'World'), { db, getSim: () => sim, game, hud });
   const lab = createLab(debug.addTab('lab', 'Lab'), {
     db, variants,
-    onVariantChange: (speciesId) => { sim.refreshSpecies(speciesId); hud.refreshHotbar(); },
+    onVariantChange: (speciesId) => sim.refreshSpecies(speciesId),
   });
   createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => {
     lab.refresh();
@@ -49,7 +51,9 @@ async function boot() {
 
     const pressed = input.takePressed();
     if (pressed.has('Backquote')) debug.toggle();
-    for (let i = 1; i <= 9; i++) if (pressed.has(`Digit${i}`)) hud.select(i - 1);
+    for (let i = 1; i <= db.tuning.sack.handSize; i++) if (pressed.has(`Digit${i}`)) sim.pick(i - 1);
+    if (pressed.has('KeyG') && !sim.eatHeld() && sim.sack.items.length) hud.toast('Nothing in hand yet', 0.8);
+    if (pressed.has('KeyC')) hud.toggleHeldCard();
     if (pressed.has('KeyE')) { const n = sim.scoop().length; if (n) hud.toast(`Scooped ${n}`, 0.8); }
     if (pressed.has('KeyQ')) { sim.autoScoop = !sim.autoScoop; hud.toast(`Auto-scoop ${sim.autoScoop ? 'on' : 'off'}`, 0.9); }
 
@@ -58,7 +62,9 @@ async function boot() {
     const released = input.takeThrow();
     const ctl = debug.open ? { yaw: input.state.yaw, pitch: input.state.pitch } : input.read(dt);
     sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
-    if (released != null && !debug.open) sim.throwCreature(hud.selectedSpecies, chargeOf(released));
+    if (released != null && !debug.open && !sim.throwHeld(chargeOf(released))) {
+      hud.toast(sim.sack.items.length ? (sim.sack.heldId == null ? 'Press 1–3 to reach into the sack' : 'Still reaching') : 'The sack is empty', 0.9);
+    }
 
     acc += dt * game.timeScale;
     let steps = 0;

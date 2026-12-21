@@ -2,6 +2,7 @@
 // like") and from eating prey; when full they get a payoff set by their dominant fundamental.
 
 import { clamp } from './vec.js';
+import { heal } from './combat.js';
 
 /** How much of the full rate a source gives at a surface distance: full when touching, partial within range. */
 export function proximity(db, d) {
@@ -24,6 +25,12 @@ export function addEnergy(db, rt, amount) {
 export function applyPayoff(db, rt) {
   const id = rt.card.payoff;
   rt.energy = 0;
+  applyBuff(db, rt, id);
+  return id;
+}
+
+/** Start a buff by effect id. Shared by payoffs and by the eat effects the player gets. */
+export function applyBuff(db, rt, id) {
   const P = db.effects[id].params;
   if (id === 'chargedAttack') {
     rt.buffs.chargedAttack = true; // until used
@@ -37,8 +44,13 @@ export function applyPayoff(db, rt) {
     rt.buffs.grow = P.seconds;
   } else if (id === 'cloak') {
     rt.buffs.cloak = P.seconds;
+  } else if (id === 'haste') {
+    rt.buffs.haste = P.seconds;
+  } else if (id === 'shield') {
+    rt.shield += rt.maxHp * P.shieldFraction;
+  } else if (id === 'heal') {
+    heal(db, rt, rt.maxHp * P.healFraction);
   }
-  return id;
 }
 
 /** Count down timed payoffs; undo Grow when it ends. */
@@ -54,6 +66,7 @@ export function tickBuffs(db, rt, dt) {
     }
   }
   if (b.cloak > 0) { b.cloak -= dt; if (b.cloak <= 0) delete b.cloak; }
+  if (b.haste > 0) { b.haste -= dt; if (b.haste <= 0) delete b.haste; }
 }
 
 /** Apply payoff buffs to an outgoing hit. Attacking spends a Charged attack and breaks Cloak. */
@@ -68,6 +81,16 @@ export function empowerHit(db, rt, hit) {
   }
   if (b.cloak > 0) delete b.cloak;
   return hit;
+}
+
+/** Multiply for a swarm: add half its base size in units, up to the cap. Returns units added. */
+export function multiplySwarm(db, rt) {
+  const n = rt.card.body.swarmSize, unit = rt.card.stats.health / n;
+  const cap = n * db.effects.multiply.params.swarmCapMult;
+  const add = Math.max(0, Math.min(Math.ceil(n / 2), cap - Math.round(rt.maxHp / unit)));
+  rt.maxHp += add * unit;
+  rt.hp += add * unit;
+  return add;
 }
 
 export const sizeMultiplier = (rt) => (rt.buffs.grow > 0 ? 1.25 : 1);

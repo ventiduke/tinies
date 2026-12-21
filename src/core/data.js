@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -18,6 +18,8 @@ export function createDb(raw) {
     speciesList: raw.species,
     materials: byId(raw.materials || []),
     materialList: raw.materials || [],
+    patches: byId(raw.patches || []),
+    patchList: raw.patches || [],
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
