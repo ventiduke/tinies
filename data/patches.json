@@ -4,6 +4,15 @@
     "name": "Chitin",
     "does": "Tougher lining: holds stronger creatures and carries more",
     "containment": 0.4,
-    "capacity": 6
+    "capacity": 6,
+    "cost": { "bristlePlate": 4 }
+  },
+  {
+    "id": "jelly",
+    "name": "Jelly",
+    "does": "Slippery lining: everything packs down, so the sack carries more",
+    "containment": 0,
+    "capacity": 8,
+    "cost": { "puddlerJelly": 4 }
   }
 ]

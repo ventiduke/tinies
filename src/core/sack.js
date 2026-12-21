@@ -10,7 +10,7 @@ import { addEnergy, applyPayoff, tickBuffs, sizeMultiplier } from './energy.js';
 let nextItemId = 1;
 
 export function createSack() {
-  return { items: [], materials: {}, materialWeight: 0, patches: [], selected: null, heldId: null, reach: 0, settleTimer: 0 };
+  return { items: [], materials: {}, materialWeight: 0, patches: [], deployCd: 0, settleTimer: 0 };
 }
 
 /** A sack entry wraps a creature's card and its runtime state, which persists while packed. */
@@ -50,7 +50,7 @@ export const fits = (db, sack, item) => totalWeight(sack) + itemWeight(item) <= 
 /** Movement multiplier: the player slows as the sack fills. */
 export const speedFactor = (db, sack) => 1 - db.tuning.sack.slowAtFull * clamp(totalWeight(sack) / capacity(db, sack), 0, 1);
 
-/** The player can reach only the top few creatures. */
+/** The top few creatures are up next: they are the ones a throw sends out, and the top one is the one eaten. */
 export const hand = (db, sack) => sack.items.slice(0, db.tuning.sack.handSize);
 
 /** Put an item on top. Returns false (and does nothing) if it does not fit. */
@@ -63,7 +63,6 @@ export function addItem(db, sack, item) {
 export function removeItem(sack, item) {
   const i = sack.items.indexOf(item);
   if (i >= 0) sack.items.splice(i, 1);
-  if (sack.heldId === item.id) { sack.heldId = null; sack.reach = 0; }
   return i >= 0;
 }
 
@@ -79,6 +78,12 @@ export function shuffle(sack, rng, swaps) {
   }
 }
 
+/** A jump jumbles the whole sack: a fresh random order (layering then starts sorting it again). */
+export function jumble(sack, rng) {
+  const it = sack.items;
+  for (let i = it.length - 1; i > 0; i--) { const j = rng.int(0, i); [it[i], it[j]] = [it[j], it[i]]; }
+}
+
 /** One step of layering: the topmost creature sitting on a lighter one trades places with it. */
 export function settle(sack) {
   const it = sack.items;
@@ -86,22 +91,6 @@ export function settle(sack) {
     if (itemWeight(it[i]) > itemWeight(it[i + 1]) + 1e-9) { [it[i], it[i + 1]] = [it[i + 1], it[i]]; return true; }
   }
   return false;
-}
-
-/** Start reaching for a hand slot. The creature is ready to throw or eat after the reach time. */
-export function pick(db, sack, slot) {
-  const item = sack.items[slot];
-  if (!item || slot >= db.tuning.sack.handSize) return null;
-  sack.selected = slot;
-  if (sack.heldId !== item.id) { sack.heldId = item.id; sack.reach = db.tuning.sack.reachTime; }
-  return item;
-}
-
-/** The creature in the player's hand, once the reach has finished. */
-export function held(db, sack) {
-  if (sack.heldId == null || sack.reach > 0) return null;
-  const i = sack.items.findIndex((it) => it.id === sack.heldId);
-  return i >= 0 && i < db.tuning.sack.handSize ? sack.items[i] : null;
 }
 
 const sizeOf = (item) => item.card.stats.size * sizeMultiplier(item.rt);
@@ -142,7 +131,7 @@ function fireReaction(db, sack, target, cause, rng, outcomes) {
 }
 
 /**
- * Advance the sack: layering, reach, statuses, feeding, agitation and containment.
+ * Advance the sack: layering, statuses, feeding, agitation and containment.
  * Returns outcomes for the sim and the HUD:
  *   { type: 'reaction', effect, name, other, hurt, lost }   a reaction fired inside the sack
  *   { type: 'eaten', predator, prey }                        a predator ate its neighbour
@@ -153,12 +142,7 @@ export function stepSack(db, sack, dt, rng) {
   const S = db.tuning.sack, outcomes = [];
   const items = sack.items;
 
-  if (sack.reach > 0) sack.reach = Math.max(0, sack.reach - dt);
-  // If a shuffle carried the creature out of reach, the hand closes on nothing.
-  if (sack.heldId != null) {
-    const i = items.findIndex((it) => it.id === sack.heldId);
-    if (i < 0 || i >= S.handSize) { sack.heldId = null; sack.reach = 0; }
-  }
+  sack.deployCd = Math.max(0, sack.deployCd - dt);
   sack.settleTimer -= dt;
   if (sack.settleTimer <= 0) { sack.settleTimer = S.settleInterval; settle(sack); }
 

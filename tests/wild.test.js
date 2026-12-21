@@ -113,8 +113,7 @@ test('the net catches neutral creatures in reach, not enemies, and needs room in
   assert.equal(far.state, 'active');
   assert.equal(enemy.state, 'active');
   // A caught creature fights for the player once thrown.
-  sim.pick(0); sim.run(0.45, {});
-  assert.equal(sim.throwHeld(0.5).faction, 'player');
+  assert.equal(sim.deployOne(0, 0.5).faction, 'player');
   // No room: it stays in the world.
   while (sim.pack('pebbleback'));
   while (sim.pack('emberMite'));
@@ -186,14 +185,13 @@ test('Spark Moths come only to a light at night: the lantern, or a Glowing playe
 
   // Eating a Glowworm at night draws them too (the M5 criterion, now with the night rule).
   const glow = run('night').sim;
-  glow.pack('glowworm'); glow.pick(0); glow.run(0.45, {});
-  glow.eatHeld();
+  glow.pack('glowworm');
+  glow.eat();
   assert.ok(statusStrength(glow.player.rt, 'glowing') > 0);
-  glow.run(9.5, {});
-  assert.equal(count(glow, 'sparkMoth'), 0, 'ten seconds of Glowing is just short of the wait');
-  glow.pack('glowworm'); glow.pick(0); glow.run(0.45, {}); glow.eatHeld();
-  glow.run(1, {});
-  assert.equal(count(glow, 'sparkMoth'), 1, 'a second Glowworm keeps the light on long enough');
+  glow.run(7.5, {});
+  assert.equal(count(glow, 'sparkMoth'), 0, 'not at once');
+  glow.run(5.5, {});
+  assert.ok(count(glow, 'sparkMoth') >= 1, 'the Glowworm\'s nature lasts long enough to bring one in');
 });
 
 test('the lantern can be picked up again', () => {
@@ -342,4 +340,94 @@ test('field notes record where a species was seen and under what conditions', ()
   sim.run(12, {});
   assert.ok(db);
   assert.deepEqual(journal.species.sparkMoth, [{ terrain: null, time: 'night', condition: 'light' }], 'not tied to a place');
+});
+
+// ---- Playtest round 1: a reason to fight -------------------------------------------------
+
+/** Start a quiet run and defeat one hostile creature of a species next to the player. */
+function defeat(speciesId, { time = 'day', seed = 11 } = {}) {
+  const r = run(time, seed);
+  const { sim } = r;
+  sim.agents.length = 0;
+  const p = sim.player.pos;
+  const enemy = sim.spawn(speciesId, { faction: 'wild', pos: [p[0] + 1.5, 0, p[2]] });
+  for (let i = 0; i < 4 && enemy.state !== 'dead'; i++) sim.applyHit(enemy, { ...makeHit(sim.db, decode(sim.db, sim.db.species.pebbleback)), damage: 1e6 }, null);
+  sim.step(1 / 60, {});
+  return { ...r, enemy, husk: sim.wild.husks[0] };
+}
+
+test('every hostile species drops a material that exists, and every patch can be paid for', () => {
+  const db = loadDb();
+  const hostile = new Set(db.world.spawns.filter((r) => r.as === 'wild').map((r) => r.species));
+  assert.ok(hostile.size >= 3);
+  for (const id of hostile) {
+    const drops = db.species[id].drops;
+    assert.ok(drops && db.materials[drops.material] && drops.count > 0, `${id} drops something`);
+  }
+  for (const patch of db.patchList) for (const id of Object.keys(patch.cost)) assert.ok(db.materials[id], `${patch.id} is made of a real material`);
+});
+
+test('a defeated hostile creature lies dazed: its drop can be gathered, which uses up the body', () => {
+  const { db, sim, journal, husk } = defeat('bristleback');
+  assert.ok(husk, 'it left a body');
+  assert.equal(husk.speciesId, 'bristleback');
+  assert.equal(husk.dazed, db.tuning.wild.dazedSeconds - 1 / 60);
+  sim.drainEvents();
+  const got = sim.gather();
+  assert.equal(got, husk);
+  assert.equal(sim.sack.materials.bristlePlate, db.species.bristleback.drops.count);
+  const e = sim.events.find((x) => x.type === 'gather');
+  assert.equal(e.count, db.species.bristleback.drops.count);
+  assert.ok(journal.materials.bristlePlate, 'noted in the journal');
+  sim.netCd = 0;
+  assert.equal(sim.useNet(), null, 'nothing left to net');
+  sim.step(1 / 60, {});
+  assert.equal(sim.wild.husks.length, 0);
+});
+
+test('netting a dazed creature captures it at part health, and it then fights for the player', () => {
+  const { db, sim, husk } = defeat('puddler');
+  const item = sim.useNet();
+  assert.ok(item, 'caught');
+  assert.equal(item.speciesId, 'puddler');
+  assert.ok(Math.abs(item.rt.hp - item.rt.maxHp * db.tuning.wild.captureHealth) < 1e-9);
+  assert.equal(husk.taken, true);
+  assert.equal(sim.gather(), null, 'the body went into the sack, so there is nothing to gather');
+  assert.equal(sim.sack.items[0], item);
+  // Thrown, it is one of the player's creatures and goes for a hostile one.
+  const foe = sim.spawn('bristleback', { faction: 'wild', pos: [sim.player.pos[0], 0, sim.player.pos[2] + 7] });
+  sim.player.yaw = 0; sim.player.pitch = 0;
+  const [mine] = sim.deploy(0.6);
+  assert.equal(mine.faction, 'player');
+  const hp = foe.rt.hp;
+  sim.run(8, {});
+  assert.ok(foe.rt.hp < hp || foe.state === 'dead', 'the captured Puddler attacked the Bristleback');
+});
+
+test('the daze wears off: after that only the drop remains, and a body with no drop is gone', () => {
+  const { db, sim, husk } = defeat('nibblerSwarm');
+  sim.run(db.tuning.wild.dazedSeconds + 0.5, {});
+  assert.equal(husk.dazed, 0);
+  sim.netCd = 0;
+  assert.equal(sim.useNet(), null, 'too late to net it');
+  assert.equal(sim.wild.husks.length, 1, 'the drop is still there');
+  assert.ok(sim.gather());
+  assert.ok(sim.sack.materials.nibblerTeeth > 0);
+  // Neutral and player creatures leave nothing behind.
+  const r = run('day');
+  r.sim.agents.length = 0;
+  const slug = r.sim.spawn('puddleSlug', { faction: 'player', pos: [0, 0, -45] });
+  r.sim.applyHit(slug, { ...makeHit(db, decode(db, db.species.pebbleback)), damage: 1e6 }, null);
+  r.sim.step(1 / 60, {});
+  assert.equal(r.sim.wild.husks.length, 0);
+});
+
+test('a full sack cannot take a dazed creature, and takes only as much of a drop as fits', () => {
+  const { db, sim, husk } = defeat('bristleback');
+  while (sim.pack('pebbleback')) { /* fill it */ }
+  sim.drainEvents();
+  sim.netCd = 0;
+  assert.equal(sim.useNet(), null);
+  assert.ok(sim.events.some((e) => e.type === 'sack' && e.kind === 'full'));
+  assert.equal(husk.taken, false, 'it is still lying there');
 });

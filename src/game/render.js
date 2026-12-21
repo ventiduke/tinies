@@ -117,6 +117,58 @@ export function createRenderer(canvas, db, sim) {
     }
   }
 
+  // Defeated hostile creatures: a slumped body with a ring of stars while it can still be netted,
+  // and what it drops floating over it.
+  const huskGeo = new THREE.SphereGeometry(1, 12, 8);
+  const starGeo = new THREE.TorusGeometry(1, 0.05, 6, 20);
+  const huskViews = new Map();
+  function syncHusks(time) {
+    const husks = sim.wild ? sim.wild.husks : [];
+    const seen = new Set();
+    for (const hk of husks) {
+      if (hk.taken) continue;
+      seen.add(hk.id);
+      let v = huskViews.get(hk.id);
+      if (!v) {
+        const species = db.species[hk.speciesId];
+        const g = new THREE.Group();
+        const col = new THREE.Color(FUND_COLORS[dominant(species.composition)]).multiplyScalar(0.55);
+        const body = new THREE.Mesh(huskGeo, new THREE.MeshStandardMaterial({ color: col, roughness: 1, flatShading: true }));
+        const r = Math.max(0.3, hk.radius * 1.3);
+        body.scale.set(r, r * 0.45, r * 0.8); body.position.y = r * 0.4; body.rotation.z = 0.25;
+        const stars = new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+        stars.rotation.x = Math.PI / 2; stars.position.y = r * 0.9 + 0.35; stars.scale.setScalar(r * 0.8);
+        g.add(body, stars);
+        let gem = null;
+        if (hk.materialId) {
+          const c = FUND_COLORS[dominant(db.materials[hk.materialId].composition)];
+          gem = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.5, roughness: 0.4, flatShading: true }));
+          gem.scale.setScalar(0.7);
+          g.add(gem);
+        }
+        g.position.set(hk.pos[0], 0, hk.pos[2]);
+        scene.add(g);
+        v = { g, body, stars, gem, top: r * 0.9 };
+        huskViews.set(hk.id, v);
+      }
+      v.stars.visible = hk.dazed > 0;
+      v.stars.rotation.z = time * 3;
+      // The ring fades through the last three seconds.
+      v.stars.material.opacity = Math.min(0.9, hk.dazed / 3) * (0.75 + 0.25 * Math.sin(time * 9));
+      if (v.gem) {
+        v.gem.visible = hk.count > 0;
+        v.gem.position.y = v.top + 0.75 + Math.sin(time * 2 + hk.id) * 0.08;
+        v.gem.rotation.y = time * 1.2;
+      }
+    }
+    for (const [id, v] of huskViews) {
+      if (seen.has(id)) continue;
+      scene.remove(v.g);
+      v.body.material.dispose(); v.stars.material.dispose(); if (v.gem) v.gem.material.dispose();
+      huskViews.delete(id);
+    }
+  }
+
   const lantern = new THREE.Group();
   const lampColor = db.effects[db.tuning.tools.lanternEffect].color;
   const lampMat = new THREE.MeshStandardMaterial({ color: lampColor, emissive: lampColor, emissiveIntensity: 1.6 });
@@ -146,6 +198,7 @@ export function createRenderer(canvas, db, sim) {
     lantern.visible = !!sim.lantern;
     if (sim.lantern) { lantern.position.set(sim.lantern.pos[0], 0, sim.lantern.pos[2]); lampLight.intensity = (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)); }
     syncNodes(time);
+    syncHusks(time);
   }
 
   // ---- Shared geometry --------------------------------------------------------------------

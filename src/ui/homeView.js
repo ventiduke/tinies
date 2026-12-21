@@ -6,8 +6,7 @@ import { createRuntime } from '../core/combat.js';
 import { agitationCause } from '../core/sack.js';
 import {
   cardOf, stored, packCreature, unpackCreature, moveInLoadout, packMaterial, unpackMaterial, unpackAll,
-  loadoutWeight, loadoutCapacity, plant, clearPlot,
-} from '../core/home.js';
+  loadoutWeight, loadoutCapacity, plant, clearPlot, canCraftPatch, craftPatch } from '../core/home.js';
 import { cardElement } from './card.js';
 import { causeText } from './sackPanel.js';
 
@@ -156,6 +155,26 @@ export function createHomeView(parent, ctx) {
     fillAll.id = 'home-fill';
     packing.append(h('div', 'home-tools'), fillAll, button('Empty the sack', () => { unpackAll(home); changed(); }));
     packing.append(h('div', 'muted home-note', 'In the wild, lighter creatures drift up and heavier ones sink, so this order is only where they start.'));
+    // Sack patches, sewn from what defeated creatures leave behind.
+    packing.append(h('h4', '', 'Sack patches'));
+    for (const patch of db.patchList) {
+      const owned = home.patches.includes(patch.id);
+      const row = h('div', 'home-row');
+      const main = h('div', 'home-row-main');
+      const gains = [patch.capacity ? `+${patch.capacity} weight` : '', patch.containment ? `+${patch.containment} containment` : ''].filter(Boolean).join(', ');
+      main.append(h('b', '', `${patch.name} patch`), h('span', 'muted', ` ${gains}`));
+      main.append(h('div', 'muted', owned ? 'Sewn into the sack.'
+        : `Needs ${Object.entries(patch.cost).map(([id, n]) => `${n} ${db.materials[id].name} (have ${home.storage.materials[id] || 0})`).join(', ')}`));
+      row.title = patch.does;
+      row.append(main);
+      if (!owned) {
+        const sew = button('Sew', () => { if (craftPatch(db, home, patch.id)) changed(); });
+        sew.disabled = !canCraftPatch(db, home, patch.id);
+        sew.dataset.patch = patch.id;
+        row.append(sew);
+      }
+      packing.append(row);
+    }
 
     // ---- Gate
     const gate = h('div', 'home-col');

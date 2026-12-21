@@ -4,5 +4,8 @@
   { "id": "stoneDust", "name": "Stone dust", "like": null, "composition": [0, 0.05, 0.90, 0.05], "weight": 0.8, "foundIn": "shaded rocks" },
   { "id": "glowResin", "name": "Glow resin", "like": "glowing", "composition": [0, 0.70, 0, 0.30], "weight": 0.4, "foundIn": "tall grass at night" },
   { "id": "bitterroot", "name": "Bitterroot", "like": "toxic", "composition": [0.40, 0, 0.30, 0.30], "weight": 0.4, "foundIn": "marsh edge" },
-  { "id": "shadeMoss", "name": "Shade moss", "like": null, "composition": [0.85, 0, 0.05, 0.10], "weight": 0.3, "foundIn": "shaded rocks" }
+  { "id": "shadeMoss", "name": "Shade moss", "like": null, "composition": [0.85, 0, 0.05, 0.10], "weight": 0.3, "foundIn": "shaded rocks" },
+  { "id": "bristlePlate", "name": "Bristle plate", "like": null, "composition": [0.10, 0.15, 0.70, 0.05], "weight": 0.6, "foundIn": "defeated Bristlebacks" },
+  { "id": "puddlerJelly", "name": "Puddler jelly", "like": "wet", "composition": [0.45, 0, 0.40, 0.15], "weight": 0.4, "foundIn": "defeated Puddlers" },
+  { "id": "nibblerTeeth", "name": "Nibbler teeth", "like": null, "composition": [0.30, 0.25, 0.10, 0.35], "weight": 0.3, "foundIn": "defeated Nibbler swarms" }
 ]

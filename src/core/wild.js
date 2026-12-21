@@ -67,7 +67,7 @@ export function startRun(sim, { time = 'day' } = {}) {
   sim.lantern = null;
   sim.player.pos = world.start.slice();
   sim.player.vel = [0, 0, 0];
-  sim.wild = { time, timers: {}, nodes: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
+  sim.wild = { time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
   sim.droppedSack = null;
   for (const rule of world.materials) {
     if (!timeMatches(rule, time)) continue;
@@ -85,7 +85,16 @@ export function startRun(sim, { time = 'day' } = {}) {
   if (!sim.wildListening) {
     sim.wildListening = true;
     sim.listeners.push((e) => {
-      if (e.type === 'death' && e.faction === 'wild' && sim.wild) sim.wild.graves.push({ pos: e.pos.slice(), t: db.tuning.wild.graveDelay });
+      if (e.type !== 'death' || e.faction !== 'wild' || !sim.wild) return;
+      sim.wild.graves.push({ pos: e.pos.slice(), t: db.tuning.wild.graveDelay });
+      // A defeated hostile creature lies dazed for a while: net it to keep it, or take what it drops.
+      const species = db.species[e.speciesId];
+      if (!species) return;
+      const drop = species.drops || null;
+      sim.wild.husks.push({
+        id: sim.nextId++, speciesId: species.id, name: e.name, pos: [e.pos[0], 0, e.pos[2]], radius: 0.4 * (species.body.size || 1),
+        materialId: drop ? drop.material : null, count: drop ? drop.count : 0, dazed: db.tuning.wild.dazedSeconds, taken: false,
+      });
     });
   }
   sim.emit({ type: 'run', time });
@@ -109,6 +118,13 @@ function lightAt(sim) {
 
 export function stepWild(sim, dt) {
   const db = sim.db, W = db.tuning.wild, wild = sim.wild, p = sim.player;
+
+  let stale = false;
+  for (const h of wild.husks) {
+    h.dazed = Math.max(0, h.dazed - dt);
+    if (h.taken || (h.dazed <= 0 && h.count <= 0)) stale = true;
+  }
+  if (stale) wild.husks = wild.husks.filter((h) => !h.taken && (h.dazed > 0 || h.count > 0));
 
   for (const g of wild.graves) g.t -= dt;
   const ripe = wild.graves.filter((g) => g.t <= 0);
@@ -164,21 +180,36 @@ export function stepWild(sim, dt) {
   }
 }
 
-/** Pick up the nearest material node in reach. Returns the node, or null. */
+/**
+ * Pick up the nearest material in reach: a node, or what a defeated creature left behind.
+ * Taking a creature's drop uses up the body, so it can no longer be netted. Returns what was
+ * gathered from, or null.
+ */
 export function gather(sim) {
   const db = sim.db, wild = sim.wild, p = sim.player;
   if (!wild || p.state !== 'active') return null;
-  let best = null, bestD = db.tuning.tools.gatherRange;
+  let best = null, bestD = db.tuning.tools.gatherRange, husk = false;
   for (const n of wild.nodes) {
     const d = d2(n.pos, p.pos);
     if (!n.taken && d <= bestD) { best = n; bestD = d; }
   }
+  for (const h of wild.husks) {
+    const d = d2(h.pos, p.pos);
+    if (!h.taken && h.count > 0 && d <= bestD) { best = h; bestD = d; husk = true; }
+  }
   if (!best) return null;
   const mat = db.materials[best.materialId];
-  if (!sim.addMaterial(best.materialId)) { sim.emit({ type: 'sack', kind: 'full', name: mat.name }); return null; }
-  best.taken = true;
-  const rule = db.world.materials.find((r) => r.material === best.materialId && r.terrain === best.terrain);
-  const isNew = sim.journal ? noteMaterial(sim.journal, best.materialId, { terrain: best.terrain, time: rule && rule.time !== 'any' ? rule.time : 'any', condition: rule && rule.edge ? 'edge' : null }) : false;
-  sim.emit({ type: 'gather', materialId: best.materialId, name: mat.name, pos: best.pos.slice(), isNew });
+  let got = 0;
+  if (husk) {
+    while (best.count > 0 && sim.addMaterial(best.materialId)) { best.count -= 1; got += 1; }
+    if (got && best.count <= 0) best.taken = true;
+  } else if (sim.addMaterial(best.materialId)) { best.taken = true; got = 1; }
+  if (!got) { sim.emit({ type: 'sack', kind: 'full', name: mat.name }); return null; }
+  const rule = husk ? null : db.world.materials.find((r) => r.material === best.materialId && r.terrain === best.terrain);
+  const note = husk
+    ? { terrain: null, time: 'any', condition: 'dropped' }
+    : { terrain: best.terrain, time: rule && rule.time !== 'any' ? rule.time : 'any', condition: rule && rule.edge ? 'edge' : null };
+  const isNew = sim.journal ? noteMaterial(sim.journal, best.materialId, note) : false;
+  sim.emit({ type: 'gather', materialId: best.materialId, name: mat.name, count: got, pos: best.pos.slice(), isNew });
   return best;
 }

@@ -7,7 +7,7 @@ import { decode } from '../src/core/decoder.js';
 import { createRuntime, statusStrength, applyStatus, makeHit } from '../src/core/combat.js';
 import {
   createSack, makeItem, addItem, capacity, containment, totalWeight, itemWeight, speedFactor,
-  hand, shuffle, settle, pick, held, stepSack, agitationCause,
+  hand, shuffle, settle, jumble, stepSack, agitationCause,
 } from '../src/core/sack.js';
 
 const STEP = 1 / 60;
@@ -100,51 +100,61 @@ test('shuffling swaps neighbours; jumping and taking hits shuffle the sack in th
   for (const id of ['pebbleback', 'slickBeetle', 'gnasherGrub', 'sparkMoth']) sim.pack(id);
   const start = order(sim.sack).join();
   sim.step(STEP, { jump: true });
-  assert.notEqual(order(sim.sack).join(), start, 'a jump shuffles the order');
-  sim.run(12, {});
+  assert.notEqual(order(sim.sack).join(), start, 'a jump jumbles the order');
+  assert.ok(sim.events.some((e) => e.type === 'sack' && e.kind === 'jumbled'));
+  sim.run(16, {});
   assert.equal(order(sim.sack).join(), start, 'and it settles back by weight');
   sim.applyHit(sim.player, { kind: 'melee', sourceId: null, damage: 5, attackerComp: null, statusIds: [], aspect: null, strength: 0, statusGain: 0, full: false }, null);
   sim.step(STEP, {});
   assert.notEqual(order(sim.sack).join(), start, 'taking a hit shuffles the order');
 });
 
-test('hand: only the top 3 can be reached, and a pick takes 0.4 s before it can be used', () => {
+test('a jumble is a fresh order of the same creatures', () => {
   const db = loadDb();
-  const sack = packed(db, ['sparkMoth', 'emberMite', 'gnasherGrub', 'slickBeetle']);
-  assert.equal(hand(db, sack).length, 3);
-  assert.equal(pick(db, sack, 3), null, 'the fourth creature is out of reach');
-  const item = pick(db, sack, 1);
-  assert.equal(item.speciesId, 'emberMite');
-  assert.equal(held(db, sack), null, 'still reaching');
-  const rng = createRng(1);
-  for (let t = 0; t < 0.35; t += STEP) stepSack(db, sack, STEP, rng);
-  assert.equal(held(db, sack), null, 'not ready at 0.35 s');
-  for (let t = 0; t < 0.1; t += STEP) stepSack(db, sack, STEP, rng);
-  assert.equal(held(db, sack), item, 'ready after 0.4 s');
+  const sack = packed(db, ['sparkMoth', 'emberMite', 'gnasherGrub', 'slickBeetle', 'pebbleback', 'glowworm']);
+  const before = order(sack);
+  const seen = new Set();
+  for (let seed = 1; seed <= 20; seed++) { jumble(sack, createRng(seed)); seen.add(order(sack).slice(0, 3).join()); assert.deepEqual(order(sack).slice().sort(), before.slice().sort()); }
+  assert.ok(seen.size > 8, 'the top three change from jumble to jumble');
 });
 
-test('throwing takes the creature out of the sack and reaches for the next one', () => {
+test('deploy: one throw sends out the top three, fanned out, with a short wait before the next', () => {
+  const { db, sim } = world();
+  for (const id of ['pebbleback', 'slickBeetle', 'gnasherGrub', 'sparkMoth', 'emberMite']) sim.pack(id);
+  assert.deepEqual(hand(db, sim.sack).map((it) => it.speciesId), ['emberMite', 'sparkMoth', 'gnasherGrub']);
+  const volley = sim.deploy(1);
+  assert.deepEqual(volley.map((a) => a.speciesId), ['emberMite', 'sparkMoth', 'gnasherGrub'], 'in sack order, no reach first');
+  assert.ok(volley.every((a) => a.state === 'thrown' && a.faction === 'player'));
+  assert.deepEqual(order(sim.sack), ['slickBeetle', 'pebbleback']);
+  // Fanned out: the three leave in different directions, the middle one straight along the aim.
+  const headings = volley.map((a) => Math.atan2(a.vel[0], a.vel[2]));
+  assert.ok(Math.abs(headings[1]) < 1e-9);
+  assert.ok(Math.abs(Math.abs(headings[0] - headings[2]) - 2 * db.tuning.sack.volleySpread) < 1e-6);
+  assert.deepEqual(sim.deploy(1), [], 'not again straight away');
+  sim.run(db.tuning.sack.deployCooldown + 0.05, {});
+  assert.equal(sim.deploy(1).length, 2, 'then the rest');
+  assert.deepEqual(sim.deploy(1), [], 'an empty sack throws nothing');
+  // They land apart from each other.
+  sim.run(3, {});
+  const landed = volley.map((a) => a.pos);
+  assert.ok(Math.hypot(landed[0][0] - landed[2][0], landed[0][2] - landed[2][2]) > 1);
+});
+
+test('deploy one: a number key throws just that creature from the top three', () => {
   const { sim } = world();
-  sim.pack('gnasherGrub'); sim.pack('sparkMoth');
-  assert.equal(sim.throwHeld(1), null, 'nothing in hand yet');
-  sim.pick(0);
-  assert.equal(sim.throwHeld(1), null, 'cannot throw during the reach');
-  sim.run(0.45, {});
-  const thrown = sim.throwHeld(1);
+  for (const id of ['slickBeetle', 'gnasherGrub', 'sparkMoth', 'emberMite']) sim.pack(id);
+  const thrown = sim.deployOne(1);
   assert.equal(thrown.speciesId, 'sparkMoth');
-  assert.equal(thrown.state, 'thrown');
-  assert.deepEqual(order(sim.sack), ['gnasherGrub']);
-  assert.equal(sim.held(), null, 'the next creature needs its own reach');
-  sim.run(0.45, {});
-  assert.equal(sim.held().speciesId, 'gnasherGrub');
+  assert.deepEqual(order(sim.sack), ['emberMite', 'gnasherGrub', 'slickBeetle']);
+  sim.run(0.6, {});
+  assert.equal(sim.deployOne(3), null, 'the fourth is not up yet');
 });
 
 test('runtime state persists through the sack: a hurt creature is thrown hurt', () => {
   const { sim } = world();
   const item = sim.pack('pebbleback');
   item.rt.hp = 10;
-  sim.pick(0); sim.run(0.45, {});
-  const thrown = sim.throwHeld(0.5);
+  const [thrown] = sim.deploy(0.5);
   assert.equal(thrown.rt, item.rt);
   assert.ok(thrown.rt.hp <= 10);
 });
@@ -302,34 +312,110 @@ test('containment: a creature stronger than the sack works its way out; the Chit
   assert.equal(patched.sack.items[0].escape, 0);
 });
 
-test('eating: the player gets the eat effect and carries the status at 0.5 strength for 10 s', () => {
+test('eating: the player takes on the creature\'s nature for a while, and it does them no harm', () => {
   const { db, sim } = world();
   sim.pack('puddleSlug'); sim.pack('emberMite');
-  sim.pick(0); sim.run(0.45, {});
-  assert.equal(sim.eatHeld().speciesId, 'emberMite');
-  assert.equal(statusStrength(sim.player.rt, 'burning'), 0.5);
+  assert.equal(sim.eat().speciesId, 'emberMite', 'the top one is eaten, no reach first');
+  assert.equal(sim.player.nature.name, 'Ember Mite');
+  assert.equal(statusStrength(sim.player.rt, 'burning'), 1, 'Burning, as if it were the player\'s own');
   assert.ok(sim.player.rt.buffs.haste > 0, 'Haste from the Ember Mite');
-  sim.run(0.45, {});
-  assert.equal(sim.eatHeld().speciesId, 'puddleSlug');
-  assert.ok(statusStrength(sim.player.rt, 'wet') > 0, 'eating a Puddle Slug makes you Wet');
+  const hp = sim.player.rt.hp;
+  sim.run(5, {});
+  assert.equal(sim.player.rt.hp, hp, 'its own fire does not burn the player');
+  // Eating another replaces the first nature.
+  assert.equal(sim.eat().speciesId, 'puddleSlug');
+  assert.equal(statusStrength(sim.player.rt, 'burning'), 0);
+  assert.equal(statusStrength(sim.player.rt, 'wet'), 1);
   assert.equal(sim.sack.items.length, 0);
-  sim.run(10.2, {});
-  assert.equal(statusStrength(sim.player.rt, 'wet'), 0, 'gone after 10 s');
-  assert.ok(db.effects.haste.params.speedMult > 1);
+  assert.equal(sim.eat(), null);
+  sim.run(db.tuning.sack.eatSeconds + 0.2, {});
+  assert.equal(sim.player.nature, null, 'it wears off');
+  assert.equal(statusStrength(sim.player.rt, 'wet'), 0);
 });
 
 test('statuses carried by the player join reactions like anyone else\'s', () => {
   const { sim } = world();
   sim.pack('puddleSlug');
-  sim.pick(0); sim.run(0.45, {});
-  sim.eatHeld();
-  assert.equal(statusStrength(sim.player.rt, 'wet'), 0.5);
+  sim.eat();
+  assert.equal(statusStrength(sim.player.rt, 'wet'), 1);
   const mite = decode(sim.db, sim.db.species.emberMite);
   sim.applyHit(sim.player, makeHit(sim.db, mite), null);
   const steam = sim.events.find((e) => e.type === 'reaction' && e.id === 'steam');
   assert.ok(steam, 'a Burning hit on the Wet player makes Steam');
-  assert.equal(statusStrength(sim.player.rt, 'wet'), 0, 'and uses up the Wet');
+  assert.equal(statusStrength(sim.player.rt, 'wet'), 0, 'and uses up the Wet for a moment');
   assert.ok(sim.zones.some((z) => z.kind === 'mist'));
+  sim.run(sim.db.tuning.combat.innateSuppressSeconds + 0.2, {});
+  assert.equal(statusStrength(sim.player.rt, 'wet'), 1, 'the nature comes back while it lasts');
+});
+
+test('the player\'s attack: a plain shot does a little damage and nothing else', () => {
+  const { db, sim } = world();
+  const A = db.tuning.player.attack;
+  const foe = sim.spawn('bristleback', { faction: 'wild', pos: [0, 0, 8] });
+  foe.rt.stun = 99;
+  const hp = foe.rt.hp;
+  sim.player.pitch = 0; sim.player.yaw = 0;
+  assert.ok(sim.playerAttack());
+  assert.equal(sim.playerAttack(), null, 'one shot per cooldown');
+  sim.run(1 / A.rate + 0.05, { yaw: 0, pitch: 0 });
+  assert.ok(Math.abs((hp - foe.rt.hp) - A.damage) < 1e-6, `plain damage, no type multiplier: ${hp - foe.rt.hp}`);
+  assert.equal(Object.keys(foe.rt.statuses).length, 0);
+  assert.ok(sim.playerAttack(), 'ready again after 1 / rate seconds');
+  // A shot at nothing flies off and is gone.
+  sim.player.yaw = Math.PI;
+  sim.run(0.6, { yaw: Math.PI, pitch: 0 });
+  sim.playerAttack();
+  sim.run(1.5, { yaw: Math.PI, pitch: 0 });
+  assert.equal(sim.projectiles.length, 0);
+  // Passive wild creatures are never hit.
+  const slug = sim.spawn('puddleSlug', { faction: 'neutral', pos: [0, 0, -6] });
+  const slugHp = slug.rt.hp;
+  sim.playerAttack();
+  sim.run(1, { yaw: Math.PI, pitch: 0 });
+  assert.equal(slug.rt.hp, slugHp);
+});
+
+test('consume to empower: after eating, the player\'s shots carry that creature\'s status and hit harder', () => {
+  const { db, sim } = world();
+  const A = db.tuning.player.attack;
+  const foe = sim.spawn('bristleback', { faction: 'wild', pos: [0, 0, 8] });
+  foe.rt.stun = 99;
+  sim.pack('emberMite');
+  sim.eat();
+  const hp = foe.rt.hp;
+  sim.playerAttack();
+  sim.run(0.45, { yaw: 0, pitch: 0 });
+  const dealt = hp - foe.rt.hp;
+  assert.ok(dealt > A.damage * 1.05, `harder than a plain shot: ${dealt}`);
+  assert.ok(statusStrength(foe.rt, 'burning') > 0, 'the shot set it Burning');
+  assert.ok(sim.events.some((e) => e.type === 'playerAttack' && e.statusIds.includes('burning')));
+});
+
+test('consume to react: a Burning player shooting a Wet enemy makes Steam', () => {
+  const { sim } = world();
+  const foe = sim.spawn('puddler', { faction: 'wild', pos: [0, 0, 8] });
+  foe.rt.stun = 99;
+  assert.equal(statusStrength(foe.rt, 'wet'), 1);
+  // A plain shot never sets off a reaction.
+  sim.playerAttack();
+  sim.run(0.6, { yaw: 0, pitch: 0 });
+  assert.ok(!sim.events.some((e) => e.type === 'reaction'));
+  sim.pack('emberMite');
+  sim.eat();
+  for (let i = 0; i < 6 && !sim.events.some((e) => e.type === 'reaction'); i++) { sim.playerAttack(); sim.run(0.6, { yaw: 0, pitch: 0 }); }
+  const steam = sim.events.find((e) => e.type === 'reaction' && e.id === 'steam');
+  assert.ok(steam, 'Steam from the player\'s own shot');
+  assert.equal(steam.sourceId, 0);
+});
+
+test('a status the player picks up in the world flavours their shots too', () => {
+  const { db, sim } = world();
+  const foe = sim.spawn('bristleback', { faction: 'wild', pos: [0, 0, 8] });
+  foe.rt.stun = 99;
+  applyStatus(db, sim.player.rt, 'wet', 1, { full: true });
+  sim.playerAttack();
+  sim.run(0.45, { yaw: 0, pitch: 0 });
+  assert.ok(statusStrength(foe.rt, 'wet') > 0);
 });
 
 test('M5 acceptance: eating a Glowworm makes the player Glowing, and that draws Spark Moths', () => {
@@ -338,9 +424,8 @@ test('M5 acceptance: eating a Glowworm makes the player Glowing, and that draws 
   sim.run(2, {});
   assert.notEqual(moth.drive, 'attract', 'no pull before eating');
   sim.pack('glowworm');
-  sim.pick(0); sim.run(0.45, {});
-  sim.eatHeld();
-  assert.equal(statusStrength(sim.player.rt, 'glowing'), 0.5);
+  sim.eat();
+  assert.equal(statusStrength(sim.player.rt, 'glowing'), 1);
   sim.run(1, {});
   assert.equal(moth.drive, 'attract');
   assert.ok(Math.hypot(moth.pos[0] - sim.player.pos[0], moth.pos[2] - sim.player.pos[2]) < 1.5, 'it flies to the player');

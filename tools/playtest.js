@@ -89,9 +89,9 @@ function aimAt(sim, target) {
 
 function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
   const m = {
-    time, outcome: null, seconds: 0, throws: 0, scoops: 0, kills: 0, lost: 0, damageTaken: 0, gathered: 0,
+    time, outcome: null, seconds: 0, throws: 0, scoops: 0, kills: 0, lost: 0, damageTaken: 0, gathered: 0, drops: 0, captured: 0,
     reactions: {}, reactionsOnPlayer: 0, payoffs: {}, payoffsOwn: 0, sack: {}, firstSackEvent: null,
-    handBlocked: 0, handChoices: 0, sighted: new Set(), payoffBy: {}, reReached: 0, noRoom: 0, fights: 0, fightSeconds: 0, firstKill: [], tiers: 0, leftBehind: 0, packed: 0,
+    handBlocked: 0, handChoices: 0, sighted: new Set(), payoffBy: {}, volleys: 0, shots: 0, shotDamage: 0, damageDealt: 0, noRoom: 0, fights: 0, fightSeconds: 0, firstKill: [], tiers: 0, leftBehind: 0, packed: 0,
   };
   beginRun(db, home, sim, { time });
   m.packed = sim.sack.items.length;
@@ -123,25 +123,23 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
       const near = mine.filter((a) => dist(a.pos, e.pos) < 10).length;
       const handItems = sim.sack.items.slice(0, db.tuning.sack.handSize);
       if (handItems.length && throwCd <= 0 && near < Math.min(5, enemies.length * 2 + 1)) {
-        // Best matchup in the hand, and whether something deeper in the sack would have been better.
+        // Would something deeper in the sack have been a better matchup than what is on top?
         const score = (it) => typeMultiplier(db, it.card.composition, e.card.composition);
-        let slot = 0;
-        handItems.forEach((it, i) => { if (score(it) > score(handItems[slot])) slot = i; });
-        const bestAnywhere = Math.max(...sim.sack.items.map(score));
-        if (sim.sack.selected !== slot || !sim.held()) {
-          // Reach again if a shuffle took the creature out of the hand (the game asks the player to).
-          if (sim.sack.selected !== slot || sim.sack.heldId == null) { if (sim.sack.heldId == null) m.reReached++; sim.pick(slot); }
-        } else {
-          m.handChoices++;
-          if (bestAnywhere > score(handItems[slot]) + 0.1) m.handBlocked++;
-          const aim = aimAt(sim, e.pos);
-          input.yaw = p.yaw; input.pitch = p.pitch;
-          if (sim.throwHeld(aim.charge)) { m.throws++; throwCd = 1.2; fightThrown = true; }
-        }
+        m.handChoices++;
+        if (Math.max(...sim.sack.items.map(score)) > Math.max(...handItems.map(score)) + 0.1) m.handBlocked++;
+        const aim = aimAt(sim, e.pos);
+        input.yaw = p.yaw; input.pitch = p.pitch;
+        const thrown = sim.deploy(aim.charge);
+        if (thrown.length) { m.throws += thrown.length; m.volleys++; throwCd = 1.2; fightThrown = true; }
+      } else {
+        // Nothing to throw right now: shoot.
+        p.yaw = input.yaw; p.pitch = Math.atan2(e.pos[1] + e.radius - 1.3, Math.max(0.5, d)); input.pitch = p.pitch;
+        if (sim.playerAttack()) m.shots++;
       }
     } else {
       if (fightStart != null && (quiet += STEP) > 3) { m.fightSeconds += t - fightStart - 3; fightStart = null; }
-      const node = sim.wild.nodes.filter((n) => !n.taken && dist(n.pos, p.pos) < 12).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+      const drops = sim.wild.husks.filter((x) => !x.taken && x.count > 0 && !givenUp.has(x.id));
+      const node = [...drops, ...sim.wild.nodes].filter((n) => !n.taken && dist(n.pos, p.pos) < 12).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
       const stray = mine.filter((a) => !givenUp.has(a.id) && dist(a.pos, p.pos) < 40).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
       let target;
       if (stray) {
@@ -153,7 +151,13 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
         }
       } else if (node && !back) {
         target = node.pos;
-        if (dist(node.pos, p.pos) < db.tuning.tools.gatherRange && sim.gather()) m.gathered++;
+        if (dist(node.pos, p.pos) < db.tuning.tools.gatherRange) {
+          // A dazed creature is netted if it fits; otherwise its drop is taken.
+          const caught = node.dazed > 0 && sim.netCd <= 0 && sim.useNet();
+          if (caught) m.captured++;
+          else if (sim.gather()) { m.gathered++; if (node.speciesId) m.drops++; }
+          else if (node.speciesId) givenUp.add(node.id); // no room: leave it
+        }
       } else if (back || wp >= points.length) {
         back = true; target = gate;
       } else {
@@ -174,12 +178,13 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
         if (ev.faction === 'wild') { m.kills++; if (fightStart != null && fightThrown) { m.firstKill.push(t - fightStart); fightThrown = false; } }
         else if (ev.faction === 'player' && ev.id !== 0) m.lost++;
       } else if (ev.type === 'hit' && ev.targetId === 0) m.damageTaken += ev.damage || 0;
+      else if (ev.type === 'hit' && ev.targetId !== 0) { const tgt = sim.byId(ev.targetId); if (tgt && tgt.faction === 'wild') { m.damageDealt += (ev.damage || 0) + (ev.absorbed || 0); if (ev.sourceId === 0) m.shotDamage += (ev.damage || 0) + (ev.absorbed || 0); } }
       else if (ev.type === 'journal' && ev.kind === 'reaction') m.tiers++;
     }
     m.seconds = t;
   }
   m.outcome = sim.wild.ended || 'timeout';
-  if (m.outcome === 'timeout' && process.env.DEBUG) console.log('timeout at', sim.player.pos.map((x) => x.toFixed(0)).join(','), 'back', back, 'wp', wp, 'mine', sim.agents.filter((a) => a.faction === 'player' && a.state === 'active').length, 'hp', sim.player.rt.hp.toFixed(0), 'leftGate', sim.wild.leftGate, 'sack', sim.sack.items.length, 'selected', sim.sack.selected, 'held', !!sim.held(), 'reach', sim.sack.reach, 'enemies16', sim.agents.filter((a) => a.faction === 'wild' && a.state === 'active' && dist(a.pos, sim.player.pos) < 16).map((a) => `${a.card.name}@${dist(a.pos, sim.player.pos).toFixed(0)}${sim.targetable(sim.player, a) ? '' : '(hidden)'}`).join(' '), 'vel', sim.player.vel.map((x) => x.toFixed(1)).join(','), 'gateDist', dist(sim.player.pos, db.world.gate).toFixed(0));
+  if (m.outcome === 'timeout' && process.env.DEBUG) console.log('timeout at', sim.player.pos.map((x) => x.toFixed(0)).join(','), 'back', back, 'wp', wp, 'mine', sim.agents.filter((a) => a.faction === 'player' && a.state === 'active').length, 'hp', sim.player.rt.hp.toFixed(0), 'leftGate', sim.wild.leftGate, 'sack', sim.sack.items.length, 'enemies16', sim.agents.filter((a) => a.faction === 'wild' && a.state === 'active' && dist(a.pos, sim.player.pos) < 16).map((a) => `${a.card.name}@${dist(a.pos, sim.player.pos).toFixed(0)}${sim.targetable(sim.player, a) ? '' : '(hidden)'}`).join(' '), 'vel', sim.player.vel.map((x) => x.toFixed(1)).join(','), 'gateDist', dist(sim.player.pos, db.world.gate).toFixed(0));
   m.leftBehind = sim.agents.filter((a) => a.faction === 'player' && a.state === 'active' && !a.rt.dead).length;
   const summary = finishRun(db, home, sim, m.outcome === 'death' ? 'death' : 'return');
   m.broughtHome = Object.values(summary.creatures).reduce((a, b) => a + b, 0);
@@ -224,8 +229,9 @@ console.log(`  length ${avg((r) => r.seconds).toFixed(0)} s, of which fighting $
 console.log(`  damage taken ${avg((r) => r.damageTaken).toFixed(0)} of 100 health`);
 console.log(`\nCreatures`);
 console.log(`  packed ${avg((r) => r.packed).toFixed(1)}, thrown ${avg((r) => r.throws).toFixed(1)}, scooped back ${avg((r) => r.scoops).toFixed(1)}, died ${avg((r) => r.lost).toFixed(1)}, left behind ${avg((r) => r.leftBehind).toFixed(1)}, brought home ${avg((r) => r.broughtHome).toFixed(1)}`);
+console.log(`  volleys ${avg((r) => r.volleys).toFixed(1)}; the player's own shots ${avg((r) => r.shots).toFixed(0)}, doing ${Math.round((100 * runs.reduce((x, r) => x + r.shotDamage, 0)) / Math.max(1, runs.reduce((x, r) => x + r.damageDealt, 0)))}% of the damage to enemies`);
 console.log(`  enemies sighted ${avg((r) => r.sighted.size).toFixed(1)}, killed ${avg((r) => r.kills).toFixed(1)}; could not scoop for lack of room ${avg((r) => r.noRoom).toFixed(1)}; seconds from sighting to a kill: median ${median(kills).toFixed(1)}, 90th percentile ${(kills[Math.floor(kills.length * 0.9)] ?? NaN).toFixed(1)}`);
-console.log(`  materials gathered ${avg((r) => r.gathered).toFixed(1)}`);
+console.log(`  materials gathered ${avg((r) => r.gathered).toFixed(1)} (${avg((r) => r.drops).toFixed(1)} of them drops), defeated creatures netted ${avg((r) => r.captured).toFixed(1)}`);
 console.log(`\nReactions and payoffs (per run)`);
 console.log(`  in the world: ${perRun(sumObj('reactions'))}`);
 console.log(`  runs with at least one reaction ${share((r) => Object.keys(r.reactions).length > 0)}; reactions that hit the player ${avg((r) => r.reactionsOnPlayer).toFixed(2)}`);
@@ -236,7 +242,6 @@ console.log(`\nThe sack (per run)`);
 console.log(`  events: ${perRun(sumObj('sack'))}`);
 const first = runs.map((r) => r.firstSackEvent).filter((x) => x != null).sort((a, b) => a - b);
 console.log(`  runs with a sack reaction, escape or eating ${share((r) => r.firstSackEvent != null)}; first one at a median of ${median(first).toFixed(0)} s`);
-console.log(`  times a shuffle took the creature out of the hand mid-fight ${avg((r) => r.reReached).toFixed(1)}`);
 console.log(`  throws where a better matchup was buried below the hand ${Math.round((100 * runs.reduce((a, r) => a + r.handBlocked, 0)) / Math.max(1, runs.reduce((a, r) => a + r.handChoices, 0)))}%`);
 console.log(`\nHome economy`);
 const byRun = Array.from({ length: RUNS }, (_, i) => (campaigns.reduce((a, c) => a + c.storageOverTime[i], 0) / CAMPAIGNS).toFixed(1));

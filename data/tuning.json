@@ -112,7 +112,15 @@
     "throwChargeTime": 0.8,
     "throwLift": 0.25,
     "impactRadius": 1.0,
-    "respawnSeconds": 2
+    "respawnSeconds": 2,
+    "attack": {
+      "damage": 4,
+      "rate": 2,
+      "range": 18,
+      "speed": 32,
+      "cone": 0.15,
+      "natureDamageMult": 1.5
+    }
   },
   "world": {
     "arenaHalfSize": 60,
@@ -125,18 +133,17 @@
     "capacity": 24,
     "containment": 1.6,
     "handSize": 3,
-    "reachTime": 0.4,
     "slowAtFull": 0.25,
     "settleInterval": 2,
     "sprintShuffleInterval": 1.5,
-    "jumpShuffles": 2,
     "hitShuffles": 2,
     "agitationSeconds": 30,
     "agitationDecaySeconds": 60,
     "escapeSeconds": 20,
     "blastReach": 2,
-    "eatStatusStrength": 0.5,
-    "eatStatusSeconds": 10
+    "deployCooldown": 0.5,
+    "volleySpread": 0.14,
+    "eatSeconds": 20
   },
   "wild": {
     "spawnClearance": 14,
@@ -149,7 +156,9 @@
     "lightSpawnMax": 12,
     "edgeInner": 0.8,
     "gateRadius": 3,
-    "gateLeaveDistance": 12
+    "gateLeaveDistance": 12,
+    "dazedSeconds": 12,
+    "captureHealth": 0.5
   },
   "tools": {
     "netRange": 2.5,

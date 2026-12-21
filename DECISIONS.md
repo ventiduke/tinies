@@ -1,8 +1,10 @@
 # Decisions and findings
 
 Choices made where the brief ("Critter Sack: prototype brief") was silent or ambiguous, and
-things the prototype has shown so far. Rules stated in the brief have not been changed;
-anything that looks like it wants a rule change is listed under **Open questions** instead.
+things the prototype has shown so far. Rules stated in the brief were left alone through M9.
+After the designer's first playtest some were changed at their direction; those are listed
+under **Playtest round 1** and marked as replacing the brief. Anything else that looks like
+it wants a rule change is listed under **Open questions**.
 
 ## Setup
 
@@ -176,6 +178,22 @@ listed at the end of this section.
 **Worth trying in play, not changed** (each is one value in the Tuning tab or `data/`):
 `combat.typeStrength` 1.5 (F18); twice the hostile spawns in `data/world.json` (F19); plot
 yield 2 instead of 3 in `data/home.json` (F20); `evolution.sizes` with more medium draws (F13).
+
+## Playtest round 1
+
+The designer played the M9 build and asked for four changes. These **replace rules in the
+brief** (and the decisions noted), at the designer's direction.
+
+| # | Decision | Why |
+|---|----------|-----|
+| P1 | **No hand of three and no reach.** A throw (click or F, hold to charge) sends out the top three creatures of the sack as a fanned volley, with 0.5 s between volleys. 1–3 still throw just one of the top three. Replaces the brief's "pick one, short reach, throw" and K3. | Playtest: "I pretty much just hit 1, then spam click to throw everything… I could also see a simpler deploy 3 at a time based on sack order, no 3 in hand pre prep." |
+| P2 | **A jump jumbles the whole sack** (a full shuffle), instead of 2 neighbour swaps. Sprinting and hits still make small swaps, and the sack still settles by weight when left alone (K2). | Playtest: "You could jump to jumble if you wanted to mix things up before deploying." Sack order now matters only through what is on top, so the one deliberate control over it has to be big enough to change the top three. |
+| P3 | **The player has an attack**: right click or V, a straight shot with a little aim assist. Plain, it does 4 damage twice a second out to 18 m, has no type, applies no status and sets off no reactions. Numbers are in `tuning.json` under `player.attack`. | Playtest: "My character itself can't attack or anything, so I just bump into something." Kept weak on its own so creatures stay the main weapon: in the scripted playtest the player's shots do about a third of the damage. |
+| P4 | **Eating gives the player the creature's nature for 20 s** (G eats the top creature). The player gets its eat effect as before, carries its status as if innate (no harm from it, it joins reactions, and it comes back after a reaction uses it), and their shots carry it: 1.5 times the damage, the status applied on hit, the eaten creature's type matchup, and reactions enabled. Replaces the brief's "0.5 strength for 10 s" and K11; answers open question 7 with yes. | Playtest: "I could eat and gain an effect. But it wasn't really clear why that was useful… attacks that get modified by our current effects." Consume or deploy is now a real choice: one creature fewer in the fight, against a stronger attack of that kind for the player. |
+| P5 | **Any status on the player flavours their shots**, not only an eaten one: walk through fire and the next shots burn. An eaten nature simply makes it last and makes it safe. | One rule instead of a special case for eating, and it follows the brief's "everything uses the same rules". |
+| P6 | **A defeated hostile creature lies dazed for 12 s.** Net it (R) in that time and it is yours: it goes into the sack at half health, as a creature of its species like any other (it can be thrown, stored, planted and evolved). Dazed bodies show a ring of stars; the prompt counts down. | Playtest: "It wasn't clear why I would attack something… Do they drop materials, or turn into a creature I can collect?" Both. Capture after a win was chosen over "weaken it, then net it alive" because the player's creatures cannot be told to stop short of a kill. |
+| P7 | **It also drops a material** (E), listed per species in `species.json` under `drops`: Bristle plate, Puddler jelly, Nibbler teeth, two portions each. Taking the drop uses up the body, so it is a choice between the creature and the material. Once the daze ends only the drop is left. Drops are ordinary materials, so they also work as exposures at the evolution station. | A heavy creature often does not fit the sack, and the drop is the consolation; the choice costs sack weight either way. |
+| P8 | **Sack patches are sewn at home from drops**: Chitin (4 Bristle plate: +0.4 containment, +6 weight) and Jelly (4 Puddler jelly: +8 weight). Costs are in `patches.json`; a patch is permanent. Replaces the debug-only toggle of K9 as the way to get one. | Gives drops a use the player can plan for. With the Chitin patch the sack holds a Bristleback (intensity 2.0 against containment 1.6 + 0.4), which without it breaks out in under a minute, so the first captured Bristleback teaches why the patch is worth sewing. |
 
 ## Findings
 
@@ -361,7 +379,7 @@ None block work; defaults are in place and each is cheap to change.
 4. **F1**: should the type cycle be stronger for blended creatures?
 5. **F8**: should payoffs land within a single fight?
 6. **F9**: is charging in the sack meant to be this quick, and should a creature holding an unspent payoff keep re-triggering it?
-7. **F10**: should eaten statuses be strong enough to set off reactions on the player?
+7. ~~F10: should eaten statuses set off reactions on the player?~~ Yes, see P4.
 8. **A4**: should wild creatures of player species be passive (current), or defend themselves and need weakening before the net works?
 9. **H1**: is a home screen enough for the prototype, or should home be walkable before handoff?
 10. **H3**: which creatures should the player start with?

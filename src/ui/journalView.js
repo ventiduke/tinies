@@ -15,7 +15,7 @@ const VERTS = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((v) => v.ma
 const EDGES = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 const TIER_LABEL = { unknown: 'Unknown', glimpse: 'Glimpse', observed: 'Observed', understood: 'Understood' };
 const TIME = { any: 'by day or night', day: 'by day', night: 'at night' };
-const CONDITION = { nearFire: 'near fire', light: 'drawn to a light', enemyDied: 'where an enemy fell', edge: 'along the edge' };
+const CONDITION = { nearFire: 'near fire', light: 'drawn to a light', enemyDied: 'where an enemy fell', edge: 'along the edge', dropped: 'left behind by a defeated creature' };
 
 export function noteText(db, note) {
   const place = note.terrain ? `In the ${db.terrains[note.terrain].name.toLowerCase()}` : 'Anywhere';

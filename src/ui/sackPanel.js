@@ -1,5 +1,5 @@
-// The sack on screen: the hand (top three creatures, bottom centre), the side panel listing
-// everything as small cards with agitation meters, and the full card of the creature in hand.
+// The sack on screen: the top three creatures that go out next (bottom centre), the side panel
+// listing everything as small cards with agitation meters, and the full card of the top creature.
 
 import { FUND_COLORS } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
@@ -51,18 +51,16 @@ export function createSackPanel(db, sim) {
   handEl.id = 'hand';
   const slots = [];
   for (let i = 0; i < S.handSize; i++) {
-    const key = h('b', '', String(i + 1)), name = h('span', 'hand-name'), icons = h('span', 'hand-icons'), reach = h('i');
+    const key = h('b', '', String(i + 1)), name = h('span', 'hand-name'), icons = h('span', 'hand-icons'), eat = h('span', 'hand-eat');
     const el = h('div', 'hand-slot');
-    const bar = h('div', 'hand-reach');
-    bar.append(reach);
-    el.append(key, name, icons, bar);
+    el.append(key, name, icons, eat);
     handEl.append(el);
-    slots.push({ el, name, icons, reach });
+    slots.push({ el, name, icons, eat });
   }
   const hint = h('div', 'hand-hint');
   handEl.append(hint);
 
-  // Full card of the creature in hand.
+  // Full card of the creature on top (the one G eats).
   const heldCard = h('div', 'held-card');
   heldCard.id = 'held-card';
   let heldKey = '';
@@ -143,13 +141,11 @@ export function createSackPanel(db, sim) {
         }
       }
 
-      const ready = sack.heldId != null && sack.reach <= 0;
       items.forEach((it, i) => {
         const row = rows.get(it.id);
         chipsFor(row, it);
         const inHand = i < S.handSize;
         row.el.classList.toggle('in-hand', inHand);
-        row.el.classList.toggle('held', it.id === sack.heldId);
         row.el.classList.toggle('agitated', it.agitation > 0.66);
         setText(row.key, inHand ? String(i + 1) : '');
         setText(row.name, label(it));
@@ -167,28 +163,30 @@ export function createSackPanel(db, sim) {
         row.cause.style.display = why ? '' : 'none';
       });
 
-      // The hand.
+      // Up next: the top three.
+      const waiting = sack.deployCd > 0;
       slots.forEach((slot, i) => {
         const it = items[i];
         slot.el.classList.toggle('empty', !it);
-        slot.el.classList.toggle('held', !!it && it.id === sack.heldId);
-        slot.el.classList.toggle('ready', !!it && it.id === sack.heldId && ready);
-        if (!it) { setText(slot.name, '—'); setText(slot.icons, ''); slot.reach.style.width = '0'; return; }
+        slot.el.classList.toggle('ready', !!it && !waiting);
+        slot.el.classList.toggle('top', !!it && i === 0);
+        if (!it) { setText(slot.name, '—'); setText(slot.icons, ''); setText(slot.eat, ''); return; }
         slot.el.style.setProperty('--dom', FUND_COLORS[it.card.dominant]);
         setText(slot.name, label(it));
         setText(slot.icons, activeStatuses(it.rt).map((s) => db.effects[s.id].icon).join('') + Object.keys(it.rt.buffs).map((id) => db.effects[id]?.icon || '').join(''));
-        slot.reach.style.width = it.id === sack.heldId ? `${(1 - sack.reach / S.reachTime) * 100}%` : '0';
+        const c = it.card;
+        const gives = [c.eatStatus ? `${db.effects[c.eatStatus].icon} shots` : '', c.eatEffect ? db.effects[c.eatEffect].icon : ''].filter(Boolean).join(' ');
+        setText(slot.eat, i === 0 && gives ? `G eat: ${gives}` : '');
       });
-      setText(hint, !items.length ? 'The sack is empty'
-        : sack.heldId == null ? 'Press 1–3 to reach into the sack'
-          : ready ? 'Hold click or F to throw · G to eat' : 'Reaching…');
+      setText(hint, !items.length ? 'Sack empty · right-click: attack · E: scoop them back'
+        : 'Click: throw these · 1–3: throw one · G: eat the top · Space: jumble');
 
-      // Full card for the creature in hand.
-      const heldItem = sack.heldId != null ? items.find((it) => it.id === sack.heldId) : null;
-      const hk = heldItem ? `${heldItem.id}:${heldItem.card.name}:${heldItem.card.hitStatuses.join()}:${heldItem.card.intensity}` : '';
+      // Full card for the creature on top.
+      const topItem = items[0] || null;
+      const hk = topItem ? `${topItem.id}:${topItem.card.name}:${topItem.card.hitStatuses.join()}:${topItem.card.intensity}` : '';
       if (hk !== heldKey) {
         heldKey = hk;
-        heldCard.replaceChildren(...(heldItem ? [h('div', 'held-title', 'In hand'), cardElement(db, heldItem.card)] : []));
+        heldCard.replaceChildren(...(topItem ? [h('div', 'held-title', 'Top of the sack'), cardElement(db, topItem.card)] : []));
       }
     },
   };

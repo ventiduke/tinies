@@ -91,7 +91,6 @@ test('leaving through the gate turns the loadout into the sack, in packing order
   assert.deepEqual(home.loadout, []);
   assert.equal(sim.wild.time, 'night');
   assert.deepEqual(sim.player.pos, db.world.start);
-  assert.equal(sim.sack.heldId, sim.sack.items[0].id, 'already reaching for the top creature');
 });
 
 test('the gate ends the run only after the player has been out', () => {
@@ -134,7 +133,7 @@ test('M7 acceptance: three full runs end to end; copies come home; a death loses
   const aim = Math.atan2(puddler.pos[0] - sim.player.pos[0], puddler.pos[2] - sim.player.pos[2]);
   sim.step(STEP, { yaw: aim, pitch: 0 });
   sim.run(0.5, { yaw: aim, pitch: 0 });
-  const thrown = sim.throwHeld(0.8);
+  const thrown = sim.deployOne(0, 0.8);
   assert.equal(thrown.speciesId, 'sparkMoth');
   sim.run(6, { yaw: aim, pitch: 0 });
   assert.ok(sim.events.some((e) => e.type === 'hit' && e.sourceId === thrown.id), 'the thrown creature fought');
@@ -170,8 +169,7 @@ test('M7 acceptance: three full runs end to end; copies come home; a death loses
   beginRun(db, home, sim, { time: 'day' });
   sim.events.length = 0;
   walkTo(sim, [0, 0, -36], 1);
-  sim.pick(sim.sack.items.findIndex((i) => i.speciesId === 'gloomwisp')); sim.run(0.5, {});
-  const wisp = sim.throwHeld(0.5);
+  const wisp = sim.deployOne(sim.sack.items.findIndex((i) => i.speciesId === 'gloomwisp'), 0.5);
   assert.equal(wisp.variantId, 'gloomwisp');
   sim.run(1.5, {});
   if (wispCard.payoff !== 'multiply') { wisp.card = { ...wisp.card, payoff: 'multiply' }; wisp.rt.card = wisp.card; }
@@ -239,4 +237,20 @@ test('saving: storage, strains and the journal survive a round trip', () => {
   assert.deepEqual(loaded.journal, journal);
   assert.equal(deserialize('not json'), null);
   assert.equal(deserialize(JSON.stringify({ version: 999, home: {}, journal: {} })), null);
+});
+
+test('a sack patch is sewn from what defeated creatures drop, and goes out on the next run', async () => {
+  const { canCraftPatch, craftPatch } = await import('../src/core/home.js');
+  const { db, home, sim } = setup();
+  assert.equal(canCraftPatch(db, home, 'chitin'), false, 'no plates yet');
+  home.storage.materials.bristlePlate = db.patches.chitin.cost.bristlePlate + 1;
+  const before = loadoutCapacity(db, home);
+  assert.equal(craftPatch(db, home, 'chitin'), true);
+  assert.equal(home.storage.materials.bristlePlate, 1);
+  assert.equal(loadoutCapacity(db, home), before + db.patches.chitin.capacity);
+  assert.equal(craftPatch(db, home, 'chitin'), false, 'only one of each');
+  const { db: _d, journal } = setup();
+  assert.deepEqual(deserialize(serialize(home, journal)).home.patches, ['chitin']);
+  beginRun(db, home, sim, 'day');
+  assert.deepEqual(sim.sack.patches, ['chitin']);
 });

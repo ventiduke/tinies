@@ -147,7 +147,6 @@ export function beginRun(db, home, sim, { time = 'day' } = {}) {
   home.loadout = [];
   home.loadoutMaterials = {};
   sim.startRun({ time });
-  if (sim.sack.items.length) sim.pick(0);
 }
 
 /**
@@ -181,6 +180,19 @@ export function finishRun(db, home, sim, outcome) {
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.wild = null; sim.lantern = null;
   return summary;
+}
+
+/** Sew a sack patch from materials in storage. Returns true if it was made. */
+export function canCraftPatch(db, home, patchId) {
+  const patch = db.patches[patchId];
+  if (!patch || !patch.cost || home.patches.includes(patchId)) return false;
+  return Object.entries(patch.cost).every(([id, n]) => (home.storage.materials[id] || 0) >= n);
+}
+export function craftPatch(db, home, patchId) {
+  if (!canCraftPatch(db, home, patchId)) return false;
+  for (const [id, n] of Object.entries(db.patches[patchId].cost)) home.storage.materials[id] -= n;
+  home.patches.push(patchId);
+  return true;
 }
 
 // ---- Evolution station --------------------------------------------------------------------

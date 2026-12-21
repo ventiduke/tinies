@@ -9,7 +9,7 @@ import {
 } from './combat.js';
 import { scoreDrives, chooseDrive } from './drives.js';
 import { proximity, addEnergy, applyPayoff, applyBuff, tickBuffs, empowerHit, multiplySwarm, sizeMultiplier, isCloaked } from './energy.js';
-import { createSack, makeItem, addItem, removeItem, addMaterial, shuffle, pick, held, hand, speedFactor, stepSack } from './sack.js';
+import { createSack, makeItem, addItem, removeItem, addMaterial, shuffle, jumble, hand, speedFactor, stepSack } from './sack.js';
 import { startRun, stepWild, gather, feedSources, sourceSimilarity, terrainAt } from './wild.js';
 import { witnessReaction } from './journal.js';
 import { createRng } from './rng.js';
@@ -25,7 +25,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     db, variants, rng: createRng(seed), time: 0, nextId: 1,
     player: null, agents: [], zones: [], projectiles: [], events: [],
     autoScoop: false, contactTimer: 0,
-    sack: createSack(), pendingShuffles: 0, sprintTimer: 0,
+    sack: createSack(), pendingShuffles: 0, pendingJumble: false, sprintTimer: 0,
     journal, wild: null, lantern: null, netCd: 0, listeners: [],
   };
 
@@ -37,6 +37,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
       id: 0, kind: 'player', faction: 'player', speciesId: 'player', card, rt: createRuntime(db, card),
       pos: [0, 0, 0], vel: [0, 0, 0], yaw: 0, pitch: 0, onGround: true, radius: T.player.radius,
       state: 'active', respawn: 0, burrowed: false, zapCd: 0,
+      attackCd: 0, nature: null, // nature: what the player took on by eating a creature
     };
   }
   sim.player = makePlayer();
@@ -124,7 +125,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
 
   function kill(body, source) {
     if (body.state === 'dead') return;
-    emit({ type: 'death', id: body.id, name: body.card.name, pos: body.pos.slice(), faction: body.faction, by: source ? source.id : null });
+    emit({ type: 'death', id: body.id, name: body.card.name, speciesId: body.speciesId, pos: body.pos.slice(), faction: body.faction, by: source ? source.id : null });
     if (body.kind === 'player') {
       body.state = 'down';
       body.respawn = T.player.respawnSeconds;
@@ -362,6 +363,8 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
       return;
     }
     p.zapCd = Math.max(0, p.zapCd - dt);
+    p.attackCd = Math.max(0, p.attackCd - dt);
+    if (p.nature && (p.nature.time -= dt) <= 0) endNature(p);
     tickRuntime(db, p.rt, dt);
     tickBuffs(db, p.rt, dt);
     if (p.rt.dead) { kill(p, null); return; }
@@ -383,7 +386,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     const k = Math.min(1, (slides ? T.world.oiledAccel : 30) * dt);
     p.vel[0] += (mx * speed - p.vel[0]) * k;
     p.vel[2] += (mz * speed - p.vel[2]) * k;
-    if (input.jump && p.onGround && sm > 0) { p.vel[1] = P.jumpSpeed; p.onGround = false; sim.pendingShuffles += T.sack.jumpShuffles; }
+    if (input.jump && p.onGround && sm > 0) { p.vel[1] = P.jumpSpeed; p.onGround = false; sim.pendingJumble = true; }
     p.vel[1] -= P.gravity * dt;
     for (let i = 0; i < 3; i++) p.pos[i] += p.vel[i] * dt;
     if (p.pos[1] <= 0) { p.pos[1] = 0; p.vel[1] = 0; p.onGround = true; }
@@ -406,6 +409,8 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     const l = Math.hypot(...dir);
     dir = dir.map((x) => x / l);
     const speed = P.throwSpeedMin + (P.throwSpeedMax - P.throwSpeedMin) * ((c - C.throwChargeMin) / (C.throwChargeMax - C.throwChargeMin));
+    // A volley fans out: each creature leaves at a small angle to the aim.
+    if (from.yawOffset) { const c = Math.cos(from.yawOffset), s = Math.sin(from.yawOffset); dir = [dir[0] * c + dir[2] * s, dir[1], dir[2] * c - dir[0] * s]; }
     const a = sim.spawn(speciesId, {
       faction: 'player', state: 'thrown', card: from.card, rt: from.rt, variantId: from.variantId,
       pos: [p.pos[0] + aim[0] * 0.6, p.pos[1] + 1.4, p.pos[2] + aim[2] * 0.6],
@@ -458,36 +463,97 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     const item = makeItem(sim.sack, speciesId, card, createRuntime(db, card), { variantId: id });
     return addItem(db, sim.sack, item) ? item : null;
   };
-  /** Reach for one of the top creatures (slot 0 is the top). */
-  sim.pick = (slot) => pick(db, sim.sack, slot);
-  sim.held = () => held(db, sim.sack);
-  const reachAgain = () => {
-    const n = hand(db, sim.sack).length;
-    if (n && sim.sack.selected != null) pick(db, sim.sack, Math.min(sim.sack.selected, n - 1));
+  /**
+   * Throw creatures from the top of the sack along the aim. With no slots given the whole hand
+   * goes as a volley (the top three, fanned out); `slots` picks particular ones. Returns the
+   * creatures thrown (empty while the throw cooldown runs or the sack is empty).
+   */
+  sim.deploy = (charge = 1, slots = null) => {
+    const S = T.sack, p = sim.player;
+    if (p.state !== 'active' || !canAct(p.rt) || sim.sack.deployCd > 0) return [];
+    const top = hand(db, sim.sack);
+    const items = (slots || top.map((_, i) => i)).map((i) => top[i]).filter(Boolean);
+    if (!items.length) return [];
+    sim.sack.deployCd = S.deployCooldown;
+    return items.map((item, k) => {
+      removeItem(sim.sack, item);
+      return sim.throwCreature(item.speciesId, charge, { ...item, yawOffset: (k - (items.length - 1) / 2) * S.volleySpread });
+    });
   };
-  /** Throw the creature in hand. Returns the thrown creature, or null if the hand is empty or still reaching. */
-  sim.throwHeld = (charge = 1) => {
-    const item = held(db, sim.sack);
-    if (!item || sim.player.state !== 'active' || !canAct(sim.player.rt)) return null;
-    removeItem(sim.sack, item);
-    const a = sim.throwCreature(item.speciesId, charge, item);
-    reachAgain();
-    return a;
-  };
-  /** Eat the creature in hand: gain its eat effect and carry its status for a while. */
-  sim.eatHeld = () => {
-    const item = held(db, sim.sack), p = sim.player;
+  /** Throw just one of the top creatures (slot 0 is the top). */
+  sim.deployOne = (slot, charge = 0.75) => sim.deploy(charge, [slot])[0] || null;
+
+  function endNature(p) {
+    p.nature = null;
+    p.card.permanentStatuses = [];
+    p.rt.suppressed = {};
+  }
+  /**
+   * Eat one of the top creatures (the top one by default). For a while the player takes on its
+   * nature: its eat effect, its status carried as if innate (so it does no harm to the player,
+   * but joins reactions), and its flavour on the player's attack.
+   */
+  sim.eat = (slot = 0) => {
+    const item = hand(db, sim.sack)[slot], p = sim.player;
     if (!item || p.state !== 'active') return null;
     removeItem(sim.sack, item);
+    if (p.nature) endNature(p);
     if (item.card.eatEffect) applyBuff(db, p.rt, item.card.eatEffect);
-    if (item.card.eatStatus) p.rt.statuses[item.card.eatStatus] = { strength: T.sack.eatStatusStrength, time: T.sack.eatStatusSeconds };
-    emit({ type: 'sack', kind: 'ate', name: item.card.name, effect: item.card.eatEffect, status: item.card.eatStatus, pos: center(p) });
-    reachAgain();
+    const status = item.card.eatStatus;
+    if (status) { delete p.rt.statuses[status]; p.card.permanentStatuses = [status]; }
+    p.nature = { name: item.card.name, speciesId: item.speciesId, card: item.card, status, time: T.sack.eatSeconds, seconds: T.sack.eatSeconds };
+    emit({ type: 'sack', kind: 'ate', name: item.card.name, effect: item.card.eatEffect, status, pos: center(p) });
     return item;
+  };
+
+  /**
+   * The player's own attack: a quick shot along the aim. Plain, it does a little damage. While
+   * the player carries statuses (from an eaten creature's nature, or picked up in the world) the
+   * shot carries them too, counts in reactions, and hits harder.
+   */
+  sim.playerAttack = () => {
+    const p = sim.player, A = T.player.attack, C = T.combat;
+    if (p.state !== 'active' || !canAct(p.rt) || p.attackCd > 0) return null;
+    p.attackCd = 1 / (A.rate * (p.rt.buffs.haste > 0 ? db.effects.haste.params.speedMult : 1));
+    const carried = activeStatuses(p.rt).filter((s) => ['status', 'control'].includes(db.effects[s.id].kind));
+    let hit;
+    if (carried.length) {
+      let sumV = [0, 0, 0, 0], strongest = 0;
+      for (const s of carried) { sumV = sumV.map((x, i) => x + db.effects[s.id].anchor[i] * s.strength); strongest = Math.max(strongest, s.strength); }
+      const total = sumV[0] + sumV[1] + sumV[2] + sumV[3];
+      const aspect = sumV.map((x) => x / total);
+      hit = {
+        kind: 'ranged', sourceId: 0, damage: A.damage * A.natureDamageMult,
+        attackerComp: p.nature ? p.nature.card.composition : aspect,
+        statusIds: carried.map((s) => s.id), aspect,
+        strength: Math.min(C.hitStrengthMax, C.hitStrengthPerIntensity * (p.nature ? p.nature.card.intensity : p.card.intensity) * strongest),
+        statusGain: C.statusGainPerHit * strongest, full: false, label: null,
+      };
+    } else {
+      hit = { kind: 'ranged', sourceId: 0, damage: A.damage, attackerComp: null, statusIds: [], aspect: p.card.composition, strength: 0, statusGain: 0, full: false, noReaction: true };
+    }
+    empowerHit(db, p.rt, hit);
+    // A little aim help: if something hostile is close to the line of fire, the shot goes at it.
+    const from = [p.pos[0], p.pos[1] + 1.3, p.pos[2]];
+    let dir = sim.aimDirection(), best = A.cone;
+    for (const b of sim.agents) {
+      if (!hostile(p, b) || !targetable(p, b)) continue;
+      const c = center(b), v = [c[0] - from[0], c[1] - from[1], c[2] - from[2]], d = Math.hypot(...v);
+      if (d > A.range || d < 1e-6) continue;
+      const aim = sim.aimDirection();
+      const angle = Math.acos(Math.max(-1, Math.min(1, (v[0] * aim[0] + v[1] * aim[1] + v[2] * aim[2]) / d)));
+      if (angle < best) { best = angle; dir = v.map((x) => x / d); }
+    }
+    const first = hit.statusIds[0];
+    const shot = { id: sim.nextId++, pos: from, dir, speed: A.speed, left: A.range, sourceId: 0, hit, color: first ? db.effects[first].color : '#e8ecf4', free: true };
+    sim.projectiles.push(shot);
+    emit({ type: 'playerAttack', statusIds: hit.statusIds.slice(), pos: from.slice() });
+    return shot;
   };
 
   function stepSackInWorld(dt) {
     const p = sim.player;
+    if (sim.pendingJumble) { jumble(sim.sack, sim.rng); sim.pendingJumble = false; sim.sack.settleTimer = T.sack.settleInterval; emit({ type: 'sack', kind: 'jumbled' }); }
     if (sim.pendingShuffles > 0) {
       shuffle(sim.sack, sim.rng, sim.pendingShuffles);
       sim.pendingShuffles = 0;
@@ -520,22 +586,41 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   /** Begin a run in the wild area by day or by night (chosen at the gate). */
   sim.startRun = (opts) => startRun(sim, opts);
   /** A fresh player and an empty sack, for the start of a run. */
-  sim.resetPlayer = () => { sim.player = makePlayer(); sim.sack = createSack(); sim.pendingShuffles = 0; sim.droppedSack = null; };
+  sim.resetPlayer = () => { sim.player = makePlayer(); sim.sack = createSack(); sim.pendingShuffles = 0; sim.pendingJumble = false; sim.droppedSack = null; };
   sim.terrainAt = (pos) => terrainAt(db, pos);
   sim.addMaterial = (materialId, count = 1) => addMaterial(db, sim.sack, materialId, count);
   /** Pick up the nearest material node in reach. */
   sim.gather = () => gather(sim);
 
-  /** Swing the net: catch the nearest neutral creature in reach, if the sack has room. */
+  /**
+   * Swing the net: catch the nearest creature in reach that can be caught, if the sack has room.
+   * That is a neutral creature, or a hostile one that has just been defeated and lies dazed.
+   */
   sim.useNet = () => {
     const p = sim.player;
     if (p.state !== 'active' || sim.netCd > 0) return null;
     sim.netCd = T.tools.netCooldown;
-    let best = null, bestD = Infinity;
+    let best = null, bestD = Infinity, husk = null;
     for (const a of sim.agents) {
       if (a.faction !== 'neutral' || a.state !== 'active' || a.rt.dead) continue;
       const d = d2(a.pos, p.pos) - a.radius;
       if (d <= T.tools.netRange && d < bestD) { best = a; bestD = d; }
+    }
+    for (const h of sim.wild ? sim.wild.husks : []) {
+      if (h.taken || h.dazed <= 0) continue;
+      const d = d2(h.pos, p.pos) - h.radius;
+      if (d <= T.tools.netRange && d < bestD) { best = null; husk = h; bestD = d; }
+    }
+    if (husk) {
+      const species = db.species[husk.speciesId];
+      const card = decode(db, species, variantFor(species, species.id));
+      const rt = createRuntime(db, card);
+      rt.hp = Math.max(1, rt.maxHp * T.wild.captureHealth);
+      const item = makeItem(sim.sack, species.id, card, rt, { variantId: species.id });
+      if (!addItem(db, sim.sack, item)) { emit({ type: 'sack', kind: 'full', name: card.name }); return null; }
+      husk.taken = true;
+      emit({ type: 'net', caught: true, captured: true, speciesId: species.id, name: card.name, pos: husk.pos.slice() });
+      return item;
     }
     if (!best) { emit({ type: 'net', caught: false, pos: center(p) }); return null; }
     const item = makeItem(sim.sack, best.speciesId, best.card, best.rt, { variantId: best.variantId });
@@ -749,6 +834,23 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
 
   function stepProjectiles(dt) {
     for (const p of sim.projectiles) {
+      if (p.free) {
+        // A straight shot: it hits the first hostile body its path passes through.
+        const stepLen = Math.min(p.left, p.speed * dt), src = sim.byId(p.sourceId);
+        let hitBody = null, hitAt = Infinity;
+        for (const b of sim.bodies()) {
+          if (!src || !hostile(src, b) || b.burrowed) continue;
+          const c = center(b), v = [c[0] - p.pos[0], c[1] - p.pos[1], c[2] - p.pos[2]];
+          const along = Math.max(0, Math.min(stepLen, v[0] * p.dir[0] + v[1] * p.dir[1] + v[2] * p.dir[2]));
+          const off = Math.hypot(v[0] - p.dir[0] * along, v[1] - p.dir[1] * along, v[2] - p.dir[2] * along);
+          if (off <= b.radius + 0.3 && along < hitAt) { hitBody = b; hitAt = along; }
+        }
+        if (hitBody) { applyHit(hitBody, p.hit, src); p.dead = true; continue; }
+        for (let i = 0; i < 3; i++) p.pos[i] += p.dir[i] * stepLen;
+        p.left -= stepLen;
+        if (p.left <= 1e-6 || p.pos[1] <= 0) p.dead = true;
+        continue;
+      }
       const t = sim.byId(p.targetId);
       if (!t || !alive(t)) { p.dead = true; continue; }
       const c = center(t);
