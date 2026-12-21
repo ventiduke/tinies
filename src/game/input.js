@@ -15,8 +15,9 @@ export function createInput(canvas, { isUiOpen }) {
   const endThrow = () => { if (state.throwHeld) { state.throwHeld = false; state.throwReleased = now() - state.throwStart; } };
 
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-    if (e.code === 'Backquote') { state.pressed.add('Backquote'); return; }
+    // The debug key works from anywhere, a focused field included (and is never typed into it).
+    if (e.code === 'Backquote') { state.pressed.add('Backquote'); e.preventDefault(); if (e.target instanceof HTMLElement && e.target.matches('input, select, textarea')) e.target.blur(); return; }
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
     if (e.code === 'KeyJ' && !e.repeat) { state.pressed.add('KeyJ'); return; }
     if (isUiOpen()) return;
     if (!e.repeat) state.pressed.add(e.code);

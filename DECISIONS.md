@@ -147,6 +147,36 @@ lands" without hits. Both milestones were verified separately and merged togethe
 | V12 | **Names**: prefix for the fundamental gained most plus the species name ("Wild Spark Moth"), with a number added if that name is taken. The player can rename before keeping. | The brief's naming rule; numbers keep generations apart. |
 | V13 | **"What changed"** lists differences between the two cards in words: more or less of each fundamental, pips up or down, statuses, feeding, matchups, payoff and eat effect gained or lost. | "Show parent and child cards side by side with changes highlighted", and cards show no numbers. |
 
+## Tuning pass (M9)
+
+The brief asks for values "adjusted from real play". No person has played this build yet, so
+this pass was done with a scripted player and is provisional: it measures what a careful
+player would meet, and cannot say what feels good. The questions that need a person are
+listed at the end of this section.
+
+| # | Decision | Why |
+|---|----------|-----|
+| T1 | **Every tuning value is editable in play.** The Tuning tab lists all 163 values, including nested ones (the evolution size buckets, name prefixes). Changes apply at once, are kept in the browser until reset, and can be copied out as JSON. The debug button shows how many values differ from the shipped data. | M9. Kept between sessions so a tuned build survives a reload; the count on the button is there so a tuned build is never mistaken for the shipped one. |
+| T2 | **A headless playtest**, `npm run playtest`: a scripted player packs the starter creatures, walks a route through two or three terrains, throws the best matchup in its hand at anything hostile within 16 m while keeping 6 to 11 m away, scoops its creatures back, gathers, and walks home. Twelve campaigns of six runs (72 runs) per pass; any tuning value can be overridden on the command line. | Repeatable, so a change can be compared before and after. It does not net, eat, use the lantern or evolve. |
+| T3 | **Energy rate 1 → 2 per second** (`energy.ratePerSecond`). | The stated rate only applies when touching the source; a metre or two away it is a third to a half of that, so filling a bar took 20 to 30 s while a fight lasts about 9 s. Payoffs by the player's own creatures went from 2.1 to 8.3 per run. See F16. |
+
+**What the scripted player saw** (72 runs, shipped values after T3, careful packing unless noted):
+
+| Playtest question | Evidence so far | Needs a person? |
+|---|---|---|
+| Did a reaction happen that you didn't set up? | A reaction in 36% of runs, nearly all Steam (Ember Mite hits on always-Wet Puddlers); Shock chain 0.4 per run; the other three never, because the starter set cannot make them. | Yes: whether it reads as a surprise or as noise. |
+| Could you predict a creature's movement from its card? | Not measurable by a script. | Yes. |
+| Did you change plans because of what was in your hand? | Never for matchups (F18). A shuffle took the creature out of the hand mid-fight 1.5 times per run. | Yes. |
+| Did a sack event feel fair, with warning? | With careless packing the first sack reaction comes at 30 s in 93% of runs, 3.75 per run; with the packing station's warnings heeded, none (F21). | Yes: whether 30 s of warning is noticed. |
+| Did you scoop creatures back, or ignore them? | Of 11.7 thrown per run, 8.7 were scooped back and 3.0 died. The sack was never too full to take one back. | Yes: whether it is worth the walk. |
+| Did any evolved strain feel meaningfully different? | See F12 to F15. | Yes. |
+| Did you choose an exposure to chase a result? | The station says in words what to expect (V10), so it is possible. | Yes. |
+| After dying, did you want to go back out? | The scripted player fell in none of 72 runs (F19). | Yes. |
+
+**Worth trying in play, not changed** (each is one value in the Tuning tab or `data/`):
+`combat.typeStrength` 1.5 (F18); twice the hostile spawns in `data/world.json` (F19); plot
+yield 2 instead of 3 in `data/home.json` (F20); `evolution.sizes` with more medium draws (F13).
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
@@ -225,6 +255,7 @@ they apply, Gnasher Grubs on their own Toxic, Spark Moths on Charged. That loop 
 source (18 s for a Pebbleback), and the test fights end in 4 to 9 s. Energy does carry over
 between fights, so payoffs arrive every second or third fight. If payoffs are meant to be a
 regular beat within a fight, `energy.ratePerSecond` or `capacityPerIntensity` needs to move.
+*Update, M9:* the rate is now 2 per second (T3), so the times in F8 and F9 are halved.
 
 **F9. The sack is the best place to charge up.** Neighbours touch, so like-feeds-like runs
 at full rate: with the default loadout a Glowworm next to a Spark Moth is fully charged in
@@ -279,6 +310,47 @@ useful with benign materials, where they make bigger steps. That may be the inte
 intensity uses more material" for a bigger shift), but the station's forecast is the only
 thing warning the player.
 
+**F16. In the field, payoffs go to whoever feeds on the enemy.** Puddle Slugs feed on Wet and
+most enemies near the marsh are always Wet, so slugs Grow in most fights. Ember Mites and
+Spark Moths feed on Burning, Charged and Glowing, which no enemy carries, so they only charge
+from each other and from terrain: 0.35 Charged attacks per run even after T3. A player who
+wants those payoffs has to set them up (throw mites together, fight in the ash field, set the
+lantern down), which may be exactly the intent.
+
+**F17. Creatures on home ground are nearly always charged.** The marsh feeds Puddlers and wild
+Puddle Slugs; the shaded rocks feed Frost Snails. After T3 a marsh Puddler Grows about every
+ten seconds and the buff lasts twenty, so it is in effect always Grown there (more health and
+damage, slower). Frost Snails keep Cloaking. Enemies are tougher where they live, by the
+energy rule alone.
+
+**F18. Type matchups do not drive choices with the starter set.** The nine matchups between
+the three starter strains and the three enemies all fall between 0.83 and 1.17, so "which of
+my three" rarely matters and the script never once wished for a creature buried below its
+hand. At `typeStrength` 1.5 the slowest tenth of kills got faster (30 s to 23 s) and little
+else moved. This is F1 seen from play: blends blunt the cycle.
+
+**F19. The wild is safe for a player who keeps their distance.** The scripted player took 10
+to 16 damage per run out of 100 health and never fell; with three times the enemies it fell
+once in 72 runs. Enemies go for the thrown creatures. There are six or seven hostile
+creatures in the whole area at the start of a run and a run meets about three. A person will
+be less careful, but as it stands the risk in a run is to the creatures, not the sack.
+
+**F20. The home economy only grows.** Starting with 9 creatures, the scripted player owned 27
+after six runs with careful packing and 21 with careless. Two planted plots give 6 a run and
+a run costs about 3. Nothing yet forces a choice between using a crop for evolution and
+letting it yield.
+
+**F21. Packing matters, and the starter set cannot all be packed safely.** Puddle Slugs
+agitate next to Ember Mites (Steam) and next to Spark Moths (Shock chain). Packed together,
+the first sack reaction comes at 30 s in 93% of runs and costs about one creature a run. The
+packing station warns about it, and the safe choices are slugs alone or mites with moths.
+That is a real decision on run one, though perhaps a harsh one for a first sack.
+
+**F22. Steam is most of what happens.** An always-Burning creature hitting an always-Wet one
+reacts on every hit the cooldown allows, so one fight with a Puddler can make twenty Steam
+clouds, and Steam reaches Understood within about two runs. The other reactions need caught
+creatures (Slick Beetle, Frost Snail), so the journal's pace after Steam depends on the net.
+
 ## Open questions
 
 None block work; defaults are in place and each is cheap to change.
@@ -297,3 +369,6 @@ None block work; defaults are in place and each is cheap to change.
 12. **V7**: is 2 portions of material per point of exposure intensity the right cost?
 13. **F12 / F13**: is "several generations to remove a weakness, losing some abilities on the way" the intended feel?
 14. **V10**: should the station forecast the outcome in words (current), or leave it to be learned?
+15. **T3**: energy rate was doubled on scripted evidence. Does it feel right in play, or should the stated rate apply across the whole feeding range instead?
+16. **F19 / F20**: should a run be more dangerous, and the home economy tighter, before handoff?
+17. **F21**: should the starter set be one that can be packed together safely?
