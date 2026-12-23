@@ -13,7 +13,28 @@ Snail can share the slug's look.
 
 ## 1. Pictures, in Gemini
 
-Use one chat for all three. Attach `art/reference/puddleSlug.jpg` to the first message, so they match.
+Attach `art/reference/puddleSlug.jpg` and paste this once:
+
+```
+Make three separate pictures, one creature in each. Do not combine them into one picture, a sheet or a grid. If you can only make one picture per reply, make picture 1 now and the next one each time I say "next".
+
+Use the attached picture only for its style: cozy low-poly game creature, soft chunky shapes, clean flat colours. Do not draw the slug itself.
+
+Rules for all three pictures:
+- One creature only, for 3D modelling, the whole body visible with space all around.
+- Three-quarter front view from slightly above. Aspect ratio 1:1.
+- Background: one flat light grey, no floor, no cast shadow. Soft even lighting with no strong highlights.
+- Large round eyes in near-black #14161C.
+- No thin, see-through or floating parts. No glow, particles, weather or effects. No text.
+
+Picture 1, Ember Mite: a tiny round, chubby bug with a big head, a plump body like a coal, six short thick legs, two stubby feelers and a cheeky smile. Very simple shapes that still read when the creature is tiny. Standing evenly on all six legs, legs slightly apart and all visible. Colours: bright orange #FF7A1A body, deep red-brown #7A2A14 back plates, warm yellow #FFD15C belly and feeler tips. No flames or sparks.
+
+Picture 2, Spark Moth: a small moth with a plump body made of chunky facets, a thick soft collar, four short rounded wings as thick as cushions, two short thick feelers shaped like little lightning bolts, and a gentle smile. Wings fully open and flat to the left and right, the same on both sides, all four completely visible. Tiny legs tucked in. Colours: warm yellow #FFE14A body, cream #FFF6D0 collar, violet #6A4FC4 wings with one large yellow #FFE14A spot on each, near-black #14161C feelers.
+
+Picture 3, Frost Snail: a small snail, a cousin of the slug in the attached picture, with a low rounded body, a wide flat foot, two short thick eye stalks and a small sleepy smile. It carries a large chunky spiral shell made of big solid facets, with three short blunt crystals on top. Resting straight, head slightly raised, shell upright in the middle of the back. Colours: pale ice blue #BFE9F7 body, white #F4FBFF foot and throat, deep blue #2F6FB5 shell with a light cyan #9FE3FF spiral line and crystals. The shell is solid, not glass.
+```
+
+If one picture is not right, stay in the same chat and paste only that creature's prompt from below.
 
 ### Ember Mite
 
