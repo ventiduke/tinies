@@ -323,7 +323,10 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B54 | **Only a trip's own knowledge has markers:** nests seen or tagged, tagged finds, big foes and the woken ring. The gate always has one. Small foes cannot be tagged. | Tags would otherwise be spent on the shards around a nest. |
 | B55 | **The very first trip knows the way to the nearest nest**, and a line at the top left points to the drone. Later, that line only shows when no nest is marked. | A first trip must be clear without giving the rest away. |
 | B56 | **The drone uses no chance**, so scripted trips are exactly what they were. | The balance did not need to be measured again: `tools/trip.js` prints the same lines before and after. |
-| B57 | **A tag is seen in three places:** a stamp with its picture on the drone's screen, its marker popping up, and a beam of light over the thing itself. | The designer, after flying it: tagging "could be a little more obvious when we do it". |
+| B57 | **The player is a robot on one ball,** built in code from the designer's picture (`art/reference/robot.jpg`). No Tripo credits. | In code, the ball, rod, arms, head, eyes, pack and cape each move by themselves, still in one draw call. |
+| B58 | **The robot may have about 9,000 triangles,** three times a creature. | There is only ever one, it is in view all the time, and the frame time did not change. |
+| B59 | **The robot stands on the same spot, at the same size, with the same shoulders** as the traveller before it. | Throwing, the staff, the net and every rule go on working, and nothing in `src/core/` changed. |
+| B60 | **A tag is seen in three places:** a stamp with its picture on the drone's screen, its marker popping up, and a beam of light over the thing itself. | The designer, after flying it: tagging "could be a little more obvious when we do it". |
 
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.
