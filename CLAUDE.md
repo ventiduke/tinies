@@ -4,13 +4,17 @@ A browser game about going into the wild with one to three tiny friends, freeing
 home with what you found (`TRIP.md`). Three.js 0.188 from `vendor/`, plain ES modules, no build step, no npm packages. GitHub Pages
 serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release**. The repo is public.
 
+**In a cloud session (`CLAUDE_CODE_REMOTE` is `true`), read `CLOUD.md` first:** what works there, and how to send changes.
+
 ## Commands
 
 - `npm test`: Node 22+, about 2 seconds. Must pass before a merge.
+- `node tools/balance.js`: the usual scripted trips, about half a minute, with what each is meant to be.
+- `node tools/page.js [OUTDIR]`: plays through the real page and reports what broke. After any change to menus, controls or saving.
 - `npm run serve`: http://localhost:8080
 - `node tools/shots.js OUTDIR [only=home,day,night,fight,effects,player,creatures]`: the fixed
   pictures, always from the same places. `node tools/shots.js OUTDIR perf`: frame time and draw
-  calls. Both need `SHOTS_MODULES` set to a `node_modules` folder outside the repo with `playwright-core`.
+  calls. These and `page.js` need `playwright-core` outside the repo: `tools/browser.js` says how.
 - `python tools/art/gemini.py ...`: pictures from the Gemini API, with a cost limit.
 
 ## Where things are

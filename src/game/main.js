@@ -256,7 +256,7 @@ async function boot() {
   const follow = createFollow(db.trip.eye.follow), between = createBetween(sim);
   let last = performance.now(), acc = 0;
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first frame can carry a time from before `last`
     last = now;
 
     const pressed = input.takePressed();

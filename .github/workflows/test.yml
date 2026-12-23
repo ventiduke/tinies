@@ -11,3 +11,21 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+  # Plays through the real page, without a graphics card. Once for each pull request.
+  page:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix ~/.tinies-tools playwright-core@1.66.1
+      - run: node tools/page.js shots/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: shots/
+          retention-days: 7

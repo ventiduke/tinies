@@ -6,16 +6,12 @@
 //   node tools/shots.js OUTDIR perf                       draw calls and frame time instead
 //
 // Groups: home, day, night, fight, effects, player, creatures.
-// It needs `playwright-core`, which is not part of this repo. Install it somewhere else and
-// point SHOTS_MODULES at that node_modules folder. It uses the Edge already on the computer.
+// It needs `playwright-core` and a Chrome or Edge: see browser.js. Without a graphics card the pictures
+// are right but slow to make, and `perf` says nothing about a real computer.
 
-import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-
-const modules = process.env.SHOTS_MODULES;
-if (!modules) { console.error('Set SHOTS_MODULES to a node_modules folder that has playwright-core.'); process.exit(1); }
-const { chromium } = createRequire(join(resolve(modules), 'x.js'))('playwright-core');
+import { launch, soft } from './browser.js';
 
 const [outArg, ...rest] = process.argv.slice(2);
 const opt = Object.fromEntries(rest.filter((a) => a.includes('=')).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]));
@@ -123,13 +119,12 @@ async function open(browser, query, size) {
   await page.waitForFunction(() => globalThis.__game?.ready, null, { timeout: 30000 });
   return { context, page, bad };
 }
-const args = ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'];
 
 if (rest.includes('perf')) {
   // Frame rate limits off, so the number is what a frame costs and not the screen's refresh rate.
   // `ms` waits for the graphics chip to finish each frame. `ms4x` does the same with the processor
   // slowed to a quarter, as a stand-in for an older laptop.
-  const browser = await chromium.launch({ channel: 'msedge', args: [...args, '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
+  const browser = await launch(['--disable-frame-rate-limit', '--disable-gpu-vsync']);
   const results = [];
   const scenes = [['home', '?fresh&seed=1&hud=0'], ['day', '?fresh&seed=1&hud=0&time=day'], ['night', '?fresh&seed=1&hud=0&time=night'], ['fight', '?fresh&seed=1&hud=0&time=day'], ['trip', '?fresh&seed=1&hud=0&trip=night']];
   for (const [name, query] of scenes) { // one at a time, or they would slow each other down
@@ -168,7 +163,7 @@ if (rest.includes('perf')) {
   console.log(results[0].gpu);
   writeFileSync(join(out, 'perf.json'), JSON.stringify(results, null, 2));
 } else {
-  const browser = await chromium.launch({ channel: 'msedge', args });
+  const browser = await launch();
   const queue = shots.slice();
   const worker = async () => {
     while (queue.length) {
