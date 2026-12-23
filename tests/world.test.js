@@ -126,3 +126,13 @@ test('an old gate is found, woken, brings you home, and is a way out from then o
 test('a save from before the big wild gets a land of its own, and keeps it', () => {
   const camp = C.createCamp(db); delete camp.wild; const text = C.saveCamp(camp, createJournal()), a = C.loadCamp(text, db).camp; assert.deepEqual(a.wild, C.loadCamp(text, db).camp.wild); assert.deepEqual(a.wild.gates, []);
 });
+
+test('landmarks are made of pieces that exist, and gates to start at come closest first', async () => {
+  const { readFileSync } = await import('node:fs'), { createCamp, startGates, startAt } = await import('../src/core/trip/camp.js');
+  const ids = new Set(JSON.parse(readFileSync(new URL('../assets/nature/list.json', import.meta.url), 'utf8')).map((p) => p.id));
+  for (const m of db.lands.marks) { assert.ok(m.pieces?.length || m.solids.some((s) => s.kind !== 'body'), `${m.id} can be seen`); for (const p of m.pieces || []) assert.ok(ids.has(p.id), p.id); }
+  const camp = createCamp(db, 4); assert.equal(startGates(db, camp).length, 1);
+  camp.wild.gates.push('9,-1', '4,-1'); const list = startGates(db, camp);
+  assert.deepEqual(list.map((g) => g.key), [null, '4,-1', '9,-1']); assert.equal(list[1].way, 'east');
+  assert.equal(startAt(camp, '4,-1'), true); assert.equal(startAt(camp, '1,1'), false); assert.equal(camp.wild.from, '4,-1');
+});

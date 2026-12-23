@@ -28,7 +28,7 @@ export function createWildLand(db) {
   // ---- Land ---------------------------------------------------------------------------------------
   const rise = (x, z) => { const out = Math.max(0, outside(x, z) - 6), r = Math.hypot(x, z); return Math.min(1, out / 22) * (2.2 + 1.8 * Math.sin(x * 0.07 + 2) + 1.6 * Math.cos(z * 0.08)) * Math.max(0, 1 - Math.max(0, r - 110) / 60); };
   const edge = new THREE.Group(), open = new THREE.Mesh(grassTile([-half, -half, half]), mats.land); // where the wild ends, in the older game and the test modes; or grass that goes on
-  open.receiveShadow = true; open.renderOrder = -10;
+  open.receiveShadow = true; open.renderOrder = -10; open.visible = false;
   edge.add(groundGrid({ half: half + 4, height: rise, paint: (x, z) => shade(GRASS, 0.05 * Math.sin(x * 0.11) + 0.05 * Math.cos(z * 0.13 + 1) - (outside(x, z) > 2 ? 0.07 : 0)) }));
   edge.children[0].material = mats.land;
 

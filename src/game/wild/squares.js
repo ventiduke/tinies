@@ -71,10 +71,16 @@ const WOODS = [
 const DIM = { day: [1, 1, 1], night: [0.42, 0.6, 0.78] }; // the night takes the warm colours first
 const SWAY = 0.25, ROOM = 0.86; // the most any piece bends, in metres; and how large the library's trees stand here
 
-/** Pieces of the library as one geometry: [shape, item, how much it bends]. A tint goes on the leaves only. */
-function planted(list, dim) {
+/** A shape made here, as the library has them: colours in bytes, and its light in `fx`. */
+function likeLibrary(g) {
+  const c = g.attributes.color.array, w = g.attributes.glow?.array, n = c.length / 3, fx = new Uint8Array(n * 4); if (w) for (let i = 0; i < n; i++) fx[i * 4] = Math.min(255, w[i] * 255);
+  g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(c, (x) => Math.min(255, x * 255)), 3, true)); g.setAttribute('fx', new THREE.BufferAttribute(fx, 4, true)); return g;
+}
+
+/** In small steps, like `build`. Pieces of the library as one geometry: [shape, item, how much it bends]. A tint goes on the leaves only. */
+function* planted(list, dim) {
   let n = 0; for (const [g] of list) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Uint8Array(n * 3), fx = new Uint8Array(n * 4); let o = 0;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Uint8Array(n * 3), fx = new Uint8Array(n * 4); let o = 0, since = 0;
   for (const [g, it, wind] of list) {
     const a = g.attributes.position.array, b = g.attributes.normal.array, c = g.attributes.color.array, f = g.attributes.fx.array, count = a.length / 3, s = it.size ?? 1, sin = Math.sin(it.turn || 0) , cos = Math.cos(it.turn || 0), [x0, y0, z0] = it.at, k = wind / SWAY;
     C1.set(it.tint ?? '#ffffff'); const t = it.tint ? [C1.r * 255, C1.g * 255, C1.b * 255] : null;
@@ -85,6 +91,7 @@ function planted(list, dim) {
       for (let q = 0; q < 3; q++) col[o * 3 + q] = (t && p > 2 ? (t[q] * p) / 255 : c[i * 3 + q]) * dim[q];
       fx[o * 4] = f[i * 4]; fx[o * 4 + 1] = Math.min(255, f[i * 4 + 1] * k); fx[o * 4 + 2] = p; fx[o * 4 + 3] = f[i * 4 + 3];
     }
+    if ((since += count) > 6000) { since = 0; yield; }
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); out.setAttribute('fx', new THREE.BufferAttribute(fx, 4, true));
@@ -93,14 +100,16 @@ function planted(list, dim) {
 
 export function createSquares(mats) {
   const wood = natureMaterial({ wind: SWAY, leafy: true, clear: true, rim: true });
+  /** Close by, the light version of a square is not seen, but still throws the shadow: that saves half the work. */
+  const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   let nature = null;
   /** The library comes after the rest, so the game starts as fast as before. */
   const ready = loadNature(['trees', 'plants', 'rocks', 'ruins']).then((lib) => { nature = lib; }).catch((err) => console.warn(`The wild has no plants: ${err.message}`));
   const group = new THREE.Group(), drawn = new Map(), queue = [];
   // Everything flat of a square is one mesh: later facets cover earlier ones, as paint would.
-  const flat = matt({ depthFunc: THREE.AlwaysDepth }), solid = matt({ clear: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(); // the marks on a gate that sleeps, and on one that is awake
+  const flat = matt({ depthFunc: THREE.AlwaysDepth }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(); // the marks on a gate that sleeps, and on one that is awake
   // Grass to the horizon, under and beyond the squares.
-  const far = new THREE.Mesh(merged([[grassTile([-240, -240, 240], 40)]]), flat); far.renderOrder = -11; far.receiveShadow = false; far.frustumCulled = false; group.add(far);
+  const far = new THREE.Mesh(merged([[grassTile([-240, -240, 240], 40)]]), flat); far.renderOrder = -11; far.receiveShadow = false; far.frustumCulled = false; group.add(far); group.visible = false; // until a trip starts
   let world = null, tod = null, tint = TINT.day;
 
   /** Builds a square in small steps. Each `yield` is a place to stop until the next frame. */
@@ -137,21 +146,21 @@ export function createSquares(mats) {
     const K = createKit(900 + mod(c.i * 7 + c.j, 50)), R = createKit(501), Mo = createKit(502);
     addSolids(c, K, R, Mo); yield;
     if (c.gate) { const S = createKit(866); addOldGate(R, Mo, S, c.at); v.marks = new THREE.Mesh(S.geometry(), marks); v.base.add(v.marks); }
-    const night = tod === 'night', parts = [[K.geometry()], [R.geometry(), { tint: tint.stone }], [Mo.geometry(), { tint: night ? '#a08ad6' : '#83a558', shine: night ? 0.16 : 0 }]].filter(([g]) => g.attributes.position.count);
-    if (parts.length) { const m = new THREE.Mesh(merged(parts), solid); m.castShadow = m.receiveShadow = true; v.base.add(m); } yield;
+    const night = tod === 'night', stand = [], made = [[K.geometry()], [R.geometry()], [Mo.geometry(), { tint: night ? '#c8a8f0' : '#83a558', shine: night ? 0.1 : 0 }]].filter(([g]) => g.attributes.position.count);
+    const own = made.length ? likeLibrary(merged(made)) : null; yield;
     // Trees, bushes and the big pieces of a landmark: a light version for far away, and the real one for close by.
-    const names = kindOf?.trees || TREES[id] || TREES[['sunlitClearing', 'tallGrass', 'shadedRocks'][mix(world.seed, c.i, c.j, 23) % 3]], season = kindOf?.season || 'summer', stand = [];
-    const leaf = (name, x, z) => leafColor(nature.info(name).leaves, season, speck(x, z, 3));
+    const names = kindOf?.trees || TREES[id] || TREES[['sunlitClearing', 'tallGrass', 'shadedRocks'][mix(world.seed, c.i, c.j, 23) % 3]], season = kindOf?.season || 'summer';
+    const leaf = (name, x, z) => { const kind = nature.info(name).leaves, color = leafColor(kind, season, speck(x, z, 3)); return color && night && kind === 'light' ? shade(color, -0.42) : color; }; // pale leaves would shine at night
     for (const s of c.trees) { const name = names[{ fir: 0, round: 1, slim: 2 }[s.shape]]; stand.push([name, { at: [s.at[0], 0, s.at[1]], turn: s.turn, size: s.size * ROOM, tint: leaf(name, ...s.at) }]); }
-    for (const b of c.bushes) { const name = id === 'ashField' ? 'bramble1' : speck(...b.at) < 0.5 ? 'bush1' : speck(...b.at) < 0.8 ? 'bush2' : 'berrybush1'; stand.push([name, { at: [b.at[0], -0.03, b.at[1]], turn: b.turn, size: b.size * (id === 'ashField' ? 0.6 : 0.9), tint: leaf(name, ...b.at) }]); }
+    for (const b of c.bushes) { const name = id === 'ashField' ? 'feathergrass1' : speck(...b.at) < 0.5 ? 'bush1' : speck(...b.at) < 0.8 ? 'bush2' : 'berrybush1'; stand.push([name, { at: [b.at[0], -0.03, b.at[1]], turn: b.turn, size: b.size * (id === 'ashField' ? 1.1 : 0.9), tint: leaf(name, ...b.at) }]); }
     if (c.mark?.pieces) { const p = placePiece(c.mark.pieces, c.at, c.turn); for (const s of p) stand.push([s.id, { at: [s.at[0], /^(arch|boulder)/.test(s.id) ? -0.12 : 0, s.at[1]], turn: s.turn + c.turn, size: s.size, tint: leaf(s.id, ...s.at) }]); }
-    const plantAll = (far) => { const m = new THREE.Mesh(planted(stand.map(([name, it]) => [nature.shape(name, far), it, nature.info(name).wind || 0]), DIM[tod]), wood); m.castShadow = !far; m.receiveShadow = true; return m; };
-    if (stand.length) { v.far = plantAll(true); v.base.add(v.far); }
+    const plantAll = function* (far) { const list = []; for (const [name, it] of stand) { if (!nature.unpacked(name, far)) yield; list.push([nature.shape(name, far), it, nature.info(name).wind || 0]); } if (own) list.push([own, { at: [0, 0, 0] }, 0]); const m = new THREE.Mesh(yield* planted(list, DIM[tod]), wood); m.castShadow = far; m.receiveShadow = true; return m; };
+    if (stand.length || own) { v.far = yield* plantAll(true); v.base.add(v.far); }
     v.ready = true; yield;
 
     // ---- Only close by: plants, water, light in the air ---------------------------------------------------
     while (!v.wants) yield 'wait';
-    if (stand.length) { v.near = plantAll(false); v.base.add(v.near); if (v.far) v.far.visible = false; yield; }
+    if (v.far) { v.near = yield* plantAll(false); v.base.add(v.near); yield; }
     const put = (mesh) => { v.detail.add(mesh); return mesh; }, copy = (x, z, a, b, tints) => ({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(a, b), tint: rand.pick(tints) });
     if (pools.length || cracks.length) { const m = new THREE.Mesh(W.geometry(), pools.length ? mats.water : mats.crack); m.receiveShadow = true; m.renderOrder = -8.9; put(m); yield; }
     const tufts = [], sprigs = [], flowers = [], lots = c.kind === 'woods' ? 60 : 84;
@@ -165,7 +174,7 @@ export function createSquares(mats) {
     else { under('stones1', 5, 0.8, 1.5, outside); under(['lavender1', 'poppy1', 'daisy1'][mix(world.seed, c.i, c.j, 24) % 3], 14, 1, 1.4, outside); under('fern1', 5, 0.8, 1.3, outside); if (c.trees.length > 10) under('stump1', 1, 0.8, 1.1, outside); }
     if (id === 'marsh') { under('cattail1', 26, 0.8, 1.2, () => spot(0.84, 1.04)); pools.forEach(([x, z, r], i) => i % 2 && low.push([nature.shape('lotus1'), { at: [x + r * 0.3, 0.02, z - r * 0.2], turn: i, size: 1.1 }, 0])); }
     if (id === 'ashField') under('drygrass1', 26, 0.8, 1.3, () => spot(0.9, 1.15));
-    if (low.length) { const m = new THREE.Mesh(planted(low, DIM[tod]), wood); m.receiveShadow = true; put(m); } yield;
+    if (low.length) { const m = new THREE.Mesh(yield* planted(low, DIM[tod]), wood); m.receiveShadow = true; put(m); } yield;
     if (id === 'sunlitClearing') {
       const gold = [], n = Math.round(760 * (t.r / 13) ** 2); for (let i = 0; i < n; i++) { const [x, z] = spot(i % 4 ? 0.55 : 0, 1); gold.push(copy(x, z, i % 4 ? 1 : 0.7, i % 4 ? 2 : 1.2, ['#e2c76f', '#d4b75f', '#ecd689', '#c9b262'])); }
       put(scatter(plant.sprigShape(), mats.gold, gold)); yield;
@@ -207,7 +216,7 @@ export function createSquares(mats) {
       far.position.set(Math.round(at[0] / 40) * 40, -0.04, Math.round(at[2] / 40) * 40);
       if (!nature) return;
       for (const c of world.around(at[0], at[2], SEEN)) if (!c.middle && !drawn.has(c.key) && away(c, at) <= SEEN) { const v = { c, base: new THREE.Group(), detail: new THREE.Group(), ready: false, done: false, wants: false }; v.steps = build(c, v); v.detail.visible = false; drawn.set(c.key, v); group.add(v.base, v.detail); }
-      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 8; if (v.near) { v.near.visible = v.detail.visible; v.far.visible = !v.near.visible; } }
+      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 8; if (v.near) { v.near.visible = v.detail.visible; v.far.material = v.near.visible ? shadowOnly : wood; } }
       const todo = [...drawn.values()].filter((v) => !v.done && (!v.ready || v.wants)).sort((a, b) => a.d + (a.ready ? 45 : 0) - b.d - (b.ready ? 45 : 0)), start = performance.now();
       for (const v of todo) for (;;) {
         if (now ? v.d > CLOSE + 12 : performance.now() - start > budget) return;

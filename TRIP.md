@@ -44,13 +44,15 @@ You lose the trip, never the collection. The creatures are what people grow fond
 
 **Danger** rises with time, and jumps with every nest you break: *Quiet, Something stirs, They hunt you, The Gloom*.
 Each stage sends more and tougher foes after you, and the sky shows it. Greed and safety pull against each other:
-the best nests are the farthest from the gate.
+the best nests are the farthest from the gate. The land goes on for ever (`data/lands.json`). From 120 metres out, and again from
+185, foes are tougher and nests hold more heartstones. The land is the same on every trip, what lives there is not.
 
 **Not knowing.** A trip starts without markers. A nest gets one when you come near enough to see it, or when you tag it
 from **the drone** (R): twelve seconds of flying ahead while you stand still, and foes do not wait. It also shows who a
 nest holds, so you can choose the walk that is worth it.
 
-**Two ways out.** The gate, always open and a long walk. Or the far ring, deep in the wild, once the hearth has
+**Three ways out.** The gate, always open and a long walk. An old gate, if you find one and hold your ground while it wakes:
+from then on it is a way home and a place to start. Or the far ring, deep in the wild, once the hearth has
 woken it: twelve seconds of holding your ground, and everything nearby hears it.
 
 ## Day or night
@@ -103,4 +105,5 @@ woken it: twelve seconds of holding your ground, and everything nearby hears it.
 - **A find:** one line in `materials.json` and one in `throws`. Give it both uses, or it does not belong.
 - **A form:** one line in `forms`, a `wears` from `src/game/creatures/forms.js`, and one of the knacks in `src/core/trip/friends.js`.
 - **A site:** one line in `sites`: where, how tough, who guards, who is held by day and by night.
+- **A landmark:** one entry in `marks` in `data/lands.json`: what blocks the way (`solids`), pieces of the nature library (`pieces`), who guards it.
 - Check with `node tools/trip.js games=4 trips=4 nests=3`. Two nests should be safe, four a gamble, and careless play worse than careful.

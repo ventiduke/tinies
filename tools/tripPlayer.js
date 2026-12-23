@@ -21,7 +21,9 @@ function fartherOut(sim, mode, reach, m) {
 export function press(sim, mode, { style, nests, reach = 'near' }, m) {
   const F = mode.field, p = sim.player, db = sim.db, T = db.trip, now = sim.time;
   const near = nearest(F.foes, p.pos), d = near ? d2(near.pos, p.pos) - near.radius : 99;
-  const done = mode.goal.done >= nests || p.rt.hp < p.rt.maxHp * 0.3 || mode.friends.groups.every((g) => !mode.friends.bodies(g).length);
+  // Farther out, only the nests out there count: the ones broken on the way are extra.
+  const there = reach === 'near' ? mode.goal.done : mode.sites.filter((s) => s.nest.dead && s.square !== 'middle' && mode.world.tierAt(...mode.world.cell(...s.square.split(',').map(Number)).at).id === reach).length;
+  const done = there >= nests || p.rt.hp < p.rt.maxHp * 0.3 || mode.friends.groups.every((g) => !mode.friends.bodies(g).length);
   const target = reach === 'near' ? mode.sites.filter((s) => !s.nest.dead && s.square === 'middle').sort((a, b) => T.sites.findIndex((s) => s.id === a.id) - T.sites.findIndex((s) => s.id === b.id))[0] : fartherOut(sim, mode, reach, m);
   p.pitch = sim.eye.pitch;
   // Take what lies about when it is quiet.
