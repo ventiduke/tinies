@@ -28,6 +28,14 @@ export const roundTreeShape = once(() => {
   return K.geometry();
 });
 
+/** A slim leafy tree, about 4.5 m tall. */
+export const slimTreeShape = once(() => {
+  const K = createKit(14);
+  K.drum([[0, 0.2], [0.5, 0.13], [1.8, 0.11]], '#7c5a40', { sides: 6, wonk: 0.15 });
+  for (const [x, y, z, s, h] of [[0, 1.0, 0, 0.85, 1.35], [0.1, 2.7, 0.05, 0.6, 0.95], [-0.42, 1.0, 0.2, 0.5, 0.6]]) K.rock([s, h, s], (r, i) => shade('#ffffff', -0.2 * speck(r, i, s * 9) - r * 0.05), { at: [x, y, z], sides: 7, rows: 6, sink: 0, wonk: 0.18 });
+  return K.geometry();
+});
+
 export const bushShape = once(() => {
   const K = createKit(13);
   for (const [x, z, s] of [[0, 0, 0.5], [0.42, 0.1, 0.36], [-0.38, -0.08, 0.4]]) K.rock([s, s * 0.9, s], (r, i) => shade('#ffffff', -0.22 * speck(r, i, s * 9) - r * 0.05), { at: [x, 0, z], sides: 7, rows: 4, wonk: 0.25 });

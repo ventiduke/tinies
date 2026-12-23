@@ -8,15 +8,15 @@ import { seeded, shared } from './kit.js';
 export const MOODS = {
   home: {
     top: '#7FB0E6', middle: '#F0D2B2', haze: '#FFC088', hill: '#77A2A5', glow: '#FFDDA0', glowSize: 0.9,
-    cloud: '#FFF0DC', cloudShade: '#C9A7A6', from: [-38, 19, 13], sun: '#FFC07C', sunPower: 4.3, up: '#BFD0F2', down: '#6E6A50', fill: 1.12, near: 30, far: 125, stars: 0,
+    cloud: '#FFF0DC', cloudShade: '#C9A7A6', from: [-38, 19, 13], sun: '#FFC07C', sunPower: 4.3, up: '#BFD0F2', down: '#6E6A50', fill: 1.12, near: 30, far: 125, stars: 0, rim: ['#ffc98a', 0.1],
   },
   day: {
     top: '#6FBDF8', middle: '#A9DBFB', haze: '#F4F3DF', hill: '#A2CCE5', glow: '#FFFFFF', glowSize: 0.35,
-    cloud: '#FFFFFF', cloudShade: '#C3D6E6', from: [-24, 46, -26], sun: '#FFF0D2', sunPower: 3.1, up: '#CFE6FF', down: '#6E7F4C', fill: 1.55, near: 48, far: 170, stars: 0,
+    cloud: '#FFFFFF', cloudShade: '#C3D6E6', from: [-24, 46, -26], sun: '#FFF0D2', sunPower: 3.1, up: '#CFE6FF', down: '#6E7F4C', fill: 1.55, near: 48, far: 150, stars: 0, rim: ['#ffffff', 0.06],
   },
   night: {
     top: '#18235E', middle: '#22497F', haze: '#2F7F95', hill: '#2C6A88', glow: '#BFE6FF', glowSize: 0.55,
-    cloud: '#4B74A6', cloudShade: '#294A7C', from: [26, 40, 44], sun: '#C2D8FF', sunPower: 2.9, up: '#8FB0EC', down: '#3A6078', fill: 1.8, near: 40, far: 150, stars: 1,
+    cloud: '#4B74A6', cloudShade: '#294A7C', from: [26, 40, 44], sun: '#D0DEFF', sunPower: 2.9, up: '#A0B6E4', down: '#4A6272', fill: 1.8, near: 36, far: 130, stars: 1, rim: ['#9fc4ff', 0.42],
   },
 };
 const SHADOW_SPAN = 21; // metres each way from the middle that have shadows
@@ -107,7 +107,7 @@ export function createAtmosphere(scene, renderer) {
   const sun = new THREE.DirectionalLight(0xffffff, 1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.0004; sun.shadow.radius = 2.2;
+  sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.0004; sun.shadow.radius = 1.3;
   Object.assign(sun.shadow.camera, { left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 5, far: 150 });
   scene.add(fill, sun, sun.target);
   const dir = new THREE.Vector3(), turn = new THREE.Quaternion(), back = new THREE.Quaternion(), spot = new THREE.Vector3();
@@ -124,6 +124,7 @@ export function createAtmosphere(scene, renderer) {
       scene.fog.color.set(mood.haze); scene.fog.near = mood.near; scene.fog.far = mood.far;
       sun.color.set(mood.sun); sun.intensity = mood.sunPower;
       fill.color.set(mood.up); fill.groundColor.set(mood.down); fill.intensity = mood.fill;
+      shared.rim.value.set(mood.rim[0]).multiplyScalar(mood.rim[1]);
       stars.visible = moon.visible = mood.stars > 0;
       moon.position.set(dir.x, dir.y * 0.55, dir.z).normalize().multiplyScalar(230);
       back.setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0))); turn.copy(back).invert();

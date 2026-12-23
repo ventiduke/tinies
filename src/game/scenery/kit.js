@@ -12,7 +12,14 @@ export const PARTS = 10;
  * Values every scenery material reads: the time for the wind, the player, who must stay in sight,
  * and where tall grass gives way so nothing is lost in it (x, z, radius, strength).
  */
-export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, parts: { value: Array.from({ length: PARTS }, () => new THREE.Vector4()) } };
+export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, parts: { value: Array.from({ length: PARTS }, () => new THREE.Vector4()) }, rim: { value: new THREE.Color(0, 0, 0) } };
+
+/** Adds the pale edge that lifts living things off the ground, strongest at night. For use in onBeforeCompile. */
+export function rimLight(s) {
+  s.uniforms.uRim = shared.rim;
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
+    .replace('#include <opaque_fragment>', 'float edge = 1.0 - max( 0.0, dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight += uRim * edge * edge * ( 0.35 + 0.65 * max( 0.0, normal.y ) );\n#include <opaque_fragment>');
+}
 
 /** A repeatable stream of numbers from 0 to 1. */
 export function seeded(seed) {
@@ -28,7 +35,7 @@ export function seeded(seed) {
  * stands between the camera and the player turns see-through there. `leafy` lights both sides of a leaf alike.
  * `part` makes instanced plants duck near creatures. `mat.userData.glow` turns the shining parts up or down.
  */
-export function matt({ sway = 0, clear = false, leafy = false, part = false, ...options } = {}) {
+export function matt({ sway = 0, clear = false, leafy = false, part = false, rim = false, ...options } = {}) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...(leafy ? { side: THREE.DoubleSide } : {}), ...options });
   const power = mat.userData.glow = { value: 1 };
   mat.onBeforeCompile = (s) => {
@@ -66,8 +73,9 @@ export function matt({ sway = 0, clear = false, leafy = false, part = false, ...
         float hidden = 1.0 - smoothstep( 0.7, 1.5, length( off - sight * along ) );
         hidden = max( hidden * step( along, far - 0.7 ), 1.0 - smoothstep( 1.0, 2.6, length( off ) ) );
         if ( fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) < hidden * 0.92 ) discard;` : '#include <clipping_planes_fragment>');
+    if (rim) rimLight(s);
   };
-  mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy} ${part}`;
+  mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy} ${part} ${rim}`;
   return mat;
 }
 
@@ -87,7 +95,7 @@ export function createKit(seed = 1) {
       P.push(new THREE.Vector3(sx * w * 0.5 * k + j(1), (top ? h : 0) + j(2), sz * d * 0.5 * k + j(3)));
     }
     const faces = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]];
-    faces.forEach((f, i) => { const c = col(i, 0); if (c != null) S.facet(f.map((k) => P[k]), c, 0, m); });
+    faces.forEach((f, i) => { const c = col(i, 0); if (c != null) S.facet(f.map((k) => P[k]), c, where.bone ?? 0, m); });
   }
 
   /** A round post or drum: `rings` is a list of [height, radius]. The top is closed. */
@@ -99,7 +107,7 @@ export function createKit(seed = 1) {
     }));
     rows.reverse(); // from the top down, so the facets face outwards
     const top = rings[rings.length - 1];
-    S.skinRows(top[1] > 0.001 ? [[new THREE.Vector3(0, top[0], 0)], ...rows] : [[new THREE.Vector3(0, top[0], 0)], ...rows.slice(1)], col, { place: placed(where) });
+    S.skinRows(top[1] > 0.001 ? [[new THREE.Vector3(0, top[0], 0)], ...rows] : [[new THREE.Vector3(0, top[0], 0)], ...rows.slice(1)], col, { place: placed(where), bone: where.bone ?? 0 });
   }
 
   /** A boulder: a ball with its points pushed about, cut off flat at the ground. */
@@ -113,7 +121,7 @@ export function createKit(seed = 1) {
       };
       list.push(r === 0 || r === rows ? [new THREE.Vector3(0, Math.max(0, h * (1 - sink) + Math.cos(t) * h), 0)] : Array.from({ length: sides }, (_, i) => point(i)));
     }
-    S.skinRows(list, col, { place: placed(where) });
+    S.skinRows(list, col, { place: placed(where), bone: where.bone ?? 0 });
   }
 
   /** A length of wood or rope between two points. */
