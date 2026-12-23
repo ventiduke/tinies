@@ -1,0 +1,17 @@
+{
+  "shared": "Style: a handmade toy diorama rendered in real time in a web browser. Chunky low-poly shapes, large flat facets, clear flat colours, soft daylight, plain pale grey floor, no photo textures, no fine noise, no outlines, no text, no labels, no interface.",
+  "jobs": [
+    {
+      "name": "beasts-sheet",
+      "aspect": "16:9",
+      "images": ["art/look/other-creatures.jpg"],
+      "prompt": "A collection sheet of new low-poly creatures in exactly the style of the attached picture, with clear gaps between them, each whole and standing. Row one, gentle ones: a round fox cub, a frog, an owl, a crab living in an old tin can, a stag whose antlers are leafy branches, a huge tortoise with a small garden and tree on its shell. Row two, monsters, imposing but not gory: a stone golem with moss and a glowing chest, a big spider with a crystal back, a horned swamp troll, a thorny flesh-eating plant with a toothed mouth, a small wyvern dragon with spread wings, a floating jellyfish. Row three, old machines gone wild: a rusty two-legged walker with one round lamp eye, a four-legged robot spider with moss on it, a rolling ball robot, a hovering round drone, a large broken guardian robot overgrown with ivy."
+    },
+    {
+      "name": "structures-sheet",
+      "aspect": "16:9",
+      "images": ["art/look/target-nature-sheet.jpg"],
+      "prompt": "A collection sheet of low-poly buildings in exactly the style of the attached picture, with clear gaps between them, no people or animals. Row one, homes: a plaster and timber cottage with chunky red shingles, a round hut with a thatched roof, a tree house, a small home built into a grassy hill with a round door, a home made from an old shipping container, a striped tent. Row two, village: a windmill, a water mill with a wheel, a greenhouse, a stone well, a market stall with a striped awning, a small observatory with a dome, a wooden watchtower. Row three, remains of a long gone large civilisation, overgrown and peaceful: a giant half buried robot head, a tall round gate ring, a rusty monorail carriage, a leaning rocket covered in ivy, a broken glass dome with trees inside, a stone shrine with a glowing crystal."
+    }
+  ]
+}

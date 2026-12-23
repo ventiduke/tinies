@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { scatter, createKit, speck } from '../scenery/kit.js';
-import { natureMaterial } from './material.js';
+import { natureMaterial, spinShadow } from './material.js';
 import { leafColor } from './seasons.js';
 
 const ROOT = new URL('../../../assets/nature/', import.meta.url), loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -31,7 +31,7 @@ function plain(attribute, matrix = null) {
 }
 
 /** A mesh from the file as the game wants it: loose triangles in metres, with flat normals. */
-function unpack(mesh) {
+export function unpack(mesh) {
   mesh.updateWorldMatrix(true, false);
   const from = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, g = new THREE.BufferGeometry(), n = from.attributes.position.count;
   g.setAttribute('position', plain(from.attributes.position, mesh.matrixWorld));
@@ -71,6 +71,12 @@ export async function loadNature(wanted = null) {
   const info = new Map(all.filter((p) => files.has(p.group)).map((p) => [p.id, p])), shapes = new Map();
   const look = (id) => { const p = info.get(id); if (!p) throw new Error(`nature has no "${id}" in ${names.join(', ')}`); return p; };
 
+  /** The parts of a piece that turn or are made of glass: how to finish the mesh of each. */
+  const parts = (id, far, { cast, receive, ...options }) => (files.get(look(id).group).size ? look(id).parts || [] : []).map(({ name, axis, speed, at, glass }) => {
+    const spin = axis && { axis, speed, at };
+    return Object.assign((mesh) => { mesh.castShadow = cast && !glass; mesh.receiveShadow = receive; mesh.name = `${id}+${name}`; if (spin) { mesh.customDepthMaterial = spinShadow(spin); mesh.frustumCulled = false; } if (glass) mesh.renderOrder = 2; return mesh; }, { shape: lib.shape(id, far, name), material: lib.material(id, { ...options, ...(spin ? { spin } : {}), ...(glass ? { glass } : {}) }) });
+  });
+
   const lib = {
     list: [...info.values()],
     info: look,
@@ -78,16 +84,17 @@ export async function loadNature(wanted = null) {
     /** Pieces with every one of these tags, as ids. */
     find: (...tags) => lib.list.filter((p) => tags.every((t) => p.tags.includes(t) || p.group === t)).map((p) => p.id),
     /** The geometry of a piece. `far` gives the light version for distances over about 40 m, if it has one. */
-    shape(id, far = false) {
-      const p = look(id), key = far && p.far ? `${id}_far` : id;
-      if (!shapes.has(key)) { const mesh = files.get(p.group).get(key); shapes.set(key, mesh ? unpack(mesh) : standIn(p)); }
+    shape(id, far = false, part = '') {
+      const p = look(id), key = (far && p.far ? `${id}_far` : id) + (part && `+${part}`);
+      if (!shapes.has(key)) { const mesh = files.get(p.group).get(key); shapes.set(key, mesh ? unpack(mesh) : part ? new THREE.BufferGeometry() : standIn(p)); }
       return shapes.get(key);
     },
     /** The material that suits a piece. Options go to natureMaterial. */
     material: (id, options = {}) => { const p = look(id); return natureMaterial({ wind: p.wind || 0, leafy: !!p.leafy, rim: p.leaves !== 'grass', ...options }); },
-    /** One piece as a mesh of its own. */
+    /** One piece as a mesh of its own. Parts that turn or are made of glass hang on it as children. */
     mesh(id, { far = false, cast = true, receive = true, ...options } = {}) {
       const mesh = new THREE.Mesh(lib.shape(id, far), lib.material(id, options)); mesh.castShadow = cast; mesh.receiveShadow = receive; mesh.name = id;
+      for (const p of parts(id, far, { cast, receive, ...options })) mesh.add(p(new THREE.Mesh(p.shape, p.material)));
       return mesh;
     },
     /**
@@ -97,6 +104,7 @@ export async function loadNature(wanted = null) {
     spread(id, items, { season = null, far = false, cast = true, receive = true, ...options } = {}) {
       const kind = look(id).leaves, colored = season && kind ? items.map((it, i) => (it.tint ? it : { ...it, tint: leafColor(kind, season, speck(it.at[0], it.at[2], i)) })) : items;
       const mesh = scatter(lib.shape(id, far), lib.material(id, options), colored, { cast, receive }); mesh.name = id;
+      for (const p of parts(id, far, { cast, receive, ...options })) mesh.add(p(scatter(p.shape, p.material, colored)));
       return mesh;
     },
   };
