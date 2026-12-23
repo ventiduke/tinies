@@ -12,6 +12,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
+import { LIVING, bendable, live } from './creatures/living.js';
+
 export const DEFAULT_TINT = 0.15;
 const ROOT = new URL('../../', import.meta.url);
 const WHITE = new THREE.Color(0xffffff);
@@ -55,24 +57,30 @@ export async function loadModels(base = ROOT) {
      * `skins` lists each material with the colours it returns to; the caller disposes of them.
      */
     dress(speciesId, count, color, tint = loaded.get(speciesId).tint) {
-      const { scene } = loaded.get(speciesId);
+      const { scene } = loaded.get(speciesId), moves = Object.hasOwn(LIVING, speciesId), bent = [];
+      scene.updateMatrixWorld(true);
       const skins = new Map(), bodies = [];
       const wash = WHITE.clone().lerp(new THREE.Color(color), tint);
-      const skin = (source) => {
-        if (!skins.has(source)) {
+      // A bent mesh needs a material of its own, because the bend is measured in the body's own space.
+      const skin = (source, mesh = null) => {
+        const key = moves && mesh && !/^wing/i.test(mesh.name) ? `${source.uuid} ${mesh.name}` : source;
+        if (!skins.has(key)) {
           const mat = source.clone();
           if ('metalness' in mat) mat.metalness = 0; // the game has no reflections, so metal would look black
           mat.color?.multiply(wash);
-          skins.set(source, { mat, color: mat.color?.clone(), emissive: mat.emissive?.clone(), transparent: mat.transparent, opacity: mat.opacity });
+          if (key !== source) bent.push(bendable(mat, speciesId, mesh.matrixWorld));
+          skins.set(key, { mat, color: mat.color?.clone(), emissive: mat.emissive?.clone(), transparent: mat.transparent, opacity: mat.opacity });
         }
-        return skins.get(source).mat;
+        return skins.get(key).mat;
       };
       for (let i = 0; i < count; i++) {
         const body = clone(scene);
-        body.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(skin) : skin(o.material); });
+        body.updateMatrixWorld(true);
+        body.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((mat) => skin(mat)) : skin(o.material, o); });
         const holder = new THREE.Group();
         holder.add(body);
         holder.userData.wings = findWings(body);
+        if (moves) holder.userData.pose = live(speciesId, body, bent, i);
         bodies.push(holder);
       }
       return { bodies, skins: [...skins.values()] };
