@@ -53,8 +53,8 @@ export function createThings(db, materials) {
   dropped.add(beacon);
 
   // The ring at the gate shows where to stand to go home.
-  const R = db.tuning.wild.gateRadius, ring = new THREE.Mesh(new THREE.RingGeometry(R - 0.16, R, 48), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.set(db.world.gate[0], 0.01, db.world.gate[2]); ring.renderOrder = -8;
+  const R = db.tuning.wild.gateRadius, ring = new THREE.Mesh(new THREE.RingGeometry(R - 0.16, R, 48), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(db.world.gate[0], 0.04, db.world.gate[2]);
   group.add(lantern, dropped, ring);
 
   return {

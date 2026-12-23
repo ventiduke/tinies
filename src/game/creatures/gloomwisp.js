@@ -2,18 +2,18 @@
 
 import { createKit, creature, eye, feel, front, tone, shade, speck, v, DEG } from './parts.js';
 
-const K = createKit(1400), CLOAK = '#4a45a0', DEEP = '#2f2b6e', LILAC = '#d9c2f7';
+const K = createKit(1400), CLOAK = '#6a62c4', DEEP = '#3d3790', LILAC = '#d9c2f7';
 const root = K.joint('root'), body = K.joint('body', [0, 0.36, 0], root), hem = K.joint('hem', [0, 0.32, 0], body), head = K.joint('head', [0, 0.47, 0], body);
 const ring = (y, w, d, z = 0, wave = 0, sides = 12) => Array.from({ length: sides }, (_, i) => { const a = (i / sides) * 6.283; return v(Math.sin(a) * w, y + (i % 2 ? wave : -wave), z + Math.cos(a) * d); });
-K.skinRows([ring(0.5, 0.115, 0.11), ring(0.4, 0.175, 0.15), ring(0.26, 0.2, 0.175), ring(0.17, 0.222, 0.195)], tone(CLOAK, 1, 0.2), { bone: body });
-K.skinRows([ring(0.33, 0.14, 0.12), ring(0.13, 0.215, 0.185), ring(0.03, 0.235, 0.2, -0.02, 0.055), ring(0.12, 0.15, 0.13)], (r, i) => (r === 2 ? DEEP : shade(CLOAK, -0.12 - r * 0.08 + (speck(2, r, i) - 0.5) * 0.16)), { bone: hem });
+K.skinRows([ring(0.5, 0.115, 0.11), ring(0.4, 0.175, 0.15), ring(0.26, 0.2, 0.175), ring(0.17, 0.222, 0.195)], tone(CLOAK, 1, 0.34), { bone: body });
+K.skinRows([ring(0.33, 0.14, 0.12), ring(0.13, 0.215, 0.185), ring(0.03, 0.235, 0.2, -0.02, 0.055), ring(0.12, 0.15, 0.13)], (r, i) => (r === 2 ? DEEP : shade(CLOAK, -0.12 - r * 0.08 + (speck(2, r, i) - 0.5) * 0.3)), { bone: hem });
 
 // Hood open to the front, ending in a point that flops back.
 const HC = v(0, 0.635, 0.0), hood = [[50, 1.0, 0.03], [54, 1.18, 0.035], [82, 1.24, 0], [112, 1.22, 0], [142, 1.12, -0.02]].map(([deg, k, fore]) => Array.from({ length: 11 }, (_, i) => {
   const a = -(i / 11) * 6.283, t = deg * DEG, s = Math.sin(t) * k;
   return v(Math.sin(a) * s * 0.195, HC.y + Math.cos(a) * s * 0.205, HC.z + Math.cos(t) * k * 0.19 + fore);
 }));
-K.skinRows([...hood, [v(0, HC.y + 0.1, HC.z - 0.33)]], (r, i) => (r === 0 ? DEEP : shade(CLOAK, (speck(3, r, i) - 0.5) * 0.2 - (r === 1 ? -0.06 : 0.02))), { bone: head });
+K.skinRows([...hood, [v(0, HC.y + 0.1, HC.z - 0.33)]], (r, i) => (r === 0 ? DEEP : shade(CLOAK, (speck(3, r, i) - 0.5) * 0.34 - (r === 1 ? -0.06 : 0.02))), { bone: head });
 const FACE = [0.158, 0.165, 0.13], AT = [0, 0.632, 0.045], face = front(AT, FACE);
 K.lit(0.3, () => K.ball(FACE, tone(LILAC, 4, 0.1), { bone: head, at: AT, sides: 10, rows: 6 }));
 eye(K, 'eyeL', head, face(0.066, 0.008, -0.008), [0.34, 0.02, 1], 0.05, { color: '#2a1f52' }); eye(K, 'eyeR', head, face(-0.066, 0.008, -0.008), [-0.34, 0.02, 1], 0.05, { color: '#2a1f52' });

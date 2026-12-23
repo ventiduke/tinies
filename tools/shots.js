@@ -176,7 +176,7 @@ if (rest.includes('perf')) {
         const { context, page, bad } = await open(browser, s.query, { viewport: small ? { width: 480, height: 400 } : { width: 1280, height: 720 } });
         await page.evaluate(prepare, { setup: s.setup });
         await page.waitForTimeout(700);
-        if (s.setup.reactions) { await page.evaluate(() => globalThis.__fire()); await page.waitForTimeout(170); }
+        if (s.setup.reactions) { await page.evaluate(() => { const { view } = globalThis.tinies, render = view.render; globalThis.__fire(); view.render = (dt, o) => render(0, o); for (let i = 0; i < 11; i++) render(1 / 60, {}); }); await page.waitForTimeout(120); }
         await page.screenshot({ path: file, type: 'jpeg', quality: 86 });
         console.log(`${s.group}-${s.name}`, bad.join(' | ') || 'ok');
         s.file = file;

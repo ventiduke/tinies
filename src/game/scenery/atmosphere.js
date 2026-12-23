@@ -107,13 +107,15 @@ export function createAtmosphere(scene, renderer) {
   const sun = new THREE.DirectionalLight(0xffffff, 1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.0004; sun.shadow.radius = 1.3;
+  sun.shadow.normalBias = 0.06; sun.shadow.bias = -0.0004; sun.shadow.radius = 1.3;
   Object.assign(sun.shadow.camera, { left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 5, far: 150 });
   scene.add(fill, sun, sun.target);
   const dir = new THREE.Vector3(), turn = new THREE.Quaternion(), back = new THREE.Quaternion(), spot = new THREE.Vector3();
 
-  let mood = null;
+  let mood = null, every = 1, frame = 0;
   return {
+    /** On slower computers the shadows are drawn again only every few frames. */
+    set shadowEvery(n) { every = n; renderer.shadowMap.autoUpdate = n === 1; },
     sun, fill,
     get mood() { return mood; },
     set(name) {
@@ -131,6 +133,7 @@ export function createAtmosphere(scene, renderer) {
     },
     /** Keeps the sky around the camera and the shadows around what the player is looking at. */
     follow(camera, focus, time) {
+      if (every > 1 && frame++ % every === 0) renderer.shadowMap.needsUpdate = true;
       dome.position.copy(camera.position); stars.position.copy(camera.position);
       moon.position.set(dir.x, dir.y * 0.55, dir.z).normalize().multiplyScalar(230).add(camera.position);
       hills.position.set(camera.position.x * 0.6, 0, camera.position.z * 0.6);

@@ -44,7 +44,7 @@ K.tube([[-0.15, 1.06, 0.16], [-0.2, 0.93, 0.225], [-0.23, 0.78, 0.26]], [0.05, 0
 
 // ---- Head and hood ---------------------------------------------------------------------------------
 const HEAD = [0.235, 0.225, 0.22], HC = v(0, 1.29, 0.04);
-K.ball(HEAD, SKIN, { bone: head, at: HC.toArray(), sides: 12, rows: 8, vary: 0.07 });
+K.lit(0.22, () => K.ball(HEAD, SKIN, { bone: head, at: HC.toArray(), sides: 12, rows: 8, vary: 0.07 })); // the hood shades it
 const onHead = (x, y, lift = 0) => v(HC.x + x, HC.y + y, HC.z + HEAD[2] * Math.sqrt(Math.max(0, 1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2)) + lift);
 [1, -1].forEach((s, n) => {
   const at = onHead(s * 0.09, -0.015, -0.008), q = new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), v(s * 0.42, 0, 1).normalize());
@@ -80,7 +80,7 @@ K.skinRows([web(1, 0), web(0.8, 0.2), web(0.3, 0.42), [v(-0.36, 0.26, 1.33)]], (
 function WOODEN() { return tone('#a9743f', 40, 0.2); }
 
 // ---- The sack: patched canvas, tied at the top, with a bedroll ---------------------------------------
-const SC = v(0, 0, -0.47), sackRing = (y, r, id, sides = 11) => ring(y, r, r * 0.92, sides, { z: SC.z, id });
+const SC = v(0, 0, -0.39), sackRing = (y, r, id, sides = 11) => ring(y, r, r * 0.92, sides, { z: SC.z, id });
 K.skinRows([[v(0, 1.1, SC.z)], sackRing(1.09, 0.13, 50), sackRing(1.02, 0.085, 51), sackRing(0.94, 0.19, 52), sackRing(0.8, 0.325, 53), sackRing(0.62, 0.39, 54), sackRing(0.45, 0.375, 55), sackRing(0.32, 0.27, 56), [v(0, 0.29, SC.z)]],
   (r, i) => shade(CANVAS, (speck(57, r, i) - 0.5) * 0.18 - (r > 5 ? 0.12 : 0)), { bone: sack });
 K.skinRows([sackRing(1.045, 0.09, 58, 8), sackRing(1.035, 0.112, 59, 8), sackRing(1.0, 0.112, 60, 8), sackRing(0.99, 0.09, 61, 8)], tone(ROPE, 58, 0.2), { bone: sack });
@@ -158,7 +158,7 @@ export function createPlayer() {
       const size = 0.84 + load * 0.3, shiver = s.upset * Math.sin(t * 31) * 0.03;
       j.sack.scale.set(size * (1 + shiver), size * (1 - shiver + breath * 0.006), size * (1 + shiver));
       j.sack.rotation.set(Math.max(-0.12, swing.x) - lean * 0.4, 0, swing.z + s.upset * Math.sin(t * 9) * 0.05);
-      j.sack.position.z = -0.2;
+      j.sack.position.z = -0.17;
       for (let i = 0; i < 3; i++) { // something inside pushes now and then, more when it is upset
         const beat = Math.max(0, Math.sin(t * (1.1 + s.upset * 5) + i * 2.1)) ** (8 - s.upset * 5), out = s.load > 0 ? beat * (0.35 + s.upset * 0.75) : 0;
         j[`lump${i}`].scale.setScalar(0.55 + out * 0.6);
