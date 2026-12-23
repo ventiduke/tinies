@@ -11,12 +11,12 @@ One line for everything that was not made in code. Fill it in when the asset arr
 1. **Look at the placeholder** at `model.html?creature=puddleSlug` and note its size.
 2. **Make the model.** Originals go in `art/`, uncompressed. They are also the files to give the Unity build.
 3. **Prepare it:** metres, standing on the floor at the origin, facing +Z in the GLB (-Y in Blender), no skeleton needed. The game moves creatures itself and does not play animation clips yet.
-4. **Keep the colours pale or neutral.** The game washes each creature in the colour of its dominant fundamental, which can change through evolution.
+4. **Give it its own clear colours,** light enough to read at night. The game adds a light wash of its dominant fundamental, which can change through evolution.
 5. **Compress a copy** into `assets/models/` with Meshopt and WebP. Draco and KTX2 files will not load here.
 6. **List it** in `data/models.json`:
 
    ```json
-   { "creatures": { "puddleSlug": { "file": "assets/models/puddleSlug.glb", "tint": 0.35 } } }
+   { "creatures": { "puddleSlug": { "file": "assets/models/puddleSlug.glb", "tint": 0.15 } } }
    ```
 
 7. **Add its line to the table above,** then run `npm test` and look at the model page and the game.

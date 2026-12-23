@@ -1,4 +1,5 @@
-# Colours the Puddle Slug: flat facets in the colours of art/reference/puddleSlug.jpg.
+# Colours the Puddle Slug: flat facets in wet blues, with a pale foot and throat. The picture in
+# art/reference is cream, which looked unpainted in the game.
 # Tripo's export has no texture, so the colours are stored on the mesh itself: one material, no image.
 #
 #   blender -b --factory-startup --python-exit-code 1 --python art/blender/puddleSlug.py -- IN.glb OUT.glb
@@ -19,7 +20,7 @@ def linear(code):
     return Vector([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts])
 
 
-BODY, BACK, DARK = linear("#E9E2D0"), linear("#C4B696"), linear("#1B1D22")
+BODY, BACK, PALE, DARK = linear("#58B4D6"), linear("#1F6FA8"), linear("#D5F0EE"), linear("#14161C")
 
 
 def step(low, high, value):
@@ -70,12 +71,15 @@ def colour(face):
     for eye in eyes:
         away = at - eye
         if away.length < 0.045:
-            return DARK if away.normalized().y < -0.72 else BODY
+            return DARK if away.normalized().y < -0.72 else PALE
     if smile(face):
         return DARK.lerp(BODY, 0.25)
     # The back is darker, above a line that falls towards the tail.
     line = 0.16 - 0.2 * max(0, at.y)
-    return BODY.lerp(BACK, step(-0.02, 0.03, at.z - line) * step(-0.27, -0.17, at.y))
+    side = BODY.lerp(BACK, step(-0.02, 0.03, at.z - line) * step(-0.27, -0.17, at.y))
+    # The skirt of the foot, and the throat under the chin.
+    pale = max(1 - step(0.03, 0.06, at.z), step(0.45, 0.75, -face.normal.y) * (1 - step(0.17, 0.21, at.z)))
+    return side.lerp(PALE, pale)
 
 
 layer = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")

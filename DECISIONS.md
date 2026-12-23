@@ -207,7 +207,7 @@ brief** (and the decisions noted), at the designer's direction.
 |---|----------|-----|
 | G1 | **Creature models are optional, one species at a time.** `data/models.json` lists them; a species without a model, or whose file fails to load, keeps its placeholder shapes. | Art can be tried on one creature without holding up the rest. |
 | G2 | **The model list is not part of the core's data.** Only `src/game/` reads it, so models cannot change a rule. Hit areas still come from `species.json`. | Keeps S2: the core knows nothing about drawing. |
-| G3 | **A model is washed in the colour of its dominant fundamental** (`tint`), and frozen, stunned and cloaked creatures change as the placeholders do. | A strain can change its dominant fundamental, and the player has to be able to see it. |
+| G3 | **A model has its own colours, with a light wash of its dominant fundamental** (`tint`, 0.15), and frozen, stunned and cloaked creatures change as the placeholders do. | Playtest: a pale model with a strong wash looked uncoloured by day. The card, not the body, is where the type is read. |
 | G4 | **Models are compressed with Meshopt and WebP only.** | One small decoder, no build step. |
 
 ## Findings

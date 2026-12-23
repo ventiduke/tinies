@@ -1,7 +1,7 @@
 // Loads the finished creature models listed in data/models.json. A species without a model, or
 // with one that fails to load, keeps its placeholder body, so the game always runs.
 //
-//   "puddleSlug": { "file": "assets/models/puddleSlug.glb", "tint": 0.35 }
+//   "puddleSlug": { "file": "assets/models/puddleSlug.glb", "tint": 0.15 }
 //
 // Models are in metres at the species' own size, stand on the floor at the origin and face +Z.
 // `tint` (0 to 1) is how strongly the colour of the dominant fundamental shows through.
@@ -11,7 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const DEFAULT_TINT = 0.35;
+export const DEFAULT_TINT = 0.15;
 const ROOT = new URL('../../', import.meta.url);
 const WHITE = new THREE.Color(0xffffff);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
