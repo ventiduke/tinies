@@ -9,8 +9,9 @@ import * as THREE from 'three';
 const v3 = (p) => (p.isVector3 ? p : new THREE.Vector3(...p));
 
 export function createSculpture() {
-  const position = [], color = [], skin = [], joints = [];
+  const position = [], color = [], skin = [], glow = [], joints = [];
   const c = new THREE.Color(), m = new THREE.Matrix4();
+  let shine = 0, origin = null;
 
   /** A joint, placed in the model's own space. Shapes made with it turn around that point. */
   function joint(name, at = [0, 0, 0], parent = null) {
@@ -21,11 +22,18 @@ export function createSculpture() {
   /** One flat facet of three or more corners, listed anticlockwise as seen from outside. */
   function facet(points, paint, bone = 0, place = null) {
     c.set(paint);
-    const at = place ? points.map((p) => v3(p).clone().applyMatrix4(place)) : points.map(v3);
+    let at = place ? points.map((p) => v3(p).clone().applyMatrix4(place)) : points.map(v3);
+    if (origin) at = at.map((p) => p.clone().applyMatrix4(origin));
     for (let i = 1; i < at.length - 1; i++) for (const p of [at[0], at[i], at[i + 1]]) {
-      position.push(p.x, p.y, p.z); color.push(c.r, c.g, c.b); skin.push(bone);
+      position.push(p.x, p.y, p.z); color.push(c.r, c.g, c.b); skin.push(bone); glow.push(shine);
     }
   }
+
+  /** Shapes made inside `make` give off light: 0 is none, 1 is their own colour at full strength. */
+  function lit(strength, make) { const before = shine; shine = strength; make(); shine = before; }
+
+  /** Shapes made inside `make` are placed relative to `matrix`. */
+  function within(matrix, make) { const before = origin; origin = before ? before.clone().multiply(matrix) : matrix; make(); origin = before; }
 
   /** Joins rows of points into facets. `paint(row, column)` gives each facet its colour; null leaves a hole. */
   function skinRows(rows, paint, { bone = 0, place = null, closed = true } = {}) {
@@ -79,6 +87,7 @@ export function createSculpture() {
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
     g.computeVertexNormals();
+    if (glow.some((k) => k > 0)) g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1));
     if (joints.length) {
       const index = new Uint16Array(n * 4), weight = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) { index[i * 4] = skin[i]; weight[i * 4] = 1; }
@@ -109,7 +118,7 @@ export function createSculpture() {
   const place = (at = [0, 0, 0], turn = [0, 0, 0], scale = [1, 1, 1]) =>
     m.compose(v3(at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), v3(scale)).clone();
 
-  return { joint, facet, skinRows, ball, tube, geometry, body, place };
+  return { joint, facet, skinRows, ball, tube, lit, within, geometry, body, place };
 }
 
 /** A colour nudged lighter or darker, so facets of one colour still tell apart. `k` is -1 to 1. */

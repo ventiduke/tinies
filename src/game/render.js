@@ -7,12 +7,13 @@ import { FUND_COLORS, dominant } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
 import { createYardScene } from './yardScene.js';
+import { createAtmosphere } from './scenery/atmosphere.js';
+import { shared } from './scenery/kit.js';
 import { placeholderBody } from './creatureBody.js';
 import { flap } from './models.js';
 import { createMotion, follow } from './creatures/motion.js';
 
 const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a, neutral: 0xf4f4f4 };
-const SKY = { day: 0x8fb7d9, night: 0x10172b, home: 0xf0b48a };
 
 function groundTexture() {
   const c = document.createElement('canvas');
@@ -34,24 +35,21 @@ export function createRenderer(canvas, db, sim, models = null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8fb7d9);
-  scene.fog = new THREE.Fog(0x8fb7d9, 45, 120);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
 
-  const hemi = new THREE.HemisphereLight(0xdfeeff, 0x3a4a2a, 1.1);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
-  sun.position.set(30, 50, 20);
-  scene.add(sun);
+  const air = createAtmosphere(scene, renderer);
+  // A fixed set of lamps, moved to where they are needed: adding or removing a light would make
+  // the graphics driver prepare every material again.
+  const lamps = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 12, 1.6); scene.add(l); return l; });
 
   const half = db.tuning.world.arenaHalfSize;
   const tex = groundTexture();
   tex.repeat.set(half / 2, half / 2);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   // Everything that belongs to the wild area sits in one group, hidden while at home.
   const wildGroup = new THREE.Group();
+  wildGroup.add(ground);
   scene.add(wildGroup);
   // Scattered rocks, purely for a sense of place and motion.
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
@@ -182,8 +180,7 @@ export function createRenderer(canvas, db, sim, models = null) {
   const lampMat = new THREE.MeshStandardMaterial({ color: lampColor, emissive: lampColor, emissiveIntensity: 1.6 });
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), lampMat); lamp.position.y = 0.75;
   const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.6, 6), propMat(0x3a3a3a)); lampPost.position.y = 0.3;
-  const lampLight = new THREE.PointLight(lampColor, 0, 16, 1.6); lampLight.position.y = 0.9;
-  lantern.add(lamp, lampPost, lampLight);
+  lantern.add(lamp, lampPost);
   lantern.visible = false;
   scene.add(lantern);
 
@@ -193,30 +190,27 @@ export function createRenderer(canvas, db, sim, models = null) {
   scene.add(yard.group);
 
   let shownTime = null;
-  function syncWorld(time) {
+  function syncWorld(time, dt) {
     const tod = sim.yard ? 'home' : sim.wild ? sim.wild.time : 'day';
     if (tod !== shownTime) {
       shownTime = tod;
-      const night = tod === 'night', atHome = tod === 'home';
+      const atHome = tod === 'home';
       wildGroup.visible = !atHome;
       yard.group.visible = atHome;
-      scene.background.set(SKY[tod]); scene.fog.color.set(SKY[tod]);
-      scene.fog.near = night ? 22 : atHome ? 26 : 45; scene.fog.far = night ? 75 : atHome ? 85 : 120;
-      hemi.intensity = night ? 0.42 : atHome ? 0.95 : 1.1;
-      hemi.color.set(atHome ? 0xffe3c4 : 0xdfeeff); hemi.groundColor.set(atHome ? 0x5a4630 : 0x3a4a2a);
-      sun.intensity = night ? 0.25 : atHome ? 1.25 : 1.6;
-      sun.color.set(night ? 0x8fa6ff : atHome ? 0xffb777 : 0xfff2d8);
-      sun.position.set(...(atHome ? [-40, 22, -18] : [30, 50, 20]));
+      air.set(tod);
+      lamps.forEach((l, i) => { const at = atHome ? yard.lamps[i] : null; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
       for (const v of terrainViews) v.disc.material.opacity = v.t.activeAt && v.t.activeAt !== tod ? 0.3 : 0.82;
     }
     gateRing.material.opacity = sim.wild && sim.wild.leftGate ? 0.55 + 0.25 * Math.sin(time * 3) : 0;
     droppedSack.visible = !!sim.droppedSack;
     if (sim.droppedSack) droppedSack.position.set(sim.droppedSack.pos[0], 0.3, sim.droppedSack.pos[2]);
     lantern.visible = !!sim.lantern;
-    if (sim.lantern) { lantern.position.set(sim.lantern.pos[0], 0, sim.lantern.pos[2]); lampLight.intensity = (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)); }
+    if (sim.lantern) { lantern.position.set(sim.lantern.pos[0], 0, sim.lantern.pos[2]); lamps[0].position.set(sim.lantern.pos[0], 0.9, sim.lantern.pos[2]); lamps[0].color.set(lampColor); lamps[0].distance = 16; }
+    if (!sim.yard) lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
+    else lamps[0].intensity = yard.lamps[0][4] * (0.85 + 0.15 * Math.sin(time * 11) * Math.sin(time * 7.3));
     syncNodes(time);
     syncHusks(time);
-    if (sim.yard) yard.sync(sim, time);
+    if (sim.yard) yard.sync(sim, time, dt, camera, shared.focus.value);
   }
 
   // ---- Shared geometry --------------------------------------------------------------------
@@ -237,6 +231,7 @@ export function createRenderer(canvas, db, sim, models = null) {
   const face = new THREE.Mesh(noseGeo, dark);
   face.scale.setScalar(0.5); face.position.set(0, 1.35, 0.3);
   playerView.add(torso, sack, face);
+  for (const m of [torso, sack]) m.castShadow = m.receiveShadow = true;
   scene.add(playerView);
 
   const aimRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
@@ -274,6 +269,7 @@ export function createRenderer(canvas, db, sim, models = null) {
       const o = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
       o.visible = false; group.add(o); orbs.push(o);
     }
+    group.traverse((o) => { if (o.isMesh && !orbs.includes(o)) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(group);
     return { group, units, ring, orbs, skins, motion: createMotion(a.id * 1.7), dominant: a.card.dominant, radius: a.radius };
   }
@@ -464,7 +460,12 @@ export function createRenderer(canvas, db, sim, models = null) {
     aimRing.material.opacity = charge != null ? 0.9 : 0.35;
     aimRing.visible = !sim.yard;
 
-    syncWorld(time);
+    shared.time.value = time;
+    shared.focus.value.set(p.pos[0], p.pos[1] + 1.1, p.pos[2]);
+    syncWorld(time, dt);
+    // Shadows cover the ground ahead of the camera, where the eye is.
+    camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > 1e-6) tmp.normalize();
+    air.follow(camera, fixed ? tmp.multiplyScalar(10).add(camera.position).setY(0) : tmp.multiplyScalar(11).add(shared.focus.value).setY(0), time);
     syncAgents(time, dt);
     syncZones(time);
     syncProjectiles();
