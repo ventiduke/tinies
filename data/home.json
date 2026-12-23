@@ -106,7 +106,6 @@
           -12.5
         ],
         "radius": 3.2,
-        "solid": 3.0,
         "prompt": "journal and keepsakes"
       },
       {
@@ -118,7 +117,6 @@
           11
         ],
         "radius": 1.2,
-        "solid": 1.0,
         "prompt": "pack the sack"
       },
       {
@@ -130,7 +128,6 @@
           -5.5
         ],
         "radius": 1.6,
-        "solid": 1.3,
         "prompt": "breed a new strain"
       },
       {
@@ -170,6 +167,22 @@
         10.5,
         7
       ]
+    ],
+    "bed": { "half": 1.62, "top": 0.36 },
+    "solids": [
+      {"what": "cottage", "at": [0, -12.5], "half": [2.7, 2.2], "top": 4},
+      {"what": "bench", "at": [-4.5, 11], "half": [1.15, 0.52], "top": 0.96},
+      {"what": "crates", "at": [-2.86, 11.24], "half": [0.38, 0.38], "turn": 0.25, "top": 0.9},
+      {"what": "station", "at": [-12, -5.5], "r": 1.5, "top": 2.2},
+      {"what": "fire", "at": [0, 1], "r": 0.95, "top": 1.0},
+      {"what": "log", "at": [1.43, 2.802], "half": [0.88, 0.27], "turn": -2.471, "top": 0.5},
+      {"what": "log", "at": [-1.843, 2.376], "half": [0.88, 0.27], "turn": -4.071, "top": 0.5},
+      {"what": "log", "at": [-1.128, -1.005], "half": [0.88, 0.27], "turn": -5.771, "top": 0.5},
+      {"what": "log", "at": [1.63, -0.623], "half": [0.88, 0.27], "turn": -7.071, "top": 0.5},
+      {"what": "lamp post", "at": [-7.9, -7.1], "r": 0.14, "top": 2.9},
+      {"what": "gate post", "at": [-2.1, 17], "r": 0.4, "top": 3.3},
+      {"what": "lamp post", "at": [7.9, -7.1], "r": 0.14, "top": 2.9},
+      {"what": "gate post", "at": [2.1, 17], "r": 0.4, "top": 3.3}
     ],
     "plotRadius": 1.7
   }

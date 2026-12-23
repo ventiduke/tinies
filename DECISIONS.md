@@ -253,6 +253,9 @@ replace K2, K3, P1, P2 and P4, and the parts of T1 to T3 that depend on them.
 | B9 | **Your side takes a quarter of the reactions it sets off.** Neutral bystanders too. | In scripted fights most lost creatures were lost to their own side's explosions. |
 | B10 | **A card names the reaction it would set off, only once that reaction is Observed in the journal.** | Reactions stay discoveries, and discovering one makes you better at the game. |
 | B11 | **Big reactions close by slow the clock for under a second.** It can be turned off in the debug panel. Only the drawing loop knows about it; the rules do not. | Time to see it. |
+| B12 | **Rocks, trunks, walls and garden beds are solid.** They are round or square posts with a height, listed in the data (`world.json`, `home.json`), and the drawing takes its rocks and trunks from the same list. Low ones can be jumped on. Creatures turn along the surface; at home they may live in the beds. | The player went through everything. One list means what looks solid is solid. |
+| B13 | **A Bristleback that charges into something solid is dazed for 2 seconds.** Only a move with `crash` in its data does this. Shots stop at rocks, and a throw drops in front of them. | Rocks become something to fight with, not only something to walk around. |
+| B14 | **The camera comes closer when something solid is behind the player.** | Before, it went inside the house and would now go inside rocks. |
 
 `node tools/duel.js` plays scripted fights: "spam" has a shuffled pack and throws whatever is
 ready, "plan" prepares a target first. With a fire pack against a mixed group, spam wins 87% in

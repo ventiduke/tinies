@@ -132,5 +132,12 @@ export function createMoves(sim, api) {
       if (m.bite <= 0) { m.bite = def.every; a.lastAttack = sim.time; strike(a, b, def, 'melee'); }
     }
   }
-  return { begin, step, wants };
+  /** Something stood in the way of a dash. A heavy charge leaves the creature dazed (`crash` seconds). */
+  function crash(a) {
+    const { crash: seconds = 0, name } = a.move.def;
+    if (seconds) a.rt.stun = Math.max(a.rt.stun, seconds);
+    emit({ type: 'crash', id: a.id, name, dazed: seconds > 0, pos: a.pos.slice(), radius: a.radius });
+    end(a);
+  }
+  return { begin, step, wants, crash };
 }

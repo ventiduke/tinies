@@ -75,7 +75,7 @@
     "body": { "locomotion": "walk", "attackStyle": "melee", "swarmSize": 1,
       "speed": 2.8, "health": 150, "damage": 12, "attackRate": 0.5, "range": 1.8, "size": 1.0, "weight": 5.0, "shield": 0 },
     "drops": { "material": "bristlePlate", "count": 2 },
-    "move": { "kind": "dash", "name": "Charge", "windup": 1, "cooldown": 7, "range": 9, "distance": 10, "speed": 13, "width": 0.3, "power": 1.4, "knockback": 7 },
+    "move": { "kind": "dash", "name": "Charge", "windup": 1, "cooldown": 7, "range": 9, "distance": 10, "speed": 13, "width": 0.3, "power": 1.4, "knockback": 7, "crash": 2 },
     "traits": ["flammableFur"],
     "composition": [0.10, 0.20, 0.60, 0.10], "intensity": 2.0,
     "role": "Slow bruiser; rewards Burning and Soul-heavy attackers" },

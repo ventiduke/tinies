@@ -90,7 +90,7 @@ async function boot() {
     freePlay = true;
     sim.yard = null;
     sim.resetPlayer();
-    if (arena) { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; sim.wild = null; sim.lantern = null; populateTestArena(sim); } else sim.startRun({ time });
+    if (arena) { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; sim.wild = null; sim.solids = []; sim.lantern = null; populateTestArena(sim); } else sim.startRun({ time });
     packDefaultSack(sim);
     homeView.hide();
     homeView.hideWelcome();
