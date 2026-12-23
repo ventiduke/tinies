@@ -6,8 +6,20 @@ import { createSculpture, shade, speck } from '../sculpt.js';
 
 export { shade, speck };
 
-/** Values every scenery material reads: the time for the wind, and the player, who must stay in sight. */
-export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() } };
+/** How many places tall grass can be pushed aside at once. */
+export const PARTS = 10;
+/**
+ * Values every scenery material reads: the time for the wind, the player, who must stay in sight,
+ * and where tall grass gives way so nothing is lost in it (x, z, radius, strength).
+ */
+export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, parts: { value: Array.from({ length: PARTS }, () => new THREE.Vector4()) }, rim: { value: new THREE.Color(0, 0, 0) } };
+
+/** Adds the pale edge that lifts living things off the ground, strongest at night. For use in onBeforeCompile. */
+export function rimLight(s) {
+  s.uniforms.uRim = shared.rim;
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
+    .replace('#include <opaque_fragment>', 'float edge = 1.0 - max( 0.0, dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight += uRim * edge * edge * ( 0.35 + 0.65 * max( 0.0, normal.y ) );\n#include <opaque_fragment>');
+}
 
 /** A repeatable stream of numbers from 0 to 1. */
 export function seeded(seed) {
@@ -21,13 +33,15 @@ export function seeded(seed) {
 /**
  * The matt material. `sway` is how far the wind moves a point one metre up. With `clear`, whatever
  * stands between the camera and the player turns see-through there. `leafy` lights both sides of a leaf alike.
+ * `part` makes instanced plants duck near creatures. `mat.userData.glow` turns the shining parts up or down.
  */
-export function matt({ sway = 0, clear = false, leafy = false, ...options } = {}) {
+export function matt({ sway = 0, clear = false, leafy = false, part = false, rim = false, ...options } = {}) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...(leafy ? { side: THREE.DoubleSide } : {}), ...options });
+  const power = mat.userData.glow = { value: 1 };
   mat.onBeforeCompile = (s) => {
-    s.uniforms.uTime = shared.time; s.uniforms.uFocus = shared.focus;
+    s.uniforms.uTime = shared.time; s.uniforms.uFocus = shared.focus; s.uniforms.uGlow = power; s.uniforms.uParts = shared.parts;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt; uniform float uTime;')
+      .replace('#include <common>', `#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt; uniform float uTime;${part ? ` uniform vec4 uParts[ ${PARTS} ];` : ''}`)
       .replace('#include <project_vertex>', `
         vGlow = glow;
         vec4 mvPosition = vec4( transformed, 1.0 );
@@ -35,14 +49,23 @@ export function matt({ sway = 0, clear = false, leafy = false, ...options } = {}
           mvPosition = instanceMatrix * mvPosition;
         #endif
         mvPosition = modelMatrix * mvPosition;
+        ${part ? `vec2 root = instanceMatrix[ 3 ].xz; float duck = 0.0; vec2 push = vec2( 0.0 );
+        for ( int i = 0; i < ${PARTS}; i ++ ) {
+          vec4 q = uParts[ i ]; if ( q.w <= 0.0 ) continue;
+          // The gap is longer on the side of the camera, so the view into it stays open.
+          vec2 to = normalize( cameraPosition.xz - q.xy ), off = root - q.xy; float along = clamp( dot( off, to ), 0.0, 2.6 );
+          vec2 away = off - to * along; float d = length( away ), k = q.w * ( 1.0 - smoothstep( q.z * 0.75, q.z + 0.7, d ) );
+          if ( k > duck ) { duck = k; push = away / max( d, 0.05 ); }
+        }
+        mvPosition.xz += push * duck * 0.3 * mvPosition.y; mvPosition.y *= 1.0 - 0.8 * duck;` : ''}
         ${sway ? `float high = max( 0.0, mvPosition.y ); float gust = sin( uTime * 1.3 + mvPosition.x * 0.35 + mvPosition.z * 0.22 ) + 0.5 * sin( uTime * 3.1 + mvPosition.x * 1.7 + mvPosition.z );
         mvPosition.xz += vec2( 1.0, 0.45 ) * gust * ${sway.toFixed(4)} * high * min( high, 2.0 );` : ''}
         vAt = mvPosition.xyz;
         mvPosition = viewMatrix * mvPosition;
         gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vAt; uniform vec3 uFocus;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;')
+      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vAt; uniform vec3 uFocus; uniform float uGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * uGlow;')
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${leafy ? '\nnormal = normalize( vNormal );' : ''}`)
       .replace('#include <clipping_planes_fragment>', clear ? `#include <clipping_planes_fragment>
         vec3 sight = uFocus - cameraPosition; float far = length( sight ); sight /= far;
@@ -50,8 +73,9 @@ export function matt({ sway = 0, clear = false, leafy = false, ...options } = {}
         float hidden = 1.0 - smoothstep( 0.7, 1.5, length( off - sight * along ) );
         hidden = max( hidden * step( along, far - 0.7 ), 1.0 - smoothstep( 1.0, 2.6, length( off ) ) );
         if ( fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) < hidden * 0.92 ) discard;` : '#include <clipping_planes_fragment>');
+    if (rim) rimLight(s);
   };
-  mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy}`;
+  mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy} ${part} ${rim}`;
   return mat;
 }
 
@@ -71,7 +95,7 @@ export function createKit(seed = 1) {
       P.push(new THREE.Vector3(sx * w * 0.5 * k + j(1), (top ? h : 0) + j(2), sz * d * 0.5 * k + j(3)));
     }
     const faces = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]];
-    faces.forEach((f, i) => { const c = col(i, 0); if (c != null) S.facet(f.map((k) => P[k]), c, 0, m); });
+    faces.forEach((f, i) => { const c = col(i, 0); if (c != null) S.facet(f.map((k) => P[k]), c, where.bone ?? 0, m); });
   }
 
   /** A round post or drum: `rings` is a list of [height, radius]. The top is closed. */
@@ -83,7 +107,7 @@ export function createKit(seed = 1) {
     }));
     rows.reverse(); // from the top down, so the facets face outwards
     const top = rings[rings.length - 1];
-    S.skinRows(top[1] > 0.001 ? [[new THREE.Vector3(0, top[0], 0)], ...rows] : [[new THREE.Vector3(0, top[0], 0)], ...rows.slice(1)], col, { place: placed(where) });
+    S.skinRows(top[1] > 0.001 ? [[new THREE.Vector3(0, top[0], 0)], ...rows] : [[new THREE.Vector3(0, top[0], 0)], ...rows.slice(1)], col, { place: placed(where), bone: where.bone ?? 0 });
   }
 
   /** A boulder: a ball with its points pushed about, cut off flat at the ground. */
@@ -97,7 +121,7 @@ export function createKit(seed = 1) {
       };
       list.push(r === 0 || r === rows ? [new THREE.Vector3(0, Math.max(0, h * (1 - sink) + Math.cos(t) * h), 0)] : Array.from({ length: sides }, (_, i) => point(i)));
     }
-    S.skinRows(list, col, { place: placed(where) });
+    S.skinRows(list, col, { place: placed(where), bone: where.bone ?? 0 });
   }
 
   /** A length of wood or rope between two points. */
@@ -132,9 +156,10 @@ export function scatter(geometry, material, items, { cast = false, receive = tru
 
 /**
  * Soft round glows that face the camera, all in one draw call. Items: { at, size, color, strength,
- * flicker }. `flat` lays one on the ground, like a pool of light.
+ * flicker }. `flat` lays one on the ground, like a pool of light. With `drift` they wander that many
+ * metres, and with `rise` they float up that far and start again.
  */
-export function glows(items) {
+export function glows(items, { drift = 0, rise = 0 } = {}) {
   const quad = new THREE.PlaneGeometry(2, 2), geo = new THREE.InstancedBufferGeometry();
   geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
   const at = [], color = [], more = [], c = new THREE.Color();
@@ -144,12 +169,14 @@ export function glows(items) {
   geo.setAttribute('iMore', new THREE.InstancedBufferAttribute(new Float32Array(more), 3));
   geo.instanceCount = items.length;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: shared.time, uStrength: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec4 iAt; attribute vec4 iColor; attribute vec3 iMore; uniform float uTime; varying vec2 vUv2; varying vec4 vCol;
+    uniforms: { uTime: shared.time, uStrength: { value: 1 }, uDrift: { value: drift }, uRise: { value: Math.max(rise, 0.0001) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec4 iAt; attribute vec4 iColor; attribute vec3 iMore; uniform float uTime, uDrift, uRise; varying vec2 vUv2; varying vec4 vCol;
       void main() {
         vUv2 = position.xy; vCol = iColor;
         vCol.a *= 1.0 - iMore.x * ( 0.5 + 0.5 * sin( uTime * 9.0 + iMore.y ) * sin( uTime * 5.3 + iMore.y * 2.0 ) );
-        vec4 p = iMore.z > 0.5 ? modelViewMatrix * vec4( iAt.xyz + vec3( position.x, 0.0, -position.y ) * iAt.w, 1.0 ) : modelViewMatrix * vec4( iAt.xyz, 1.0 ) + vec4( position.xy * iAt.w, 0.0, 0.0 );
+        vec3 c = iAt.xyz + uDrift * vec3( sin( uTime * 0.6 + iMore.y * 3.0 ), 0.35 * sin( uTime * 0.9 + iMore.y ), cos( uTime * 0.45 + iMore.y * 2.0 ) );
+        if ( uRise > 0.01 ) { float up = fract( uTime * 0.16 + iMore.y * 0.37 ); c.y += up * uRise; vCol.a *= min( 1.0, up * 8.0 ) * ( 1.0 - up ); }
+        vec4 p = iMore.z > 0.5 ? modelViewMatrix * vec4( c + vec3( position.x, 0.0, -position.y ) * iAt.w, 1.0 ) : modelViewMatrix * vec4( c, 1.0 ) + vec4( position.xy * iAt.w, 0.0, 0.0 );
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `varying vec2 vUv2; varying vec4 vCol; uniform float uStrength;

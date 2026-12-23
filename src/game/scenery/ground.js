@@ -27,6 +27,25 @@ export function groundSheet({ flat = 24, step = 3, far = 210, sides = 44, height
   return mesh;
 }
 
+/** The same for a square place: an uneven grid, `step` apart inside `half` and wider beyond it. */
+export function groundGrid({ half, step = 2.7, far = 210, height = () => 0, paint }) {
+  const S = createSculpture(), line = [];
+  for (let x = 0; x < half; x += step) line.push(x);
+  for (let x = half, w = step; x < far; x += (w *= 1.4)) line.push(x);
+  line.push(far);
+  const axis = [...line.slice(1).reverse().map((x) => -x), ...line], n = axis.length;
+  const at = (i, k) => { const rim = i === 0 || k === 0 || i === n - 1 || k === n - 1, x = axis[i] + (rim ? 0 : (speck(i, k, 1) - 0.5) * step * 0.7), z = axis[k] + (rim ? 0 : (speck(i, k, 2) - 0.5) * step * 0.7); return new THREE.Vector3(x, height(x, z), z); };
+  const P = Array.from({ length: n * n }, (_, q) => at(q % n, Math.floor(q / n)));
+  for (let k = 0; k < n - 1; k++) for (let i = 0; i < n - 1; i++) {
+    const a = P[k * n + i], b = P[(k + 1) * n + i], c = P[(k + 1) * n + i + 1], d = P[k * n + i + 1];
+    const tri = (p, q, s, w) => S.facet([p, q, s], shade(paint((p.x + q.x + s.x) / 3, (p.z + q.z + s.z) / 3), (speck(i, k, w) - 0.5) * 0.055));
+    if ((i + k) % 2) { tri(a, b, c, 3); tri(a, c, d, 4); } else { tri(a, b, d, 3); tri(b, c, d, 4); }
+  }
+  const mesh = new THREE.Mesh(S.geometry(), matt());
+  mesh.receiveShadow = true; mesh.renderOrder = -10;
+  return mesh;
+}
+
 /** Collects flat shapes. Later ones cover earlier ones. */
 export function groundPatches() {
   const S = createSculpture();

@@ -6,7 +6,8 @@ import { WOOD, TIMBER, STONE } from './cottage.js';
 
 const IRON = '#3b3330', FLAME = '#ffcf6e', CANVAS = '#96643f';
 
-const lampBox = (K, x, y, z, s = 1) => {
+/** A small iron lamp with a warm light in it, hanging from `y` + 0.5. */
+export const lampBox = (K, x, y, z, s = 1) => {
   K.drum([[0, 0.13 * s], [0.04 * s, 0.13 * s]], IRON, { at: [x, y - 0.04 * s, z], sides: 4 });
   K.lit(1.35, () => K.drum([[0, 0.09 * s], [0.26 * s, 0.11 * s]], FLAME, { at: [x, y, z], sides: 4, vary: 0.06 }));
   K.drum([[0, 0.17 * s], [0.14 * s, 0]], IRON, { at: [x, y + 0.25 * s, z], sides: 4 });
