@@ -20,7 +20,7 @@ export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) =>
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, night = kit.time === 'night';
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
-  sim.yard = null; sim.lantern = null; sim.eye = db.modes.eye;
+  sim.yard = null; sim.lantern = null; sim.eye = T.eye;
   sim.resetPlayer();
   sim.solids = [...W.solids.filter((s) => s.top), ...ringStones(T)];
   sim.wild = { time: kit.time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
@@ -30,7 +30,7 @@ export function startTrip(sim, kit) {
 
   const F = createField(sim, { reactions: T.reactions, patches: { every: T.throwing.patchEvery, gain: T.throwing.patchGain, damage: T.throwing.patchDamage } });
   const mode = sim.mode = {
-    id: 'trip', def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
+    id: 'trip', free: true, def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
     bag: createBag(kit.slots), throwCd: 0, clock: night ? T.danger.nightStart : 0, stage: 0, raidIn: T.danger.stages[0].raidEvery,
     sites: [], goal: { done: 0, all: T.sites.length, what: 'nests' }, ringOpen: !!perk('ring', false), waking: null, picked: {}, freed: [],
   };
@@ -78,6 +78,8 @@ export function startTrip(sim, kit) {
     return d2(p.pos, flat(T.ring.at)) <= T.ring.radius ? { ring: true } : null;
   };
   mode.act = {
+    /** Aim a throw: the camera comes over the shoulder and the body turns along. */
+    aim(on) { p.aiming = on; sim.eye = on ? T.aimEye : T.eye; },
     command: (id) => F.command(id),
     attack: () => F.playerAttack(kit.staff),
     gather() {
@@ -105,16 +107,16 @@ export function startTrip(sim, kit) {
       if (it.kind === 'creature') { // it is out again, and can be picked up again
         const c = mode.sites.map((s) => s.captive).find((o) => o?.captive === 'taken' && o.speciesId === it.species);
         mode.freed.splice(mode.freed.indexOf(it.species), 1);
-        if (c) { c.captive = 'free'; c.pos = [p.pos[0] - Math.sin(p.yaw) * 1.6, 0, p.pos[2] - Math.cos(p.yaw) * 1.6]; if (!sim.agents.includes(c)) sim.agents.push(c); }
+        if (c) { c.captive = 'free'; c.pos = [p.pos[0] - Math.sin(p.face ?? p.yaw) * 1.6, 0, p.pos[2] - Math.cos(p.face ?? p.yaw) * 1.6]; if (!sim.agents.includes(c)) sim.agents.push(c); }
         return true;
       }
-      find(it.id, [p.pos[0] - Math.sin(p.yaw) * 1.6, 0, p.pos[2] - Math.cos(p.yaw) * 1.6], it.n); return true;
+      find(it.id, [p.pos[0] - Math.sin(p.face ?? p.yaw) * 1.6, 0, p.pos[2] - Math.cos(p.face ?? p.yaw) * 1.6], it.n); return true;
     },
     /** Throw one piece out of a place in the sack, to the spot under the reticle. */
     toss(index) {
       const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null;
       if (!def || mode.throwCd > 0 || F.twirl || p.state !== 'active') return false;
-      takeOne(mode.bag, index); mode.throwCd = T.throwing.every;
+      takeOne(mode.bag, index); mode.throwCd = T.throwing.every; sim.facePlayer(p.yaw);
       const name = db.materials[def.id].name;
       sim.emit({ type: 'throw', thing: def.id });
       F.lob([p.pos[0], 1.6, p.pos[2]], sim.throwLanding(1), T.throwing.flight, { side: 'own', thing: def.id, status: def.status, color: def.color, size: 0.24, land: (q) => {
@@ -146,7 +148,7 @@ export function startTrip(sim, kit) {
   function end(outcome, way = null) {
     if (mode.state !== 'play') return;
     mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
-    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level })), time: kit.time };
+    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out })), time: kit.time };
     sim.emit({ type: 'tripEnd', outcome });
   }
   mode.finish = (won) => end(won ? 'home' : 'fell');
@@ -164,6 +166,8 @@ export function startTrip(sim, kit) {
     sim.stepPlayer(dt, input);
     if (p.state !== 'active') { end('fell'); return; }
     danger(dt); F.step(dt); friends.step(dt);
+    // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
+    if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();
     for (const s of mode.sites) {
       const c = s.captive; if (!c || c.captive === 'taken') continue;

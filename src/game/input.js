@@ -4,7 +4,7 @@
 export function createInput(canvas, { isUiOpen }) {
   const keys = new Set();
   const state = {
-    yaw: 0, pitch: -0.24, locked: false,
+    yaw: 0, pitch: -0.24, locked: false, lowest: -0.6, highest: 1.0, // how far the look goes down and up
     throwHeld: false, throwStart: 0, throwSlot: null, // the slot of the hand, or null for the chosen one
     throwReleased: null, // { held (seconds), slot }, set on release
     wheel: 0, // steps turned since the game last looked
@@ -14,7 +14,7 @@ export function createInput(canvas, { isUiOpen }) {
     rings: false,       // on where holding the right button opens the ring of commands
     ring: null, ringDone: null, // how far the mouse has moved in it, and the same once it is let go
   };
-  const SENS = 0.0025, PITCH_MIN = -0.6, PITCH_MAX = 1.0;
+  const SENS = 0.0025, tilt = (v) => Math.max(state.lowest, Math.min(state.highest, v));
   const now = () => performance.now() / 1000;
 
   const startThrow = (slot = null) => { if (!state.throwHeld) { state.throwHeld = true; state.throwSlot = slot; state.throwStart = now(); } };
@@ -58,7 +58,7 @@ export function createInput(canvas, { isUiOpen }) {
     if (!state.locked) return;
     if (state.ring) { state.ring.x += e.movementX; state.ring.y += e.movementY; const l = Math.hypot(state.ring.x, state.ring.y); if (l > 90) { state.ring.x *= 90 / l; state.ring.y *= 90 / l; } return; }
     state.yaw -= e.movementX * SENS;
-    state.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, state.pitch - e.movementY * SENS));
+    state.pitch = tilt(state.pitch - e.movementY * SENS);
   });
 
   return {
@@ -67,7 +67,7 @@ export function createInput(canvas, { isUiOpen }) {
     read(dt) {
       const k = (c) => keys.has(c);
       state.yaw += ((k('ArrowLeft') ? 1 : 0) - (k('ArrowRight') ? 1 : 0)) * 2.2 * dt;
-      state.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, state.pitch + ((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0)) * 1.4 * dt));
+      state.pitch = tilt(state.pitch + ((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0)) * 1.4 * dt);
       return {
         forward: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
         strafe: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0),

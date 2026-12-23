@@ -2,8 +2,9 @@
 // It shows how long a trip takes, what comes home, how often one goes wrong, and whether throwing
 // and leading well is worth it.
 //
-//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both]
+//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both] [from=0]
 //
+// `from` is the first game, so that a long check can be split over several processes.
 // `nests` is how many it breaks before it turns for home. More is greedier.
 
 import { loadDb } from '../tests/helpers.js';
@@ -39,7 +40,7 @@ if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
   const arg = Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))), games = Number(arg.games) || 6, trips = Number(arg.trips) || 5, nests = Number(arg.nests) || 2;
   for (const style of arg.style ? [arg.style] : ['lead', 'lazy']) {
     const rows = Array.from({ length: trips }, () => []);
-    for (let g = 0; g < games; g++) {
+    for (let g = Number(arg.from) || 0, end = g + games; g < end; g++) {
       const db = loadDb(), camp = C.createCamp(db), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(camp, arg.staff); }
       for (let t = 0; t < trips; t++) {
         const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });

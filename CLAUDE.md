@@ -55,7 +55,7 @@ Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a m
 ## Facts that save time
 
 - The ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
-- The camera is 7.2 m behind the player and 2.8 m up (`NEAR` in `render.js`; the test modes use `eye` in `data/modes.json`), so the **sack on the player's back** is on screen all the time.
+- On trips and at home the camera is free (`eye` and `aimEye` in `data/trip.json`): `player.yaw` is where it looks, `player.face` where the body faces. The test modes stay over the shoulder (`eye` in `data/modes.json`) and have no `face`.
 - What blocks the way is a list: `solids` in `data/world.json` and `data/home.json` (`src/core/solids.js`).
   Move a rock there, and the drawing follows. The camera comes closer when one is behind the player.
 - `render.js` reads `sim` every frame and gets events through `onEvent`. An effect that needs

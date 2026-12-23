@@ -16,12 +16,12 @@ Go out with one friend, break nests, free the creatures they hold, and get home 
 much. What reaches the gate in your sack makes the next trip go further. If you fall, the sack is lost.
 `TRIP.md` explains the whole idea.
 
-**In the wild:** WASD move, Shift sprint, Space jump, mouse or arrow keys look. Click or F strikes with the
-staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 to 5, or the right
+**In the wild:** WASD move, Shift sprint, Space jump, the mouse or arrow keys turn the camera. Click or F
+strikes with the staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 to 5, or the right
 button held, give commands. E picks up, frees a creature or wakes the far ring. X drops what is chosen. M
 pauses, J opens the journal, H hides the keys.
 
-**At home:** E uses whatever you stand at: the stables, the changing stones (new forms), the workbench
+**At home:** your creatures roam the yard. E uses whatever you stand at: a creature, the stables (room for more), the changing stones (new forms), the workbench
 (staffs, friend slots, sack), the hearth, the cottage and the gate. T pets a creature.
 
 Progress is saved in the browser. `?fresh` starts over without touching the save, and `?trip=day` or

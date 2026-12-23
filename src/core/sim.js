@@ -414,6 +414,12 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     const speed = (input.sprint ? P.sprintSpeed : P.walkSpeed) * sm * speedFactor(db, sim.sack);
     const slides = statusStrength(p.rt, 'oiled') > 0;
     const k = Math.min(1, (slides ? T.world.oiledAccel : 30) * dt);
+    // With the free camera the body turns to where it walks, or for a moment to what it strikes or aims at.
+    if (sim.yard || sim.mode?.free) {
+      p.face ??= p.yaw; p.hold = Math.max(0, (p.hold || 0) - dt);
+      const want = p.aiming ? p.yaw : p.hold > 0 ? p.holdYaw : ml > 0.1 ? Math.atan2(mx, mz) : p.face, off = Math.atan2(Math.sin(want - p.face), Math.cos(want - p.face));
+      p.face += off * Math.min(1, P.turnRate * dt);
+    } else p.face = null;
     p.vel[0] += (mx * speed - p.vel[0]) * k;
     p.vel[2] += (mz * speed - p.vel[2]) * k;
     if (input.jump && p.onGround && sm > 0) { p.vel[1] = P.jumpSpeed; p.onGround = false; }
@@ -425,6 +431,9 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     keepOut(sim.solids, p.pos, p.radius, { vel: p.vel, bed: true });
     clampToArena(p);
   }
+
+  /** Turn the body to a side for a moment, whichever way it walks. */
+  sim.facePlayer = (yaw, seconds = 0.45) => { sim.player.holdYaw = yaw; sim.player.hold = seconds; };
 
   function clampToArena(b) {
     const h = T.world.arenaHalfSize;

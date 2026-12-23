@@ -8,7 +8,7 @@ import { createJournal, reactionTier } from '../src/core/journal.js';
 import * as B from '../src/core/trip/bag.js';
 import * as C from '../src/core/trip/camp.js';
 import { bodyAt, friendDef, foodFor } from '../src/core/trip/friends.js';
-import { enterCamp, refreshCamp, nearStation, campSolids, stallPos } from '../src/core/trip/yard.js';
+import { enterCamp, refreshCamp, nearStation, campSolids } from '../src/core/trip/yard.js';
 import { inside } from '../src/core/solids.js';
 import { playTrip } from '../tools/trip.js';
 import { loadDb } from './helpers.js';
@@ -47,6 +47,50 @@ test('food levels a friend by itself, without any choice', () => {
   w.mode.friends.feed(foodFor(db, 1)); assert.equal(g.level, 2); assert.equal(w.F.units.length, 2, 'an Ember Mite splits');
   w.mode.friends.feed(9999); assert.equal(g.level, T.levels.most); assert.equal(w.F.units.length, T.levels.most);
   w.run(0.5); assert.ok(w.sim.agents.length >= w.F.units.length);
+});
+
+test('the level is health: beaten down a level, never back by itself, and food heals before it grows', () => {
+  const w = quiet(out({ setup: (c) => { c.party = [C.addAnimal(c, 'puddleSlug').id]; } })), [g] = w.mode.friends.groups, H = w.mode.friends;
+  w.mode.friends.feed(foodFor(db, 1) + foodFor(db, 2)); assert.equal(g.level, 3);
+  const u = w.F.units[0], big = u.scale; w.F.hurtUnit(u, 1e6);
+  assert.equal(g.level, 2); assert.ok(!u.dead && u.scale < big, 'it shrinks'); w.F.hurtUnit(u, 1e6); assert.equal(g.level, 2, 'safe for a moment');
+  w.F.morsels.length = 0; const before = H.health(g); w.run(20); assert.ok(H.health(g) <= before + 1e-6, 'running away mends nothing');
+  g.xp = 0; H.feed(1); assert.ok(H.health(g) > before); assert.equal(g.xp, 0, 'wounds eat first');
+  w.run(1); w.F.hurtUnit(u, 1e6); w.run(1); w.F.hurtUnit(u, 1e6); assert.ok(g.out); assert.equal(H.bodies(g).length, 0);
+  w.run(30); assert.ok(g.out, 'it stays down'); H.feed(T.levels.wake); assert.ok(!g.out); assert.equal(g.level, 1);
+});
+
+test('one that splits loses a level with a body, and is tired at home if it was beaten out', () => {
+  const w = quiet(out()), [g] = w.mode.friends.groups; w.mode.friends.feed(foodFor(db, 1) + foodFor(db, 2)); assert.equal(g.level, 3);
+  w.F.hurtUnit(w.F.units[0], 1e6); w.run(0.1); assert.equal(g.level, 2); assert.equal(w.mode.friends.bodies(g).length, 2);
+  for (const u of w.F.units.slice()) w.F.hurtUnit(u, 1e6); assert.ok(g.out);
+  w.mode.finish(true); C.endTrip(db, w.camp, w.sim); assert.ok(w.camp.animals[0].tired); assert.equal(w.camp.animals[0].best, 3, 'the best level still counts');
+});
+
+test('with the free camera the body faces where it walks, and what it strikes', () => {
+  const w = quiet(out()), p = w.sim.player, near = (a, b) => assert.ok(Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.05, `${a} ${b}`);
+  p.pos = [0, 0, 0]; p.yaw = 0; w.run(1, { yaw: 0, forward: -1 }); near(p.face, Math.PI); assert.ok(p.pos[2] < -3, 'towards the camera');
+  const foe = w.F.addFoe('brute', [p.pos[0] + 1.6, 0, p.pos[2]]); foe.stun = 9; const hp = foe.hp;
+  w.mode.act.attack(); assert.ok(foe.hp < hp, 'a sweep finds the foe beside'); w.run(0.35, { yaw: 0 }); near(p.face, Math.PI / 2);
+  w.mode.act.aim(true); w.run(0.6, { yaw: 0 }); near(p.face, 0); assert.equal(w.sim.eye, T.aimEye); w.mode.act.aim(false); assert.equal(w.sim.eye, T.eye);
+});
+
+test('the stables decide how many can live at home; whoever does not fit leaves with the next trip', () => {
+  const camp = C.createCamp(db), n = C.rooms(db, camp); while (C.residents(camp).length < n) C.addAnimal(camp, 'puddleSlug');
+  const mode = { kit: { party: [] }, result: { outcome: 'home', levels: [], bag: { things: {}, creatures: ['sparkMoth', 'frostSnail'] } } }, sim = createSim(db, { seed: 1 });
+  const sum = C.endTrip(db, camp, Object.assign(sim, { mode })); assert.ok(sum.newcomers.every((x) => x.guest)); assert.equal(C.togglePlace(camp, sum.newcomers[0].id), null);
+  assert.ok(C.letGo(db, camp, camp.animals[1].id)); assert.ok(!camp.animals.find((a) => a.species === 'sparkMoth').guest, 'the first in line moves in');
+  for (const [id, k] of Object.entries(C.roomCost(db, camp))) C.store(camp, id, k); assert.ok(C.widenStables(db, camp)); assert.equal(C.guests(camp).length, 0);
+  while (C.residents(camp).length < C.rooms(db, camp)) C.addAnimal(camp, 'emberMite'); C.addAnimal(camp, 'emberMite').guest = true;
+  C.beginTrip(db, camp, createSim(db, { seed: 1 })); assert.equal(camp.animals.length, C.rooms(db, camp));
+  const old = C.createCamp(db); for (let i = 0; i < 8; i++) C.addAnimal(old, 'puddleSlug'); delete old.stables; assert.ok(C.rooms(db, C.loadCamp(C.saveCamp(old, createJournal()), db).camp) >= 9, 'old saves keep everyone');
+});
+
+test('friends sent to an empty spot come back by themselves, also when the player walks on', () => {
+  const w = quiet(out()), F = w.F; w.sim.player.pitch = -0.2; w.mode.act.command('attack'); w.run(1); assert.equal(F.order.id, 'attack'); assert.ok(F.spot);
+  w.run(3); assert.equal(F.order.id, 'free'); assert.equal(F.spot, null);
+  const far = F.addFoe('nest', [0, 0, 0]); w.sim.player.pos = [0, 0, -T.callBack - 3]; F.order = { id: 'attack' }; F.mark = far; w.run(0.1); assert.equal(F.order.id, 'free');
+  F.order = { id: 'attack' }; F.mark = F.spot = null; for (const u of F.units) u.order = F.order; w.run(0.1); assert.equal(F.units[0].order.id, 'free', 'nothing left to attack');
 });
 
 test('two friends share the food, and one alone levels faster', () => {
@@ -126,7 +170,7 @@ test('at home: a stronger staff leads one more, forms need a level and what was 
 test('no staff leads more than three, and everything costs something that can be found', () => {
   for (const s of T.staffs) assert.ok(s.most <= 3);
   const found = new Set(['heartstone', ...db.world.materials.map((m) => m.material)]);
-  for (const c of [...T.forms.map((f) => f.needs), ...T.staffs.map((s) => s.needs), ...T.power, ...T.sack.upgrades, ...T.hearth.map((l) => l.needs)]) for (const id of Object.keys(c || {})) assert.ok(found.has(id), id);
+  for (const c of [...T.forms.map((f) => f.needs), ...T.staffs.map((s) => s.needs), ...T.power, ...T.sack.upgrades, ...T.stables.upgrades, ...T.hearth.map((l) => l.needs)]) for (const id of Object.keys(c || {})) assert.ok(found.has(id), id);
   const held = new Set([...['emberMite'], ...T.sites.flatMap((s) => [...(s.day || []), ...(s.night || [])])]);
   for (const f of T.friends) assert.ok(held.has(f.id), `${f.id} can be found`);
 });
@@ -141,18 +185,20 @@ test('a whole first trip can be won, and is the same every time', () => {
   assert.equal(a.r.outcome, 'home'); assert.ok(a.camp.stores.heartstone >= 1); assert.equal(JSON.stringify(a.camp), JSON.stringify(b.camp));
 });
 
-test('at home everyone has a place: a stall, or the meadow if they come along', () => {
-  const camp = C.createCamp(db); for (const f of T.friends) C.addAnimal(camp, f.id); C.addAnimal(camp, 'emberMite', 'furnaceMite'); C.addAnimal(camp, 'puddleSlug');
+test('at home everyone roams, and every station can be reached', () => {
+  const camp = C.createCamp(db); for (const f of T.friends) C.addAnimal(camp, f.id); C.addAnimal(camp, 'emberMite', 'furnaceMite'); C.addAnimal(camp, 'puddleSlug').guest = true;
   const sim = createSim(db, { seed: 2, journal: createJournal() }); enterCamp(db, camp, sim);
-  assert.equal(sim.agents.length, camp.animals.length); assert.equal(sim.yard.stalls.length, T.home.stable.stalls);
-  assert.ok(sim.agents.some((a) => a.form === 'furnaceMite'));
+  assert.equal(sim.agents.length, camp.animals.length); assert.ok(sim.agents.some((a) => a.form === 'furnaceMite'));
   assert.equal(inside(campSolids(db), sim.player.pos, 0.6), null);
-  for (const s of T.home.stations.filter((x) => x.kind !== 'stables')) { // every station can be reached
+  const all = sim.agents; sim.agents = [];
+  for (const s of T.home.stations) {
     const a = Math.atan2(-s.pos[0], -s.pos[1]) + (s.kind === 'hearth' ? 1.1 : 0), r = s.radius + 1; sim.player.pos = [s.pos[0] + Math.sin(a) * r, 0, s.pos[1] + Math.cos(a) * r];
-    assert.equal(nearStation(db, sim)?.station.kind, s.kind); assert.equal(inside(campSolids(db), sim.player.pos, 0.3), null, s.kind);
+    assert.equal(nearStation(db, sim)?.station?.kind, s.kind); assert.equal(inside(campSolids(db), sim.player.pos, 0.3), null, s.kind);
   }
-  sim.player.pos = [8.9, 0, stallPos(db, 3)[2]]; assert.equal(nearStation(db, sim).animal, sim.yard.stalls[3]);
-  for (let t = 0; t < 6; t += STEP) sim.step(STEP, {});
-  for (const a of sim.agents.filter((x) => x.yard.kind === 'stall')) assert.ok(Math.hypot(a.pos[0] - a.yard.spot[0], a.pos[2] - a.yard.spot[2]) < 1.2, a.card.name);
-  C.togglePlace(camp, sim.yard.stalls[3]); refreshCamp(db, camp, sim); assert.equal(sim.agents.filter((a) => a.yard.kind === 'out' && camp.party.includes(a.yard.animal)).length, 1);
+  sim.agents = all; sim.player.pos = [0, 0, -8];
+  const from = all.map((a) => a.pos.slice()), gone = all.map(() => 0);
+  for (let t = 0; t < 60; t += STEP) { sim.step(STEP, {}); all.forEach((a, i) => { gone[i] = Math.max(gone[i], Math.hypot(a.pos[0] - from[i][0], a.pos[2] - from[i][2])); }); }
+  assert.ok(gone.filter((d) => d > 2.5).length >= all.length - 1, `they move about: ${gone.map((d) => d.toFixed(1))}`);
+  for (const a of all) { assert.ok(Math.hypot(a.pos[0], a.pos[2]) < db.home.yard.radius, a.card.name); assert.equal(inside(campSolids(db), a.pos, 0), null, a.card.name); }
+  const home = all.find((a) => a.yard.kind === 'home'); sim.player.pos = [home.pos[0], 0, home.pos[2] - 0.8]; assert.ok(nearStation(db, sim));
 });

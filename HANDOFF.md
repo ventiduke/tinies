@@ -103,6 +103,9 @@ first. Where it disagrees with sections 2, 9, 11 and 12, `TRIP.md` is newer.
 | "Growing creatures doesn't really make sense anymore; maybe we have stables" | Stables, changing stones (two forms for each creature), workbench and hearth in place of plots and breeding. |
 | "What do we collect, why, what's at risk?" | Heartstones, materials and captives; rising danger; a fall loses the sack. |
 
+After playing it: level and health became one thing, creatures roam the yard and the stables set how many can live there, and the
+camera is a free third-person one (`DECISIONS.md` B37 to B43).
+
 The plots, strains and packing of sections 9, 11 and 12 still exist in the core and its tests, but have no screen. **Do not
 build them in Unity before asking the designer.**
 
