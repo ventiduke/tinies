@@ -20,6 +20,7 @@ import { createFloor, drawZone } from './effects/floor.js';
 import { createQuality, STEPS } from './quality.js';
 import { createBursts } from './effects/bursts.js';
 import { drawStatus } from './effects/statuses.js';
+import { createPortraits } from './portraits.js';
 
 /** How hard each big reaction shakes the view when it happens next to the player. */
 const SHAKE = { explosion: 1, shatter: 0.55, shockChain: 0.5 };
@@ -228,6 +229,30 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     for (const id of [...views.keys()]) if (!seen.has(id)) dropAgent(id);
   }
 
+  // ---- What is about to happen: moves winding up, and reactions with their fuse lit ----------
+  const WARNING = { wild: '#ff4a30', player: '#5fdcff', neutral: '#f2ead6' };
+  const fuses = [];
+  function syncWarnings(time) {
+    for (const a of sim.agents) {
+      if (a.state !== 'active' || sim.yard) continue;
+      const m = a.move, color = WARNING[a.faction], strength = a.faction === 'wild' ? 1 : 0.5;
+      if (m?.phase === 'windup') {
+        const k = 1 - Math.max(0, m.t) / m.total, { def } = m;
+        if (def.kind === 'dash') floor.lane(a.pos[0], a.pos[2], Math.atan2(m.dir[0], m.dir[2]), def.distance, a.radius + def.width, k, color, strength);
+        else if (def.radius) floor.circle(m.aim[0], m.aim[2], def.radius, k, color, strength);
+        else if (m.target) floor.circle(m.target.pos[0], m.target.pos[2], m.target.radius + 0.35, k, color, strength);
+      } else if (kindOf(m) === 'hop') floor.circle(m.aim[0], m.aim[2], m.def.radius, 1, color, strength);
+      else if (a.windup && a.faction === 'wild') { const t = a.windup.target; floor.lane(a.pos[0], a.pos[2], t?.pos ? Math.atan2(t.pos[0] - a.pos[0], t.pos[2] - a.pos[2]) : a.yaw, a.radius * 2 + Math.min(4, a.card.stats.range), a.radius * 0.8, 1 - Math.max(0, a.windup.t) / a.windup.total, color, 0.6); }
+    }
+    for (let i = fuses.length - 1; i >= 0; i--) {
+      const f = fuses[i], k = (time - f.at) / f.seconds;
+      if (k >= 1 || k < 0) { fuses.splice(i, 1); continue; }
+      const t = sim.byId(f.targetId) || (f.targetId === sim.player.id ? sim.player : null), pos = t?.pos ? [t.pos[0], t.pos[1] + (t.radius || 0.5), t.pos[2]] : f.pos;
+      bursts.fuse(D, pos, k, (t?.radius || 0.5) + 0.35, f.color, f.power);
+    }
+  }
+  const kindOf = (m) => (m ? m.def.kind : null);
+
   // ---- The player's own statuses, and dust under running feet -------------------------------
   const me = { x: 0, y: 0, z: 0, r: 0.42, h: 1.35, f: 0.42, yaw: 0, seed: 2, spots: [[0, 0]], held: false };
   let run = 0, wasUp = false;
@@ -270,7 +295,11 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
     if (act) traveller.act(act);
     if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
-    if (e.type === 'reaction') {
+    if (e.type === 'fuse') fuses.push({ at: sim.time, seconds: e.seconds, pos: e.pos, targetId: e.targetId, color: db.effects[e.id].color, power: e.power ?? 1 });
+    else if (e.type === 'move') {
+      if (e.phase === 'go' && e.radius) { bursts.hoop(e.pos, e.radius, e.statusId ? db.effects[e.statusId].color : '#ffffff', 0.4); if (e.kind !== 'hop') bursts.dust(e.pos, 9, e.radius * 0.5); }
+      if (e.phase === 'go' && e.kind === 'dash') bursts.dust(e.pos, 10, 1);
+    } else if (e.type === 'reaction') {
       const near = Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]);
       jolt = Math.max(jolt, (SHAKE[e.id] || 0) * Math.max(0, 1 - near / 14));
       const P = db.effects[e.id].params;
@@ -322,7 +351,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     camera.position.x += Math.sin(time * 61) * k; camera.position.y += Math.sin(time * 73 + 1) * k * 0.8; camera.position.z += Math.sin(time * 67 + 2) * k;
   }
 
-  function render(dt, { charge = null, fixed = null } = {}) {
+  function render(dt, { charge = null, throwing = null, fixed = null } = {}) {
     quality?.frame(dt);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
@@ -358,6 +387,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const s = Math.max(0.6, far / 15), y = s * 1.7 + Math.sin(time * 7) * 0.1 * s;
       D.draw('crystal', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], '#ffe24a', [Math.PI, time * 2, 0]);
       D.glow(land[0], y - s * 0.4, land[2], s * 0.9, '#ffd24a', 0.35);
+      // How far the chosen creature's entrance will reach.
+      if (throwing?.move?.radius) floor.circle(land[0], land[2], throwing.move.radius, 0, '#ffe24a', 0.9);
     }
 
     shared.time.value = time;
@@ -368,6 +399,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     air.follow(camera, fixed ? tmp.multiplyScalar(10).add(camera.position).setY(0) : tmp.multiplyScalar(11).add(shared.focus.value).setY(0), time);
     syncAgents(time, dt);
     syncPlayerMarks(time, dt);
+    syncWarnings(time);
     syncShots(time, dt);
     bursts.draw(D, dt);
     D.end(); floor.end();
@@ -391,6 +423,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   }
 
   return {
+    portrait: createPortraits(renderer, db, bodiesOf),
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },
     get simpler() { return quality?.level ?? 0; },

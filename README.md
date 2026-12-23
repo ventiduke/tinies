@@ -11,14 +11,15 @@ The aim is to prove the systems are fun in a browser, then hand the design to a 
 
 ## Controls
 
-WASD move, Shift sprint, Space jump (which also jumbles the sack), mouse or arrow keys look.
-Click or F throws the top three creatures of the sack (hold to charge), 1–3 throw just one
-of them, right click or V is your own attack, G eats the top creature so that you take on its
+WASD move, Shift sprint, Space jump, mouse or arrow keys look. 1, 2 and 3 throw a creature of
+your hand (hold to aim). The mouse wheel chooses one, and click or F throws it; X swaps it for
+the next in the pile. Q whistles everyone back, T feeds the sack with what you gathered.
+Right click or V is your own attack, G eats the chosen creature so that you take on its
 nature for a while (your attack carries its status), E to scoop creatures or gather
 materials, R to swing the net at a wild creature or at a hostile one you have just defeated
 (it lies dazed for a few seconds; net it to keep it, or press E to take what it drops instead),
 L to set down or pick up the lantern,
-Q auto-scoop, J opens the journal, C hides the creature card, and backquote opens the debug
+J opens the journal, C shows the full creature card, H the keys, and backquote opens the debug
 panel (spawn, statuses, sack, day or night run, tuning, lab). Tuning changes made there are
 kept in the browser until reset and can be copied out as JSON.
 

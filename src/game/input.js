@@ -1,19 +1,22 @@
-// Keyboard and mouse. Mouse look uses pointer lock; arrow keys, F (throw) and V (attack) are a
+// Keyboard and mouse. Mouse look uses pointer lock; arrow keys, F or 1 to 3 (throw) and V (attack) are a
 // fallback so the game is playable on a trackpad (and drivable from automated checks).
 
 export function createInput(canvas, { isUiOpen }) {
   const keys = new Set();
   const state = {
     yaw: 0, pitch: -0.16, locked: false,
-    throwHeld: false, throwStart: 0, throwReleased: null, // seconds held, set on release
+    throwHeld: false, throwStart: 0, throwSlot: null, // the slot of the hand, or null for the chosen one
+    throwReleased: null, // { held (seconds), slot }, set on release
+    wheel: 0, // steps turned since the game last looked
     attackHeld: false, // right mouse button
     pressed: new Set(), // one-shot key presses, cleared by the game each frame
   };
   const SENS = 0.0025, PITCH_MIN = -0.6, PITCH_MAX = 1.0;
   const now = () => performance.now() / 1000;
 
-  const startThrow = () => { if (!state.throwHeld) { state.throwHeld = true; state.throwStart = now(); } };
-  const endThrow = () => { if (state.throwHeld) { state.throwHeld = false; state.throwReleased = now() - state.throwStart; } };
+  const startThrow = (slot = null) => { if (!state.throwHeld) { state.throwHeld = true; state.throwSlot = slot; state.throwStart = now(); } };
+  const endThrow = (slot = null) => { if (state.throwHeld && state.throwSlot === slot) { state.throwHeld = false; state.throwReleased = { held: now() - state.throwStart, slot }; } };
+  const digit = (code) => { const m = /^(?:Digit|Numpad)([1-9])$/.exec(code); return m ? Number(m[1]) - 1 : null; };
 
   addEventListener('keydown', (e) => {
     // The debug key works from anywhere, a focused field included (and is never typed into it).
@@ -23,13 +26,17 @@ export function createInput(canvas, { isUiOpen }) {
     if (isUiOpen()) return;
     if (!e.repeat) state.pressed.add(e.code);
     keys.add(e.code);
+    if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
     if (e.code === 'KeyF') startThrow();
+    if (digit(e.code) != null) startThrow(digit(e.code));
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', (e) => {
     keys.delete(e.code);
     if (e.code === 'KeyF') endThrow();
+    if (digit(e.code) != null) endThrow(digit(e.code));
   });
+  canvas.addEventListener('wheel', (e) => { if (!isUiOpen()) { state.wheel += Math.sign(e.deltaY); e.preventDefault(); } }, { passive: false });
   addEventListener('blur', () => { keys.clear(); state.throwHeld = false; state.attackHeld = false; });
 
   canvas.addEventListener('mousedown', (e) => {
@@ -67,8 +74,9 @@ export function createInput(canvas, { isUiOpen }) {
     },
     /** Is the attack button down? (right mouse button, or V) */
     attacking() { return state.attackHeld || keys.has('KeyV'); },
-    /** Seconds the throw has been held, or null. */
-    chargeHeld() { return state.throwHeld ? now() - state.throwStart : null; },
+    /** The throw being held: { held (seconds), slot }, or null. */
+    aiming() { return state.throwHeld ? { held: now() - state.throwStart, slot: state.throwSlot } : null; },
+    takeWheel() { const n = state.wheel; state.wheel = 0; return n; },
     takeThrow() { const t = state.throwReleased; state.throwReleased = null; return t; },
     takePressed() { const p = state.pressed; state.pressed = new Set(); return p; },
     releaseLock() { document.exitPointerLock?.(); },

@@ -7,9 +7,9 @@ import { createRuntime } from '../core/combat.js';
 import { agitationCause } from '../core/sack.js';
 import {
   cardOf, stored, packCreature, unpackCreature, moveInLoadout, packMaterial, unpackMaterial, unpackAll,
-  loadoutWeight, loadoutCapacity, plant, clearPlot, canCraftPatch, craftPatch } from '../core/home.js';
+  loadoutWeight, loadoutCapacity, loadoutKindLimit, loadoutKinds, whyNotPack, plant, clearPlot, canCraftPatch, craftPatch } from '../core/home.js';
 import { cardElement } from './card.js';
-import { causeText } from './sackPanel.js';
+import { causeText } from './hand.js';
 
 const h = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -73,7 +73,7 @@ export function createHomeView(parent, ctx) {
       row.addEventListener('mouseenter', () => show(id));
       const main = h('div', 'home-row-main');
       main.append(h('b', '', card.name), h('span', 'muted', ` ×${stored(home, id)} · weight ${card.stats.weight.toFixed(1)}`));
-      const pack = button('Pack', () => { if (!packCreature(db, home, id)) flash('It does not fit in the sack.'); changed(); });
+      const pack = button('Pack', () => { const no = whyNotPack(db, home, id); if (no) flash(no === 'kinds' ? `The sack has pockets for ${loadoutKindLimit(db, home)} kinds, and they are taken.` : 'The sack is too heavy for it.'); else packCreature(db, home, id); changed(); });
       pack.dataset.pack = id;
       row.append(main, pack);
       storage.append(row);
@@ -92,7 +92,7 @@ export function createHomeView(parent, ctx) {
     const packing = h('div', 'home-col');
     const w = loadoutWeight(db, home), cap = loadoutCapacity(db, home);
     packing.append(h('h3', '', 'The sack'));
-    packing.append(h('div', 'muted', `${w.toFixed(1)} / ${cap} weight. Top of the list is the top of the sack; a throw sends out the top three.`));
+    packing.append(h('div', 'muted', `${loadoutKinds(db, home).size} / ${loadoutKindLimit(db, home)} kinds · ${w.toFixed(1)} / ${cap} weight. Top of the list is the top of the sack; the top three start in your hand.`));
     const bar = h('div', 'sack-bar'); const fill = h('i'); fill.style.width = `${Math.min(100, (w / cap) * 100)}%`; bar.append(fill); packing.append(bar);
     const items = home.loadout.map((id) => { const card = cardOf(db, home, id); return { card, rt: createRuntime(db, card) }; });
     home.loadout.forEach((id, i) => {
@@ -125,14 +125,14 @@ export function createHomeView(parent, ctx) {
     const tools = h('div', 'home-tools');
     tools.append(fillAll, button('Empty the sack', () => { unpackAll(home); changed(); }));
     packing.append(tools);
-    packing.append(h('div', 'muted home-note', 'In the wild, lighter creatures drift up and heavier ones sink, so this order is only where they start.'));
+    packing.append(h('div', 'muted home-note', 'In the wild, creatures that come back go under the others, so what you pack is a circle: think about who follows whom.'));
     // Sack patches, sewn from what defeated creatures leave behind.
     packing.append(h('h4', '', 'Sack patches'));
     for (const patch of db.patchList) {
       const owned = home.patches.includes(patch.id);
       const row = h('div', 'home-row');
       const main = h('div', 'home-row-main');
-      const gains = [patch.capacity ? `+${patch.capacity} weight` : '', patch.containment ? `+${patch.containment} containment` : ''].filter(Boolean).join(', ');
+      const gains = [patch.capacity ? `+${patch.capacity} weight` : '', patch.containment ? `+${patch.containment} containment` : '', patch.kinds ? `+${patch.kinds} kind` : ''].filter(Boolean).join(', ');
       main.append(h('b', '', `${patch.name} patch`), h('span', 'muted', ` ${gains}`));
       main.append(h('div', 'muted', owned ? 'Sewn into the sack.'
         : `Needs ${Object.entries(patch.cost).map(([id, n]) => `${n} ${db.materials[id].name} (have ${home.storage.materials[id] || 0})`).join(', ')}`));

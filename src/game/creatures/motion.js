@@ -3,10 +3,10 @@
 //   time        seconds of play            offset      a head start, so no two move together
 //   pace        0 standing, 1 moving       walked      metres covered, which drives the feet
 //   turning     how hard it turns, -1 to 1      rising      metres a second upwards
-//   untilHit    seconds to the next attack, or null when it has nothing in reach
+//   untilHit    seconds left of the wind-up of an attack or move, or null      lead   how long all of it takes
 //   sinceHit    seconds since its last one sinceHurt   seconds since it was last hurt
 
-export const createMotion = (offset = 0) => ({ time: 0, offset, pace: 0, walked: 0, turning: 0, rising: 0, untilHit: null, sinceHit: 99, sinceHurt: 99, last: null, seen: null });
+export const createMotion = (offset = 0) => ({ time: 0, offset, pace: 0, walked: 0, turning: 0, rising: 0, untilHit: null, lead: 0.34, sinceHit: 99, sinceHurt: 99, last: null, seen: null });
 
 /** Brings `m` up to date with a creature. Reads the simulation and never writes to it. */
 export function follow(m, a, sim, dt) {
@@ -25,19 +25,19 @@ export function follow(m, a, sim, dt) {
   m.seen = { yaw: a.yaw, y: a.pos[1] };
   m.sinceHit = sim.time - a.lastAttack;
   m.sinceHurt = a.rt.sinceDamage;
-  const target = a.drive === 'attack' ? a.driveTarget : null;
-  const near = target?.pos && Math.hypot(target.pos[0] - x, target.pos[2] - z) - (target.radius || 0) - a.radius <= a.card.stats.range + 0.2;
-  m.untilHit = near && a.attackCd > 0 ? a.attackCd : null;
+  const wind = a.move ? (a.move.phase === 'windup' ? a.move : null) : a.windup;
+  m.untilHit = wind ? Math.max(0, wind.t) : null;
+  m.lead = wind ? wind.total : 0.34;
   return m;
 }
 
 const ease = (k) => k * k * (3 - 2 * k), clamp = (k) => Math.max(0, Math.min(1, k));
 
 /** An attack from -1 (leaning back) to 1 (all the way forward). It is at 1 when the rules say it lands. */
-export function strike({ untilHit, sinceHit }) {
+export function strike({ untilHit, sinceHit, lead = 0.34 }) {
   if (sinceHit >= 0 && sinceHit < 0.42) { const k = clamp(sinceHit / 0.42); return (1 - ease(k)) * (1 - k * 0.2); }
-  if (untilHit == null || untilHit > 0.34) return 0;
-  return untilHit > 0.08 ? -ease(clamp((0.34 - untilHit) / 0.2)) : -1 + 2 * (1 - untilHit / 0.08);
+  if (untilHit == null || untilHit > lead) return 0;
+  return untilHit > 0.08 ? -ease(clamp((lead - untilHit) / Math.min(0.4, Math.max(0.05, lead - 0.14)))) : -1 + 2 * (1 - untilHit / 0.08);
 }
 
 /** One foot: `reach` is 1 in front and -1 behind, `lift` is 0 while it is on the ground. Half of each turn is a hold. */

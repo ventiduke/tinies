@@ -107,9 +107,9 @@ export function createWorldPanel(container, ctx) {
     row(h('span', { text: 'Time scale' }), scale, scaleOut),
     row(
       check('Player takes no damage', () => game.godMode, (v) => { game.godMode = v; }, 'god-mode'),
-      check('Auto-scoop', () => sim().autoScoop, (v) => { sim().autoScoop = v; }, 'auto-scoop'),
       check('Show drives on name tags', () => game.showDrives, (v) => { game.showDrives = v; ctx.hud.setShowDrives(v); }, 'show-drives'),
       check('Shake the view on big reactions', () => game.shake, (v) => { game.shake = v; }, 'screen-shake'),
+      check('Slow down for big reactions', () => game.slowMoments, (v) => { game.slowMoments = v; }, 'slow-moments'),
     ),
     row(h('span', { class: 'muted', text: 'Free runs use a default sack and do not touch storage.' })),
     row(button('Free run by day', () => game.startRun('day'), 'run-day'), button('Free run by night', () => game.startRun('night'), 'run-night'), button('Empty test arena', () => game.testArena(), 'test-arena'), button('Go home', () => game.goHome(), 'go-home')),

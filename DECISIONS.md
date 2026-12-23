@@ -235,6 +235,34 @@ The guide is `LOOK.md`. The plan and its stages are in `art/look/plan.md`.
 | L16 | **The view shakes a little** for an explosion, shatter or shock chain close by. It is off when the system asks for less motion, and has a switch in the debug panel (World). | The HUD and menus were to stay as they are. A place in a normal menu is the designer's call. |
 | L17 | **Slower computers step down by themselves** (`src/game/quality.js`): fewer pixels, and shadows redrawn less often. If that does not help, full quality comes back. | Keeps play smooth without a settings screen. |
 
+## Combat as a deck (playtest round 2)
+
+The second playtest found that a fight was one key: throw everyone and watch. These rows
+replace K2, K3, P1, P2 and P4, and the parts of T1 to T3 that depend on them.
+
+| # | Decision | Why |
+|---|---|---|
+| B1 | **A hand of three fixed slots, one throw at a time.** 0.9 s between throws; an empty slot refills from the pile in 1.6 s + 0.5 s per weight. | Which creature, where and when has to be a choice. |
+| B2 | **At most 4 kinds in the sack**, 5 with the new Pocket patch. A kind that is out keeps its pocket. | A pack is a plan. With every kind in it, any answer was always there. |
+| B3 | **Creatures return under the pile.** No settling by weight, no shuffling by jumping or sprinting. A hit on the player still mixes the pile, never the hand. | The order you pack is the order you play. |
+| B4 | **Thrown creatures hold their spot, tire after 16 s or below 45% health, and run home.** Q calls them. The auto-scoop switch is gone. | Fewer chores, and a natural rhythm of out and back. |
+| B5 | **Materials fuel the sack.** Each creature drawn burns fuel. A fed sack is calm and heals; a hungry one is slow and restless, and only then do neighbours react, eat or frighten each other. | Gathering during a run matters, and trouble in the sack has a cause you can fix. |
+| B6 | **Every species has one signature move**, from five shapes, used on landing and every 7 to 10 s. | Throwing one should look and feel different from throwing another. |
+| B7 | **Wind-ups, fuses and travelling chains.** Attacks, moves and reactions are announced on the ground and on the target before they happen. | "Everything is instant, so it's hard to see what's really happening." |
+| B8 | **Ordinary attacks prepare a target, and landings, moves and shots with a status set the reaction off.** The better prepared, the bigger the payoff. | Otherwise two creatures left alone set everything off by themselves. |
+| B9 | **Your side takes a quarter of the reactions it sets off.** Neutral bystanders too. | In scripted fights most lost creatures were lost to their own side's explosions. |
+| B10 | **A card names the reaction it would set off, only once that reaction is Observed in the journal.** | Reactions stay discoveries, and discovering one makes you better at the game. |
+| B11 | **Big reactions close by slow the clock for under a second.** It can be turned off in the debug panel. Only the drawing loop knows about it; the rules do not. | Time to see it. |
+
+`node tools/duel.js` plays scripted fights: "spam" has a shuffled pack and throws whatever is
+ready, "plan" prepares a target first. With a fire pack against a mixed group, spam wins 87% in
+48 s and the plan 93% in 29 s. With an ice pack against Puddlers it is 17 s against 6 s.
+
+**F23. The starter pack does not reward planning yet.** Against one Bristleback and against a
+mixed group the plan and the spam come out about the same (21 s against 18 s, and 70% against
+67% won). Its creatures react with each other in many ways, so anything it does sets something
+off. It needs people playing it before more tuning.
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
