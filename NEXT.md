@@ -67,6 +67,10 @@ Today: one fixed square of 120 metres, five places, one gate. It should feel end
 
 It should feel alive while you stand still. The style stays (`LOOK.md`): chunky, faceted, clear colours.
 
+**Most of the pieces exist:** `NATURE.md` has trees with leaf clusters, grass with gusts, birds and butterflies, weather,
+and another night sky with a broken moon and northern lights. What is left is putting them in home and the wild, and
+checking that fights stay readable.
+
 - [x] 4a. Sky (B67, B68): drifting clouds with volume, warm light near the sun, better stars and moon, cloud shadows on the land
 - [ ] 4b. Trees: crowns of leaf clusters, branches that move, falling leaves
 - [ ] 4c. Grass: denser near the player, gusts that travel, blades that bend away from whoever walks there

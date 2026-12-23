@@ -1,0 +1,25 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe3e0; color: #14202a; font: 15px/1.45 system-ui, sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#labels span { position: absolute; transform: translate(-50%, 0); white-space: nowrap; font-size: 13px; color: #33424c; background: #ffffffb8; padding: 1px 7px; border-radius: 9px; }
+#tabs { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; color: #14202a; background: #fffffff0; border: 1px solid #b9c4c6; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover { background: #fff; border-color: #6d8088; }
+button[aria-pressed="true"] { background: #1f4a4d; border-color: #1f4a4d; color: #fff; }
+button:focus-visible, input:focus-visible { outline: 3px solid #e2932c; outline-offset: 2px; }
+#tabs hr { width: 100%; height: 0; margin: 0; border: 0; }
+#controls { position: fixed; left: 12px; bottom: 12px; display: grid; gap: 8px; background: #fffffff0; border-radius: 10px; padding: 12px 14px; max-width: min(440px, calc(100vw - 52px)); }
+#controls div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#controls button { padding: 4px 10px; }
+#controls label { display: grid; grid-template-columns: 66px 1fr; gap: 10px; align-items: center; min-width: 220px; }
+select { font: inherit; color: #14202a; background: #fff; border: 1px solid #b9c4c6; border-radius: 8px; padding: 5px 8px; }
+select:focus-visible { outline: 3px solid #e2932c; outline-offset: 2px; }
+input[type="range"] { accent-color: #1f4a4d; width: 100%; }
+#card { position: fixed; right: 12px; bottom: 12px; width: min(340px, calc(100vw - 52px)); background: #fffffff5; border-radius: 10px; padding: 14px 16px; }
+#card h2 { margin: 0 0 4px; font-size: 19px; }
+#card p { margin: 4px 0; }
+#card pre { margin: 10px 0; padding: 9px 11px; background: #14272b; color: #e8f1ea; border-radius: 7px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#status { position: fixed; top: 50%; left: 0; right: 0; margin: 0; text-align: center; }
+#status:empty { display: none; }
+body.clean #tabs, body.clean #controls, body.clean #card { display: none; }
+@media (max-width: 640px) { #controls { max-height: 34vh; overflow: auto; } }

@@ -8,6 +8,12 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | `assets/models/emberMite.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/emberMite.py` | 2026-12-22 |
 | `assets/models/sparkMoth.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/sparkMoth.py` | 2026-12-22 |
 | `assets/models/frostSnail.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/frostSnail.py` | 2026-12-22 |
+| `assets/nature/trees.glb` | Blender script, no outside art: 35 trees, stumps and logs | Ours | `art/blender/nature/trees.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/plants.glb` | Blender script, no outside art: 50 plants | Ours | `art/blender/nature/plants.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/rocks.glb` | Blender script, no outside art: 38 rocks, ice, snow, sand | Ours | `art/blender/nature/rocks.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/ruins.glb` | Blender script, no outside art: 26 ruins | Ours | `art/blender/nature/ruins.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/land.glb` | Blender script, no outside art: 12 mountains and skylines | Ours | `art/blender/nature/land.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/sky.glb` | Blender script, no outside art: 10 moons and clouds | Ours | `art/blender/nature/sky.py`, `NATURE.md` | 2026-12-23 |
 
 ## Pictures used as guides
 
@@ -17,6 +23,7 @@ Not loaded by the game. Made with the Gemini API (`gemini-nano-banana-2.1`, paid
 |---|---|
 | `art/look/target-home.jpg`, `target-day.jpg`, `target-night.jpg` | `art/gemini/targets.json` |
 | `art/reference/slickBeetle.jpg`, `art/look/other-creatures.jpg` | `art/gemini/creatures.json` |
+| `art/look/target-nature-night.jpg`, `art/look/target-nature-sheet.jpg` | `art/gemini/nature.json` |
 
 ## Making a creature model
 

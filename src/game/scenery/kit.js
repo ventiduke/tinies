@@ -2,9 +2,10 @@
 // and instanced copies. Everything uses seeded numbers, so a place always looks the same.
 
 import * as THREE from 'three';
-import { createSculpture, shade, speck } from '../sculpt.js';
+import { seeded, speck } from '../random.js';
+import { createSculpture, shade } from '../sculpt.js';
 
-export { shade, speck };
+export { seeded, shade, speck };
 
 /** How many places tall grass can be pushed aside at once. */
 export const PARTS = 10;
@@ -27,15 +28,6 @@ export function rimLight(s, mat) {
   s.uniforms.uRim = shared.rim; s.uniforms.uSide = mat.userData.side ||= { value: new THREE.Color(0, 0, 0) };
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim, uSide;')
     .replace('#include <opaque_fragment>', 'float edge = 1.0 - max( 0.0, dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight += uRim * edge * edge * ( 0.35 + 0.65 * max( 0.0, normal.y ) ); outgoingLight = mix( outgoingLight, uSide, step( 0.001, dot( uSide, uSide ) ) * smoothstep( 0.3, 0.85, edge ) * 0.75 );\n#include <opaque_fragment>');
-}
-
-/** A repeatable stream of numbers from 0 to 1. */
-export function seeded(seed) {
-  let s = seed;
-  const next = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  next.range = (a, b) => a + next() * (b - a);
-  next.pick = (list) => list[Math.floor(next() * list.length)];
-  return next;
 }
 
 /**
