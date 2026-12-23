@@ -143,7 +143,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (!mode) { overFoes(null); return; }
       sim.frameMark = (sim.frameMark || 0) + 1;
       const g = mode.goal, s = Math.floor(mode.time);
-      when(goal, `${g.done}/${g.all}`, () => [icon(g.what === 'nests' ? 'nest' : 'stun'), h('b', '', g.what === 'nests' ? `Nests ${g.done} of ${g.all}` : `Wave ${Math.min(g.all, g.done + 1)} of ${g.all}`), h('span', 'clock')]);
+      when(goal, `${g.done}/${g.all}`, () => [icon(g.what === 'nests' ? 'nest' : 'stun'), h('b', '', g.what === 'nests' ? (g.all ? `Nests ${g.done} of ${g.all}` : `Nests broken: ${g.done}`) : `Wave ${Math.min(g.all, g.done + 1)} of ${g.all}`), h('span', 'clock')]);
       setText(goal.lastChild, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
       parts.update(mode, { turn, slot });
       overFoes(mode.field);

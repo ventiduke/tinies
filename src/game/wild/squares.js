@@ -7,11 +7,14 @@ import * as THREE from 'three';
 import { createKit, matt, scatter, glows, seeded, shade, speck } from '../scenery/kit.js';
 import { groundPatches } from '../scenery/ground.js';
 import * as plant from '../scenery/plants.js';
-import { mix } from '../../core/trip/world.js';
-import { GRASS, PATH, GOLD, MUD, POOL, ASH, SLATE, LEAVES, FLOOR, TINT, layFloor, addSolids, addOldGate, sunShafts } from './pieces.js';
+import { climate, natureMaterial } from '../nature/material.js';
+import { leafColor } from '../nature/seasons.js';
+import { loadNature } from '../nature/library.js';
+import { mix, placePiece } from '../../core/trip/world.js';
+import { GRASS, PATH, GOLD, MUD, POOL, ASH, SLATE, FLOOR, TINT, layFloor, addSolids, addOldGate, sunShafts } from './pieces.js';
 
 /** Metres from the player to the edge of a square: drawn at all, with all its plants, and kept. */
-export const SEEN = 118, CLOSE = 40, KEPT = 165;
+export const SEEN = 118, CLOSE = 24, KEPT = 165;
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), C1 = new THREE.Color();
 /** One geometry out of many: [geometry, { at, turn, lean, size, tint }]. Cheaper to draw than copies when there are few of each. */
@@ -53,10 +56,49 @@ export function grassTile([x0, z0, x1], step = 3) {
   return g;
 }
 
+/** Which trees of the library stand for a fir, a round and a slim tree (data/lands.json), in each land. */
+const TREES = {
+  sunlitClearing: ['birch2', 'oak1', 'birch1'], tallGrass: ['oak3', 'oak2', 'poplar1'], marsh: ['willow2', 'willow1', 'dead1'], ashField: ['burnt1', 'dead2', 'dead1'], shadedRocks: ['pine1', 'pine2', 'tallpine2'],
+};
+/** Woods come in kinds: [trees, colour of the leaves, ground, what grows below]. */
+const WOODS = [
+  { trees: ['pine1', 'pine2', 'tallpine1'], floor: '#64834a', low: ['fern2', 'sapling2', 'mushroom2'] },
+  { trees: ['oak2', 'oak1', 'oak3'], floor: '#6f8a46', low: ['fern1', 'fern2', 'foxglove1'] },
+  { trees: ['birch1', 'birch2', 'birch2'], floor: '#8a9f52', low: ['bluebell1', 'fern1', 'stump1'] },
+  { trees: ['maple1', 'maple2', 'maple2'], season: 'autumn', floor: '#a3924c', low: ['leafpile1', 'leafpile1', 'mushroom1'] },
+  { trees: ['blossom2', 'blossom1', 'blossom1'], season: 'spring', floor: '#93b058', low: ['flowerpatch1', 'daisy1', 'tulip1'] },
+];
+const DIM = { day: [1, 1, 1], night: [0.42, 0.6, 0.78] }; // the night takes the warm colours first
+const SWAY = 0.25, ROOM = 0.86; // the most any piece bends, in metres; and how large the library's trees stand here
+
+/** Pieces of the library as one geometry: [shape, item, how much it bends]. A tint goes on the leaves only. */
+function planted(list, dim) {
+  let n = 0; for (const [g] of list) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Uint8Array(n * 3), fx = new Uint8Array(n * 4); let o = 0;
+  for (const [g, it, wind] of list) {
+    const a = g.attributes.position.array, b = g.attributes.normal.array, c = g.attributes.color.array, f = g.attributes.fx.array, count = a.length / 3, s = it.size ?? 1, sin = Math.sin(it.turn || 0) , cos = Math.cos(it.turn || 0), [x0, y0, z0] = it.at, k = wind / SWAY;
+    C1.set(it.tint ?? '#ffffff'); const t = it.tint ? [C1.r * 255, C1.g * 255, C1.b * 255] : null;
+    for (let i = 0; i < count; i++, o++) {
+      const x = a[i * 3], z = a[i * 3 + 2], u = b[i * 3], w = b[i * 3 + 2], p = f[i * 4 + 2];
+      pos[o * 3] = x0 + (x * cos + z * sin) * s; pos[o * 3 + 1] = y0 + a[i * 3 + 1] * s; pos[o * 3 + 2] = z0 + (z * cos - x * sin) * s;
+      nor[o * 3] = u * cos + w * sin; nor[o * 3 + 1] = b[i * 3 + 1]; nor[o * 3 + 2] = w * cos - u * sin;
+      for (let q = 0; q < 3; q++) col[o * 3 + q] = (t && p > 2 ? (t[q] * p) / 255 : c[i * 3 + q]) * dim[q];
+      fx[o * 4] = f[i * 4]; fx[o * 4 + 1] = Math.min(255, f[i * 4 + 1] * k); fx[o * 4 + 2] = p; fx[o * 4 + 3] = f[i * 4 + 3];
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); out.setAttribute('fx', new THREE.BufferAttribute(fx, 4, true));
+  return out;
+}
+
 export function createSquares(mats) {
+  const wood = natureMaterial({ wind: SWAY, leafy: true, clear: true, rim: true });
+  let nature = null;
+  /** The library comes after the rest, so the game starts as fast as before. */
+  const ready = loadNature(['trees', 'plants', 'rocks', 'ruins']).then((lib) => { nature = lib; }).catch((err) => console.warn(`The wild has no plants: ${err.message}`));
   const group = new THREE.Group(), drawn = new Map(), queue = [];
   // Everything flat of a square is one mesh: later facets cover earlier ones, as paint would.
-  const flat = matt({ depthFunc: THREE.AlwaysDepth }), solid = matt({ clear: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.1, toneMapped: false });
+  const flat = matt({ depthFunc: THREE.AlwaysDepth }), solid = matt({ clear: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(); // the marks on a gate that sleeps, and on one that is awake
   // Grass to the horizon, under and beyond the squares.
   const far = new THREE.Mesh(merged([[grassTile([-240, -240, 240], 40)]]), flat); far.renderOrder = -11; far.receiveShadow = false; far.frustumCulled = false; group.add(far);
   let world = null, tod = null, tint = TINT.day;
@@ -68,7 +110,8 @@ export function createSquares(mats) {
     const spot = (from, to) => { const a = rand() * 6.283, r = Math.sqrt(from * from + rand() * (to * to - from * from)) * t.r; return [t.x + Math.sin(a) * r, t.z + Math.cos(a) * r]; };
     const G = groundPatches(), P = groundPatches(), W = groundPatches(), pools = [], cracks = [];
     for (let i = 0; i < 9; i++) { const r = rand.range(1.4, 4), [x, z] = anywhere(r * 1.2); G.blob(x, z, r, shade(GRASS, i % 2 ? 0.06 : -0.08), { sides: 11, wonk: 0.32 }); }
-    if (c.kind === 'woods') for (let i = 0; i < 12; i++) { const r = rand.range(2.5, 6), [x, z] = anywhere(r * 1.2); G.blob(x, z, r, shade('#6f8a46', i % 2 ? 0.05 : -0.08), { sides: 12, wonk: 0.3 }); }
+    const kindOf = c.kind === 'woods' ? WOODS[mix(world.seed, c.i, c.j, 22) % WOODS.length] : null;
+    if (kindOf) for (let i = 0; i < 16; i++) { const r = rand.range(3, 7), [x, z] = anywhere(r * 1.2); G.blob(x, z, r, shade(kindOf.floor, i % 2 ? 0.05 : -0.07), { sides: 12, wonk: 0.3 }); }
     if (c.mark) { P.blob(t.x, t.z, t.r * 0.72, '#8aa05c', { sides: 26, wonk: 0.16 }); for (let i = 0; i < 6; i++) { const [x, z] = spot(0.1, 0.8); P.blob(x, z, rand.range(0.8, 1.8), i % 2 ? shade(PATH, -0.12) : '#7f9855', { sides: 10, wonk: 0.32 }); } }
     if (c.gate) { P.blob(t.x, t.z, 6.4, '#93a566', { sides: 24, wonk: 0.18 }); P.blob(t.x, t.z, 3.9, shade(PATH, -0.12), { sides: 20, wonk: 0.14 }); for (let i = 0; i < 9; i++) { const a = i * 0.7; P.blob(t.x + Math.sin(a) * 2.6, t.z + Math.cos(a) * 2.6, rand.range(0.5, 0.8), '#a3a49c', { sides: 7, wonk: 0.2 }); } }
     if (c.j === -2 && (c.i === 0 || c.i === -1)) P.path([[0, z0 + 30], [0, z1]], 2.1, PATH); // the road behind the first gate
@@ -91,27 +134,40 @@ export function createSquares(mats) {
     const floor = new THREE.Mesh(merged([[tile, { tint: tint.land }], [G.geometry(), { tint: tint.land }], [P.geometry(), { tint: tint.patch }]]), flat); floor.receiveShadow = true; floor.renderOrder = -10; v.base.add(floor); yield;
 
     // What stands there. Moss glows a little by night, so it still shows on dark rock.
-    const K = createKit(900 + mod(c.i * 7 + c.j, 50)), R = createKit(501), Mo = createKit(502), Le = createKit(503);
-    addSolids(c, K, R, Mo, Le); yield;
+    const K = createKit(900 + mod(c.i * 7 + c.j, 50)), R = createKit(501), Mo = createKit(502);
+    addSolids(c, K, R, Mo); yield;
     if (c.gate) { const S = createKit(866); addOldGate(R, Mo, S, c.at); v.marks = new THREE.Mesh(S.geometry(), marks); v.base.add(v.marks); }
     const night = tod === 'night', parts = [[K.geometry()], [R.geometry(), { tint: tint.stone }], [Mo.geometry(), { tint: night ? '#a08ad6' : '#83a558', shine: night ? 0.16 : 0 }]].filter(([g]) => g.attributes.position.count);
     if (parts.length) { const m = new THREE.Mesh(merged(parts), solid); m.castShadow = m.receiveShadow = true; v.base.add(m); } yield;
-    const shapes = { fir: plant.firShape(), round: plant.roundTreeShape(), slim: plant.slimTreeShape() }, trees = c.trees.map((s) => [shapes[s.shape], { at: [s.at[0], 0, s.at[1]], turn: s.turn, size: s.size, tint: rand.pick(LEAVES) }]);
-    for (const b of c.bushes) trees.push([plant.bushShape(), { at: [b.at[0], 0, b.at[1]], turn: b.turn, size: b.size, tint: rand.pick(LEAVES) }]);
-    const crown = Le.geometry(); if (crown.attributes.position.count) trees.push([crown]);
-    if (trees.length) { const m = new THREE.Mesh(merged(trees), mats.tree); m.castShadow = m.receiveShadow = true; v.base.add(m); }
+    // Trees, bushes and the big pieces of a landmark: a light version for far away, and the real one for close by.
+    const names = kindOf?.trees || TREES[id] || TREES[['sunlitClearing', 'tallGrass', 'shadedRocks'][mix(world.seed, c.i, c.j, 23) % 3]], season = kindOf?.season || 'summer', stand = [];
+    const leaf = (name, x, z) => leafColor(nature.info(name).leaves, season, speck(x, z, 3));
+    for (const s of c.trees) { const name = names[{ fir: 0, round: 1, slim: 2 }[s.shape]]; stand.push([name, { at: [s.at[0], 0, s.at[1]], turn: s.turn, size: s.size * ROOM, tint: leaf(name, ...s.at) }]); }
+    for (const b of c.bushes) { const name = id === 'ashField' ? 'bramble1' : speck(...b.at) < 0.5 ? 'bush1' : speck(...b.at) < 0.8 ? 'bush2' : 'berrybush1'; stand.push([name, { at: [b.at[0], -0.03, b.at[1]], turn: b.turn, size: b.size * (id === 'ashField' ? 0.6 : 0.9), tint: leaf(name, ...b.at) }]); }
+    if (c.mark?.pieces) { const p = placePiece(c.mark.pieces, c.at, c.turn); for (const s of p) stand.push([s.id, { at: [s.at[0], /^(arch|boulder)/.test(s.id) ? -0.12 : 0, s.at[1]], turn: s.turn + c.turn, size: s.size, tint: leaf(s.id, ...s.at) }]); }
+    const plantAll = (far) => { const m = new THREE.Mesh(planted(stand.map(([name, it]) => [nature.shape(name, far), it, nature.info(name).wind || 0]), DIM[tod]), wood); m.castShadow = !far; m.receiveShadow = true; return m; };
+    if (stand.length) { v.far = plantAll(true); v.base.add(v.far); }
     v.ready = true; yield;
 
     // ---- Only close by: plants, water, light in the air ---------------------------------------------------
     while (!v.wants) yield 'wait';
+    if (stand.length) { v.near = plantAll(false); v.base.add(v.near); if (v.far) v.far.visible = false; yield; }
     const put = (mesh) => { v.detail.add(mesh); return mesh; }, copy = (x, z, a, b, tints) => ({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(a, b), tint: rand.pick(tints) });
     if (pools.length || cracks.length) { const m = new THREE.Mesh(W.geometry(), pools.length ? mats.water : mats.crack); m.receiveShadow = true; m.renderOrder = -8.9; put(m); yield; }
-    const tufts = [], sprigs = [], flowers = [], lots = c.kind === 'woods' ? 40 : 56;
+    const tufts = [], sprigs = [], flowers = [], lots = c.kind === 'woods' ? 60 : 84;
     for (let i = 0; i < lots; i++) { const [cx, cz] = anywhere(1.5); for (let k = 0; k < 6; k++) { const x = cx + rand.range(-1.5, 1.5), z = cz + rand.range(-1.5, 1.5); if (off(x, z, 0.6)) (k ? sprigs : tufts).push(copy(x, z, k ? 0.8 : 0.75, k ? 1.6 : 1.4, ['#86ad50', '#79a24b', '#98b957', '#6d9848'])); } }
     for (let i = 0; i < 7; i++) { const [x, z] = anywhere(1.2), f = rand.pick(['#f3e6cf', '#e3b9c4', '#c9bfe6', '#f1d98e']); for (let k = 0; k < 4; k++) { const px = x + rand.range(-1, 1), pz = z + rand.range(-1, 1); if (off(px, pz, 0.5)) flowers.push(copy(px, pz, 0.8, 1.2, [f])); } }
     put(scatter(plant.tuftShape(), mats.leaf, tufts)); yield; put(scatter(plant.sprigShape(), mats.leaf, sprigs)); yield;
+    // What grows between the trees, and small things that make a place its own.
+    const low = [], under = (name, count, from, to, where = () => anywhere(1.5)) => { if (nature.has(name)) for (let i = 0; i < count; i++) { const [x, z] = where(), size = rand.range(from, to); if (!c.trees.some((t) => Math.hypot(t.at[0] - x, t.at[1] - z) < 0.9)) low.push([nature.shape(name, name === 'bluebell1' || name === 'flowerpatch1'), { at: [x, 0, z], turn: rand() * 6.28, size, tint: leaf(name, x, z) }, nature.info(name).wind || 0]); } };
+    const outside = () => { let at; for (let i = 0; i < 6; i++) { at = anywhere(1.5); if (off(...at, 0.8)) break; } return at; };
+    if (kindOf) { under(kindOf.low[0], 26, 0.8, 1.3); under(kindOf.low[1], 14, 0.8, 1.2); under(kindOf.low[2], 6, 0.9, 1.4); under('log2', 2, 0.9, 1.3); }
+    else { under('stones1', 5, 0.8, 1.5, outside); under(['lavender1', 'poppy1', 'daisy1'][mix(world.seed, c.i, c.j, 24) % 3], 14, 1, 1.4, outside); under('fern1', 5, 0.8, 1.3, outside); if (c.trees.length > 10) under('stump1', 1, 0.8, 1.1, outside); }
+    if (id === 'marsh') { under('cattail1', 26, 0.8, 1.2, () => spot(0.84, 1.04)); pools.forEach(([x, z, r], i) => i % 2 && low.push([nature.shape('lotus1'), { at: [x + r * 0.3, 0.02, z - r * 0.2], turn: i, size: 1.1 }, 0])); }
+    if (id === 'ashField') under('drygrass1', 26, 0.8, 1.3, () => spot(0.9, 1.15));
+    if (low.length) { const m = new THREE.Mesh(planted(low, DIM[tod]), wood); m.receiveShadow = true; put(m); } yield;
     if (id === 'sunlitClearing') {
-      const gold = [], n = Math.round(980 * (t.r / 13) ** 2); for (let i = 0; i < n; i++) { const [x, z] = spot(i % 4 ? 0.55 : 0, 1); gold.push(copy(x, z, i % 4 ? 1 : 0.7, i % 4 ? 2 : 1.2, ['#e2c76f', '#d4b75f', '#ecd689', '#c9b262'])); }
+      const gold = [], n = Math.round(760 * (t.r / 13) ** 2); for (let i = 0; i < n; i++) { const [x, z] = spot(i % 4 ? 0.55 : 0, 1); gold.push(copy(x, z, i % 4 ? 1 : 0.7, i % 4 ? 2 : 1.2, ['#e2c76f', '#d4b75f', '#ecd689', '#c9b262'])); }
       put(scatter(plant.sprigShape(), mats.gold, gold)); yield;
       for (let i = 0; i < 96; i++) { const k = Math.floor(i / 8), a = k * 0.52 + c.turn, r = t.r * (0.72 + 0.2 * speck(k, 4)); flowers.push(copy(t.x + Math.sin(a) * r + rand.range(-1.1, 1.1), t.z + Math.cos(a) * r + rand.range(-1.1, 1.1), 1, 1.6, ['#ffd83c', '#ffe26a'])); }
       if (tod !== 'night') put(sunShafts(Array.from({ length: 6 }, (_, i) => { const a = i * 1.05 + c.turn, r = t.r * (0.35 + 0.3 * speck(i, 6)); return [t.x + Math.sin(a) * r, t.z + Math.cos(a) * r, 0.8 + speck(i, 7) * 0.8]; })));
@@ -135,12 +191,12 @@ export function createSquares(mats) {
   const away = (c, at) => world.away(c, at[0], at[2]);
 
   return {
-    group, drawn,
+    group, drawn, ready,
     /** Another world, or another time of day: start over. */
     use(next, time) {
       group.visible = !!next; if (!next) return;
       if (world?.seed === next.seed && tod === time) { world = next; return; }
-      clear(); world = next; tod = time; tint = TINT[time]; far.material = flat; const c = far.geometry.attributes.color, k = new THREE.Color(tint.land), g = new THREE.Color(GRASS); for (let i = 0; i < c.count; i++) c.setXYZ(i, g.r * k.r, g.g * k.g, g.b * k.b); c.needsUpdate = true;
+      clear(); world = next; tod = time; climate.cool.value = time === 'night' ? 0.35 : 0; tint = TINT[time]; far.material = flat; const c = far.geometry.attributes.color, k = new THREE.Color(tint.land), g = new THREE.Color(GRASS); for (let i = 0; i < c.count; i++) c.setXYZ(i, g.r * k.r, g.g * k.g, g.b * k.b); c.needsUpdate = true;
     },
     /**
      * Keeps the squares around `at` (the player, or the drone) in step, spending about `budget` milliseconds.
@@ -149,16 +205,17 @@ export function createSquares(mats) {
     sync(at, eye, budget = 2.5, now = false) {
       if (!world) return;
       far.position.set(Math.round(at[0] / 40) * 40, -0.04, Math.round(at[2] / 40) * 40);
+      if (!nature) return;
       for (const c of world.around(at[0], at[2], SEEN)) if (!c.middle && !drawn.has(c.key) && away(c, at) <= SEEN) { const v = { c, base: new THREE.Group(), detail: new THREE.Group(), ready: false, done: false, wants: false }; v.steps = build(c, v); v.detail.visible = false; drawn.set(c.key, v); group.add(v.base, v.detail); }
-      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 12; }
+      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 8; if (v.near) { v.near.visible = v.detail.visible; v.far.visible = !v.near.visible; } }
       const todo = [...drawn.values()].filter((v) => !v.done && (!v.ready || v.wants)).sort((a, b) => a.d + (a.ready ? 45 : 0) - b.d - (b.ready ? 45 : 0)), start = performance.now();
       for (const v of todo) for (;;) {
-        if (now ? v.d > CLOSE * 1.5 : performance.now() - start > budget) return;
+        if (now ? v.d > CLOSE + 12 : performance.now() - start > budget) return;
         const step = v.steps.next(); if (step.done) { v.done = true; break; } if (step.value === 'wait') break;
       }
     },
-    /** How brightly the marks on old gates shine, 0 to 1, for those the camera can see. */
-    set shine(k) { marks.opacity = k; },
+    /** Lights the marks of the gates that are awake: `gates` as in core/trip/wilds.js. */
+    wake(gates, t) { lit.opacity = 0.7 + 0.2 * Math.sin(t * 2); for (const g of gates) { const v = drawn.get(g.key); if (v?.marks) v.marks.material = g.awake ? lit : marks; } },
     /** Is a point in tall grass? */
     deep: (x, z) => { const c = world?.cell(...world.square(x, z)); return !!c?.land && Math.hypot(x - c.at[0], z - c.at[1]) < c.radius + 2; },
   };

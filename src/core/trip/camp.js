@@ -167,6 +167,11 @@ export function endTrip(db, camp, sim) {
   return summary;
 }
 /** Start the next trips at an old gate that is awake, or at the first one (null). */
+/** The gates a trip can start at, the closest first: { key, metres from the first one, way: which side of it }. The first has no key. */
+export function startGates(db, camp) {
+  const S = db.lands.cell, g = db.world.gate, ways = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'];
+  return [{ key: null, metres: 0, way: null }, ...camp.wild.gates.map((key) => { const [i, j] = key.split(',').map(Number), x = (i + 0.5) * S - g[0], z = (j + 0.5) * S - g[2]; return { key, metres: Math.hypot(x, z), way: ways[(Math.round(Math.atan2(x, z) / (Math.PI / 4)) + 8) % 8] }; }).sort((a, b) => a.metres - b.metres)];
+}
 export function startAt(camp, key = null) { if (key && !camp.wild.gates.includes(key)) return false; camp.wild.from = key; return true; }
 /** Leave without an ending (going home from the menu counts as walking out with nothing). */
 export function leaveTrip(sim) {

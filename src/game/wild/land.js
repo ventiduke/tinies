@@ -75,7 +75,8 @@ export function createWildLand(db) {
 
   // ---- Plants -------------------------------------------------------------------------------------
   const quarter = (items) => [0, 1, 2, 3].map((q) => items.filter((it) => (it.at[0] > 0 ? 1 : 0) + (it.at[2] > 0 ? 2 : 0) === q)).filter((l) => l.length);
-  const add = (shape, mat, items, options, into = group) => { for (const part of quarter(items)) into.add(scatter(shape(), mat, part, options)); };
+  const close = new THREE.Group(); group.add(close); // plants, only worth drawing from nearby
+  const add = (shape, mat, items, options, into = close) => { for (const part of quarter(items)) into.add(scatter(shape(), mat, part, options)); };
   const copy = (x, z, a, b, tints) => ({ at: [x, rise(x, z), z], turn: rand() * 6.28, size: rand.range(a, b), tint: rand.pick(tints) });
 
   // The far trees mark where the wild ends.
@@ -101,7 +102,7 @@ export function createWildLand(db) {
   add(plant.tuftShape, mats.leaf, tufts); add(plant.sprigShape, mats.leaf, sprigs); add(plant.flowerShape, mats.petal, flowers);
 
   // Clearing: short gold grass, thickest at the rim, with yellow flowers.
-  const clear = T.sunlitClearing, gold = [], suns = [], one = (shape, mat, items, options) => { const m = scatter(shape(), mat, items, options); group.add(m); return m; };
+  const clear = T.sunlitClearing, gold = [], suns = [], one = (shape, mat, items, options) => { const m = scatter(shape(), mat, items, options); close.add(m); return m; };
   for (let i = 0; i < 980; i++) { const [x, z] = spot(clear, i % 4 ? 0.55 : 0, 1.0); gold.push(copy(x, z, i % 4 ? 1.0 : 0.7, i % 4 ? 2.0 : 1.2, ['#e2c76f', '#d4b75f', '#ecd689', '#c9b262'])); }
   for (let i = 0; i < 96; i++) { const k = Math.floor(i / 8), a = k * 0.52 + 0.2, r = clear.r * (0.72 + 0.2 * speck(k, 4)); suns.push(copy(clear.x + Math.sin(a) * r + rand.range(-1.1, 1.1), clear.z + Math.cos(a) * r + rand.range(-1.1, 1.1), 1, 1.6, ['#ffd83c', '#ffe26a'])); }
   one(plant.sprigShape, mats.gold, gold); const sunFlowers = one(plant.flowerShape, mats.petal, suns);
@@ -149,9 +150,10 @@ export function createWildLand(db) {
     /** On a trip the land goes on around the middle: `next` is its world, null where the wild has an edge. */
     enter(next, tod) { world = next; edge.visible = !next; open.visible = !!next; group.visible = true; where = null; squares.use(next, tod); },
     /** Keeps the land in step with where the player is and what the camera sees. `now` builds what is close at once. */
-    follow(at, eye, dt, now) {
-      if (!world) return;
-      squares.sync(at, eye, now ? 1e9 : 2.5, now); group.visible = open.visible = world.away({ middle: true }, at[0], at[2]) < SEEN;
+    follow(at, eye, dt, now, gates = []) {
+      close.visible = true; if (!world) return;
+      squares.sync(at, eye, now ? 1e9 : 2.5, now); group.visible = open.visible = world.away({ middle: true }, at[0], at[2]) < SEEN; close.visible = world.away({ middle: true }, at[0], at[2]) < 32;
+      squares.wake(gates, shared.time.value);
     },
     /** The four lamps for where the player is, or null while nothing changed. */
     lampsAt(at, tod, dt) {

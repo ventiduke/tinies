@@ -41,49 +41,11 @@ export function addTrunk(K, { at: [x, z], size: [w, h], lean, id: i }) {
   });
 }
 
-const BARK = '#7a5638', MASON = '#9b9a94', OLD = '#8b8f98';
+const BARK = '#7a5638', OLD = '#b3b0a4';
 
-/** What a landmark is made of: `K` wood and walls, `R` rock, `Mo` moss, `Le` leaves (white, coloured by the light on them). */
+/** The landmarks made here: `K` wood, `R` rock, `Mo` moss. The rest are pieces of the nature library, and their solids (`body`) are only shapes. */
 const PARTS = {
-  bole(K, R, Mo, Le, s, c) {
-    const [w, h] = s.size, bark = (r, j) => shade(j % 3 ? BARK : '#8d6644', (speck(7, r, j) - 0.5) * 0.24);
-    K.within(K.place([s.at[0], 0, s.at[1]], [0, c.turn, 0]), () => {
-      K.drum([[0, w * 1.18], [0.5, w * 0.96], [2.4, w * 0.76], [5.5, w * 0.66], [h, w * 0.42]], bark, { sides: 10, wonk: 0.14 });
-      for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, out = 3.4 + speck(i, 4) * 1.4, y = 5.4 + (i % 3) * 1.3; K.tube([[0, y, 0], [Math.sin(a) * out * 0.55, y + 1.1, Math.cos(a) * out * 0.55], [Math.sin(a) * out, y + 2.6, Math.cos(a) * out]], [w * 0.3, w * 0.2, 0.1], bark, { sides: 5 }); }
-      // A dark hollow at the foot.
-      K.ball([0.5, 0.85, 0.12], '#3a2a20', { at: [0, 0.95, w * 0.93], turn: [-0.12, 0, 0], sides: 8, rows: 6 });
-    });
-    Le.within(Le.place([s.at[0], 0, s.at[1]], [0, c.turn, 0]), () => {
-      for (let i = 0; i < 13; i++) {
-        const a = i * 2.4, out = i ? 1.6 + 3.6 * speck(i, 1) : 0, y = 9.4 + 4.2 * speck(i, 2) - out * 0.42 + (i ? 0 : 2.6), r = 2.1 + 1.2 * speck(i, 3), tone = LEAVES[i % LEAVES.length];
-        Le.rock([r, r * 0.78, r], (k, j) => shade(tone, 0.1 - 0.22 * speck(i, k, j) - k * 0.055), { at: [Math.sin(a) * out, y, Math.cos(a) * out], sides: 9, rows: 6, sink: 0, wonk: 0.24 });
-      }
-    });
-  },
-  root(K, R, Mo, Le, s, c) {
-    const a = Math.atan2(s.at[0] - c.at[0], s.at[1] - c.at[1]), bark = (r, j) => shade(BARK, (speck(s.at[0], r, j) - 0.5) * 0.26 - 0.06);
-    const on = (k, y) => [c.at[0] + Math.sin(a) * k, y, c.at[1] + Math.cos(a) * k];
-    K.tube([on(1, 1.15), on(1.9, 0.62), on(2.8, 0.26), on(3.9, -0.12)], [0.55, 0.42, 0.34, 0.12], bark, { sides: 6 });
-  },
-  pillar(K, R, Mo, Le, s, c) {
-    const [w, h] = s.size, id = Math.round(w * 10);
-    R.rock([w * 1.05, h * 0.62, w], (r, i) => shade(OLD, (speck(id, r, i) - 0.5) * 0.26 - r * 0.02), { at: [s.at[0], 0, s.at[1]], turn: [0, c.turn + id, 0], sides: 8, rows: 7, wonk: 0.3, sink: 0.25 });
-    if (id !== 15) return; // the first pillar carries the arch over to the second
-    const o = c.solids.find((q) => q.kind === 'pillar' && q !== s), p = (k, y) => [s.at[0] + (o.at[0] - s.at[0]) * k, y, s.at[1] + (o.at[1] - s.at[1]) * k];
-    R.tube([p(-0.06, h * 0.82), p(0.16, h * 1.03), p(0.5, h * 1.16), p(0.84, h * 1.0), p(1.05, h * 0.74)], [0.95, 1.12, 0.92, 1.05, 0.85], (r, i) => shade(OLD, (speck(31, r, i) - 0.5) * 0.28), { sides: 7 });
-    Mo.tube([p(0.1, h * 1.1), p(0.3, h * 1.22), p(0.5, h * 1.27), p(0.72, h * 1.2)], [0.4, 0.92, 0.8, 0.35], (r, i) => shade('#ffffff', -0.22 * speck(32, r, i)), { sides: 7 });
-  },
-  wall(K, R, Mo, Le, s) {
-    const [w, h] = s.size, id = Math.round(h * 10), rows = Math.max(2, Math.round(h / 0.62)), tall = h / rows;
-    K.within(K.place([s.at[0], 0, s.at[1]], [0, s.turn, 0]), () => {
-      for (let r = 0; r < rows; r++) for (let k = 0; k < 3; k++) {
-        if (r > rows - 3 && speck(id, r, k) > (r === rows - 1 ? 0.45 : 0.8)) continue; // the top has crumbled
-        const b = w / 3; K.box([b * (0.94 + 0.06 * speck(id, k, r)), tall * 0.97, 0.86], MASON, { at: [(k - 1) * b + (r % 2 ? 0.1 : -0.1), r * tall, 0], vary: 0.26, wonk: 0.08 });
-      }
-    });
-    Mo.within(Mo.place([s.at[0], 0, s.at[1]], [0, s.turn, 0]), () => Mo.rock([0.7, 0.3, 0.52], (r, i) => shade('#ffffff', -0.25 * speck(id, r, i)), { at: [(speck(id, 2) - 0.5) * w * 0.5, Math.max(0.1, (rows - 2) * tall - 0.1), 0], sides: 7, rows: 4 }));
-  },
-  log(K, R, Mo, Le, s) {
+  log(K, R, Mo, s) {
     const long = s.half[0], r0 = s.half[1], bark = (r, j) => shade(j % 4 ? BARK : '#8d6644', (speck(51, r, j) - 0.5) * 0.26);
     K.within(K.place([s.at[0], 0, s.at[1]], [0, s.turn, 0]), () => {
       K.tube([[-long, r0 * 0.94, 0], [-long * 0.4, r0 * 0.9, 0.08], [long * 0.35, r0 * 0.86, -0.06], [long, r0 * 0.78, 0]], [r0 * 1.12, r0 * 1.02, r0 * 0.98, r0 * 0.86], bark, { sides: 10 });
@@ -94,7 +56,7 @@ const PARTS = {
     });
     Mo.within(Mo.place([s.at[0], 0, s.at[1]], [0, s.turn, 0]), () => { for (const [x, w] of [[-4.6, 1.5], [-1, 2], [4, 1.6]]) Mo.rock([w, 0.34, 0.8], (r, i) => shade('#ffffff', -0.25 * speck(x, r, i)), { at: [x, r0 * 1.72, 0], sides: 9, rows: 4, sink: 0 }); });
   },
-  menhir(K, R, Mo, Le, s) {
+  menhir(K, R, Mo, s) {
     const [w, h] = s.size, i = s.id;
     R.within(R.place([s.at[0], 0, s.at[1]], [0.1 * (speck(i, 1) - 0.5), s.turn + i * 0.8, 0.16 * (speck(i, 2) - 0.5)]), () => {
       R.box([w * 1.5, h * 0.94, w * 0.95], OLD, { taper: 0.3, wonk: 0.2, vary: 0.22 }); R.box([w * 1.1, h * 0.12, w * 0.74], '#a7abb2', { at: [0, h * 0.9, 0], taper: 0.5, wonk: 0.12 });
@@ -104,9 +66,9 @@ const PARTS = {
 };
 
 /** All of a landmark's or land's solids. Trees are drawn elsewhere, many at a time. */
-export function addSolids(c, K, R, Mo, Le) {
+export function addSolids(c, K, R, Mo) {
   for (const s of c.solids) {
-    if (s.kind === 'boulder') addBoulder(R, Mo, { ...s, turn: c.turn }); else if (s.kind === 'trunk') addTrunk(K, s); else PARTS[s.kind]?.(K, R, Mo, Le, s, c);
+    if (s.kind === 'boulder') addBoulder(R, Mo, { ...s, turn: c.turn }); else if (s.kind === 'trunk') addTrunk(K, s); else PARTS[s.kind]?.(K, R, Mo, s);
   }
 }
 

@@ -11,7 +11,7 @@ const an = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 /** What the drone is looking at, in words. */
 function wordsFor(db, t) {
   if (t.what === 'nest') return t.of.captive ? `Nest with ${an(t.of.captive.card.name)}` : 'Nest';
-  return t.what === 'find' ? db.materials[t.of.id].name : t.what === 'foe' ? t.of.def.name : 'The far ring';
+  return t.what === 'find' ? db.materials[t.of.id].name : t.what === 'foe' ? t.of.def.name : t.what === 'gate' ? 'An old gate' : 'The far ring';
 }
 
 /** The picture of the drone: snow, lines, corners, how long it lasts, and what is in the middle. */
@@ -42,7 +42,7 @@ function droneScreen(db, { setClass, setVar, when }) {
 }
 
 export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
-  const T = db.trip, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'The ring is waking')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
+  const T = db.trip, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
   side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', name, sack))); mid.append(wake);
   const scout = h('div', 'scout'), top = h('div', 'trip-top', word, dusk, scout); side.append(top);
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false;
@@ -54,7 +54,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     fresh = { kind: e.kind, pos: e.pos, until: performance.now() + 1500 };
     if (e.kind === 'nest') screen.stamp(e.species ? `Nest with ${an(db.species[e.species].name)}` : 'Nest', e.species ? face(e.species, null) : icon('nest'));
     else if (e.kind === 'find') screen.stamp(db.materials[e.id].name, materialPicture(view.pictures, e.id));
-    else screen.stamp(e.kind === 'foe' ? db.modes.foe[e.foe].name : 'The far ring', e.kind === 'foe' ? picture(e.foe) : icon('ring'));
+    else screen.stamp(e.kind === 'foe' ? db.modes.foe[e.foe].name : e.kind === 'gate' ? 'An old gate' : 'The far ring', e.kind === 'foe' ? picture(e.foe) : icon(e.kind === 'gate' ? 'gate' : 'ring'));
   };
   /** How far it is. The marker of a thing just tagged pops up. */
   const metres = (e, pos, kind, p) => { if (!e) return; setText(e.lastChild, `${Math.round(Math.hypot(pos[0] - p[0], pos[2] - p[2]))} m`); if (fresh?.kind === kind && performance.now() < fresh.until && Math.hypot(pos[0] - fresh.pos[0], pos[2] - fresh.pos[2]) < 3) { fresh = null; e.prepend(h('i', 'ping')); e.classList.add('new'); } };
@@ -95,12 +95,13 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     }
     for (const f of mode.field.foes) if (f.tagged && far(f.pos) > 7) metres(point(`t${f.id}`, [f.pos[0], f.size + 1.3, f.pos[2]], () => h('div', 'far', picture(f.kind), h('span')), true), f.pos, 'foe', p);
     for (const f of mode.field.finds) if (f.tagged && !f.taken && far(f.pos) > 4) metres(point(`g${f.seed}`, [f.pos[0], 2, f.pos[2]], () => h('div', 'far thing', materialPicture(view.pictures, f.id), h('span')), true), f.pos, 'find', p);
-    const gate = db.world.gate, ring = [T.ring.at[0], 0, T.ring.at[1]];
+    const gate = mode.wilds.home(), ring = [T.ring.at[0], 0, T.ring.at[1]];
     if (sim.wild.leftGate && far(gate) > 9) metres(point('gate', [gate[0], 4, gate[2]], () => h('div', 'far home', icon('home'), h('span')), true), gate, '', p);
     if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring, 'ring', p);
+    for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span')), true), g.pos, 'gate', p);
     const near = drone.flying ? null : mode.near();
-    if (near && !(near.ring && (!mode.ringOpen || mode.waking))) {
-      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : ['w', ring, 'Wake the ring', true];
+    if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
+      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
       const e = point(id, [at[0], at[1] + 1.7, at[2]], () => h('div', 'do', h('kbd', '', 'E'), h('span'))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
     }
   }, { tagged });
@@ -118,6 +119,7 @@ export function tripWords(e, db, say) {
   else if (e.what === 'rested') say('Everyone is rested and hits harder for a while', 2.6);
   else if (e.what === 'restOver') say('The rest has worn off', 1.8);
   else if (e.what === 'coldRing') say('The stones are cold', 1.6);
+  else if (e.what === 'oldGate') say('An old gate. It could be woken', 2.6);
   else if (e.what === 'waking') say('Hold on. They heard it', 2.4);
   else return false;
   return true;
