@@ -4,9 +4,22 @@
 import { shade, speck } from '../scenery/kit.js';
 import { WOOD, TIMBER, STONE, ROOF } from './cottage.js';
 import { lampBox } from './furniture.js';
+import { penPosts } from '../../core/trip/yard.js';
 
 const STRAW = '#d9b45e', FLOOR = '#8a6a48', TOP = 2.75, LOW = 2.05;
 
+/** The holding pen: trodden straw, a ring of short posts with a rope, open towards the path, and a sign. */
+export function addPen(K, spot) {
+  const [x, z] = spot.at, R = spot.range + 0.75;
+  K.drum([[0, 0.05], [R * 0.7, 0.05], [R, 0.015]], '#b89a5c', { at: [x, 0, z], sides: 16, vary: 0.16 });
+  for (let k = 0; k < 26; k++) { const a = speck(k, 71) * 6.28, r = Math.sqrt(speck(k, 72)) * R * 0.9, t = speck(k, 73) * 6.28, p = [x + Math.sin(a) * r, 0.07, z + Math.cos(a) * r]; K.beam(p, [p[0] + Math.cos(t) * 0.3, 0.085, p[2] + Math.sin(t) * 0.3], 0.016, STRAW); }
+  const posts = penPosts(spot);
+  posts.forEach(([px, pz], i) => {
+    K.box([0.14, 0.62 + speck(i, 74) * 0.1, 0.14], TIMBER, { at: [px, 0, pz], wonk: 0.06, taper: 0.15 });
+    if (i) { const [qx, qz] = posts[i - 1], m = [(px + qx) / 2, 0.4, (pz + qz) / 2]; K.beam([qx, 0.54, qz], m, 0.028, '#d8c08a'); K.beam(m, [px, 0.54, pz], 0.028, '#d8c08a'); }
+  });
+  const [sx, sz] = posts[0]; K.box([0.1, 1.25, 0.1], TIMBER, { at: [sx, 0, sz], wonk: 0.03 }); K.box([0.62, 0.42, 0.07], '#d9b67c', { at: [sx, 1.02, sz], turn: [0, Math.PI * 0.8, 0], vary: 0.1, wonk: 0.04 });
+}
 /** Builds it into a kit, in world metres. Returns where its lamps hang. */
 export function addStable(K, S) {
   const gap = (S.z[1] - S.z[0]) / (S.stalls - 1), z0 = S.z[0] - gap / 2, z1 = S.z[1] + gap / 2, long = z1 - z0, mid = (z0 + z1) / 2, front = S.front, back = S.x + S.deep / 2 + 0.1, deep = back - front, lamps = [];

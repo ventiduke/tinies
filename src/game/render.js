@@ -369,7 +369,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const boom = { height: NEAR.height, side: 0, back: NEAR.back, at: [0, 0, 0], world: null };
   /** How far one can go from a point before something solid is in the way. */
   function clearFor(from, dir, far) {
-    for (let d = 0.2; d <= far; d += 0.2) if (inside(sim.solids, [from[0] + dir[0] * d, Math.max(0.3, from[1] + dir[1] * d), from[2] + dir[2] * d], 0.3)) return Math.max(0, d - 0.2);
+    const hits = (d) => inside(sim.solids, [from[0] + dir[0] * d, Math.max(0.3, from[1] + dir[1] * d), from[2] + dir[2] * d], 0.3);
+    for (let d = 0.2; d <= far; d += 0.2) if (hits(d)) { let a = d - 0.2, b = d; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (hits(m)) b = m; else a = m; } return Math.max(0, a); } // to the centimetre, or the camera would hop
     return far;
   }
 
@@ -406,7 +407,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const shoulder = eye.side > 0.01 ? clearFor([stand[0], stand[1] + eye.height, stand[2]], [rx, 0, rz], eye.side) : 0;
     const focus = [stand[0] + rx * shoulder, stand[1] + eye.height, stand[2] + rz * shoulder];
     const room = clearFor(focus, [-aim[0], -aim[1], -aim[2]], eye.back);
-    camDist = room < camDist ? room : camDist + (room - camDist) * (1 - Math.exp(-4 * dt));
+    camDist = room < camDist ? room + (camDist - room) * Math.exp(-22 * dt) : camDist + (room - camDist) * (1 - Math.exp(-4 * dt));
     const dist = camDist;
     if (dist < 1.4 && !fixed) playerView.visible = false; // too close to see past
     camera.position.set(focus[0] - aim[0] * dist, Math.max(0.3, focus[1] - aim[1] * dist), focus[2] - aim[2] * dist);

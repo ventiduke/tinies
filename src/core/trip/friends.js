@@ -1,4 +1,4 @@
-// The friends that come along on a trip. Each has a level that starts over every trip, and the level
+// The friends that come along on a trip. Each starts at the level it was trained to at home, and the level
 // is also its health: one that grows shrinks a level when it is beaten down, one that splits loses a
 // body. Nothing comes back by itself. Food is shared out, heals first, and what is left over counts
 // towards the next level. With no level left to lose a friend is out cold until it has eaten enough.
@@ -24,15 +24,15 @@ export function bodyAt(db, def, level) {
 export const levelOf = (def, bodies) => 1 + Math.ceil((bodies - 1) / def.per);
 export const foodFor = (db, level) => db.trip.levels.first + db.trip.levels.step * (level - 1);
 
-export function createFriends(sim, F, party, startLevel = 1) {
+export function createFriends(sim, F, party) {
   const db = sim.db, T = db.trip, L = T.levels, M = db.modes;
-  const groups = party.map((a) => ({ animal: a.id, species: a.species, def: friendDef(db, a.species, a.form), level: startLevel, best: startLevel, xp: 0, out: false, wake: 0, vigor: a.tired ? L.tired : 1, tired: !!a.tired }));
+  const groups = party.map((a) => ({ animal: a.id, species: a.species, def: friendDef(db, a.species, a.form), level: a.start || 1, best: a.start || 1, xp: 0, out: false, wake: 0 }));
   const mine = (g) => F.units.filter((u) => u.group === g && !u.dead);
   const beside = () => { const p = sim.player, a = (p.face ?? p.yaw) + sim.rng.range(0.5, 1.2) * (sim.rng.next() < 0.5 ? -1 : 1); return [p.pos[0] + Math.sin(a) * 2.6, 0, p.pos[2] + Math.cos(a) * 2.6]; };
 
   function numbers(g) {
     const d = g.def, b = bodyAt(db, d, g.level), k = d.knack;
-    return { max: b.max * g.vigor, damage: b.damage, scale: b.scale, firm: b.firm, steady: b.firm || d.smash, radius: d.radius * b.scale, size: d.radius * 1.8 * b.scale, splash: d.splash ? d.splash * (0.7 + 0.3 * b.scale) : 0, lure: k?.kind === 'guard' ? k.lure : 0, armor: k?.kind === 'guard' ? k.armor : 0 };
+    return { max: b.max, damage: b.damage, scale: b.scale, firm: b.firm, steady: b.firm || d.smash, radius: d.radius * b.scale, size: d.radius * 1.8 * b.scale, splash: d.splash ? d.splash * (0.7 + 0.3 * b.scale) : 0, lure: k?.kind === 'guard' ? k.lure : 0, armor: k?.kind === 'guard' ? k.armor : 0 };
   }
   function join(g, pos, share = 1) {
     const d = g.def, agent = sim.spawn(g.species, { faction: 'player', pos }), s = numbers(g);

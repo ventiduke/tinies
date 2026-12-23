@@ -308,8 +308,15 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B42 | **A free camera at home and on trips.** The mouse swings it around the player, and the body turns to where it walks. A sweep hits the foe the body faces; bolts, throws and commands go where the camera looks. Holding Q brings the camera over the shoulder. | Playtest: the front of the character was never seen. The test modes keep the old camera. |
 | B43 | **"Get it" ends by itself** when it is quiet there for 3 seconds or the player is 24 m away. | Friends sent to an empty spot stayed there for good. |
 
-The numbers below are from before these changes. After them, with 6 to 12 trips each: two nests, home every time;
-all five, home 9 of 12 times by day and by night, usually with every friend back at level 1.
+| B44 | **Home holds kinds, not a stock.** One entry for each kind, with the forms it knows and a starting level. Replaces B30's tiredness, the two of one kind in B33, and the guests of B40. | The designer: "creatures roaming around simply represent those that we've unlocked". |
+| B45 | **One stall, one kind; a holding pen for the rest.** From the pen a kind can go on one trip, and it stays there until it gets a stall. It never leaves. | The designer's idea. Losing a kind for good would only punish finding things. |
+| B46 | **Training raises the starting level, up to 5 of 7.** The hearth no longer does. | The designer's idea, and one place for one thing. |
+| B47 | **A second one of a known kind leaves 2 heartstones.** Nests hold unknown kinds first. | It takes two places in the sack, so it must be worth two. |
+| B48 | **What is drawn lies between the last two steps** (`src/game/between.js`). | The jitter: the world moves 60 times a second and the screen draws at other moments. The player shook 2 to 2.5 pixels a frame while running; now 0.01. |
+| B49 | **The camera swings behind after 2 seconds of walking another way** (`src/game/follow.js`). The run stays straight while it turns. Moving the mouse, aiming or fighting stops it, and standing still leaves it alone. | The designer's idea. Without the straight run, holding S would lead in circles. |
+
+The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
+all five, home 9 times by day and 4 by night, often with every friend back at level 1.
 
 `node tools/trip.js` plays scripted trips, 20 of each here. Turning back after two nests: home every time, in
 about 55 seconds. Going for all five: home 13 times by day and 8 by night, in about 100 to 270 seconds. A player who

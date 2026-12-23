@@ -21,7 +21,7 @@ strikes with the staff. Hold Q to aim and let go to throw what is chosen in the 
 button held, give commands. E picks up, frees a creature or wakes the far ring. X drops what is chosen. M
 pauses, J opens the journal, H hides the keys.
 
-**At home:** your creatures roam the yard. E uses whatever you stand at: a creature, the stables (room for more), the changing stones (new forms), the workbench
+**At home:** your creatures roam the yard. E uses whatever you stand at: a creature, the stables (stalls and training), the changing stones (new forms), the workbench
 (staffs, friend slots, sack), the hearth, the cottage and the gate. T pets a creature.
 
 Progress is saved in the browser. `?fresh` starts over without touching the save, and `?trip=day` or

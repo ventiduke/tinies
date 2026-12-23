@@ -7,7 +7,7 @@ import { groundSheet, groundPatches } from './scenery/ground.js';
 import * as plant from './scenery/plants.js';
 import { buildCottage } from './yard/cottage.js';
 import { addGate, addFence, addBench, addStation, addFirePit, addLights, createFlames } from './yard/furniture.js';
-import { addStable } from './yard/stable.js';
+import { addStable, addPen } from './yard/stable.js';
 
 const GRASS = '#93a75c', LUSH = '#a6b062', PATH = '#c9b08e', MUD = '#8a6b45', WATER = '#5fb3cf';
 const LEAVES = ['#6f8f3a', '#7d9a3c', '#5f8540', '#8aa242', '#54793f'], PETALS = ['#f2dd98', '#eab4bf', '#f6f1e6', '#c9b6e2', '#eec795'];
@@ -52,7 +52,7 @@ export function createYardScene(db) {
     K.box([0.17, 2.95, 0.17], '#5b3a26', { at: [post[0], 0, post[2]], taper: 0.15 });
     bulbs.push(...addLights(W, [s * 2.7, 2.6, cot[1] + 2.35], post, 11, 0.55));
   }
-  const hung = addStable(K, S);
+  const hung = addStable(K, S); addPen(K, H.guestSpot);
   group.add(K.mesh(solid), W.mesh(solid, { cast: false }));
 
   const house = buildCottage();
@@ -127,11 +127,11 @@ export function createYardScene(db) {
   const arrows = {}, A = createKit(304); A.lit(0.7, () => A.drum([[0, 0.01], [0.26, 0.17], [0.31, 0.01]], '#ffb01e', { sides: 4 }));
   for (const [kind, y] of [['bench', 2.7], ['stones', 3.5], ['hearth', 2.5]]) { const m = A.mesh(matt(), { cast: false }), [x, z] = station(kind).pos; m.position.set(x, y, z); m.userData.y = y; m.visible = false; arrows[kind] = m; group.add(m); }
   { const m = A.mesh(matt(), { cast: false }); m.position.set(S.front - 0.5, 3.75, (S.z[0] + S.z[1]) / 2); m.userData.y = 3.75; m.visible = false; arrows.stables = m; group.add(m); }
-  // Each stall sleeps two. The ones that are not ready yet are boarded up.
+  // One stall for each kind. The ones that are not built yet are boarded up.
   let boarded = null, shownRooms = -1;
   function boards(rooms) {
     shownRooms = rooms; if (boarded) { group.remove(boarded); boarded.geometry.dispose(); boarded = null; }
-    const open = Math.ceil(rooms / 2), gap = (S.z[1] - S.z[0]) / (S.stalls - 1); if (open >= S.stalls) return;
+    const open = rooms, gap = (S.z[1] - S.z[0]) / (S.stalls - 1); if (open >= S.stalls) return;
     const B = createKit(305);
     for (let i = open; i < S.stalls; i++) for (let k = 0; k < 4; k++) { const z = S.z[0] + (i - 0.5) * gap, y = 0.55 + k * 0.46, tip = (speck(i, k, 9) - 0.5) * 0.3; B.beam([S.front - 0.09, y + tip, z + 0.04], [S.front - 0.09, y - tip, z + gap - 0.04], 0.1, k % 2 ? '#a9794c' : '#8f633d'); }
     boarded = B.mesh(matt()); group.add(boarded);

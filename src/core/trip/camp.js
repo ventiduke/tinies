@@ -1,9 +1,10 @@
-// Home between trips: the stables with every creature you have, the staffs, the stores, the hearth.
-// Plain data and pure functions, saved as JSON.
+// Home between trips: the kinds of creatures the player has unlocked, the stables, the staffs, the
+// stores, the hearth. Plain data and pure functions, saved as JSON.
 //
-//   animals: [{ id, species, form, best, trips, tired }]   each one is itself; a form is an evolution
-//   stables: how often they were made bigger. Whoever does not fit is a guest (`guest: true`) and
-//            goes back to the wild when the player next sets out.
+//   animals: [{ id, species, form, forms, start, best, trips }]   one for each kind, never two. `forms` are
+//            the evolutions it can take, `form` the one it wears (or null), `start` its level when a trip begins.
+//            `guest: true` has no stall yet: it lives in the holding pen and can go on one trip (then `spent`).
+//   stables: how many stalls were added. One stall, one kind.
 //   party:   the ids that come along, as many as the staff can lead
 
 import { startTrip } from './trip.js';
@@ -12,14 +13,22 @@ export const CAMP_VERSION = 1;
 
 export function createCamp(db) {
   const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [] };
-  for (const species of S.friends) addAnimal(camp, species);
+  for (const species of S.friends) unlock(db, camp, species);
   camp.party = [camp.animals[0].id];
   return camp;
 }
-export function addAnimal(camp, species, form = null) { const a = { id: camp.nextId++, species, form, best: 1, trips: 0, tired: false }; camp.animals.push(a); note(camp, species, form); return a; }
-const formKey = (species, form) => form || species;
-function note(camp, species, form) { const k = formKey(species, form); if (!camp.seen.includes(k)) camp.seen.push(k); }
+/** A kind the player has now. Without a free stall it goes to the holding pen. Returns null if it was known already. */
+export function unlock(db, camp, species) {
+  if (camp.animals.some((a) => a.species === species)) return null;
+  const a = { id: camp.nextId++, species, form: null, forms: [], start: 1, best: 1, trips: 0 };
+  if (residents(camp).length >= rooms(db, camp)) a.guest = true;
+  camp.animals.push(a); note(camp, species);
+  return a;
+}
+function note(camp, id) { if (!camp.seen.includes(id)) camp.seen.push(id); }
 export const animalOf = (camp, id) => camp.animals.find((a) => a.id === id) || null;
+/** Can it go on a trip? One in the holding pen can go once. */
+export const canGo = (a) => !!a && !(a.guest && a.spent);
 
 // ---- Paying ---------------------------------------------------------------------------------------
 export const has = (camp, needs) => !!needs && Object.entries(needs).every(([id, n]) => (camp.stores[id] || 0) >= n);
@@ -38,7 +47,7 @@ export function takeStaff(camp, staff) { if (!camp.staffs[staff]) return false; 
 export function togglePlace(camp, id) {
   const i = camp.party.indexOf(id);
   if (i >= 0) { if (camp.party.length < 2) return 'last'; camp.party.splice(i, 1); return 'out'; }
-  if (!animalOf(camp, id) || animalOf(camp, id).guest) return null;
+  if (!canGo(animalOf(camp, id))) return null;
   while (camp.party.length >= power(camp)) camp.party.pop();
   camp.party.push(id);
   return 'in';
@@ -58,38 +67,43 @@ export function pack(db, camp, id, by) {
 }
 export const places = (db, things) => Object.values(things).reduce((n, k) => n + Math.ceil(k / db.trip.sack.stack), 0);
 
-// ---- The stables: how many can live here -----------------------------------------------------------------
-export const rooms = (db, camp) => db.trip.stables.rooms + db.trip.stables.more * camp.stables;
+// ---- The stables: a stall for each kind ----------------------------------------------------------------
+export const rooms = (db, camp) => db.trip.stables.rooms + camp.stables;
 export const roomCost = (db, camp) => db.trip.stables.upgrades[camp.stables] || null;
 export const residents = (camp) => camp.animals.filter((a) => !a.guest);
 export const guests = (camp) => camp.animals.filter((a) => a.guest);
-/** Whoever has waited longest moves in as soon as there is room. */
-function settle(db, camp) { for (const a of guests(camp)) if (residents(camp).length < rooms(db, camp)) delete a.guest; }
-export function widenStables(db, camp) { if (!pay(camp, roomCost(db, camp))) return false; camp.stables += 1; settle(db, camp); return true; }
-/** Let one go for good. The last one stays. */
-export function letGo(db, camp, id) {
-  const a = animalOf(camp, id); if (!a || (!a.guest && residents(camp).length < 2)) return false;
-  camp.animals = camp.animals.filter((x) => x !== a); camp.party = camp.party.filter((x) => x !== id);
-  settle(db, camp); if (!camp.party.length) camp.party = [residents(camp)[0].id];
+/** One more stall. `id` says who in the holding pen gets it, otherwise whoever came first. */
+export function buildStall(db, camp, id = null) {
+  if (!pay(camp, roomCost(db, camp))) return false;
+  camp.stables += 1;
+  const a = guests(camp).find((x) => x.id === id) || guests(camp)[0]; if (a) { delete a.guest; delete a.spent; }
   return true;
 }
 
+// ---- Training: the level a creature starts a trip with -------------------------------------------------
+/** What the next starting level costs: heartstones, and what this kind likes to eat. Null at the top. */
+export function trainCost(db, camp, id) { const a = animalOf(camp, id), c = a && db.trip.training[a.start - 1]; return c ? { heartstone: c.heartstone, [db.trip.friend[a.species].treat]: c.treat } : null; }
+export function train(db, camp, id) { const a = animalOf(camp, id); if (!a || a.guest || !pay(camp, trainCost(db, camp, id))) return false; a.start += 1; a.best = Math.max(a.best, a.start); return true; }
+
 // ---- Evolving ----------------------------------------------------------------------------------------
 export const formsOf = (db, species) => db.trip.forms.filter((f) => f.of === species);
-/** Why a creature cannot take a form yet: 'level', 'needs', 'done' (it already has one), or null. */
+/** Why a creature cannot learn a form yet: 'guest', 'level', 'needs', 'done' (it knows it), or null. */
 export function whyNotEvolve(db, camp, id, formId) {
   const a = animalOf(camp, id), f = db.trip.form[formId];
-  if (!a || a.guest || !f || f.of !== a.species) return 'no';
-  if (a.form) return 'done';
+  if (!a || !f || f.of !== a.species) return 'no';
+  if (a.guest) return 'guest';
+  if (a.forms.includes(formId)) return 'done';
   if (a.best < f.level) return 'level';
   return has(camp, f.needs) ? null : 'needs';
 }
 export function evolveTo(db, camp, id, formId) {
   if (whyNotEvolve(db, camp, id, formId)) return false;
   pay(camp, db.trip.form[formId].needs);
-  const a = animalOf(camp, id); a.form = formId; note(camp, a.species, formId);
+  const a = animalOf(camp, id); a.forms.push(formId); a.form = formId; note(camp, formId);
   return true;
 }
+/** Change into a form it knows, or back (null). Free, any time at home. */
+export function wear(camp, id, formId = null) { const a = animalOf(camp, id); if (!a || (formId && !a.forms.includes(formId))) return false; a.form = formId; return true; }
 
 // ---- The hearth ----------------------------------------------------------------------------------------
 export const hearthNext = (db, camp) => db.trip.hearth.find((l) => l.level === camp.hearth + 1) || null;
@@ -100,37 +114,39 @@ export function ideas(db, camp) {
   const T = db.trip, out = { bench: [], stones: [], hearth: [], stables: [] };
   for (const s of T.staffs) if (!camp.staffs[s.id] ? has(camp, s.needs) : has(camp, strengthenCost(db, camp, s.id))) out.bench.push(s.id);
   if (has(camp, sackCost(db, camp))) out.bench.push('sack');
-  if (has(camp, roomCost(db, camp)) || guests(camp).length) out.stables.push('room');
-  for (const a of camp.animals) if (!a.form && formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
+  if (has(camp, roomCost(db, camp))) out.stables.push('room');
+  for (const a of camp.animals) if (!a.guest && has(camp, trainCost(db, camp, a.id))) out.stables.push(a.id);
+  for (const a of camp.animals) if (formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
   if (has(camp, hearthNext(db, camp)?.needs)) out.hearth.push('hearth');
   return out;
 }
 
 // ---- Out and home again -----------------------------------------------------------------------------------
 export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
-  camp.animals = residents(camp); // guests found no room and are off
-  camp.party = camp.party.filter((id) => animalOf(camp, id)).slice(0, power(camp));
-  if (!camp.party.length) camp.party = [camp.animals[0].id];
+  camp.party = camp.party.filter((id) => canGo(animalOf(camp, id))).slice(0, power(camp));
+  if (!camp.party.length) camp.party = [camp.animals.find(canGo).id];
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { time, party: camp.party.map((id) => ({ ...animalOf(camp, id) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth });
+  return startTrip(sim, { time, party: camp.party.map((id) => ({ ...animalOf(camp, id) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species) });
 }
 
-/** What a trip changes at home. Home safe, the sack goes into the stores. After a fall it is gone, and whoever came along is tired. */
+/** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */
 export function endTrip(db, camp, sim) {
-  const mode = sim.mode, r = mode.result, safe = r.outcome === 'home', out = new Set(mode.kit.party.map((a) => a.id));
-  const summary = { ...r, newcomers: [], news: [] };
+  const mode = sim.mode, r = mode.result, safe = r.outcome === 'home', summary = { ...r, newcomers: [], news: [] };
   camp.trips += 1; if (!safe) camp.falls += 1;
-  for (const a of camp.animals) {
-    if (!out.has(a.id)) { a.tired = false; continue; } // who stayed home has rested
-    a.trips += 1; a.tired = !safe || !!r.levels.find((l) => l.animal === a.id)?.out; // a fall, or beaten out cold
-    const got = r.levels.find((l) => l.animal === a.id)?.best || 1;
-    if (got > a.best) { const before = a.best; a.best = got; if (formsOf(db, a.species).some((f) => !a.form && f.level > before && f.level <= got)) summary.news.push(a.id); }
+  for (const { id } of mode.kit.party) {
+    const a = animalOf(camp, id), got = r.levels.find((l) => l.animal === id)?.best || 1; if (!a) continue;
+    a.trips += 1; if (a.guest) a.spent = true; // its one trip from the holding pen
+    if (got > a.best) { const before = a.best; a.best = got; if (formsOf(db, a.species).some((f) => f.level > before && f.level <= got)) summary.news.push(a.id); }
   }
+  camp.party = camp.party.filter((id) => canGo(animalOf(camp, id))); if (!camp.party.length) camp.party = [camp.animals.find(canGo).id];
   if (safe) {
     for (const [id, n] of Object.entries(r.bag.things)) store(camp, id, n);
-    for (const species of r.bag.creatures) { const first = !camp.seen.includes(species); const full = residents(camp).length >= rooms(db, camp), a = addAnimal(camp, species); if (full) a.guest = true; summary.newcomers.push({ id: a.id, species, first, guest: full }); }
+    for (const species of r.bag.creatures) { // one of a kind that is known already goes its own way, and leaves something
+      const a = unlock(db, camp, species); summary.newcomers.push({ species, first: !!a, guest: !!a?.guest });
+      if (!a) for (const [id, n] of Object.entries(db.trip.thanks)) store(camp, id, n);
+    }
   }
   leaveTrip(sim);
   return summary;
@@ -144,14 +160,24 @@ export function leaveTrip(sim) {
 // ---- Saving ------------------------------------------------------------------------------------------------
 export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSION, camp, journal });
 export function loadCamp(text, db = null) {
-  try { const d = JSON.parse(text); if (db && d?.camp?.animals) roomFor(db, d.camp); return d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal ? { camp: d.camp, journal: d.journal } : null; } catch { return null; }
+  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); return { camp: d.camp, journal: d.journal }; } catch { return null; }
 }
-/** Saves from before the stables had a size: they are big enough for everyone who lives there. */
-function roomFor(db, camp) { if (camp.stables == null) { camp.stables = 0; while (roomCost(db, camp) && rooms(db, camp) < camp.animals.length) camp.stables += 1; } }
-/** A first camp for someone who played the older game: one of each kind they had moves into the stables. */
+/** Saves from when home held a stock of creatures: one of each kind stays, with every form any of them had. The others are paid for. */
+function oneOfEach(db, camp) {
+  if (camp.animals.every((a) => a.forms)) return;
+  const kept = [];
+  for (const a of camp.animals) {
+    const one = kept.find((k) => k.species === a.species), k = one || { id: a.id, species: a.species, form: null, forms: [], start: 1, best: 1, trips: 0 };
+    if (one) for (const [id, n] of Object.entries(db.trip.thanks)) store(camp, id, n); else kept.push(k);
+    if (a.form && !k.forms.includes(a.form)) k.forms.push(a.form);
+    k.form ||= a.form || null; k.best = Math.max(k.best, a.best || 1); k.trips += a.trips || 0;
+    if (one && camp.party.includes(a.id)) camp.party = [...new Set(camp.party.map((id) => (id === a.id ? k.id : id)))];
+  }
+  camp.animals = kept; camp.stables = Math.min(db.trip.stables.upgrades.length, Math.max((camp.stables || 0) * 2, kept.length - db.trip.stables.rooms, 0));
+}
+/** A first camp for someone who played the older game: each kind they had, with a stall for it. */
 export function campFromOldHome(db, home) {
   const camp = createCamp(db), kinds = new Set([...Object.keys(home.storage?.creatures || {}), ...(home.loadout || []), ...(home.plots || []).map((p) => p.variantId)].map((id) => id && (home.variants?.[id]?.speciesId || id)));
-  for (const species of kinds) if (species && db.trip.friend[species] && !camp.animals.some((a) => a.species === species)) addAnimal(camp, species);
-  delete camp.stables; roomFor(db, camp);
+  for (const species of kinds) if (species && db.trip.friend[species] && !camp.animals.some((a) => a.species === species)) { camp.stables = Math.max(camp.stables, camp.animals.length + 1 - db.trip.stables.rooms); unlock(db, camp, species); }
   return camp;
 }

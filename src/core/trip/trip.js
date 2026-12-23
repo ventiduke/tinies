@@ -15,7 +15,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0]
 export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) => { const a = Math.PI + ((i + 1) / (T.ring.stones + 1)) * Math.PI * 2, r = T.ring.radius + 0.5; return { what: 'old stone', at: [T.ring.at[0] + Math.sin(a) * r, T.ring.at[1] + Math.cos(a) * r], r: 0.42, top: 1.9 + 0.35 * ((i * 5) % 3) }; });
 
 /**
- * `kit`: { time, party: [{ id, species, form, tired }], staff, slots, things: { id: n }, hearth: level }
+ * `kit`: { time, party: [{ id, species, form, start }], staff, slots, things: { id: n }, hearth: level, known: [species] }
  */
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, night = kit.time === 'night';
@@ -38,7 +38,7 @@ export function startTrip(sim, kit) {
 
   // ---- The land: nests with their guards and whoever they hold, things to find, food ------------
   for (const s of T.sites) {
-    const nest = F.addFoe('nest', flat(s.at), { scale: s.scale, tough: s.tough }), folk = s[kit.time] || [];
+    const nest = F.addFoe('nest', flat(s.at), { scale: s.scale, tough: s.tough }), all = s[kit.time] || [], unmet = all.filter((id) => !kit.known?.includes(id)), folk = unmet.length ? unmet : all; // nests hold kinds the player does not have yet, where they can
     for (const [kind, count] of Object.entries(s.guards)) for (let i = 0; i < count; i++) { const a = sim.rng.range(0, 6.283), r = sim.rng.range(2.4, 6.5); F.addFoe(kind, [s.at[0] + Math.sin(a) * r, 0, s.at[1] + Math.cos(a) * r], { scale: s.tough, ...(kind === 'shard' ? { nest: nest.id } : {}) }); }
     let captive = null;
     if (folk.length) { captive = sim.spawn(folk[Math.floor(sim.rng.next() * folk.length)], { faction: 'neutral', pos: [nest.pos[0], nest.size + 0.25, nest.pos[2]] }); captive.captive = 'held'; captive.yaw = sim.rng.range(0, 6.283); }
@@ -53,7 +53,7 @@ export function startTrip(sim, kit) {
   }
   for (const at of T.morsels) { const pos = flat(at); keepOut(sim.solids, pos, 0.5); F.addMorsel(pos, { left: Infinity }); }
 
-  const friends = mode.friends = createFriends(sim, F, kit.party, perk('startLevel', 1));
+  const friends = mode.friends = createFriends(sim, F, kit.party);
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
     if (!sim.journal) return;
