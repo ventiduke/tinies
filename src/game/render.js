@@ -9,6 +9,7 @@ import { sizeMultiplier, isCloaked } from '../core/energy.js';
 import { createYardScene } from './yardScene.js';
 import { placeholderBody } from './creatureBody.js';
 import { flap } from './models.js';
+import { createMotion, follow } from './creatures/motion.js';
 
 const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a, neutral: 0xf4f4f4 };
 const SKY = { day: 0x8fb7d9, night: 0x10172b, home: 0xf0b48a };
@@ -274,7 +275,7 @@ export function createRenderer(canvas, db, sim, models = null) {
       o.visible = false; group.add(o); orbs.push(o);
     }
     scene.add(group);
-    return { group, units, ring, orbs, skins, dominant: a.card.dominant, radius: a.radius };
+    return { group, units, ring, orbs, skins, motion: createMotion(a.id * 1.7), dominant: a.card.dominant, radius: a.radius };
   }
 
   function dropAgent(id) {
@@ -286,7 +287,7 @@ export function createRenderer(canvas, db, sim, models = null) {
 
   const ICE = new THREE.Color(0xc8f4ff), FLASH = new THREE.Color(0xffffff);
 
-  function syncAgents(time) {
+  function syncAgents(time, dt) {
     const seen = new Set();
     for (const a of sim.agents) {
       seen.add(a.id);
@@ -302,8 +303,10 @@ export function createRenderer(canvas, db, sim, models = null) {
       v.ring.visible = a.state === 'active' && !sim.yard;
       const alive = sim.unitsAlive(a);
       const moving = Math.hypot(a.vel[0], a.vel[2]) > 0.3;
+      if (v.units[0].userData.pose) follow(v.motion, a, sim, dt);
       v.units.forEach((u, i) => {
         u.visible = i < alive;
+        if (u.userData.pose) { if (u.visible) { u.position.set(u.userData.base[0], 0, u.userData.base[1]); u.userData.pose(v.motion); } return; }
         const [bx, bz] = u.userData.base;
         const wob = v.units.length > 1 ? 0.06 : 0;
         u.position.set(bx + Math.sin(time * 5 + u.userData.phase) * wob, moving ? Math.abs(Math.sin(time * 9 + u.userData.phase)) * 0.06 : 0, bz + Math.cos(time * 4 + u.userData.phase) * wob);
@@ -462,7 +465,7 @@ export function createRenderer(canvas, db, sim, models = null) {
     aimRing.visible = !sim.yard;
 
     syncWorld(time);
-    syncAgents(time);
+    syncAgents(time, dt);
     syncZones(time);
     syncProjectiles();
     for (const f of fx) { f.age += dt; f.update(Math.min(1, f.age / f.ttl)); }
