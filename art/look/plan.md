@@ -20,7 +20,8 @@ Small pull requests, in this order:
 4. **Feel, then speed:** hit feedback, shake with an off switch, quality steps for slower computers.
 
 ## Known problems to solve on the way
-- At home the game opens with the camera inside the cottage roof. The roof will fade when the camera is in it.
+- At the cottage door the camera is inside the house and the player is out of sight. The cottage will fade
+  when the camera is in it.
 - The steam cloud hides whole fights. It will be see-through in the middle.
 - At night the ground is nearly black, and dark creatures sink into it.
 - Draw calls are 240 to 476, mostly from separate trees, rocks and rings. Instancing brings them down.
