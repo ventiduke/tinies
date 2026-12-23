@@ -1,16 +1,21 @@
-// The sack: an abstract ordered list, index 0 at the top. Everything in it follows the same
-// rules as the world: the reaction check runs on neighbours, predators eat prey, like feeds
-// like. Pure functions; the sim turns the outcomes (an escape, a spilled copy) into world events.
+// The sack, played like a deck. `items` is everything in it: the creatures in the hand first,
+// then the pile, top first. The hand has fixed slots. Throwing empties a slot, and the next
+// creature takes a moment to climb up into it. Creatures that come back go under the pile.
+//
+// Climbing up uses fuel, and gathered materials are the fuel. While there is some, the sack is
+// calm and its creatures heal. When it runs out they climb slowly and get restless: that is when
+// neighbours react, eat or frighten each other, by the same rules as in the world.
+// Pure functions; the sim turns the outcomes (an escape, a spilled copy) into world events.
 
-import { clamp } from './vec.js';
-import { activeStatuses, statusStrength, statusHit, reactionCheck, removeStatus, applyStatus, dealDamage, tickRuntime } from './combat.js';
+import { clamp, cosine } from './vec.js';
+import { activeStatuses, statusStrength, statusHit, reactionCheck, removeStatus, applyStatus, dealDamage, tickRuntime, heal } from './combat.js';
 import { addEnergy, applyPayoff, tickBuffs, sizeMultiplier } from './energy.js';
 
 // Item ids are unique across sacks, so a view can tell a new run's items from the last run's.
 let nextItemId = 1;
 
 export function createSack() {
-  return { items: [], materials: {}, materialWeight: 0, patches: [], deployCd: 0, settleTimer: 0 };
+  return { items: [], hand: [], dealt: false, draw: null, fuel: 0, materials: {}, materialWeight: 0, patches: [], deployCd: 0 };
 }
 
 /** A sack entry wraps a creature's card and its runtime state, which persists while packed. */
@@ -20,6 +25,8 @@ export function makeItem(sack, speciesId, card, rt, extra = {}) {
 
 const patchSum = (db, sack, key) => sack.patches.reduce((s, id) => s + (db.patches[id]?.[key] || 0), 0);
 export const capacity = (db, sack) => db.tuning.sack.capacity + patchSum(db, sack, 'capacity');
+export const kindLimit = (db, sack) => db.tuning.sack.kinds + patchSum(db, sack, 'kinds');
+export const fuelMax = (db, sack) => db.tuning.sack.fuelMax + patchSum(db, sack, 'fuel');
 export const containment = (db, sack) => db.tuning.sack.containment + patchSum(db, sack, 'containment');
 
 /** How many members of its strain an item is worth at home: a multiplied swarm counts once per full group. */
@@ -45,52 +52,125 @@ export function addMaterial(db, sack, materialId, count = 1) {
   sack.materialWeight += w;
   return true;
 }
-export const fits = (db, sack, item) => totalWeight(sack) + itemWeight(item) <= capacity(db, sack) + 1e-9;
+/** The kinds (species) that hold a pocket: what is in the sack, plus any that are `out` in the world. */
+export const kindsIn = (sack, out = []) => new Set([...sack.items.map((it) => it.speciesId), ...out]);
+/** Why something cannot go in: 'kinds' (no pocket left for a new kind), 'weight', or null when it can. */
+export function whyNot(db, sack, item, out = []) {
+  const kinds = kindsIn(sack, out);
+  if (!kinds.has(item.speciesId) && kinds.size >= kindLimit(db, sack)) return 'kinds';
+  return totalWeight(sack) + itemWeight(item) <= capacity(db, sack) + 1e-9 ? null : 'weight';
+}
 
 /** Movement multiplier: the player slows as the sack fills. */
 export const speedFactor = (db, sack) => 1 - db.tuning.sack.slowAtFull * clamp(totalWeight(sack) / capacity(db, sack), 0, 1);
 
-/** The top few creatures are up next: they are the ones a throw sends out, and the top one is the one eaten. */
-export const hand = (db, sack) => sack.items.slice(0, db.tuning.sack.handSize);
+/** The hand: one entry for each slot, null where a slot is empty. Packing deals it from the top. */
+export function hand(db, sack) {
+  const n = db.tuning.sack.handSize;
+  if (!sack.dealt) { sack.hand = Array.from({ length: n }, (_, i) => sack.items[i] || null); sack.draw = null; sack.dealt = true; }
+  while (sack.hand.length < n) sack.hand.push(null);
+  return sack.hand;
+}
+/** What is not in the hand, top first. The first one climbs up next. */
+export const pile = (sack) => sack.items.filter((it) => !sack.hand.includes(it));
+const reorder = (sack, below) => { sack.items = [...sack.hand.filter(Boolean), ...below]; };
 
-/** Put an item on top. Returns false (and does nothing) if it does not fit. */
+/** Pack an item on top, and deal the hand afresh. Returns false (and does nothing) if it may not go in. */
 export function addItem(db, sack, item) {
-  if (!fits(db, sack, item)) return false;
+  if (whyNot(db, sack, item)) return false;
   sack.items.unshift(item);
+  sack.dealt = false;
+  return true;
+}
+/** Tuck an item in under everything else. Creatures that come back, and new ones, go here. */
+export function tuckItem(db, sack, item, out = []) {
+  if (whyNot(db, sack, item, out)) return false;
+  hand(db, sack);
+  sack.items.push(item);
   return true;
 }
 
 export function removeItem(sack, item) {
-  const i = sack.items.indexOf(item);
+  const i = sack.items.indexOf(item), k = sack.hand.indexOf(item);
   if (i >= 0) sack.items.splice(i, 1);
+  if (k >= 0) sack.hand[k] = null;
   return i >= 0;
 }
 
-/** Sprinting, jumping and taking hits shuffle the order: random swaps of neighbours. */
+/** Put a creature from the hand back under the pile, to get to the next one. */
+export function stow(db, sack, slot) {
+  const item = hand(db, sack)[slot], below = pile(sack);
+  if (!item || !below.length) return null;
+  sack.hand[slot] = null;
+  reorder(sack, [...below, item]);
+  return item;
+}
+
+/** How long the next creature needs to climb up: longer for heavy ones, much longer without fuel. */
+export function drawTime(db, sack, item) {
+  const S = db.tuning.sack;
+  return (S.drawBase + S.drawPerWeight * itemWeight(item)) * (sack.fuel > 0 ? 1 : S.hungryDraw);
+}
+
+/** Refill the hand, one slot at a time. Returns the creature that arrived in this step, or null. */
+export function stepHand(db, sack, dt) {
+  const slots = hand(db, sack), next = pile(sack)[0], slot = slots.indexOf(null);
+  if (!next || slot < 0) { sack.draw = null; return null; }
+  if (!sack.draw || slots[sack.draw.slot]) { const total = drawTime(db, sack, next); sack.draw = { slot, left: total, total }; }
+  sack.draw.left -= dt;
+  if (sack.draw.left > 0) return null;
+  sack.fuel = Math.max(0, sack.fuel - db.tuning.sack.fuelPerWeight * itemWeight(next));
+  slots[sack.draw.slot] = next;
+  sack.draw = null;
+  reorder(sack, sack.items.filter((it) => !slots.includes(it)));
+  return next;
+}
+
+/** How alike a material and a creature are, if it is enough for one to feed the other; else 0. */
+export function materialSuits(db, materialId, card) {
+  const s = cosine(db.materials[materialId].composition, card.composition);
+  return s >= db.tuning.decoder.feedSimilarity ? s : 0;
+}
+/** The material the sack would like best: the one most of its creatures are like, then the most plentiful. */
+export function bestFuel(db, sack) {
+  let best = null, top = -1;
+  for (const [id, n] of Object.entries(sack.materials)) {
+    if (!(n > 0)) continue;
+    const score = sack.items.filter((it) => materialSuits(db, id, it.card) > 0).length * 100 + n;
+    if (score > top) { top = score; best = id; }
+  }
+  return best;
+}
+/**
+ * Feed the sack one portion of a material: fuel, a little health for everyone, and energy for the
+ * creatures that are like it. Returns { charged: items now full of energy } or null.
+ */
+export function feedSack(db, sack, materialId) {
+  const S = db.tuning.sack;
+  if (!(sack.materials[materialId] > 0)) return null;
+  sack.materials[materialId] -= 1;
+  sack.materialWeight = Math.max(0, sack.materialWeight - db.materials[materialId].weight);
+  sack.fuel = Math.min(fuelMax(db, sack), sack.fuel + S.fuelPerPortion);
+  const charged = [];
+  for (const it of sack.items) {
+    heal(db, it.rt, it.rt.maxHp * S.feedHeal);
+    const like = materialSuits(db, materialId, it.card);
+    if (like > 0 && addEnergy(db, it.rt, S.feedEnergy * like)) charged.push(it);
+  }
+  return { charged };
+}
+
+/** Taking a hit or a reaction inside shuffles the pile: random swaps of neighbours. The hand stays. */
 export function shuffle(sack, rng, swaps) {
-  const n = sack.items.length;
+  const below = pile(sack), n = below.length;
   let last = -1;
   for (let k = 0; k < swaps && n > 1; k++) {
     let i = rng.int(0, n - 2);
     if (i === last && n > 2) i = (i + 1) % (n - 1); // never undo the swap just made
     last = i;
-    [sack.items[i], sack.items[i + 1]] = [sack.items[i + 1], sack.items[i]];
+    [below[i], below[i + 1]] = [below[i + 1], below[i]];
   }
-}
-
-/** A jump jumbles the whole sack: a fresh random order (layering then starts sorting it again). */
-export function jumble(sack, rng) {
-  const it = sack.items;
-  for (let i = it.length - 1; i > 0; i--) { const j = rng.int(0, i); [it[i], it[j]] = [it[j], it[i]]; }
-}
-
-/** One step of layering: the topmost creature sitting on a lighter one trades places with it. */
-export function settle(sack) {
-  const it = sack.items;
-  for (let i = 0; i < it.length - 1; i++) {
-    if (itemWeight(it[i]) > itemWeight(it[i + 1]) + 1e-9) { [it[i], it[i + 1]] = [it[i + 1], it[i]]; return true; }
-  }
-  return false;
+  reorder(sack, below);
 }
 
 const sizeOf = (item) => item.card.stats.size * sizeMultiplier(item.rt);
@@ -115,7 +195,7 @@ function fireReaction(db, sack, target, cause, rng, outcomes) {
   const at = sack.items.indexOf(target);
   const nearby = sack.items.filter((_, i) => Math.abs(i - at) <= S.blastReach);
   const hurt = new Map();
-  const damage = (it, amount) => { dealDamage(it.rt, amount); hurt.set(it, (hurt.get(it) || 0) + amount); };
+  const damage = (it, full) => { const amount = full * S.reactionScale; dealDamage(it.rt, amount); hurt.set(it, (hurt.get(it) || 0) + amount); };
   if (P.blast) for (const it of nearby) damage(it, P.blast.damage);
   if (P.chain) {
     for (const it of sack.items) {
@@ -131,7 +211,7 @@ function fireReaction(db, sack, target, cause, rng, outcomes) {
 }
 
 /**
- * Advance the sack: layering, statuses, feeding, agitation and containment.
+ * Advance the sack: the hand, statuses, healing, feeding, agitation and containment.
  * Returns outcomes for the sim and the HUD:
  *   { type: 'reaction', effect, name, other, hurt, lost }   a reaction fired inside the sack
  *   { type: 'eaten', predator, prey }                        a predator ate its neighbour
@@ -140,21 +220,21 @@ function fireReaction(db, sack, target, cause, rng, outcomes) {
  */
 export function stepSack(db, sack, dt, rng) {
   const S = db.tuning.sack, outcomes = [];
-  const items = sack.items;
-
   sack.deployCd = Math.max(0, sack.deployCd - dt);
-  sack.settleTimer -= dt;
-  if (sack.settleTimer <= 0) { sack.settleTimer = S.settleInterval; settle(sack); }
+  const up = stepHand(db, sack, dt);
+  if (up) outcomes.push({ type: 'drawn', name: up.card.name });
+  const fed = sack.fuel > 0;
 
   // Runtime state keeps ticking in the sack.
-  for (const it of items.slice()) {
+  for (const it of sack.items.slice()) {
+    if (fed && it.rt.hp < it.rt.maxHp) heal(db, it.rt, it.rt.maxHp * S.restHeal * dt);
     tickRuntime(db, it.rt, dt);
     tickBuffs(db, it.rt, dt);
     if (it.rt.dead) { removeItem(sack, it); outcomes.push({ type: 'died', name: it.card.name }); }
   }
 
   // Neighbours: feeding, then agitation.
-  const E = db.tuning.energy;
+  const E = db.tuning.energy, items = sack.items;
   for (let i = 0; i < items.length; i++) {
     const a = items[i];
     let cause = null, feed = 0;
@@ -174,7 +254,7 @@ export function stepSack(db, sack, dt, rng) {
       outcomes.push({ type: 'payoff', id, name: a.card.name });
       if (id === 'multiply') outcomes.push({ type: 'copy', item: a });
     }
-    if (cause) a.agitation += dt / S.agitationSeconds;
+    if (cause && !fed) a.agitation += dt / S.agitationSeconds;
     else a.agitation = Math.max(0, a.agitation - dt / S.agitationDecaySeconds);
     // Containment: creatures stronger than the sack slowly work their way out.
     const excess = a.card.intensity - containment(db, sack);
@@ -183,7 +263,7 @@ export function stepSack(db, sack, dt, rng) {
 
   // Meters that filled: the event happens.
   for (const a of items.slice()) {
-    if (!items.includes(a)) continue;
+    if (!sack.items.includes(a)) continue;
     if (a.escape >= 1) {
       a.escape = 0; removeItem(sack, a);
       outcomes.push({ type: 'escape', item: a, reason: 'containment' });
@@ -192,9 +272,9 @@ export function stepSack(db, sack, dt, rng) {
     if (a.agitation < 1) continue;
     a.agitation = 0;
     // Check the cause still holds: an earlier event this step may have removed it.
-    const i = items.indexOf(a);
+    const now = sack.items, i = now.indexOf(a);
     let cause = null;
-    for (const b of [items[i - 1], items[i + 1]]) {
+    for (const b of [now[i - 1], now[i + 1]]) {
       if (b && a.cause && b === a.cause.other) { const c = agitationCause(db, a, b); if (c && c.kind === a.cause.kind) cause = c; }
     }
     if (!cause) continue;

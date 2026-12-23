@@ -17,7 +17,7 @@ function world(seed = 3) {
 /** An enemy that stands still and never attacks, so only the rule under test acts. */
 function dummy(sim, speciesId, pos) {
   const e = sim.spawn(speciesId, { pos });
-  e.attackCd = 1e9;
+  e.attackCd = e.moveCd = 1e9;
   e.rt.maxHp = e.rt.hp = 1e6;
   return e;
 }
@@ -88,6 +88,7 @@ test('M4 acceptance: Ember Mites thrown into a burning Bristleback charge up and
   const brute = dummy(sim, 'bristleback', landing);
   applyStatus(db, brute.rt, 'burning', 1, { full: true });
   const mites = sim.throwCreature('emberMite', 0.7);
+  mites.card = { ...mites.card, move: null }; // plain attacks only
   sim.run(3);
   assert.ok(mites.rt.energy > 1.5, `charging next to the fire (${mites.rt.energy.toFixed(1)})`);
   assert.equal(eventsOf(sim, 'payoff').length, 0);
@@ -123,7 +124,7 @@ test('M4 acceptance: Gnasher Grubs multiply after eating, and their copies can b
   const { sim } = world();
   const grubs = sim.spawn('gnasherGrub', { faction: 'player', pos: [0, 0, 0] });
   // Two prey swarms that do not fight back, so the test is about eating.
-  for (const z of [1.5, 3.2]) sim.spawn('nibblerSwarm', { pos: [0, 0, z] }).attackCd = 1e9;
+  for (const z of [1.5, 3.2]) { const prey = sim.spawn('nibblerSwarm', { pos: [0, 0, z] }); prey.attackCd = prey.moveCd = 1e9; }
   assert.equal(sim.unitsAlive(grubs), 6);
   for (let t = 0; t < 40 && !eventsOf(sim, 'payoff').length; t += 0.5) sim.run(0.5);
   const eats = eventsOf(sim, 'eat');

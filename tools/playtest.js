@@ -6,21 +6,21 @@
 //   node tools/playtest.js [campaigns] [runsPerCampaign] [pack=careful|careless] [enemies=N] [key=value ...]
 //
 // key=value pairs override tuning for the pass, e.g. energy.ratePerSecond=2. enemies=2 doubles
-// the hostile spawns. Defaults: 12 campaigns of 6 runs, careful packing.
+// the hostile spawns. Defaults: 12 campaigns of 6 runs, careless packing (a fed sack stays calm).
 
 import { loadDb } from '../tests/helpers.js';
 import { createSim } from '../src/core/sim.js';
 import { createJournal, reactionTier } from '../src/core/journal.js';
 import { typeMultiplier } from '../src/core/decoder.js';
 import { createRuntime } from '../src/core/combat.js';
-import { agitationCause } from '../src/core/sack.js';
+import { agitationCause, hand } from '../src/core/sack.js';
 import { createHome, stored, cardOf, packCreature, beginRun, finishRun, syncUnlocks } from '../src/core/home.js';
 
 const STEP = 1 / 60;
 const args = process.argv.slice(2);
 const numbers = args.filter((a) => !a.includes('='));
 const CAMPAIGNS = Number(numbers[0]) || 12, RUNS = Number(numbers[1]) || 6;
-const POLICY = (args.find((a) => a.startsWith('pack=')) || 'pack=careful').split('=')[1];
+const POLICY = (args.find((a) => a.startsWith('pack=')) || 'pack=careless').split('=')[1];
 const ENEMIES = Number((args.find((a) => a.startsWith('enemies=')) || 'enemies=1').split('=')[1]);
 const overrides = args.filter((a) => a.includes('=') && !a.startsWith('pack=') && !a.startsWith('enemies=')).map((a) => a.split('='));
 
@@ -91,7 +91,7 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
   const m = {
     time, outcome: null, seconds: 0, throws: 0, scoops: 0, kills: 0, lost: 0, damageTaken: 0, gathered: 0, drops: 0, captured: 0,
     reactions: {}, reactionsOnPlayer: 0, payoffs: {}, payoffsOwn: 0, sack: {}, firstSackEvent: null,
-    handBlocked: 0, handChoices: 0, sighted: new Set(), payoffBy: {}, volleys: 0, shots: 0, shotDamage: 0, damageDealt: 0, noRoom: 0, fights: 0, fightSeconds: 0, firstKill: [], tiers: 0, leftBehind: 0, packed: 0,
+    handBlocked: 0, handChoices: 0, sighted: new Set(), payoffBy: {}, shots: 0, shotDamage: 0, damageDealt: 0, noRoom: 0, fed: 0, hungry: 0, fights: 0, fightSeconds: 0, firstKill: [], tiers: 0, leftBehind: 0, packed: 0,
   };
   beginRun(db, home, sim, { time });
   m.packed = sim.sack.items.length;
@@ -105,6 +105,7 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
     const p = sim.player;
     const input = { forward: 0, strafe: 0, yaw: p.yaw, pitch: 0 };
     throwCd -= STEP; scoopCd -= STEP;
+    if (sim.sack.fuel < 8) { if (sim.feed()) m.fed++; else m.hungry += STEP; }
     const mine = sim.agents.filter((a) => a.faction === 'player' && a.state === 'active' && !a.rt.dead);
     const enemies = sim.agents.filter((a) => a.faction === 'wild' && a.state === 'active' && !a.rt.dead && sim.targetable(p, a) && dist(a.pos, p.pos) < 16)
       .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos));
@@ -121,16 +122,16 @@ function playRun(db, home, journal, sim, { time, route, maxSeconds = 300 }) {
       input.yaw = yawTo(e.pos);
       input.forward = d < 6 ? -1 : d > 11 ? 1 : 0;
       const near = mine.filter((a) => dist(a.pos, e.pos) < 10).length;
-      const handItems = sim.sack.items.slice(0, db.tuning.sack.handSize);
-      if (handItems.length && throwCd <= 0 && near < Math.min(5, enemies.length * 2 + 1)) {
+      const slots = hand(db, sim.sack), handItems = slots.filter(Boolean);
+      if (handItems.length && throwCd <= 0 && sim.sack.deployCd <= 0) {
         // Would something deeper in the sack have been a better matchup than what is on top?
         const score = (it) => typeMultiplier(db, it.card.composition, e.card.composition);
         m.handChoices++;
         if (Math.max(...sim.sack.items.map(score)) > Math.max(...handItems.map(score)) + 0.1) m.handBlocked++;
         const aim = aimAt(sim, e.pos);
         input.yaw = p.yaw; input.pitch = p.pitch;
-        const thrown = sim.deploy(aim.charge);
-        if (thrown.length) { m.throws += thrown.length; m.volleys++; throwCd = 1.2; fightThrown = true; }
+        const thrown = sim.deployOne(slots.findIndex(Boolean), aim.charge);
+        if (thrown) { m.throws++; fightThrown = true; }
       } else {
         // Nothing to throw right now: shoot.
         p.yaw = input.yaw; p.pitch = Math.atan2(e.pos[1] + e.radius - 1.3, Math.max(0.5, d)); input.pitch = p.pitch;
@@ -229,7 +230,7 @@ console.log(`  length ${avg((r) => r.seconds).toFixed(0)} s, of which fighting $
 console.log(`  damage taken ${avg((r) => r.damageTaken).toFixed(0)} of 100 health`);
 console.log(`\nCreatures`);
 console.log(`  packed ${avg((r) => r.packed).toFixed(1)}, thrown ${avg((r) => r.throws).toFixed(1)}, scooped back ${avg((r) => r.scoops).toFixed(1)}, died ${avg((r) => r.lost).toFixed(1)}, left behind ${avg((r) => r.leftBehind).toFixed(1)}, brought home ${avg((r) => r.broughtHome).toFixed(1)}`);
-console.log(`  volleys ${avg((r) => r.volleys).toFixed(1)}; the player's own shots ${avg((r) => r.shots).toFixed(0)}, doing ${Math.round((100 * runs.reduce((x, r) => x + r.shotDamage, 0)) / Math.max(1, runs.reduce((x, r) => x + r.damageDealt, 0)))}% of the damage to enemies`);
+console.log(`  portions fed to the sack ${avg((r) => r.fed).toFixed(1)}, seconds without fuel ${avg((r) => r.hungry).toFixed(0)}; the player's own shots ${avg((r) => r.shots).toFixed(0)}, doing ${Math.round((100 * runs.reduce((x, r) => x + r.shotDamage, 0)) / Math.max(1, runs.reduce((x, r) => x + r.damageDealt, 0)))}% of the damage to enemies`);
 console.log(`  enemies sighted ${avg((r) => r.sighted.size).toFixed(1)}, killed ${avg((r) => r.kills).toFixed(1)}; could not scoop for lack of room ${avg((r) => r.noRoom).toFixed(1)}; seconds from sighting to a kill: median ${median(kills).toFixed(1)}, 90th percentile ${(kills[Math.floor(kills.length * 0.9)] ?? NaN).toFixed(1)}`);
 console.log(`  materials gathered ${avg((r) => r.gathered).toFixed(1)} (${avg((r) => r.drops).toFixed(1)} of them drops), defeated creatures netted ${avg((r) => r.captured).toFixed(1)}`);
 console.log(`\nReactions and payoffs (per run)`);

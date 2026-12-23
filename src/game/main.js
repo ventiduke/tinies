@@ -53,11 +53,12 @@ async function boot() {
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
   const view = createRenderer(canvas, db, sim, withCoded(models), { steady: test.freeze != null });
-  const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim);
+  const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim, { portrait: view.portrait });
   const carried = document.getElementById('carried');
 
   // 'home': the yard. 'run': out in the wild (or the debug test arena). 'carried': the scene after a fall.
   let mode = 'home', carriedTimer = 0, freePlay = false;
+  let selected = 0; // the slot of the hand that F and the mouse button throw
   const setMode = (m) => { mode = m; document.body.dataset.mode = m; };
 
   function goHome(summary = null) {
@@ -98,7 +99,7 @@ async function boot() {
   }
 
   const game = {
-    timeScale: 1, godMode: false, showDrives: true,
+    timeScale: 1, godMode: false, showDrives: false, slowMoments: true,
     get shake() { return view.shake; }, set shake(on) { view.shake = on; },
     lookedAt: () => view.lookedAt(0.2),
     resetArena() { freeRun(sim.wild ? sim.wild.time : 'day', !sim.wild); },
@@ -176,6 +177,21 @@ async function boot() {
     sim.drainEvents();
   }
 
+  // Big moments close to the player play slower, so there is time to see them: the fuse of a
+  // reaction a little, and the reaction itself after a very short stop. Only the clock changes.
+  let slow = 0, stop = 0, sinceSlow = 99;
+  function moment(e) {
+    if (!game.slowMoments || mode !== 'run' || !e.pos || Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]) > 16) return;
+    if (e.type === 'fuse' && sinceSlow > 4) { slow = 0.75; sinceSlow = 0; }
+    if (e.type === 'reaction') stop = Math.max(stop, slow > 0 ? 0.09 : 0.04);
+  }
+  function pace(dt) {
+    sinceSlow += dt;
+    if (stop > 0) { stop -= dt; return 0.04; }
+    if (slow > 0) { slow -= dt; return 0.5 + 0.5 * Math.max(0, 1 - slow / 0.25); }
+    return 1;
+  }
+
   let last = performance.now(), acc = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -183,6 +199,7 @@ async function boot() {
 
     const pressed = input.takePressed();
     if (pressed.has('Backquote')) debug.toggle();
+    if (pressed.has('KeyH')) hud.toggleHelp();
     if (pressed.has('KeyJ')) { journalView.toggle(); if (journalView.open) input.releaseLock(); }
     const free = !debug.open && !journalView.open && !panelOpen();
     const playing = mode === 'run' && free, atHome = mode === 'home' && free;
@@ -210,27 +227,31 @@ async function boot() {
       if (pressed.has('KeyC')) hud.toggleHeldCard();
     }
     if (playing) {
-      for (let i = 1; i <= db.tuning.sack.handSize; i++) if (pressed.has(`Digit${i}`)) sim.deployOne(i - 1);
-      if (pressed.has('KeyG') && !sim.eat()) hud.toast('The sack is empty', 0.8);
+      if (pressed.has('KeyG') && !sim.eat(selected)) hud.toast('Nothing there to eat', 0.8);
+      if (pressed.has('KeyX') && !sim.stow(selected)) hud.toast('There is nothing to swap it for', 0.9);
+      if (pressed.has('KeyT') && !sim.feed()) hud.toast('Nothing to feed the sack. Gather something with E.', 1.4);
+      if (pressed.has('KeyQ')) sim.recall();
       if (input.attacking()) sim.playerAttack();
       if (pressed.has('KeyC')) hud.toggleHeldCard();
       if (pressed.has('KeyE')) { const n = sim.scoop().length; if (n) hud.toast(`Scooped ${n}`, 0.8); sim.gather(); }
       if (pressed.has('KeyR')) sim.useNet();
       if (pressed.has('KeyL')) sim.toggleLantern();
-      if (pressed.has('KeyQ')) { sim.autoScoop = !sim.autoScoop; hud.toast(`Auto-scoop ${sim.autoScoop ? 'on' : 'off'}`, 0.9); }
     }
 
     const P = db.tuning.player, C = db.tuning.combat;
     const chargeOf = (held) => C.throwChargeMin + (C.throwChargeMax - C.throwChargeMin) * Math.min(1, held / P.throwChargeTime);
-    const released = input.takeThrow();
+    const size = db.tuning.sack.handSize, turned = input.takeWheel(), released = input.takeThrow(), aiming = input.aiming();
+    if (turned) selected = (((selected + turned) % size) + size) % size;
+    const picked = released?.slot ?? aiming?.slot;
+    if (picked != null && picked < size) selected = picked;
     const ctl = playing || atHome ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
     sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
-    if (released != null && playing && !sim.deploy(chargeOf(released)).length && !sim.sack.items.length) hud.toast('The sack is empty', 0.9);
-    if (released != null && atHome) { if (letOut(db, home, sim)) persist(); else hud.toast('The sack is empty', 0.9); }
+    if (released && playing && (released.slot ?? 0) < size && !sim.deployOne(selected, chargeOf(released.held)) && !sim.sack.hand[selected]) hud.toast(sim.sack.items.length ? 'The next one is still climbing up' : 'The sack is empty', 0.9);
+    if (released && atHome) { if (letOut(db, home, sim)) persist(); else hud.toast('The sack is empty', 0.9); }
 
     // The world runs during a run, the carried-home scene and at home (where it is peaceful); it waits while the journal is open.
     const running = !journalView.open && test.freeze == null;
-    acc += running ? dt * game.timeScale : 0;
+    acc += running ? dt * game.timeScale * pace(dt) : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
       sim.step(FIXED_DT, ctl);
@@ -241,6 +262,7 @@ async function boot() {
 
     for (const e of sim.drainEvents()) {
       view.onEvent(e); hud.onEvent(e); world.onEvent(e);
+      if (e.type === 'fuse' || e.type === 'reaction') moment(e);
       if (e.type === 'check' && e.fired) lab.viewer.addEvent(e.composition, db.effects[e.fired].color);
       if (e.type === 'runEnd') onRunEnd(e);
       if (e.type === 'journal') persist();
@@ -250,13 +272,13 @@ async function boot() {
       if (carriedTimer <= 0) goHome(finishRun(db, home, sim, 'death'));
     }
 
-    const held = playing ? input.chargeHeld() : null;
+    const held = playing && aiming && sim.sack.hand[selected] ? aiming.held : null;
     const charge = held != null ? chargeOf(held) : null;
-    view.render(dt, { charge, fixed: fixedCamera(test, sim) });
+    view.render(dt, { charge, throwing: sim.sack.hand[selected]?.card || null, fixed: fixedCamera(test, sim) });
     globalThis.__game.ready = true;
     hud.update(dt, view, {
       chargeFraction: held != null ? Math.min(1, held / P.throwChargeTime) : null,
-      locked: input.state.locked, uiOpen: !(playing || atHome), homeHint,
+      locked: input.state.locked, uiOpen: !(playing || atHome), homeHint, selected,
     });
     journalView.tick(dt);
     if (debug.open) { lab.tick(dt); world.tick(); }

@@ -14,5 +14,12 @@
     "containment": 0,
     "capacity": 8,
     "cost": { "puddlerJelly": 4 }
+  },
+  {
+    "id": "pocket",
+    "name": "Pocket",
+    "does": "One more pocket: room for a fifth kind of creature",
+    "kinds": 1,
+    "cost": { "nibblerTeeth": 4 }
   }
 ]

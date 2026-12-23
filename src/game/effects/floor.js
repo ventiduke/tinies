@@ -57,8 +57,38 @@ export function createFloor(scene) {
   zones.frustumCulled = false; zones.renderOrder = -8.4; zones.count = 0; scene.add(zones);
   let nz = 0;
 
+  // Warnings: where a move is about to hit. A thin sharp outline, and inside it a tint that
+  // spreads until the move goes off. Round for a blast, a lane for a charge.
+  const WARN = 40, wq = new THREE.PlaneGeometry(2, 2); wq.rotateX(-Math.PI / 2);
+  const say = new THREE.InstancedBufferAttribute(new Float32Array(WARN * 4), 4); wq.setAttribute('say', say);
+  const warn = new THREE.InstancedMesh(wq, new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'attribute vec4 say; varying vec2 vP, vS; varying vec3 vC; varying vec4 vM; void main() { vP = position.xz; vC = instanceColor; vM = say; vS = vec2( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: `varying vec2 vP, vS; varying vec3 vC; varying vec4 vM;
+      void main() {
+        vec2 m = vP * vS; float in_ = vM.x > 0.5 ? min( vS.x - abs( m.x ), vS.y - abs( m.y ) ) : vS.x * ( 1.0 - length( vP ) ); // metres to the edge
+        if ( in_ < 0.0 ) discard;
+        float w = max( fwidth( in_ ), 0.004 ), reach = vM.x > 0.5 ? ( vP.y + 1.0 ) * 0.5 : length( vP );
+        float line = 1.0 - smoothstep( 0.05, 0.05 + w * 1.5, in_ ), front = 1.0 - smoothstep( 0.0, w / max( vS.x, vS.y ) * 1.5, reach - vM.y );
+        float lead = front * smoothstep( vM.y - 0.1, vM.y, reach );
+        gl_FragColor = vec4( mix( vC, vec3( 1.0 ), 0.35 * max( line, lead ) ), vM.z * max( line, front * 0.26 + lead * 0.5 + 0.07 ) );
+        #include <colorspace_fragment>
+      }`,
+  }), WARN);
+  warn.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(WARN * 3), 3);
+  warn.frustumCulled = false; warn.renderOrder = -8.2; warn.count = 0; scene.add(warn);
+  let nw = 0;
+  const mark = (x, z, sx, sz, yaw, lane, k, color, strength) => {
+    if (nw >= WARN) return;
+    warn.setMatrixAt(nw, M.compose(P.set(x, 0.035, z), Q.setFromEuler(E.set(0, yaw, 0)), S.set(sx, 1, sz))); warn.setColorAt(nw, C.set(color)); say.setXYZW(nw, lane, k, strength, 0); nw += 1;
+  };
+
   return {
-    begin() { for (const k in sides) sides[k].n = 0; nz = 0; },
+    begin() { for (const k in sides) sides[k].n = 0; nz = 0; nw = 0; },
+    /** A round warning. `k` goes from 0 to 1 while the move winds up. */
+    circle(x, z, radius, k, color, strength = 1) { mark(x, z, radius, radius, 0, 0, k, color, strength); },
+    /** A lane from (x, z), `length` metres along `yaw`. */
+    lane(x, z, yaw, length, half, k, color, strength = 1) { mark(x + (Math.sin(yaw) * length) / 2, z + (Math.cos(yaw) * length) / 2, half, length / 2, yaw, 1, k, color, strength); },
     side(faction, x, z, radius, turn) { const s = sides[faction]; if (!s || s.n >= 64) return; s.m.setMatrixAt(s.n++, M.compose(P.set(x, 0.01, z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(Math.max(0.42, radius)))); },
     zone(x, z, radius, color, seed, strength, ripples) { if (nz >= CAP) return; zones.setMatrixAt(nz, M.compose(P.set(x, 0.03 + (seed % 7) * 0.003, z), Q.identity(), S.setScalar(radius))); zones.setColorAt(nz, C.set(color)); more.setXYZ(nz, seed, strength, ripples); nz += 1; },
     /** The landing ring: small and quiet until a throw is being charged. It grows with the distance from the camera (`far`), so a long throw is as clear as a short one. */
@@ -69,6 +99,7 @@ export function createFloor(scene) {
     },
     end() {
       for (const k in sides) { const s = sides[k]; s.m.count = s.veil.count = s.n; s.m.visible = s.veil.visible = s.n > 0; if (s.n) s.m.instanceMatrix.needsUpdate = true; }
+      warn.count = nw; warn.visible = nw > 0; if (nw) { warn.instanceMatrix.needsUpdate = warn.instanceColor.needsUpdate = say.needsUpdate = true; }
       zones.count = nz; zones.visible = nz > 0; if (nz) { zones.instanceMatrix.needsUpdate = zones.instanceColor.needsUpdate = more.needsUpdate = true; }
     },
   };

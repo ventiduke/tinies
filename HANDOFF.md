@@ -60,9 +60,19 @@ current design.
 | Designer's observation | What changed |
 |---|---|
 | "My character itself can't attack or anything." Eating gave an effect but "it wasn't really clear why that was useful." | The player has their own weak ranged attack. Eating a creature gives the player its *nature* for 20 s, which empowers that attack (section 8). |
-| "I pretty much just hit 1, then spam click to throw everything." Suggested "a simpler deploy 3 at a time based on sack order" and "jump to jumble." | No hand selection and no reach delay. A throw sends out the top three as a volley. A jump shuffles the whole sack (section 9). |
+| "I pretty much just hit 1, then spam click to throw everything." Suggested "a simpler deploy 3 at a time based on sack order" and "jump to jumble." | First a volley of three and a jump that shuffled. The second playtest replaced both (3.2). |
 | "It wasn't clear why I would attack something. Do they drop materials, or turn into a creature I can collect?" | Both. A defeated hostile creature lies dazed: net it to keep it, or take the material it drops. Drops sew sack patches (section 10.5). |
 | Home "needs to feel like a Space, not a menu. It should be a cozy home + farm, personal social space kinda." | Home is a walkable yard in the same simulation, in a peaceful mode (section 11). The social side is not built. |
+
+### 3.2 What the second playtest changed
+
+| Designer's observation | What changed |
+|---|---|
+| "I just spam F to throw everyone at an enemy, and see what happens." | One creature at a time from a hand of three, which refills slowly (section 9). |
+| "The feel of intentional deck building (deck == pack)." | Four kinds at most, the order matters, creatures return under the pile (section 9). |
+| "More dynamic creature behaviour after throwing." | Every species has a signature move (7.6), then tires and runs home. |
+| "Everything is instant, so it's hard to see what's really happening." | Wind-ups, fuses and travelling chains (7.5), and preparing is separate from setting off. |
+| "Gathering materials during play helps keep it fuelled." | Materials are the sack's fuel (section 9). |
 
 ## 4. Architecture rules to carry over
 
@@ -367,9 +377,9 @@ intensity. Among reactions whose radius contains that composition and whose mini
 intensity is met, the closest fires, and the statuses it lists are removed.
 
 - A target with no statuses never reacts.
-- A target can react at most once every 1.5 s.
+- A target can react at most once every 2.5 s.
 - An innate status removed by a reaction is suppressed for 4 s, then returns.
-- Reaction damage is flat: no type multiplier, no status, cannot trigger another reaction. It hits both sides. Friendly fire is deliberate.
+- Reaction damage is flat: no type multiplier, no status, cannot trigger another reaction. It hits both sides. Friendly fire is deliberate, at a quarter strength for the side that set it off (7.5).
 - A zone that sets off a reaction is used up if that reaction removes its status.
 - Mist hides anything inside it from anything more than 2 m away.
 
@@ -387,7 +397,31 @@ intensity is met, the closest fires, and the statuses it lists are removed.
 Charged hit. Test with realistic unequal strengths. The math also produces reactions nobody
 listed (finding F4).
 
-### 7.5 Energy and payoffs
+### 7.5 Beats: nothing big is instant
+
+- **Wind-up:** an ordinary attack takes 0.25 + 0.35 × size seconds to land, and misses if the target is out of reach by then. A stun or a freeze breaks it off.
+- **Fuse:** a reaction holds its target for 0.6 s, and then goes off. A chain travels 0.16 s for each link, and its damage arrives with it.
+- **Prepare, then set off:** ordinary attacks do half damage, apply their status and **never** set off a reaction. Landings, signature moves, Charged attacks, zones, contact and the player's flavoured shots do. Reaction damage is multiplied by (strength of the target's strongest status) ^ 1.5, so a well prepared target pays out more.
+- A target reacts at most once every 2.5 s. The side that set a reaction off, and neutral bystanders, take a quarter of its damage.
+
+### 7.6 Signature moves
+
+Each species has one, used when it lands and again when its cooldown (7 to 10 s) is over. The
+move decides the shape; damage, status and type still come from the card.
+
+| Shape | What happens | Who |
+|---|---|---|
+| Burst | A ring around itself, which can leave a patch of its status | Puddle Slug, Frost Snail, Glowworm, Gloomwisp, Puddler |
+| Dash | A straight run through whatever is in the way, which can leave a trail | Ember Mite, Slick Beetle, Bristleback |
+| Hop | A leap that lands hard | Pebbleback |
+| Flit | Darts from target to target | Spark Moth |
+| Latch | Hangs on and keeps biting | Gnasher Grub, Nibbler swarm |
+
+Every move has a wind-up of 0.4 to 1 s, aims when the wind-up starts, and shows where it will
+hit on the ground, so there is time to step aside. A move gives 0.6 status where an attack
+gives 0.4. Numbers are in the species data.
+
+### 7.7 Energy and payoffs
 
 - **Like feeds like:** a creature gains energy from a source whose vector has cosine similarity ≥ 0.8 with its composition. Sources: status zones, creatures carrying statuses (never its own species), terrain, light sources.
 - **Rate:** 2 per second × similarity × source strength × proximity (1 when touching, falling linearly to 0 at 3 m). Only the single best source counts. Energy never drains.
@@ -401,10 +435,10 @@ and comes home if scooped; a multiplied swarm counts one member per full base-si
 ## 8. The player in the field
 
 - **Third person**, over the shoulder, aim along the camera. Walk 6 m/s, sprint 9.5 m/s, jump.
-- **Throw** (section 9): hold to charge from 0.5 to 1.0 over 0.8 s; launch speed 9 to 19 m/s along the aim with a little lift. A thrown creature hits the first hostile it touches in flight, or the nearest within 1 m of where it lands, then fights where it landed and drifts back as the leash wins.
-- **Scoop:** take back your creatures within 1.5 m, if they fit. There is an auto-scoop toggle.
-- **Own attack:** a straight shot with a little aim assist (snaps to the hostile nearest the aim within 0.15 rad and 18 m), 32 m/s. Plain, it does 4 damage twice a second, has no type multiplier, applies no status and sets off no reactions. It is weak on purpose: creatures stay the main weapon.
-- **Eat the top creature of the sack.** The creature is consumed and the player takes on its **nature for 20 s**:
+- **Throw** (section 9): hold to charge from 0.5 to 1.0 over 0.8 s; launch speed 9 to 19 m/s along the aim with a little lift. A thrown creature hits the first hostile it touches in flight, or the nearest within 1 m of where it lands, then does its signature move (7.6) and holds the spot where it landed until it tires (9).
+- **Scoop:** take back your creatures within 1.5 m, if they fit.
+- **Own attack:** a straight shot with a little aim assist (snaps to the hostile nearest the aim within 0.15 rad and 18 m), 32 m/s. Plain, it does 3 damage twice a second, has no type multiplier, applies no status and sets off no reactions. It is weak on purpose: creatures stay the main weapon.
+- **Eat the chosen creature of the hand.** The creature is consumed and the player takes on its **nature for 20 s**:
   - its eat effect, if it has one;
   - its eat status, carried as if innate: no harm from it, it joins reactions, and it returns after a reaction uses it;
   - shots that carry it: damage ×1.5, the status applied on hit, the eaten creature's composition for the type multiplier, and reactions enabled.
@@ -415,21 +449,23 @@ and comes home if scooped; a multiplied swarm counts one member per full base-si
 
 ## 9. The sack
 
-An ordered list, not a physics container. Index 0 is the top. Everything in it uses the same
-rules as the world.
+**The pack is a deck.** What the player chooses at home, how many of each kind and in what
+order, is the plan for the fight. An ordered list, not a physics container: the creatures in
+the hand, then the pile, top first. Everything in it uses the same rules as the world.
 
 - **Weight:** creature weight = body weight × intensity. Capacity 24 (about 12 light creatures or 4 heavy). Materials take weight too. Nothing fits over capacity. The player slows linearly to −25% at a full sack.
-- **Throwing:** a throw sends out the **top three as a fanned volley** (spread 0.14 rad between them), with 0.5 s between volleys. The player can also throw just one of the top three. There is no selection step and no reach delay.
-- **Jumble:** a **jump shuffles the whole sack** (a full random shuffle). This is the player's one deliberate control over what is on top.
-- **Layering:** every 2 s the topmost creature sitting on a lighter one trades places with it, so lighter drift up and heavier sink. Sprinting makes one random neighbour swap per 1.5 s and each hit taken makes 2; a shuffle delays the next settling step.
-- **Agitation:** each creature has one meter with one cause at a time, the strongest of: its statuses would react with a neighbour's (run the reaction check both ways) > it is a predator next to something smaller > its neighbour spreads Fear. The meter fills in 30 s while the cause lasts and drains over 60 s otherwise. When full:
-  - **reaction:** it fires in the sack using the reaction's own data. Blast and cloud reach creatures within 2 places; chain damage reaches every creature carrying Wet or Charged; Shatter's bonus hits the target. Reacting statuses are removed and the sack is shuffled. The player is not hurt.
-  - **predator:** it eats its neighbour.
-  - **Fear:** the neighbour escapes and appears next to the player as a normal ally.
-- **Charging in the sack:** a creature next to something it feeds on gains energy at the touching rate and gets its payoff in the sack. Multiply grows a swarm (which gets heavier) or packs a copy if it fits; a copy that does not fit tumbles out.
-- **Containment:** the sack has containment 1.6. A creature whose intensity is above it fills an escape meter at (excess / 20) per second, then gets out.
+- **Kinds:** the sack has pockets for **4 kinds** (species). A strain of a species shares its pocket. A kind that is out in the world keeps its pocket. A patch adds a fifth.
+- **Hand:** three fixed slots. The player throws **one creature at a time**, from a slot of their choice, with 0.9 s between throws. An empty slot refills from the top of the pile, one slot at a time: 1.6 s + 0.5 s × weight. Swapping (stow) puts a creature from the hand under the pile.
+- **Cycle:** creatures that come back go **under** the pile, so a small pack comes round fast and a big one has more answers.
+- **Out in the world:** a thrown creature holds the spot where it landed. After **16 s**, or below 45% health, it is tired: it runs back and hops in by itself. A whistle calls everyone back now. Scooping by hand still works. At the gate, creatures within 20 m come along.
+- **Fuel:** each creature that climbs into the hand burns fuel equal to its weight. The sack starts a run with 24 of 30. Feeding it one portion of any gathered material gives +8 fuel, 20% health to everyone inside, and energy to creatures that are like the material (up to 5 × likeness).
+- **Fed or hungry:** while there is fuel the sack is calm and its creatures heal 4% a second. At 0 fuel, refills take 2.5 times as long, nobody heals, and neighbours get restless:
+  - each creature has one agitation meter with one cause at a time, the strongest of: its statuses would react with a neighbour's > it is a predator next to something smaller > its neighbour spreads Fear. The meter fills in 30 s and drains over 60 s.
+  - **reaction:** it fires in the sack using the reaction's own data at a third of the damage. **Predator:** it eats its neighbour. **Fear:** the neighbour escapes and appears next to the player as a normal ally.
+- **Hits:** each hit the player takes makes 2 neighbour swaps in the pile. The hand never shuffles. A jump is only a jump.
+- **Charging in the sack:** a creature next to something it feeds on gains energy at the touching rate and gets its payoff in the sack. Multiply grows a swarm or packs a copy if it fits; a copy that does not fit tumbles out.
+- **Containment:** 1.6. A creature whose intensity is above it fills an escape meter at (excess / 20) per second, then gets out.
 - **Patches** change the sack's stats and are permanent once sewn (11.4).
-- **Panel:** a side panel lists contents as small cards with agitation meters and their cause; a bar at the bottom shows the top three; the full card of the top creature is shown.
 
 ## 10. The wild area
 
@@ -545,7 +581,7 @@ cottage windows, string lights, a flickering fire, trees beyond the fence.
 ### 11.3 Packing
 
 The bench lists storage and the packed sack. Packing puts a creature on top; arrows reorder.
-The list shows the **same neighbour warnings the sack will act on** (reaction building,
+A fifth kind is refused. The list shows the **same neighbour warnings a hungry sack will act on** (reaction building,
 predator, Fear), computed with the sack's own check. This is what makes sack events feel
 fair. Materials can be packed too.
 
@@ -557,6 +593,7 @@ Sewn at the bench from drops. Permanent.
 |---|---|---|
 | Chitin | 4 Bristle plate | +0.4 containment, +6 capacity |
 | Jelly | 4 Puddler jelly | +8 capacity |
+| Pocket | 4 Nibbler teeth | +1 kind |
 
 ### 11.5 Unlocks and saving
 
@@ -615,26 +652,32 @@ health, shield, damage, range; hits apply; feeds on → when full; drawn to / fl
 strong against / weak against; eat effect and "you get"; innate and acquired traits as tags.
 
 **HUD in the field:** place and time of day; a context prompt (gather, net, dazed countdown,
-gate); reticle and throw charge; the top three of the sack; the sack panel; the card of the
-top creature and of whatever is under the reticle; health, statuses, and the nature timer;
-name tags with health, energy and current drive over creatures; floating text for hits,
-reactions and payoffs.
+gate); reticle, throw charge and the reach of the chosen creature's move at the landing spot;
+the hand as three cards with pictures, with the next creature climbing up into an empty slot;
+who comes next; fuel; kinds and weight; who is out and how long they will last; the health and
+statuses of whatever is under the reticle; health, statuses and the nature timer. Statuses fill
+a ring as they build up. **A card says which reaction it would set off on the target, but only
+once the player has observed that reaction**: knowledge turns into a tool. Warnings on the
+ground show where a move will hit. The world slows for a moment for a big reaction close by.
 
 **Prototype controls** (desktop; gamepad is not designed yet):
 
 | Input | In the wild | At home |
 |---|---|---|
-| WASD, Shift, Space | Move, sprint, jump (jumbles the sack) | Move, sprint, jump |
+| WASD, Shift, Space | Move, sprint, jump | Move, sprint, jump |
 | Mouse | Look and aim | Look |
-| Left click or F (hold to charge) | Throw the top three | Let the top creature out |
-| 1, 2, 3 | Throw one of the top three | |
+| 1, 2, 3 (hold to aim) | Throw that creature | |
+| Left click or F (hold to aim) | Throw the chosen one | Let the top creature out |
+| Mouse wheel | Choose | |
+| X | Swap the chosen one for the next | |
 | Right click or V | Own attack | |
-| G | Eat the top creature | |
+| G | Eat the chosen creature | |
 | E | Scoop, gather, take a drop | Use a station or plot; pick a creature up |
 | R | Net | |
 | L | Lantern | |
-| Q | Auto-scoop toggle | |
-| T | | Pet |
+| Q | Whistle everyone back | |
+| T | Feed the sack | Pet |
+| H | Show or hide the keys | Show or hide the keys |
 | J | Journal | Journal |
 | C | Show or hide the card | Show or hide the card |
 | Backquote | Debug panel | Debug panel |
@@ -678,7 +721,7 @@ Defaults are in place for all of these. Do not resolve them yourself; ask, or ke
 12. Should the evolution station forecast the outcome in words (current), or leave it to be learned?
 13. Should a run be more dangerous, and the home economy tighter?
 14. Is "defeat it, then choose the creature or its drop" the right reason to fight, or should capture need more (weakening, bait, a better net)?
-15. Eating takes only the top creature. Is the jumble enough control, or should eating pick from the top three?
+15. Is a hand of three with 4 kinds the right size, and is 16 s out in the world the right stay?
 16. Is the player's own attack the right strength against the creatures?
 17. What should "social" mean for home: visiting a friend's yard, sharing strains by code, or creatures and a visitor character that respond to you?
 18. Does throwing ever become a plan rather than a spam? The designer's view: "I'm not sure we need one necessarily, and maybe that would change later with more game knowledge."
@@ -755,9 +798,9 @@ and they run without a scene. Then put a body on it one system at a time.
 
 ### U5: The sack, eating and nature
 
-- The sack as specified in section 9, with its panel; scooping; volley throw; jump to jumble; eating and nature; containment; patches as data.
+- The sack as specified in section 9: hand, pile, kinds, fuel, tiring and the whistle; eating and nature; containment; patches as data.
 
-**Accept when:** tests show Ember Mites packed next to Slick Beetles explode inside the sack; a volley throws the top three and a jump changes the order; eating a Frost Snail makes the player's shots freeze a target; eating a Glowworm makes the player Glowing and draws Spark Moths at night; a Pebbleback escapes an unpatched sack in about 100 s.
+**Accept when:** tests show a slot refills from the top of the pile and returned creatures go under it; a fifth kind is refused; Ember Mites next to Slick Beetles explode inside a hungry sack and stay calm in a fed one; eating a Frost Snail makes the player's shots freeze a target; eating a Glowworm makes the player Glowing and draws Spark Moths at night; a Pebbleback escapes an unpatched sack in about 100 s.
 
 ### U6: The wild area
 
@@ -830,13 +873,13 @@ Every constant, as shipped. Ranges are `[low, high]`.
 {
   "decoder": { "affinityThreshold": 0.35, "intensitySmoothWidth": 0.2, "speedPerLight": 0.6, "speedPerMatter": -0.4, "healthPerMatter": 0.8, "damagePerLight": 0.6, "damagePerSoul": 0.2, "shieldPerMatter": 1.0, "evasionPerNull": 0.4, "statusResistPerNull": 0.5, "aggressionPerLight": 0.6, "aggressionPerNull": -0.5, "loyaltyPerMatter": 0.6, "loyaltyPerSoul": 0.3, "basePull": 0.3, "pullPerSoul": 1.5, "baseFear": 0.3, "fearPerSoul": 1.5, "cardMatchupThreshold": 1.1, "feedSimilarity": 0.8 },
   "pips": { "speed": [2.0, 7.0], "health": [15, 110], "shield": [0, 30], "damage": [3, 16], "range": [1.0, 8.0] },
-  "combat": { "typeStrength": 0.75, "typeMin": 0.5, "typeMax": 2.0, "statusGainPerHit": 0.4, "statusDuration": 6, "hitStrengthPerIntensity": 0.6, "hitStrengthMax": 1.5, "throwChargeMin": 0.5, "throwChargeMax": 1.0, "reactionCooldown": 1.5, "innateSuppressSeconds": 4, "shieldRegenDelay": 8, "zoneHitInterval": 0.5, "contactRange": 0.4, "contactInterval": 0.5, "frozenThawStrength": 0.5, "oiledBurnGainMult": 2.0, "projectileSpeed": 14, "mistSightRange": 2.0, "glowRevealRange": 5.0, "puddleInterval": 1.5, "puddleRadius": 1.3, "puddleLife": 12, "puddleStrength": 1.0 },
+  "combat": {"typeStrength": 0.75, "typeMin": 0.5, "typeMax": 2.0, "statusGainPerHit": 0.4, "statusDuration": 6, "hitStrengthPerIntensity": 0.6, "hitStrengthMax": 1.5, "throwChargeMin": 0.5, "throwChargeMax": 1.0, "reactionCooldown": 2.5, "primedPower": 1.5, "innateSuppressSeconds": 4, "shieldRegenDelay": 8, "zoneHitInterval": 0.5, "contactRange": 0.4, "contactInterval": 0.5, "frozenThawStrength": 0.5, "oiledBurnGainMult": 2.0, "projectileSpeed": 14, "mistSightRange": 2.0, "glowRevealRange": 5.0, "puddleInterval": 1.5, "puddleRadius": 1.3, "puddleLife": 12, "puddleStrength": 1.0, "moveStatusGain": 0.6, "plainDamage": 0.5, "windupBase": 0.25, "windupPerSize": 0.35, "windupSpeed": 0.25, "reachSlack": 0.7, "reactionFuse": 0.6, "chainStep": 0.16, "ownReaction": 0.25, "knockStun": 0.35},
   "drives": { "tick": 0.2, "hysteresis": 0.15, "attackRange": 12, "attractRange": 10, "repelRange": 8, "leashInner": 4, "leashMid": 15, "leashFar": 20, "leashMidScore": 1.5, "leashFarScore": 3.0, "controlBoost": 3, "controlRange": 10, "threatMultiplier": 1.25, "idleScore": 0.02, "repelFleeDistance": 6 },
   "energy": { "ratePerSecond": 2, "capacityPerIntensity": 10, "nearRange": 3, "predationPerIntensity": 5 },
   "player": { "composition": [0.25, 0.25, 0.25, 0.25], "intensity": 1.5, "health": 100, "walkSpeed": 6, "sprintSpeed": 9.5, "jumpSpeed": 7, "gravity": 20, "radius": 0.4, "scoopRange": 1.5, "throwSpeedMin": 9, "throwSpeedMax": 19, "throwChargeTime": 0.8, "throwLift": 0.25, "impactRadius": 1.0, "respawnSeconds": 2,
-    "attack": { "damage": 4, "rate": 2, "range": 18, "speed": 32, "cone": 0.15, "natureDamageMult": 1.5 } },
+    "attack": { "damage": 3, "rate": 2, "range": 18, "speed": 32, "cone": 0.15, "natureDamageMult": 1.5 } },
   "world": { "arenaHalfSize": 60, "agentAccel": 10, "oiledAccel": 1.5, "separation": 0.6, "flyHeight": 1.6 },
-  "sack": { "capacity": 24, "containment": 1.6, "handSize": 3, "slowAtFull": 0.25, "settleInterval": 2, "sprintShuffleInterval": 1.5, "hitShuffles": 2, "agitationSeconds": 30, "agitationDecaySeconds": 60, "escapeSeconds": 20, "blastReach": 2, "deployCooldown": 0.5, "volleySpread": 0.14, "eatSeconds": 20 },
+  "sack": {"capacity": 24, "kinds": 4, "containment": 1.6, "handSize": 3, "slowAtFull": 0.25, "deployCooldown": 0.9, "drawBase": 1.6, "drawPerWeight": 0.5, "hungryDraw": 2.5, "fuelStart": 24, "fuelMax": 30, "fuelPerWeight": 1, "fuelPerPortion": 8, "feedHeal": 0.2, "feedEnergy": 5, "restHeal": 0.04, "outSeconds": 16, "hurtHome": 0.45, "returnSpeed": 8, "returnRange": 1.1, "returnGiveUp": 9, "hitShuffles": 2, "agitationSeconds": 30, "agitationDecaySeconds": 60, "escapeSeconds": 20, "blastReach": 2, "reactionScale": 0.33, "eatSeconds": 20},
   "wild": { "spawnClearance": 14, "sightRange": 12, "sightInterval": 0.5, "graveDelay": 2, "fireSpawnMin": 2, "fireSpawnMax": 4, "lightSpawnMin": 8, "lightSpawnMax": 12, "edgeInner": 0.8, "gateRadius": 3, "gateLeaveDistance": 12, "dazedSeconds": 12, "captureHealth": 0.5 },
   "tools": { "netRange": 2.5, "netCooldown": 0.6, "lanternEffect": "glowing", "lanternStrength": 1, "lanternRadius": 1.2, "lanternPickupRange": 3, "gatherRange": 2 },
   "journal": { "observedSightings": 3, "understoodPairings": 2, "witnessRange": 30 },

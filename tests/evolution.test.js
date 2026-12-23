@@ -424,7 +424,7 @@ test('nothing in the field changes a strain: offsets are the same after a run', 
   for (; t < 90 && !sim.wild.ended; t += STEP) {
     const second = Math.floor(t);
     const input = { forward: 1, yaw: 0, pitch: 0, sprint: second % 7 === 3, jump: second % 11 === 5 && t - second < STEP };
-    if (t - second < STEP && second % 4 === 1 && sim.sack.items.length) sim.deploy(0.6);
+    if (t - second < STEP && second % 4 === 1 && sim.sack.items.length) sim.deployOne(0, 0.6);
     if (t - second < STEP && second % 9 === 8) sim.scoop();
     sim.step(STEP, input);
   }

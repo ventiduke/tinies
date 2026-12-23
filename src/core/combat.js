@@ -198,8 +198,9 @@ export function statusHit(db, statusId, strength, { kind = 'zone', sourceId = nu
  * The reaction check. R = sum(anchor_s * strength_s) + aspect_hit * strength_hit, normalized
  * to a composition with its sum as intensity. The closest reaction whose radius contains the
  * point and whose minimum intensity is met fires. A target with no statuses never reacts.
- * Returns { reaction, composition, intensity } (reaction null when nothing fires), or null
- * when there were no statuses to react with.
+ * Returns { reaction, composition, intensity, power } (reaction null when nothing fires), or null
+ * when there were no statuses to react with. `power` is how far the strongest status had built
+ * up: a target that has been prepared well pays out more.
  */
 export function reactionCheck(db, statusList, hit) {
   if (!statusList.length) return null;
@@ -212,7 +213,7 @@ export function reactionCheck(db, statusList, hit) {
     const d = dist(comp, r.anchor);
     if (d <= r.radius && intensity >= r.minIntensity && d < bestD) { best = r; bestD = d; }
   }
-  return { reaction: best, composition: comp, intensity };
+  return { reaction: best, composition: comp, intensity, power: Math.max(...statusList.map((s) => s.strength)) ** db.tuning.combat.primedPower };
 }
 
 /**
@@ -255,7 +256,7 @@ export function resolveHit(db, target, hit, rng) {
   if (target.reactionCd <= 0 && !hit.noReaction) {
     const check = reactionCheck(db, before, hit);
     if (check) {
-      result.reactionPoint = { composition: check.composition, intensity: check.intensity };
+      result.reactionPoint = { composition: check.composition, intensity: check.intensity, power: check.power };
       if (check.reaction) {
         result.reaction = check.reaction;
         for (const id of check.reaction.removes) removeStatus(db, target, id);

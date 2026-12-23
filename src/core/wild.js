@@ -164,7 +164,7 @@ export function stepWild(sim, dt) {
   if (!wild.ended && p.state === 'active') {
     const dGate = d2(p.pos, db.world.gate);
     if (!wild.leftGate && dGate > W.gateLeaveDistance) wild.leftGate = true;
-    else if (wild.leftGate && dGate <= W.gateRadius) { wild.ended = 'return'; sim.emit({ type: 'runEnd', outcome: 'return' }); }
+    else if (wild.leftGate && dGate <= W.gateRadius) { wild.ended = 'return'; sim.gatherIn(W.gateGather); sim.emit({ type: 'runEnd', outcome: 'return' }); }
   }
 
   // Field notes: what the player has seen, where, and under what conditions.

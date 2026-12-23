@@ -210,6 +210,7 @@ export function decode(db, species, variant = baseVariant(species)) {
     vector,
     dominant: dom,
     body: { locomotion, attackStyle: b.attackStyle, swarmSize: b.swarmSize },
+    move: species.move || null, // its signature move: part of the body plan, so it never evolves
     stats,
     pips,
     hitStatus,
@@ -246,6 +247,7 @@ export function playerCard(db) {
     speciesId: 'player', name: 'You', speciesName: 'Player', generation: 0, faction: 'player',
     composition: c, intensity: p.intensity, vector: scale(c, p.intensity), dominant: FUNDS[dominantIndex(c)],
     body: { locomotion: 'walk', attackStyle: 'none', swarmSize: 1 },
+    move: null,
     stats: {
       speed: p.walkSpeed, health: p.health, damage: 0, shield: 0, attackRate: 0, range: 0,
       evasion: 0, statusResist: T.statusResistPerNull * c[0], size: p.radius, weight: 0,

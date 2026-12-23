@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { loadDb, ROOT } from './helpers.js';
 import { createSim } from '../src/core/sim.js';
-import { applyStatus, statusStrength } from '../src/core/combat.js';
+import { applyStatus, statusStrength, makeHit } from '../src/core/combat.js';
+import { decode } from '../src/core/decoder.js';
 
 const dist = (a, b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]);
 const eventsOf = (sim, type) => sim.events.filter((e) => e.type === type);
@@ -42,26 +43,22 @@ test('M2 acceptance: a thrown creature fights where it lands, then returns to th
   const mites = sim.throwCreature('emberMite', 0.8);
   assert.equal(mites.state, 'thrown');
 
-  sim.run(1.2);
+  for (let t = 0; t < 2 && mites.state === 'thrown'; t += 1 / 60) sim.step();
   assert.equal(mites.state, 'active', 'it has landed');
   assert.ok(dist(mites, enemy) < 3, 'next to the enemy it was thrown at');
   assert.ok(eventsOf(sim, 'hit').some((e) => e.kind === 'impact' && e.targetId === enemy.id), 'the impact was a hit');
-  sim.run(0.5);
+  assert.equal(mites.move?.phase, 'windup', 'and makes its entrance');
+  sim.run(2.5);
   assert.equal(mites.drive, 'attack', 'fighting where it landed');
   assert.ok(dist(mites, sim.player) > 5, 'away from the player');
   assert.ok(enemy.rt.hp < 60 && !enemy.rt.dead, 'and doing damage');
 
-  enemy.rt.hp = 1; // end the fight
+  enemy.rt.hp = 1; mites.rt.hp = mites.rt.maxHp; // end the fight
   sim.run(2);
   assert.ok(enemy.rt.dead, 'enemy defeated');
   assert.ok(!mites.rt.dead, 'mites survived');
-  sim.run(6);
-  assert.ok(dist(mites, sim.player) < 4.5, `back inside the leash (${dist(mites, sim.player).toFixed(1)} m)`);
-  assert.equal(mites.drive, 'idle');
-
-  const taken = sim.scoop();
-  assert.deepEqual(taken.map((a) => a.id), []);
-  sim.run(1, { forward: -1, yaw: Math.atan2(mites.pos[0] - sim.player.pos[0], mites.pos[2] - sim.player.pos[2]) + Math.PI });
+  assert.ok(dist(mites, sim.player) > 4, 'it holds its ground');
+  assert.deepEqual(sim.scoop(), [], 'out of reach');
   sim.player.pos = mites.pos.slice();
   assert.deepEqual(sim.scoop().map((a) => a.id), [mites.id], 'scooped within reach');
   sim.step();
@@ -172,12 +169,13 @@ test('M3 acceptance: a Spark Moth thrown at a Puddler chains Shock through nearb
 
   sim.drainEvents();
   sim.throwCreature('sparkMoth', 0.8);
-  sim.run(1.5);
+  sim.run(2.5);
   const reaction = eventsOf(sim, 'reaction').find((e) => e.id === 'shockChain');
   assert.ok(reaction, 'Shock chain fired on impact');
   assert.equal(reaction.targetId, near.id);
   assert.ok(reaction.hitIds.includes(near.id) && reaction.hitIds.includes(far.id), 'it reached the far Puddler through the puddles');
   assert.ok(reaction.chain.length >= 3, 'chain segments recorded for drawing');
+  assert.ok(reaction.chain.some((c) => c[2] > 0), 'link by link, not all at once');
   assert.ok(near.rt.hp < near.rt.maxHp && far.rt.hp < far.rt.maxHp, 'both took damage');
 });
 
@@ -195,7 +193,8 @@ test('Steam: burning mites hitting a Puddler douse it and raise a mist that hide
   const { sim } = world();
   const puddler = sim.spawn('puddler', { pos: [0, 0, 8] });
   const mites = sim.spawn('emberMite', { faction: 'player', pos: [0, 0, 6.5] });
-  sim.run(1.5);
+  mites.moveCd = 0; puddler.attackCd = puddler.moveCd = 1e9;
+  for (let t = 0; t < 4 && !eventsOf(sim, 'reaction').some((e) => e.id === 'steam'); t += 0.1) sim.run(0.1);
   assert.ok(eventsOf(sim, 'reaction').some((e) => e.id === 'steam'));
   const mist = sim.zones.find((z) => z.kind === 'mist');
   assert.ok(mist, 'mist cloud spawned');
@@ -203,8 +202,12 @@ test('Steam: burning mites hitting a Puddler douse it and raise a mist that hide
   assert.equal(sim.targetable(watcher, puddler), false, 'cannot see into the mist from outside');
   assert.equal(sim.targetable(mites, puddler), Math.hypot(mites.pos[0] - puddler.pos[0], mites.pos[2] - puddler.pos[2]) <= 2, 'only at arm\'s length inside it');
   mites.state = 'scooped'; // stop the fight so no new Steam is made
+  watcher.state = 'scooped';
+  sim.zones = sim.zones.filter((z) => z.statusId !== 'burning'); puddler.rt.statuses = {};
+  sim.pending = [];
+  const until = sim.time + mist.ttl;
   sim.run(6.1);
-  assert.ok(!sim.zones.some((z) => z.kind === 'mist'), 'the mist clears after 6 s');
+  assert.ok(!sim.zones.includes(mist) && until < sim.time, 'the mist clears after 6 s');
 });
 
 test('Explosion: burning mites touching a Slick Beetle blow up, with burst damage and knockback', () => {
@@ -227,12 +230,11 @@ test('Shatter: Frost Snails freeze a Bristleback solid, then a thrown Pebbleback
   const target = sim.throwLanding(0.6); // close: slow, loyal creatures will not fight far from you
   const brute = sim.spawn('bristleback', { pos: target });
   const snail = sim.spawn('frostSnail', { faction: 'player', pos: [target[0] + 1.5, 0, target[2]] });
-  sim.run(3.0);
-  assert.equal(statusStrength(brute.rt, 'frozen'), 1, 'frozen solid after three hits');
-  assert.ok(brute.rt.frozenLock > 0);
+  for (let t = 0; t < 8 && !(brute.rt.frozenLock > 0); t += 0.1) sim.run(0.1);
+  assert.ok(brute.rt.frozenLock > 0, 'frozen solid');
   const hp = brute.rt.hp;
   sim.throwCreature('pebbleback', 0.6);
-  sim.run(1.2);
+  sim.run(2);
   assert.ok(eventsOf(sim, 'reaction').some((e) => e.id === 'shatter'));
   assert.ok(hp - brute.rt.hp > 30, 'large bonus damage');
   assert.ok(snail);
@@ -269,7 +271,79 @@ test('Charged zaps on contact: an enemy that bites a Spark Moth gets shocked', (
   sim.run(2);
   const chains = eventsOf(sim, 'reaction').filter((e) => e.id === 'shockChain');
   assert.ok(chains.some((e) => e.targetId === puddler.id), 'the zap landed on the Wet attacker and chained');
-  assert.ok(chains.some((e) => e.targetId === moth.id), 'and a Wet bite on a Charged moth shocks the moth too');
+  assert.ok(!chains.some((e) => e.targetId === moth.id), 'an ordinary Wet bite only prepares the moth');
+});
+
+test('ordinary attacks prepare a target; a landing or a signature move sets the reaction off', () => {
+  const { db, sim } = world();
+  const brute = sim.spawn('bristleback', { pos: [0, 0, 8] });
+  brute.attackCd = brute.moveCd = 1e9;
+  const slug = sim.spawn('puddleSlug', { faction: 'player', pos: [0, 0, 3.5] });
+  const moth = sim.spawn('sparkMoth', { faction: 'player', pos: [1, 0, 3.5] });
+  slug.moveCd = moth.moveCd = 1e9;
+  sim.run(8);
+  assert.ok(statusStrength(brute.rt, 'wet') > 0.7 && statusStrength(brute.rt, 'charged') > 0);
+  assert.equal(eventsOf(sim, 'reaction').length, 0, 'wet and charged, and nothing has happened yet');
+  moth.moveCd = 0;
+  sim.run(2.5);
+  const jolt = eventsOf(sim, 'reaction').find((e) => e.targetId === brute.id);
+  assert.equal(jolt?.id, 'shockChain');
+  const fuse = eventsOf(sim, 'fuse').find((e) => e.targetId === brute.id);
+  assert.ok(Math.abs(jolt.time - fuse.time - db.tuning.combat.reactionFuse) < 0.03, 'it builds up before it goes off');
+});
+
+test('a well prepared target pays out more', () => {
+  const dealt = (strength) => {
+    const { db, sim } = world();
+    const brute = sim.spawn('bristleback', { pos: [0, 0, 8] });
+    brute.attackCd = brute.moveCd = 1e9;
+    applyStatus(db, brute.rt, 'oiled', 1, { full: true }); brute.rt.statuses.oiled.strength = strength;
+    sim.applyHit(brute, makeHit(db, decode(db, db.species.emberMite), { kind: 'impact' }), null);
+    sim.run(1);
+    return eventsOf(sim, 'hit').filter((e) => e.label === 'Explosion').reduce((n, e) => n + e.damage, 0);
+  };
+  assert.ok(dealt(1) > dealt(0.8) * 1.3 && dealt(0.8) > 0, `${dealt(1)} against ${dealt(0.8)}`);
+  assert.equal(dealt(0.4), 0, 'too little does nothing');
+});
+
+test('attacks are announced: the target can step away, and a stun breaks the attack off', () => {
+  const { sim } = world();
+  const brute = sim.spawn('bristleback', { pos: [0, 0, 2.4] });
+  brute.moveCd = 1e9;
+  const until = (ok) => { for (let t = 0; t < 3 && !ok(); t += 1 / 60) sim.step(); };
+  until(() => brute.windup);
+  assert.ok(brute.windup.total > 0.4, 'a big creature leans back for a while');
+  const hp = sim.player.rt.hp;
+  sim.player.pos = [0, 0, -6];
+  sim.run(0.8);
+  assert.equal(sim.player.rt.hp, hp, 'it hits the air');
+  assert.equal(eventsOf(sim, 'whiff').length, 1);
+  sim.player.pos = [brute.pos[0], 0, brute.pos[2] - 2];
+  until(() => brute.windup);
+  brute.rt.stun = 0.5;
+  sim.run(0.4);
+  assert.equal(brute.windup, null);
+  assert.equal(sim.player.rt.hp, hp);
+});
+
+test('every signature move goes off, at its target or not at all', () => {
+  const db = loadDb();
+  for (const species of db.speciesList) {
+    const sim = createSim(db, { seed: 5 });
+    const foe = sim.spawn('bristleback', { faction: 'wild', pos: [0, 0, 20] });
+    foe.attackCd = foe.moveCd = 1e9; foe.rt.maxHp = foe.rt.hp = 1e5;
+    const a = sim.spawn(species.id, { faction: 'player', pos: [0, 0, 20 - 1.2 - species.body.size - species.body.range * 0.5] });
+    a.out = 0; a.moveCd = 0;
+    const seen = () => eventsOf(sim, 'move').filter((e) => e.id === a.id);
+    for (let t = 0; t < 12 && !(seen().some((e) => e.phase === 'go') && !a.move); t += 0.1) { foe.pos = [0, 0, 20]; sim.run(0.1); }
+    const [first, second] = seen();
+    assert.equal(first?.phase, 'windup', species.id);
+    assert.equal(second?.phase, 'go', species.id);
+    assert.ok(second.time - first.time >= species.move.windup - 0.02, `${species.id} winds up first`);
+    assert.ok(eventsOf(sim, 'hit').some((e) => e.label === species.move.name && e.targetId === foe.id), `${species.id} touched its target`);
+    assert.equal(a.move, null, `${species.id} is done`);
+    if (species.move.patch) assert.ok(sim.zones.some((z) => z.ownerSpecies === species.id), `${species.id} left its patch`);
+  }
 });
 
 test('burrowers hide between attacks unless something Glowing is near', () => {

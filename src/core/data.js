@@ -35,6 +35,10 @@ export function createDb(raw) {
   return db;
 }
 
+/** What each shape of signature move needs in the data (see moves.js). */
+const every = ['windup', 'cooldown', 'range', 'power'];
+const MOVES = { burst: [...every, 'radius'], dash: [...every, 'distance', 'speed', 'width'], hop: [...every, 'radius', 'air', 'height'], flit: [...every, 'hits', 'every'], latch: [...every, 'seconds', 'every'] };
+
 /** Throws on data that would make the core misbehave. Cheap enough to run at every load. */
 export function validate(db) {
   const problems = [];
@@ -46,6 +50,8 @@ export function validate(db) {
   for (const s of db.speciesList) {
     if (!near1(s.composition)) problems.push(`species ${s.id}: composition does not sum to 1`);
     for (const t of s.traits) if (!db.traits[t]) problems.push(`species ${s.id}: unknown trait ${t}`);
+    if (s.move && !MOVES[s.move.kind]) problems.push(`species ${s.id}: unknown move ${s.move.kind}`);
+    for (const k of MOVES[s.move?.kind] || []) if (!(s.move[k] > 0)) problems.push(`species ${s.id}: its move needs ${k}`);
     if (!(s.intensity > 0)) problems.push(`species ${s.id}: intensity must be positive`);
   }
   for (const t of db.traitList) {
