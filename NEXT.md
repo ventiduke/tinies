@@ -10,7 +10,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 | **3** | A big, open wild | Large | Cloud, speed checked by the designer |
 | **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
-| **6** | Evolution as discovery | Design first | Cloud writes options, the designer picks |
+| **6** | Evolution as discovery | Design first | The options are in `EVOLUTION.md`, the designer picks |
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
@@ -87,7 +87,8 @@ The drone can start from its back.
 Now: two fixed forms for each kind, bought. The first idea was chance and discovery. Its rules still exist and are tested:
 `src/core/evolution.js`, `HANDOFF.md` 12.
 
-- [ ] 6a. One page with two or three ways to do it, an example for each, and what becomes of the 14 forms. **No code until the designer picks**
+- [x] 6a. One page with two or three ways to do it, an example for each, and what becomes of the 14 forms: `EVOLUTION.md`
+- [ ] 6b. **From the designer:** which way. **No code until the designer picks**
 
 A place to start: what a creature lives through on trips (food, reactions, places) makes it lean one way, with some luck. Home shows that
 it is changing, not into what.

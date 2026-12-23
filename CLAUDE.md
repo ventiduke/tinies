@@ -42,7 +42,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
 Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
-`NEXT.md` for what to build next, `TRIP.md` and `HANDOFF.md` for the design, and `DECISIONS.md` for why things are as they are.
+`NEXT.md` for what to build next, `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: options, nothing built), and `DECISIONS.md` for why things are as they are.
 
 ## Rules
 
