@@ -84,6 +84,7 @@ export function groundPatches() {
         S.facet([a, c, b], tone(color, i * 2, vary)); S.facet([c, d, b], tone(color, i * 2 + 1, vary));
       }
     },
+    geometry: () => S.geometry(),
     mesh(options = {}) {
       const mesh = new THREE.Mesh(S.geometry(), matt({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...options }));
       mesh.receiveShadow = true; mesh.renderOrder = -9;

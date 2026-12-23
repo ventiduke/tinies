@@ -65,11 +65,11 @@ export function createWorld(db, seed = 1) {
     c.kind = gate.key === k ? 'gate' : what(i, j); c.turn = r.range(0, 6.283); c.flip = r.chance(0.5);
     const J = L.jitter, move = (room) => { const most = Math.min(J, S / 2 - room - 1); c.at = [mid[0] + r.range(-most, most), mid[1] + r.range(-most, most)]; };
     if (c.kind === 'gate') { c.gate = gate; c.radius = L.gates.clear; }
-    else if (c.kind === 'mark') { c.mark = markOf(i, j); c.radius = c.mark.radius; move(c.radius); c.solids = placePiece(c.mark.solids, c.at, c.turn, c.flip); }
+    else if (c.kind === 'mark') { c.mark = markOf(i, j); c.radius = c.mark.radius; move(c.radius + 2.5); c.solids = placePiece(c.mark.solids, c.at, c.turn, c.flip); }
     else if (c.kind === 'land') {
       const id = landId(i, j), t = db.terrains[id], own = W.solids.filter((s) => s.kind !== 'stone' && Math.hypot(s.at[0] - t.center[0], s.at[1] - t.center[1]) < t.radius + 3).map((s) => ({ ...s, at: [s.at[0] - t.center[0], s.at[1] - t.center[1]] }));
       // A land that brings rocks or trunks keeps the size they were set out for.
-      c.radius = own.length ? t.radius : r.range(...L.radius); move(Math.max(c.radius, ...own.map((s) => Math.hypot(...s.at) + (s.r || s.size[0]))));
+      c.radius = own.length ? t.radius : r.range(...L.radius); move(Math.max(c.radius + 2.5, ...own.map((s) => Math.hypot(...s.at) + (s.r || s.size[0]))));
       c.solids = placePiece(own, c.at, c.turn, c.flip);
       c.land = { ...t, center: c.at, radius: c.radius };
     }
