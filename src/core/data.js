@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -25,6 +25,7 @@ export function createDb(raw) {
     home: raw.home || { starter: { creatures: {}, plots: [] }, plotTypes: [], unlocks: [] },
     plotTypes: byId((raw.home && raw.home.plotTypes) || []),
     modes: modesOf(raw.modes),
+    trip: tripOf(raw.trip),
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
@@ -41,6 +42,14 @@ function modesOf(raw) {
   if (!raw) return null;
   const out = { ...raw };
   for (const [key, plural] of [['kind', 'kinds'], ['foe', 'foes'], ['order', 'orders'], ['item', 'items'], ['friend', 'friends'], ['mode', 'list']]) out[key] = byId(raw[plural]);
+  return out;
+}
+
+/** A trip into the wild and what is at home between trips (data/trip.json). */
+function tripOf(raw) {
+  if (!raw) return null;
+  const out = { ...raw };
+  for (const [key, plural] of [['friend', 'friends'], ['form', 'forms'], ['staffOf', 'staffs'], ['throwOf', 'throws']]) out[key] = byId(raw[plural]);
   return out;
 }
 
@@ -88,6 +97,16 @@ export function validate(db) {
     for (const r of M.reactions) if (!db.effects[r.id]) problems.push(`modes: unknown reaction ${r.id}`);
     for (const k of M.kinds) if (k.status && !db.effects[k.status]) problems.push(`modes: ${k.id} has an unknown status`);
     for (const m of M.list) for (const wave of m.waves || []) for (const id of Array.isArray(wave) ? wave : Object.keys(wave)) if (!(Array.isArray(wave) ? db.species[id] : M.foe[id])) problems.push(`modes: ${m.id} has an unknown foe ${id}`);
+  }
+  if (db.trip) {
+    const T = db.trip, costs = [...T.forms.map((f) => f.needs), ...T.staffs.map((s) => s.needs), ...T.power, ...T.sack.upgrades, ...T.hearth.map((l) => l.needs)];
+    for (const c of costs) for (const id of Object.keys(c || {})) if (!db.materials[id]) problems.push(`trip: a cost needs unknown ${id}`);
+    for (const f of T.friends) if (!db.species[f.id] || !db.modes.kind[f.like]) problems.push(`trip: friend ${f.id} is not known`);
+    for (const f of T.forms) if (!T.friend[f.of]) problems.push(`trip: form ${f.id} belongs to nobody`);
+    for (const t of T.throws) if (!db.materials[t.id] || (t.status && !db.effects[t.status])) problems.push(`trip: throw ${t.id} is not known`);
+    for (const s of T.staffs) if (!db.modes.item[s.id]) problems.push(`trip: staff ${s.id} has no attack`);
+    for (const r of T.reactions) if (!db.effects[r.id]) problems.push(`trip: unknown reaction ${r.id}`);
+    for (const s of T.sites) { if (!db.terrains[s.id]) problems.push(`trip: unknown site ${s.id}`); for (const id of [...(s.day || []), ...(s.night || [])]) if (!T.friend[id]) problems.push(`trip: ${s.id} holds unknown ${id}`); }
   }
   for (const r of db.reactions) {
     if (!r.journal) problems.push(`reaction ${r.id}: no journal text`);

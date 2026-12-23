@@ -1,0 +1,67 @@
+// What only a trip has to show: creatures held over nests, the old ring of stones, finds in the
+// air and where they land, and friends levelling up. It reads the state and never changes it.
+
+import * as THREE from 'three';
+import { createKit, matt, seeded, speck } from '../scenery/kit.js';
+import { ringStones } from '../../core/trip/trip.js';
+
+export function createTripView(scene, db, { D, floor, bursts, jolt }) {
+  const T = db.trip, rand = seeded(909), group = new THREE.Group(), [rx, rz] = T.ring.at; group.visible = false; scene.add(group);
+
+  // ---- The old ring: leaning stones with marks cut in them that light up --------------------------
+  const K = createKit(860), G = createKit(861);
+  for (const [i, s] of ringStones(T).entries()) {
+    const h = s.top, a = Math.atan2(s.at[0] - rx, s.at[1] - rz), m = K.place([s.at[0], 0, s.at[1]], [0.08 * (speck(i, 1) - 0.5), a + Math.PI, 0.16 * (speck(i, 2) - 0.5)]);
+    K.within(m, () => { K.box([0.72, h, 0.46], '#8b8f98', { taper: 0.28, wonk: 0.14, vary: 0.2 }); K.box([0.56, 0.24, 0.38], '#a7abb2', { at: [0, h - 0.05, 0], taper: 0.5, wonk: 0.1 }); for (const e of [-1, 1]) K.rock([0.24, 0.17, 0.22], '#6f737c', { at: [e * 0.36, 0, 0.12], sides: 6, rows: 4 }); });
+    G.within(m, () => G.lit(1.2, () => { for (let k = 0; k < 4; k++) G.box([0.26 - (k % 2) * 0.1, 0.06, 0.03], '#ffffff', { at: [(k % 2) * 0.05, 0.5 + k * 0.33, 0.235 - k * 0.022], wonk: 0.01 }); }));
+  }
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, toneMapped: false });
+  const signs = new THREE.Mesh(G.geometry(), glowMat); group.add(K.mesh(matt()), signs);
+
+  const show = { sync(sim, t) {
+    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; if (!mode) return;
+    const wake = mode.waking ? mode.waking.t / T.ring.seconds : 0, open = mode.ringOpen;
+    glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;
+    if (open) {
+      floor.mark('ring', rx, rz, T.ring.radius, '#8fe8ff', { strength: 0.35 + 0.5 * wake }); D.glow(rx, 0.6, rz, 2.2 + 2 * wake, '#8fe8ff', 0.12 + 0.5 * wake);
+      const n = Math.round(6 + 26 * wake); for (let i = 0; i < n; i++) { const f = (t * (0.25 + wake * 0.9) + i / n) % 1, a = i * 2.4 + t * (0.6 + wake * 3), r = T.ring.radius * (0.85 - 0.6 * f * wake); D.sprite('ember', rx + Math.sin(a) * r, 0.1 + f * (1.6 + 3 * wake), rz + Math.cos(a) * r, 0.06, 0.06, '#c8f6ff', { fade: Math.sin(f * 3.14) }); }
+      if (wake > 0) D.shine(rx, 1.4, rz, '#8fe8ff', 30 * wake);
+    }
+    for (const s of mode.sites) {
+      const c = s.captive; if (!c || c.captive === 'taken') continue;
+      const [x, y, z] = c.pos, r = Math.max(0.62, c.radius * 1.55), near = Math.hypot(x - sim.player.pos[0], z - sim.player.pos[2]);
+      if (c.captive === 'held') { // in a bubble of dark glass, held by threads from the nest
+        if (near > 60) continue;
+        D.sprite('bubble', x, y + c.radius * 0.8, z, r, r, '#ff7ad0', { seed: c.id }); D.glow(x, y + c.radius, z, r * 1.7, '#ff5ab0', 0.26);
+        for (let i = 0; i < 4; i++) { const a = i * 1.571 + t * 0.5; D.streak('spark', [x + Math.sin(a) * 0.9, 0.7, z + Math.cos(a) * 0.9], [x + Math.sin(a) * r * 0.7, y, z + Math.cos(a) * r * 0.7], 0.035, '#ff6ab8', 0.7); }
+      } else { floor.mark('ring', x, z, r + 0.35 + 0.08 * Math.sin(t * 4), '#8ff0b8', { strength: 0.9 }); D.glow(x, y + 0.5, z, 1.3, '#a8ffcc', 0.3); D.draw('marker', x, y + c.radius * 2 + 0.75 + Math.sin(t * 5) * 0.12, z, [0.42, 0.34, 0.42], '#8ff0b8', [Math.PI, t * 2, 0]); }
+    }
+  },
+  onEvent(e, sim) {
+    if (e.type !== 'field' || sim.mode?.id !== 'trip') return;
+    const p = e.pos, color = e.status ? db.effects[e.status].color : '#d8c8a8', me = sim.player.pos, close = p ? Math.max(0, 1 - Math.hypot(p[0] - me[0], p[2] - me[2]) / 18) : 0;
+    if (e.what === 'level') {
+      bursts.hoop(p, e.radius, '#fff0b0', 0.42); bursts.hoop(p, e.radius * 0.6, color, 0.5); bursts.strong([p[0], 0.7, p[2]]); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
+      bursts.spray(26, 'ember', [p[0], 0.2, p[2]], 1.6, 5.5, () => ({ from: 0.05 + rand() * 0.07, to: 0.01, life: 0.7 + rand() * 0.6, drag: 1.6, pull: 1, color: rand() > 0.5 ? '#ffe28a' : color }), 0.5); jolt(0.25 * close);
+    } else if (e.what === 'knack') {
+      bursts.hoop(p, e.radius, color, 0.34); bursts.status(e.status, [p[0], 0.5, p[2]]); landing(e.status, false, p, e.radius * 0.75); jolt(0.2 * close);
+    } else if (e.what === 'tossed') { bursts.hoop(p, e.radius, color, 0.36); landing(e.status, e.smash, p, e.radius); jolt((e.smash ? 0.5 : 0.25) * close); }
+    else if (e.what === 'jump') bursts.bolt(e.from, e.to, e.color, 0.8);
+    else if (e.what === 'freed') { bursts.spray(18, 'crystal', p, 3, 3, () => ({ from: 0.1 + rand() * 0.12, to: 0.04, life: 0.8, pull: 11, spin: 9, floor: true, color: '#ffa0dc' })); bursts.twinkle(p, '#a8ffcc'); }
+    else if (e.what === 'rescued') { bursts.twinkle(p, '#a8ffcc'); bursts.strong([p[0], 0.7, p[2]]); }
+    else if (e.what === 'waking') { bursts.hoop(p, T.ring.radius, '#8fe8ff', 0.6); jolt(0.3); }
+  } };
+
+  /** A find going off, or a friend's knack: what it is made of flies out over the whole area it reaches. */
+  function landing(status, smash, p, r) {
+    const at = [p[0], 0.15, p[2]], R = (a, b) => a + rand() * (b - a);
+    if (status === 'wet') { bursts.spray(26, 'jet', at, r * 1.5, 4.6, () => ({ from: R(0.02, 0.045), to: 0.01, life: R(0.4, 0.65), pull: 12, color: '#8fd0ff', tail: 0.05 }), r * 0.3); bursts.spray(12, 'drop', at, r, 4, () => ({ from: 0.06, to: 0.02, life: 0.55, pull: 12, color: '#6fbdf5' }), r * 0.4); }
+    else if (status === 'burning') { bursts.spray(16, 'blast', [p[0], 0.3, p[2]], r * 1.3, 1.6, () => ({ from: 0.2, to: R(0.5, 0.85), life: R(0.45, 0.75), drag: 3.5, spin: R(-0.8, 0.8), fade: 0.95 }), r * 0.3); bursts.spray(18, 'spark', at, r * 2, 4.5, () => ({ from: 0.03, to: 0.008, life: R(0.4, 0.8), pull: 9, floor: true, color: '#ffa63a' })); }
+    else if (status === 'charged') { for (let i = 0; i < 7; i++) { const a = i * 0.898 + rand(), l = r * R(0.6, 1); bursts.bolt([p[0], 0.9, p[2]], [p[0] + Math.sin(a) * l, 0.05, p[2] + Math.cos(a) * l], '#ffd84a', 0.9, i * 0.025); } bursts.spray(16, 'spark', [p[0], 0.6, p[2]], r * 1.8, 3, () => ({ from: 0.025, to: 0.008, life: 0.45, pull: 10, color: '#ffe27a' })); }
+    else if (status === 'toxic') { bursts.spray(14, 'smoke', at, r * 1.2, 0.5, () => ({ from: 0.2, to: R(0.6, 0.95), life: R(0.9, 1.4), drag: 2.2, color: '#a9bd36', fade: 0.6, tall: 0.75 }), r * 0.3); bursts.spray(9, 'bubble', at, r * 0.8, 1.7, () => ({ from: 0.03, to: R(0.07, 0.14), life: R(0.6, 1), drag: 1.5, color: '#c2d63c' }), 0.4); }
+    else if (status === 'frozen') { bursts.spray(20, 'crystal', at, r * 1.4, 3.4, () => ({ from: R(0.14, 0.34), to: 0.08, life: R(0.6, 0.9), pull: 11, spin: 9, floor: true, color: '#d4f2ff' })); bursts.spray(9, 'smoke', at, r, 0.3, () => ({ from: 0.2, to: R(0.5, 0.8), life: R(0.6, 1), drag: 2.6, color: '#e2f5ff', fade: 0.35 }), r * 0.4); }
+    else if (status === 'oiled') bursts.spray(18, 'drip', at, r * 1.4, 3, () => ({ from: R(0.04, 0.09), to: 0.03, life: 0.55, pull: 11, color: '#17120e' }));
+    if (smash) { bursts.dust(p, 18, r * 0.7); bursts.spray(20, 'chunk', at, r * 1.7, 5.5, () => ({ from: R(0.05, 0.15), to: 0.03, life: R(0.7, 1.1), pull: 14, spin: 9, floor: true, color: rand() > 0.5 ? '#a89b88' : '#7f766b' })); }
+  }
+  return show;
+}

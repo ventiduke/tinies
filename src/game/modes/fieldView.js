@@ -93,6 +93,9 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
         floor.circle(s.to[0], s.to[2], s.radius, clamp(1 - s.left / s.total), '#ff4a30', 1);
       } else if (s.status === 'wet') { D.sprite('drop', s.pos[0], s.pos[1], s.pos[2], s.size, s.size * 1.2, '#6fbdf5', { pull: 0.1 }); D.streak('jet', tail, s.pos, s.size * 0.6, '#8fd0ff', 0.7); }
       else if (s.status === 'frozen') { D.draw('crystal', s.pos[0], s.pos[1] - s.size, s.pos[2], [s.size * 1.3, s.size * 2.2, s.size * 1.3], '#c4ecff', [t * 9, s.id, 0.5], 1); D.streak('spark', tail, s.pos, s.size * 0.5, '#dff6ff', 0.5); }
+      else if (s.status === 'burning') { D.sprite('flame', s.pos[0], s.pos[1], s.pos[2], s.size, s.size * 1.7, '#ffffff', { seed: s.id }); D.streak('spark', tail, s.pos, s.size * 0.8, '#ffa040', 0.8); D.glow(s.pos[0], s.pos[1], s.pos[2], 0.7, '#ff8a2e', 0.5); }
+      else if (s.status === 'toxic') { D.sprite('bubble', s.pos[0], s.pos[1], s.pos[2], s.size * 1.2, s.size * 1.2, '#c2d63c', { seed: s.id }); D.streak('jet', tail, s.pos, s.size * 0.6, '#c2d63c', 0.6); }
+      else if (s.thing && !s.status) { D.draw('chunk', s.pos[0], s.pos[1], s.pos[2], [s.size * 1.6, s.size * 1.4, s.size * 1.6], '#a89b88', [t * 8, s.id, t * 5]); }
       else { D.streak('bolt', [s.pos[0] - v[0] * 0.03, s.pos[1] + Math.sin(s.id * 3 + t * 60) * 0.07, s.pos[2] - v[2] * 0.03], s.pos, 0.07, s.color, 1); D.sprite('ember', s.pos[0], s.pos[1], s.pos[2], 0.09, 0.09, s.color); }
     }
   }
@@ -152,12 +155,12 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
       for (const q of F.strays) { const blink = q.left < 4 && Math.sin(t * 12) > 0.3 ? 0.4 : 1; C.setRGB(0.62 * blink, 0.68 * blink, 0.74 * blink); put(q.kind, q.pos[0], (defs.kind[q.kind].hover || 0) * 0.5 + Math.abs(Math.sin(t * 3 + q.seed)) * 0.09, q.pos[2], q.yaw + Math.sin(t + q.seed) * 0.6, 0, 0, defs.kind[q.kind].size, defs.kind[q.kind].size, C); floor.mark('ring', q.pos[0], q.pos[2], 0.46 + 0.05 * Math.sin(t * 4 + q.seed), defs.kind[q.kind].color, { strength: 0.75 * blink }); }
       for (const m of F.morsels) { const b = Math.sin(t * 3 + m.seed), blink = m.left < 4 && Math.sin(t * 14) > 0.4 ? 0.3 : 1; put('morsel', m.pos[0], 0.12 + 0.05 * b, m.pos[2], t * 1.6 + m.seed, 0, 0, 0.2, 0.26 * blink + 0.01); D.glow(m.pos[0], 0.24, m.pos[2], 0.26, '#ffcf5a', 0.34 * blink); }
       for (const f of F.finds) {
-        let v = finds.get(f);
+        let v = finds.get(f); const dear = f.id === 'heartstone';
         if (!v && !f.taken) { v = materials.make(f.id); v.scale.setScalar(1.7); finds.set(f, v); group.add(v); }
         if (!v) continue;
         v.visible = !f.taken; if (f.taken) continue;
         v.position.set(f.pos[0], 0.12 + 0.07 * Math.sin(t * 1.8 + f.seed), f.pos[2]); v.rotation.y = t * 0.5 + f.seed;
-        D.glow(f.pos[0], 0.6, f.pos[2], 0.95, '#fff0b8', 0.3); floor.mark('ring', f.pos[0], f.pos[2], 0.85 + 0.08 * Math.sin(t * 2.4), '#ffe9a8', { strength: 0.6 });
+        D.glow(f.pos[0], 0.6, f.pos[2], 0.95, dear ? '#ff7aa0' : '#fff0b8', dear ? 0.55 : 0.3); floor.mark('ring', f.pos[0], f.pos[2], 0.85 + 0.08 * Math.sin(t * 2.4), '#ffe9a8', { strength: 0.6 });
         for (let i = 0; i < 3; i++) { const q = (t * 0.35 + i / 3 + f.seed * 0.3) % 1; D.sprite('ember', f.pos[0] + Math.sin(i * 2.1 + t * 0.4) * 0.42, 0.2 + q * 1.8, f.pos[2] + Math.cos(i * 2.1 + t * 0.4) * 0.42, 0.045, 0.045, '#ffe9a8', { fade: Math.sin(q * 3.14) }); }
       }
       shots(F, t); moments(dt);

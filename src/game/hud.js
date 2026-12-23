@@ -11,7 +11,7 @@ import { icon, badge, hasIcon } from '../ui/icons.js';
 const DRIVE_LABEL = { attack: 'attacking', anchor: 'returning', attract: 'drawn', repel: 'fleeing', idle: '' };
 const HELP = {
   run: [['1 2 3', 'throw (hold to aim)'], ['F or click', 'throw the chosen one'], ['Wheel', 'choose'], ['X', 'swap it for the next'], ['Q', 'whistle everyone back'], ['T', 'feed the sack'], ['V or right-click', 'attack'], ['G', 'eat it'], ['E', 'pick up'], ['R', 'net'], ['L', 'lantern'], ['Shift', 'sprint'], ['J', 'journal'], ['C', 'full card'], ['H', 'hide this']],
-  home: [['WASD', 'walk'], ['E', 'use, or pick up'], ['F or click', 'let one out'], ['T', 'pet'], ['Shift', 'sprint'], ['J', 'journal'], ['H', 'hide this']],
+  home: [['WASD', 'walk'], ['E', 'use'], ['T', 'pet'], ['Shift', 'sprint'], ['J', 'journal'], ['H', 'hide this']],
 };
 const readFlag = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
 
@@ -105,6 +105,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         if (e.kind === 'pet') floater(e.pos, '', '#ff8fb0', true, 'heal');
         else if (e.kind === 'pickedUp') floater([e.pos[0], 0.8, e.pos[2]], `${e.name} hops into the sack`, '#fff3b0', true);
         else if (e.kind === 'letOut') floater([e.pos[0], 0.8, e.pos[2]], `${e.name} is out`, '#fff3b0', true);
+      } else if (e.type === 'run' && sim.mode) { /* the trip says so itself */
       } else if (e.type === 'lantern') api.toast(e.placed ? 'Lantern set down' : 'Lantern picked up', 1);
       else if (e.type === 'run') api.toast(e.time === 'night' ? 'Into the wild, by night' : 'Into the wild, by day', 2);
       else if (e.type === 'playerDown') { if (!sim.wild) api.toast('You went down.', 2); }
@@ -184,7 +185,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         }
         t.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
         t.el.style.opacity = a.burrowed ? '0.45' : '1';
-        t.el.classList.toggle('named', a === target || (away < 9 && a.faction !== 'player'));
+        t.el.classList.toggle('named', a === target || (away < (atHome ? 3.2 : 9) && a.faction !== 'player'));
         t.el.classList.toggle('whole', a.rt.hp >= a.rt.maxHp - 0.01);
         t.hp.style.width = `${(a.rt.hp / a.rt.maxHp) * 100}%`;
         t.sh.style.width = a.rt.maxShield > 0 ? `${Math.min(100, (a.rt.shield / a.rt.maxHp) * 100)}%` : '0';

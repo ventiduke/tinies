@@ -1,4 +1,4 @@
-// What is on screen while a test mode is played. Each mode shows only what its own decisions need.
+// What is on screen on a trip (with tripHud.js) and while a test mode is played. Each mode shows only what its own decisions need.
 // It reads the state and never changes it.
 
 import { FUND_COLORS } from '../core/vec.js';
@@ -8,6 +8,7 @@ import { runsOf } from '../core/modes/line.js';
 import { icon, badge } from './icons.js';
 import { h, setText, portraitOf, materialPicture } from './parts.js';
 import { KEYS } from './modesView.js';
+import { tripLayout, tripWords } from './tripHud.js';
 
 const setClass = (el, name, on) => { if (el.classList.contains(name) !== !!on) el.classList.toggle(name, !!on); };
 const setVar = (el, name, value) => { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); };
@@ -40,6 +41,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   }
 
   const LAYOUT = {
+    trip: () => tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point }),
     card() {
       const slot = h('div', 'warm-slot'), next = h('div', 'pile-next'), more = h('span', 'pile-more'), again = h('div', 'redraw', h('span', '', h('kbd', '', 'R'), 'Draw again'), h('i')), words = h('div', 'warm-words'), out = h('div', 'out-now');
       low.append(h('div', 'mode-cards', h('div', 'card-side', out), slot, h('div', 'card-side', h('div', 'pile-title', 'Next'), h('div', 'pile-row', next, more), again)));
@@ -119,7 +121,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   /** Arrows and words that point at places: nests far away, spots in the plan, what a foe will do. */
   function point(key, pos, make, far = false) {
     const w = innerWidth, ht = innerHeight; let at = view.project(pos), out = false;
-    if (far) { const p = sim.player, dx = pos[0] - p.pos[0], dz = pos[2] - p.pos[2], a = Math.atan2(dx, dz) - p.yaw, m = 70; if (!at || at.x < m || at.x > w - m || at.y < m) { out = true; const s = -Math.sin(a), c = Math.cos(a); at = { x: Math.max(m, Math.min(w - m, w / 2 + s * w * 0.6)), y: c > 0 ? 96 : ht * 0.55 }; } }
+    if (far) { const p = sim.player, dx = pos[0] - p.pos[0], dz = pos[2] - p.pos[2], a = Math.atan2(dx, dz) - p.yaw, m = 70; if (!at || at.x < m || at.x > w - m || at.y < m) { out = true; const s = -Math.sin(a), c = Math.cos(a); at = { x: c > 0 ? Math.max(m, Math.min(w - m, w / 2 + s * w * 0.6)) : s > 0 ? w - m : m, y: c > 0 ? 96 : ht * 0.5 }; } }
     if (!at) return;
     let e = points.get(key); if (!e) { e = { el: make(), seen: 0 }; marks.append(e.el); points.set(key, e); }
     e.seen = sim.frameMark; setClass(e.el, 'out', out); e.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
@@ -136,7 +138,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (mode !== shown) {
         shown = mode; document.body.dataset.rules = mode ? mode.id : ''; delete document.body.dataset.phase;
         for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
-        if (mode) { parts.update = LAYOUT[mode.id](); keys.replaceChildren(...[...KEYS[mode.id], ['M', 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
+        if (mode) { parts.update = LAYOUT[mode.id](); keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
       }
       if (!mode) { overFoes(null); return; }
       sim.frameMark = (sim.frameMark || 0) + 1;
@@ -146,8 +148,8 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       parts.update(mode, { turn, slot });
       overFoes(mode.field);
       const F = mode.field, p = sim.player.pos;
-      if (g.what === 'nests') F.foes.filter((f) => f.kind === 'nest').forEach((f) => { const d = Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]); if (d > 16) { const e = point(`n${f.id}`, [f.pos[0], 3.4, f.pos[2]], () => h('div', 'far', icon('nest'), h('span')), true); if (e) setText(e.lastChild, `${Math.round(d)} m`); } });
-      if (F?.finds.length) { const near = findNear(sim, F); if (near) point('find', [near.pos[0], 1.5, near.pos[2]], () => h('div', 'do', h('kbd', '', 'E'), h('span'))).lastChild.textContent = db.materials[near.id].name; }
+      if (g.what === 'nests' && mode.id !== 'trip') F.foes.filter((f) => f.kind === 'nest').forEach((f) => { const d = Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]); if (d > 16) { const e = point(`n${f.id}`, [f.pos[0], 3.4, f.pos[2]], () => h('div', 'far', icon('nest'), h('span')), true); if (e) setText(e.lastChild, `${Math.round(d)} m`); } });
+      if (F?.finds.length && mode.id !== 'trip') { const near = findNear(sim, F); if (near) point('find', [near.pos[0], 1.5, near.pos[2]], () => h('div', 'do', h('kbd', '', 'E'), h('span'))).lastChild.textContent = db.materials[near.id].name; }
       const R = mode.rounds;
       if (R) {
         R.plan.forEach((x, i) => { if (R.phase === 'plan' || i >= R.sent) point(`p${x.item.id}`, [x.at[0], 0.9, x.at[2]], () => h('div', 'spot', portraitOf(view.pictures.creature, x.item.speciesId, x.item.card), h('b', '', String(i + 1)))); });
@@ -159,6 +161,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     onEvent(e) {
       if (e.type !== 'field') return;
       const say = (text, s = 1.8) => hud.toast(text, s);
+      if (sim.mode?.id === 'trip' && (tripWords(e, db, say) || e.what === 'found')) return;
       if (e.what === 'newKind') say(`Two things fit together. The sack makes a new kind: ${M.kind[e.kind].name}`, 3.6);
       else if (e.what === 'found') { if (!e.fits) say(sim.mode?.id === 'swarm' ? `${db.materials[e.id].name}. Into the bag, it might fit with something` : `${db.materials[e.id].name}: a feast`, 2); }
       else if (e.what === 'raid') say('Shards are coming', 1.6);

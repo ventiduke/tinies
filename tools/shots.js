@@ -36,7 +36,7 @@ const add = (group, name, query, setup) => { if (!only || only.includes(group)) 
 
 add('home', 'gate', '', at(0, -4, 0, 16));
 add('home', 'cottage', '', at(0, 8, 0, -12, -0.02));
-add('home', 'garden', '', at(1.5, -4, 9, 3));
+add('home', 'stables', '', at(3.5, 0, 11, 2.4));
 add('home', 'meadow', '', at(0, 6, -8, 2));
 add('home', 'station', '', at(-5, -1, -12, -5.5));
 add('home', 'above', '', { camera: [[0, 34, -26], [0, 0, 1]] });
@@ -131,12 +131,14 @@ if (rest.includes('perf')) {
   // slowed to a quarter, as a stand-in for an older laptop.
   const browser = await chromium.launch({ channel: 'msedge', args: [...args, '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
   const results = [];
-  const scenes = [['home', '?fresh&seed=1&hud=0'], ['day', '?fresh&seed=1&hud=0&time=day'], ['night', '?fresh&seed=1&hud=0&time=night'], ['fight', '?fresh&seed=1&hud=0&time=day']];
+  const scenes = [['home', '?fresh&seed=1&hud=0'], ['day', '?fresh&seed=1&hud=0&time=day'], ['night', '?fresh&seed=1&hud=0&time=night'], ['fight', '?fresh&seed=1&hud=0&time=day'], ['trip', '?fresh&seed=1&hud=0&trip=night']];
   for (const [name, query] of scenes) { // one at a time, or they would slow each other down
     const { context, page, bad } = await open(browser, query, { viewport: { width: 1920, height: 1080 } });
     const cdp = await context.newCDPSession(page);
     await page.evaluate((fight) => {
       const { sim, view } = tinies;
+      // A crowded trip: a friend that has split six times, and forty shards that keep coming.
+      if (sim.mode?.id === 'trip') { const F = sim.mode.field; tinies.game.godMode = true; sim.mode.friends.feed(9999); for (let i = 0; i < 40; i++) F.addFoe('shard', [Math.sin(i) * 7, 0, -40 + Math.cos(i) * 6], { hunt: true, scale: 40 }); for (const status of ['wet', 'burning', 'toxic']) F.addPatch({ status, radius: 2.6, seconds: 60 }, [{ wet: -3, burning: 0, toxic: 3 }[status], 0, -40]); }
       if (fight) for (let i = 0; i < 4; i++) for (const [id, faction] of [['puddler', 'wild'], ['nibblerSwarm', 'wild'], ['bristleback', 'wild'], ['emberMite', 'player'], ['sparkMoth', 'player'], ['frostSnail', 'player']]) sim.spawn(id, { faction, pos: [i * 2 - 3, 0, faction === 'wild' ? -40 : -44] });
       const render = view.render, gl = document.getElementById('game').getContext('webgl2'), pixel = new Uint8Array(4);
       view.render = (...a) => { render(...a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };

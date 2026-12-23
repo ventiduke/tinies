@@ -76,6 +76,8 @@ export function createInput(canvas, { isUiOpen }) {
         yaw: state.yaw, pitch: state.pitch,
       };
     },
+    /** Is a key down right now? */
+    down(code) { return keys.has(code); },
     /** Is the attack button down? (right mouse button, or V) */
     attacking() { return state.attackHeld || keys.has('KeyV'); },
     /** The throw being held: { held (seconds), slot }, or null. */

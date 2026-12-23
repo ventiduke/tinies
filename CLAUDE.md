@@ -1,7 +1,7 @@
 # Tinies
 
-A browser game about growing tiny creatures, packing them in a sack and throwing them at hostile
-ones. Three.js 0.188 from `vendor/`, plain ES modules, no build step, no npm packages. GitHub Pages
+A browser game about going into the wild with one to three tiny friends, freeing others and getting
+home with what you found (`TRIP.md`). Three.js 0.188 from `vendor/`, plain ES modules, no build step, no npm packages. GitHub Pages
 serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release**. The repo is public.
 
 ## Commands
@@ -27,14 +27,18 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
-| `src/core/modes/`, `data/modes.json` | The five test modes ("Ways to fight", M at home): rules and numbers. They leave the save alone |
+| `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, camp and its save. `TRIP.md` says what each part is for |
+| `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
+| `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, four a gamble, `lazy` worse than `lead` |
+| `src/core/home.js`, `evolution.js`, `tools/playtest.js` | The older game's home. Tested, but without a screen |
+| `src/core/modes/`, `data/modes.json` | The five test modes (debug panel, "Test area"): rules and numbers. They leave the save alone. `field.js` also runs the trip |
 | `src/game/modes/`, `src/ui/modesView.js`, `modeHud.js` | How they look: small bodies, foes, the staff, their menu and what is on screen |
 | `tools/modes.js` | Scripted players for them: `node tools/modes.js mode=swarm games=4 style=lead`. Leading (`lead`) should beat the simplest play (`lazy`) |
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
 Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
-`HANDOFF.md` for the design, and `DECISIONS.md` for why things are as they are.
+`TRIP.md` and `HANDOFF.md` for the design, and `DECISIONS.md` for why things are as they are.
 
 ## Rules
 
@@ -60,7 +64,7 @@ Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a m
   (`renderOrder` -8.4 to -7.8), so creatures always stand in front of them.
 - Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
   post-processing passes, so check before copying an example.
-- `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `&time=night` by night.
+- `?trip=day` or `?trip=night` skips home. `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `&time=night` by night.
 - `globalThis.tinies` and `globalThis.__game` are there for checks and the console.
 
 ## Working here

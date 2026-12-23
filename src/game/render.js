@@ -26,6 +26,8 @@ import { drawStatus } from './effects/statuses.js';
 import { createPortraits } from './portraits.js';
 import { createFieldView } from './modes/fieldView.js';
 import { createStaff } from './modes/staff.js';
+import { createTripView } from './trip/tripView.js';
+import { wearForm, moveWears } from './creatures/forms.js';
 
 /** How hard each big reaction shakes the view when it happens next to the player. */
 const SHAKE = { explosion: 1, shatter: 0.55, shockChain: 0.5 };
@@ -123,6 +125,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       // Tall grass gives way around whoever and whatever is in it.
       wild.part([{ pos: sim.player.pos, radius: 0.5 }, ...sim.agents, ...(field?.crowd(sim) || []), ...things.nodes.filter((v) => !v.n.taken).map((v) => ({ pos: v.n.pos, radius: 0.35 })), ...(sim.wild?.husks || []).filter((h) => !h.taken), ...(sim.lantern ? [{ pos: sim.lantern.pos, radius: 0.4 }] : []), ...(aimed ? [{ pos: aimed, radius: 0.8 }] : [])], camera);
     } else lamps[0].intensity = yard.lamps[0][4] * (0.85 + 0.15 * Math.sin(time * 11) * Math.sin(time * 7.3));
+    if (!sim.yard) air.gloom(sim.mode?.gloom?.() ?? 0);
     things.sync(sim, time);
     syncHusks(time);
     if (sim.yard) yard.sync(sim, time, dt, camera, shared.focus.value);
@@ -132,6 +135,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const traveller = createPlayer(), playerView = traveller.view, staff = createStaff(traveller);
   scene.add(playerView);
   const field = db.modes ? createFieldView(scene, db, { D, floor, bursts, materials, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
+  const trip = db.trip ? createTripView(scene, db, { D, floor, bursts, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
 
   // ---- Agents -----------------------------------------------------------------------------
   const views = new Map();
@@ -153,6 +157,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const group = new THREE.Group(), n = a.card.body.swarmSize, size = a.card.stats.size, units = [];
     const maxUnits = n > 1 ? n * 2 : 1; // room for Multiply
     const { bodies, skins } = bodiesOf(a.speciesId, a.card.body.locomotion, size, maxUnits, FUND_COLORS[a.card.dominant]);
+    if (a.form) wearForm(db, a.speciesId, a.form, bodies, skins);
     const tall = heightOf(a.speciesId, bodies[0], size);
     bodies.forEach((u, i) => {
       // Swarm units sit on a disc around the centre.
@@ -167,7 +172,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     scene.add(group);
     // `body` is what effects need to know: where it is, how wide and tall, and where a swarm's members are.
     const body = { x: 0, y: 0, z: 0, r: n > 1 ? size * 0.9 : Math.max(size * 0.75, a.radius * 0.8), h: tall, f: Math.min(0.55, 0.16 + tall * 0.3), yaw: 0, seed: a.id * 1.3, spots: [], all: units.map((u) => u.userData.base), turned: units.map(() => [0, 0]), held: false };
-    return { group, units, skins, body, motion: createMotion(a.id * 1.7), petted: 9, flash: 0, push: [0, 0], falling: false, dominant: a.card.dominant, radius: a.radius };
+    return { group, units, skins, body, motion: createMotion(a.id * 1.7), petted: 9, flash: 0, push: [0, 0], falling: false, dominant: a.card.dominant, radius: a.radius, form: a.form };
   }
 
   function dropAgent(id) {
@@ -183,7 +188,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     for (const a of sim.agents) {
       seen.add(a.id);
       let v = views.get(a.id);
-      if (v && (v.dominant !== a.card.dominant || Math.abs(v.radius - a.radius) > 1e-6)) { dropAgent(a.id); v = null; }
+      if (v && (v.dominant !== a.card.dominant || Math.abs(v.radius - a.radius) > 1e-6 || v.form !== a.form)) { dropAgent(a.id); v = null; }
       if (!v) { v = buildAgent(a); views.set(a.id, v); }
       const sink = a.burrowed ? -a.card.stats.size * 1.1 : 0;
       // Two happy hops when it is petted.
@@ -201,7 +206,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const moving = Math.hypot(a.vel[0], a.vel[2]) > 0.3;
       if (v.units[0].userData.pose) follow(v.motion, a, sim, dt);
       v.units.forEach((u, i) => {
-        u.visible = i < alive;
+        u.visible = i < alive; if (a.form) moveWears(u, time, a.id + i);
         if (u.userData.pose) { if (u.visible) { u.position.set(u.userData.base[0], 0, u.userData.base[1]); u.userData.pose(v.motion); if (u.userData.wings?.length) flap(u.userData.wings, time + u.userData.phase); } return; }
         const [bx, bz] = u.userData.base;
         const wob = v.units.length > 1 ? 0.06 : 0;
@@ -297,7 +302,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const onBack = () => { const p = sim.player; return [p.pos[0] - Math.sin(p.yaw) * 0.6, p.pos[1] + 0.9, p.pos[2] - Math.cos(p.yaw) * 0.6]; };
   /** Turn sim events into visual effects. */
   function onEvent(e) {
-    field?.onEvent(e, sim);
+    field?.onEvent(e, sim); trip?.onEvent(e, sim);
     const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
     if (act) traveller.act(act);
     if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
@@ -366,7 +371,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     return far;
   }
 
-  function render(dt, { charge = null, throwing = null, fixed = null, ring = null } = {}) {
+  function render(dt, { charge = null, throwing = null, fixed = null, ring = null, reach = 0 } = {}) {
     quality?.frame(dt);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
@@ -401,7 +406,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
 
     D.begin(); floor.begin(); D.eye.copy(camera.position);
-    const throws = !sim.mode || !!sim.mode.def.aims; if (ring != null) charge = ring;
+    const throws = !sim.mode || !!sim.mode.def.aims || ring != null; if (ring != null) charge = ring;
     const land = sim.throwLanding(charge ?? sim.mode?.def.aims ?? 1);
     aimed = charge != null ? land : null;
     const far = Math.hypot(land[0] - camera.position.x, land[2] - camera.position.z);
@@ -412,7 +417,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       D.draw('marker', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], '#ffe24a', [Math.PI, time * 2, 0]);
       D.glow(land[0], y - s * 0.4, land[2], s * 0.9, '#ffd24a', 0.35);
       // How far the chosen creature's entrance will reach.
-      if (throwing?.move?.radius) floor.circle(land[0], land[2], throwing.move.radius, 0, '#ffe24a', 0.9);
+      if (reach || throwing?.move?.radius) floor.circle(land[0], land[2], reach || throwing.move.radius, 0, '#ffe24a', 0.9);
     }
 
     shared.time.value = time;
@@ -422,7 +427,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > 1e-6) tmp.normalize();
     air.follow(camera, fixed ? tmp.multiplyScalar(10).add(camera.position).setY(0) : tmp.multiplyScalar(11).add(shared.focus.value).setY(0), time);
     syncAgents(time, dt);
-    field?.sync(sim, time, dt);
+    field?.sync(sim, time, dt); trip?.sync(sim, time);
     if (item) staff.draw(D, F.twirl ? db.modes.order[F.twirl.id].color : db.modes.item[item].color, dt, !!F.twirl || F.sinceAttack < 0.3);
     syncPlayerMarks(time, dt);
     syncWarnings(time);
@@ -450,7 +455,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   }
 
   return {
-    pictures: createPortraits(renderer, db, bodiesOf, materials), staff,
+    pictures: createPortraits(renderer, db, bodiesOf, materials, wearForm), staff,
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },
     get simpler() { return quality?.level ?? 0; },

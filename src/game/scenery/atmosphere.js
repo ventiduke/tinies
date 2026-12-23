@@ -19,6 +19,11 @@ export const MOODS = {
     cloud: '#4B74A6', cloudShade: '#294A7C', from: [26, 40, 44], sun: '#D0DEFF', sunPower: 2.9, up: '#A0B6E4', down: '#4A6272', fill: 1.8, near: 36, far: 130, stars: 1, rim: ['#9fc4ff', 0.42],
   },
 };
+/** What the light turns to when the player stays out too long: a red dusk, or a bruised night. */
+export const GLOOM = {
+  day: { top: '#3A2C66', middle: '#8C4C72', haze: '#D9785C', hill: '#6A4668', glow: '#FFB080', cloud: '#B0687C', cloudShade: '#4E3560', sun: '#FF9A6C', sunPower: 2.5, up: '#A493C8', down: '#66505A', fill: 1.45 },
+  night: { top: '#1A0F33', middle: '#4A2358', haze: '#7E3A62', hill: '#43265A', glow: '#FF9AB0', cloud: '#5E3A6C', cloudShade: '#2E1C44', sun: '#E0B4E0', sunPower: 2.5, up: '#A794CC', down: '#5A4660', fill: 1.75 },
+};
 const SHADOW_SPAN = 21; // metres each way from the middle that have shadows
 
 /** Screen colours, untouched by light or tone mapping. */
@@ -112,7 +117,8 @@ export function createAtmosphere(scene, renderer) {
   scene.add(fill, sun, sun.target);
   const dir = new THREE.Vector3(), turn = new THREE.Quaternion(), back = new THREE.Quaternion(), spot = new THREE.Vector3();
 
-  let mood = null, every = 1, frame = 0;
+  let mood = null, every = 1, frame = 0, place = null, dim = 0;
+  const mixed = new THREE.Color();
   return {
     /** On slower computers the shadows are drawn again only every few frames. */
     set shadowEvery(n) { every = n; renderer.shadowMap.autoUpdate = n === 1; },
@@ -120,8 +126,17 @@ export function createAtmosphere(scene, renderer) {
     /** Which way the sun or the moon is. */
     toSun: dir,
     get mood() { return mood; },
+    /** `k` from 0 to 1: how far the light has gone. Only the wild has it. */
+    gloom(k) {
+      const G = GLOOM[place]; if (!G || Math.abs(k - dim) < 0.004) return;
+      dim = k; const e = k * k * (3 - 2 * k);
+      for (const c of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[c].value.copy(screen(mood[c])).lerp(screen(G[c]), e);
+      scene.fog.color.set(mood.haze).lerp(mixed.set(G.haze), e);
+      sun.color.set(mood.sun).lerp(mixed.set(G.sun), e); sun.intensity = mood.sunPower + (G.sunPower - mood.sunPower) * e;
+      fill.color.set(mood.up).lerp(mixed.set(G.up), e); fill.groundColor.set(mood.down).lerp(mixed.set(G.down), e); fill.intensity = mood.fill + (G.fill - mood.fill) * e;
+    },
     set(name) {
-      mood = MOODS[name];
+      mood = MOODS[name]; place = name; dim = 0;
       for (const k of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[k].value.copy(screen(mood[k]));
       u.glowSize.value = mood.glowSize;
       dir.set(...mood.from).normalize(); u.sunAt.value.copy(dir);
