@@ -9,7 +9,8 @@
 //                                                         on every computer, also without a graphics card
 //
 // Groups: home, day, night, fight, effects, player, creatures, forms (each friend, plain and with
-// both of its evolutions), drone (its screen, with the words on it).
+// both of its evolutions), drone (its screen, with the words on it),
+// land (what is built around the yard).
 // It needs `playwright-core` and a Chrome or Edge: see browser.js. Without a graphics card the pictures
 // are right but slow to make, and `perf` says nothing about a real computer.
 
@@ -41,6 +42,11 @@ add('home', 'pen', '', at(3, 4.6, 6.6, 10, -0.2));
 add('home', 'meadow', '', at(0, 6, -8, 2));
 add('home', 'station', '', at(-5, -1, -12, -5.5));
 add('home', 'above', '', { camera: [[0, 34, -26], [0, 0, 1]] });
+// Home with land around it: empty lots, and everything built.
+const LAND = (id) => { const l = JSON.parse(readFileSync(new URL('../data/buildings.json', import.meta.url))), a = l.lands.find((x) => x.id === id).angle * Math.PI / 180, r = l.land.away; return [Math.cos(a), Math.sin(a), r]; };
+for (const id of ['west', 'stones', 'cottage', 'stables', 'bench']) { const [x, z, r] = LAND(id); add('land', id, '', { ...at(x * 13.5, z * 13.5, x * r, z * r, -0.12), land: 'built' }); }
+{ const [x, z, r] = LAND('west'); add('land', 'wild', '', { ...at(x * 8.5, z * 8.5, x * r, z * r, -0.12), land: 'wild' }); add('land', 'cleared', '', { ...at(x * 13.5, z * 13.5, x * r, z * r, -0.12), land: 'cleared' }); }
+add('land', 'above', '', { camera: [[0, 46, -40], [0, 0, 0]], land: 'built' });
 for (const time of ['day', 'night']) {
   add(time, 'gate', `&time=${time}`, at(0, -44, 0, -57, 0));
   for (const [id, [x, z, r]] of Object.entries(TERRAINS)) {
@@ -76,6 +82,7 @@ function prepare({ setup, reactions }) {
     for (const k of a.card.permanentStatuses) a.rt.suppressed[k] = 99; // their own status effects would hide them
     return a;
   };
+  if (setup.land) { const { camp, game } = globalThis.tinies; if (setup.land === 'built') { game.unlockAll(); } else { game.giveMaterials(); if (setup.land === 'cleared') camp.lands.push('west'); game.campChanged(); } }
   if (setup.drone) {
     const { drone, sites, act } = sim.mode, { stand: [x, z], from, at } = setup.drone, n = sites.find((s) => s.id === at).nest.pos, v = [n[0] - from[0], 1.5 - from[1], n[2] - from[2]];
     P.pos = [x, 0, z]; document.getElementById('click-to-play').remove(); act.launch(); Object.assign(drone, { pos: from, yaw: Math.atan2(v[0], v[2]), pitch: Math.atan2(v[1], Math.hypot(v[0], v[2])), left: 7 });

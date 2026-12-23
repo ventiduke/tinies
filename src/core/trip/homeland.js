@@ -96,6 +96,13 @@ export function harvest(db, camp) {
   return got;
 }
 
+/** All the land with one of every building and some lamps and flowers, for nothing: for trying things out and for the scripted trips. */
+export function haveEverything(db, camp) {
+  const lots = (camp.lands = db.buildings.lands.map((l) => l.id)).flatMap((id) => lotsOf(db, camp, id)).filter((l) => !l.building), put = (kind, where) => camp.buildings.push({ id: camp.nextId++, kind, ...where });
+  let i = 0; for (const b of db.buildings.buildings) if (!b.free && !countOf(camp, b.id)) put(b.id, { lot: lots[(i++ * 4) % lots.length].id });
+  for (const id of camp.lands) { const { at, out } = landAt(db, id), side = [-out[1], out[0]]; for (const [kind, o, s] of [['lamp', -4.6, 2.2], ['flowers', -4.4, -2.4], ['flowers', 6.2, 3.4]]) { const where = { at: [at[0] + out[0] * o + side[0] * s, at[1] + out[1] * o + side[1] * s], turn: Math.atan2(-out[0], -out[1]) }; if (!whyNotHere(db, camp, kind, where) && countOf(camp, kind) < db.buildings.building[kind].most) put(kind, where); } }
+}
+
 /** Saves from before there was land, or with something that is no longer in the data. */
 export function mendHomeland(db, camp) {
   camp.lands ||= []; camp.buildings ||= []; if (!db) return camp;

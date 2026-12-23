@@ -1,6 +1,7 @@
 {
   "lot": 2.1,
   "reach": 1.4,
+  "hold": 2.5,
   "lands": [
     { "id": "west", "name": "The west field", "angle": 172 },
     { "id": "stones", "name": "The land behind the stones", "angle": 235 },

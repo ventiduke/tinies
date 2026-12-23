@@ -3,8 +3,8 @@
 
 import { pettable } from '../yard.js';
 import { friendDef } from './friends.js';
-import { ideas, rooms } from './camp.js';
-import { landAt, isCleared, allLots, standing, builtSolids, fence } from './homeland.js';
+import { ideas, rooms, build, whyNotBuild } from './camp.js';
+import { landAt, isCleared, allLots, standing, builtSolids, fence, whyNotHere, moveBuilding } from './homeland.js';
 import { keepOut } from '../solids.js';
 
 const flat = (xz) => [xz[0], 0, xz[1]], d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -23,7 +23,8 @@ function placeOf(db, camp, sim, animal) {
 /** Bring the yard in line with home after any change. Creatures already out stay where they are and walk to their new place. */
 export function refreshCamp(db, camp, sim) {
   if (!sim.yard) return;
-  sim.solids = campSolids(db, camp); sim.yard.fence = fence(db, camp); sim.yard.lands = camp.lands.slice(); sim.yard.built = standing(db, camp); sim.yard.camp = camp;
+  const id = sim.yard.carry?.id, shown = id == null ? camp : { ...camp, buildings: camp.buildings.filter((b) => b.id !== id) }; // what the player carries does not stand anywhere
+  sim.solids = campSolids(db, shown); sim.yard.fence = fence(db, camp); sim.yard.lands = camp.lands.slice(); sim.yard.built = standing(db, shown); sim.yard.camp = camp;
   for (const a of sim.agents) keepOut(sim.solids, a.pos, a.radius);
   const out = new Map(sim.agents.filter((a) => a.yard).map((a) => [a.yard.animal, a])), list = [];
   for (const animal of camp.animals) {
@@ -60,6 +61,30 @@ export function enterCamp(db, camp, sim) {
   refreshCamp(db, camp, sim);
   sim.emit({ type: 'yard', kind: 'arrive' });
 }
+
+// ---- Something small in the player's hands: `sim.yard.carry` is { kind, id: the one being moved or null, at, turn, no }
+/** Take a new one of a kind, or pick up the one with `id`. It is paid for when it is put down. */
+export function carry(db, sim, kind, id = null) {
+  const camp = sim.yard.camp, old = id == null ? null : camp.buildings.find((b) => b.id === id);
+  if (!db.buildings.building[kind]?.free || (id == null ? whyNotBuild(db, camp, kind) : !old)) return false;
+  sim.yard.carry = { kind, id, at: [0, 0], spin: 0, turn: 0, no: null }; refreshCamp(db, camp, sim); hold(db, sim); return true;
+}
+/** Keeps it in front of the player, and finds out whether it may stand there (`no`, as in homeland.js). `spin` turns it by steps. */
+export function hold(db, sim, spin = 0) {
+  const c = sim.yard?.carry, p = sim.player; if (!c) return;
+  c.spin += spin * (Math.PI / 8); c.turn = p.yaw + Math.PI + c.spin; c.at = [p.pos[0] + Math.sin(p.yaw) * db.buildings.hold, p.pos[2] + Math.cos(p.yaw) * db.buildings.hold];
+  c.no = whyNotHere(db, sim.yard.camp, c.kind, c, { solids: sim.solids, but: c.id });
+}
+/** Puts it down: 'built', 'moved', or null if it cannot stand there. The hands are empty afterwards. */
+export function putDown(db, sim) {
+  const c = sim.yard?.carry, camp = sim.yard?.camp; if (!c) return null;
+  hold(db, sim); if (c.no) return null;
+  const how = c.id == null ? (build(db, camp, c.kind, c, sim.solids) ? 'built' : null) : moveBuilding(db, camp, c.id, c, { solids: sim.solids }) ? 'moved' : null;
+  if (!how) return null;
+  letGo(db, sim); sim.emit({ type: 'yard', kind: 'built', what: c.kind, pos: [c.at[0], 0, c.at[1]], size: db.buildings.building[c.kind].free }); return how;
+}
+/** Empty hands again. One that was being moved is back where it stood. */
+export function letGo(db, sim) { if (!sim.yard?.carry) return; sim.yard.carry = null; refreshCamp(db, sim.yard.camp, sim); }
 
 /** What the player stands next to: { station }, { lot }, { land } that can be cleared, { built } (something small) or { animal }, or null. */
 export function nearStation(db, sim) {

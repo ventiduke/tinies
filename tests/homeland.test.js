@@ -7,7 +7,7 @@ import { createSim } from '../src/core/sim.js';
 import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
 import * as H from '../src/core/trip/homeland.js';
-import { enterCamp, refreshCamp, nearStation, campSolids } from '../src/core/trip/yard.js';
+import { enterCamp, refreshCamp, nearStation, campSolids, carry, hold, putDown, letGo } from '../src/core/trip/yard.js';
 import { inside, wayOut } from '../src/core/solids.js';
 import { loadDb } from './helpers.js';
 
@@ -93,4 +93,14 @@ test('older saves get an empty homeland, and what is no longer known is left out
   const camp = C.createCamp(db); delete camp.lands; delete camp.buildings; const back = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp; assert.deepEqual(back.lands, []); assert.deepEqual(back.buildings, []);
   const full = rich(['west']); C.build(db, full, 'pond', { lot: 'west/0' }); C.build(db, full, 'lamp', { at: [3, 9] }); assert.deepEqual(C.loadCamp(C.saveCamp(full, createJournal()), db).camp, full);
   full.buildings.push({ id: 98, kind: 'castle', lot: 'west/1' }, { id: 99, kind: 'pond', lot: 'moon/1' }); full.lands.push('moon'); const kept = C.loadCamp(C.saveCamp(full, createJournal()), db).camp; assert.equal(kept.buildings.length, 2); assert.deepEqual(kept.lands, ['west']);
+});
+
+test('something small is carried in front of the player, paid for when it stands, and put back with empty hands', () => {
+  const camp = rich(), sim = createSim(db, { seed: 4, journal: createJournal() }); enterCamp(db, camp, sim); const D = B.building.lamp, had = camp.stores.glowResin, go = (x, z, yaw = 0) => { sim.player.pos = [x, 0, z]; sim.player.yaw = yaw; hold(db, sim); return sim.yard.carry.no; };
+  assert.equal(carry(db, sim, 'pond'), false, 'too big to carry'); assert.ok(carry(db, sim, 'lamp')); assert.equal(camp.stores.glowResin, had);
+  assert.equal(go(3, 7), null); assert.deepEqual(sim.yard.carry.at, [3, 7 + B.hold]); assert.equal(putDown(db, sim), 'built'); assert.equal(camp.stores.glowResin, had - D.needs.glowResin); assert.equal(sim.yard.carry, null); assert.ok(sim.solids.some((s) => s.what === 'lamp'));
+  const lamp = camp.buildings[0], at = lamp.at.slice(); assert.equal(nearStation(db, sim)?.built?.id, undefined, 'too far to reach'); sim.player.pos = [3, 0, 8.2]; assert.equal(nearStation(db, sim).built.id, lamp.id);
+  assert.ok(carry(db, sim, 'lamp', lamp.id)); assert.equal(sim.yard.built.length, 0); assert.ok(!sim.solids.some((s) => s.what === 'lamp')); assert.equal(go(0, db.home.yard.radius - 1, 0), 'fence'); assert.equal(putDown(db, sim), null); letGo(db, sim); assert.deepEqual(lamp.at, at); assert.equal(sim.yard.built.length, 1);
+  carry(db, sim, 'lamp', lamp.id); go(3, 7.2); hold(db, sim, 2); assert.equal(putDown(db, sim), 'moved', 'its own old place is not in its way'); assert.equal(camp.buildings.length, 1); assert.equal(camp.stores.glowResin, had - D.needs.glowResin); assert.ok(Math.abs(lamp.turn - Math.PI * 1.25) < 1e-9);
+  camp.stores = {}; assert.equal(carry(db, sim, 'lamp'), false, 'nothing to pay with');
 });

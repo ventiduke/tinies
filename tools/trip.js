@@ -12,6 +12,7 @@ import { loadDb } from '../tests/helpers.js';
 import { createSim } from '../src/core/sim.js';
 import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
+import { haveEverything } from '../src/core/trip/homeland.js';
 import { press } from './tripPlayer.js';
 
 const STEP = 1 / 60;
@@ -22,11 +23,6 @@ export function playTrip(db, camp, { seed = 1, style = 'lead', nests = 2, time =
   if (mode.state === 'play') { mode.finish(false); mode.result.late = true; }
   mode.result.hp = Math.round(sim.player.rt.hp); mode.result.stage = mode.stage; mode.result.lost = mode.field.lost;
   return C.endTrip(db, camp, sim);
-}
-/** Every building there is, for nothing. */
-export function buildAll(db, camp) {
-  camp.lands = db.buildings.lands.map((l) => l.id); let lot = 0;
-  for (const b of db.buildings.buildings) camp.buildings.push({ id: camp.nextId++, kind: b.id, ...(b.free ? { at: [3 + camp.nextId % 3, 9], turn: 0 } : { lot: `${camp.lands[lot % 5]}/${Math.floor(lot++ / 5)}` }) });
 }
 /** Spends what there is, roughly as a sensible player would. */
 export function spend(db, camp) {
@@ -50,7 +46,7 @@ if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
     const rows = Array.from({ length: trips }, () => []);
     for (let g = Number(arg.from) || 0, end = g + games; g < end; g++) {
       const db = loadDb(), camp = C.createCamp(db), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(camp, arg.staff); }
-      if (arg.built) buildAll(db, camp);
+      if (arg.built) haveEverything(db, camp);
       for (let t = 0; t < trips; t++) {
         const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });
         r.news = spend(db, camp); r.party = camp.party.length; rows[t].push(r);
