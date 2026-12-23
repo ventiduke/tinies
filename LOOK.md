@@ -20,7 +20,7 @@ Judge a screenshot against these. Numbers are for the pictures from `tools/shots
 2. **One clear light direction.** Everything that stands on the ground has a soft-edged shadow touching it.
 3. **Shadows are tinted** (violet at home, blue-green by day, navy at night). Nothing is pure black.
 4. **Facets are visible** on anything larger than a hand, and there is no fine noise or photo texture.
-5. **The sky is a gradient** with chunky clouds or stars, and layered hills fade into the horizon colour.
+5. **The sky is a gradient** with chunky, slowly drifting clouds or stars, and layered hills fade into the horizon colour.
    There is no visible edge where the ground stops.
 6. **No two plants or rocks side by side look like copies:** size, turn and tint vary.
 

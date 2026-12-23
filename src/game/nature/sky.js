@@ -28,7 +28,7 @@ export const SKIES = {
 
 const plain = (uniforms, vertexShader, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthWrite: false, fog: false, ...extra });
 const screen = (color) => new THREE.Color(color).convertLinearToSRGB();
-const COLORS = ['top', 'middle', 'haze', 'glow', 'cloud', 'cloudShade', 'farLight', 'farShade'], LIGHTS = ['sun', 'up', 'down'], NUMBERS = ['glowSize', 'sunPower', 'fill', 'near', 'far', 'stars', 'moon', 'aurora', 'cover', 'veil', 'cool'];
+const COLORS = ['top', 'middle', 'haze', 'glow', 'cloud', 'cloudShade', 'farLight', 'farShade'], LIGHTS = ['sun', 'up', 'down'], NUMBERS = ['glowSize', 'sunPower', 'fill', 'near', 'far', 'stars', 'moon', 'aurora', 'cover', 'veil', 'cool', 'shade'];
 /** Unlit pieces of the library: their own colours, lit from one side by the colours of the sky. */
 const FACES = /* glsl */`attribute vec3 color; attribute vec4 fx; varying vec3 vC, vN, vAt; varying float vGlow;
   void main() { mat4 m = modelMatrix;
@@ -127,7 +127,7 @@ export function createSky(scene, renderer, nature, { horizon = HORIZONS.peaks, m
     mood = k < 0.5 ? a : b;
     for (const n of COLORS) u[n].value.copy(screen(a[n])).lerp(screen(b[n]), k);
     for (const n of NUMBERS) u[n].value = (a[n] ?? 0) * (1 - k) + (b[n] ?? 0) * k;
-    climate.cool.value = u.cool.value;
+    climate.cool.value = u.cool.value; shared.cloudShade.value = u.shade.value;
     const light = (n) => new THREE.Color(a[n]).lerp(new THREE.Color(b[n]), k);
     sun.color.copy(light(LIGHTS[0])); fill.color.copy(light(LIGHTS[1])); fill.groundColor.copy(light(LIGHTS[2])); sun.intensity = u.sunPower.value; fill.intensity = u.fill.value;
     dir.set(...a.from).normalize().lerp(from.set(...b.from).normalize(), k); dir.y = Math.max(dir.y, 0.22); dir.normalize(); u.sunAt.value.copy(dir);
@@ -155,7 +155,7 @@ export function createSky(scene, renderer, nature, { horizon = HORIZONS.peaks, m
       const step = (shadowSpan * 2) / 2048; spot.copy(focus).applyQuaternion(turn); spot.x = Math.round(spot.x / step) * step; spot.y = Math.round(spot.y / step) * step; spot.applyQuaternion(back);
       sun.target.position.copy(spot); sun.position.copy(spot).addScaledVector(dir, 85);
     },
-    dispose() { climate.cool.value = 0; scene.remove(sky, fill, sun, sun.target); sun.shadow.map?.dispose(); for (const m of [...drifting, ...land.children]) m.dispose(); scene.fog = null; },
+    dispose() { climate.cool.value = 0; shared.cloudShade.value = 0; scene.remove(sky, fill, sun, sun.target); sun.shadow.map?.dispose(); for (const m of [...drifting, ...land.children]) m.dispose(); scene.fog = null; },
   };
 }
 

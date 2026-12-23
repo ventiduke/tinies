@@ -6,8 +6,10 @@ import { createKit, matt, scatter, glows, seeded, shade, speck } from './scenery
 import { groundSheet, groundPatches } from './scenery/ground.js';
 import * as plant from './scenery/plants.js';
 import { buildCottage } from './yard/cottage.js';
-import { addGate, addFence, addBench, addStation, addFirePit, addLights, createFlames } from './yard/furniture.js';
+import { addGate, addBench, addStation, addFirePit, addLights, createFlames } from './yard/furniture.js';
 import { addStable, addPen } from './yard/stable.js';
+import { createHomeland } from './yard/homeland.js';
+import { landAt } from '../core/trip/homeland.js';
 
 const GRASS = '#93a75c', LUSH = '#a6b062', PATH = '#c9b08e', MUD = '#8a6b45', WATER = '#5fb3cf';
 const LEAVES = ['#6f8f3a', '#7d9a3c', '#5f8540', '#8aa242', '#54793f'], PETALS = ['#f2dd98', '#eab4bf', '#f6f1e6', '#c9b6e2', '#eec795'];
@@ -18,11 +20,12 @@ export function createYardScene(db) {
   const cot = station('cottage').pos, gate = station('gate').pos, bench = station('bench').pos, evo = station('stones').pos, [mx, mz] = Y.meadow.center, fire = Y.firePit;
   const gateAngle = Math.atan2(gate[1], gate[0]), pond = [mx - 3.6, mz + 3.4];
 
-  // ---- Land: a flat yard, with low rises beyond the fence ---------------------------------------
+  // ---- Land: a flat yard and flat land around it (yard/homeland.js), with low rises beyond ---------
+  const lands = db.buildings.lands.map((l) => landAt(db, l.id));
   const rise = (x, z) => {
     const r = Math.hypot(x, z), out = Math.max(0, r - R - 3);
     let off = Math.abs(Math.atan2(z, x) - gateAngle); if (off > Math.PI) off = 2 * Math.PI - off;
-    return Math.min(1, out / 16) * Math.min(1, Math.max(0, off - 0.16) * 3) * (1.3 + 1.1 * Math.sin(x * 0.09 + 1) + 1.1 * Math.cos(z * 0.11)) * (r > 90 ? Math.max(0, 1 - (r - 90) / 60) : 1);
+    return Math.min(1, out / 16) * Math.min(1, Math.max(0, off - 0.16) * 3) * (1.3 + 1.1 * Math.sin(x * 0.09 + 1) + 1.1 * Math.cos(z * 0.11)) * (r > 90 ? Math.max(0, 1 - (r - 90) / 60) : 1) * lands.reduce((k, l) => Math.min(k, Math.min(1, Math.max(0, Math.hypot(x - l.at[0], z - l.at[1]) - l.radius - 2) / 7)), 1);
   };
   group.add(groundSheet({ flat: R + 3, step: 2.4, height: rise, paint: (x, z) => (Math.hypot(x, z) < R + 1 ? GRASS : shade('#88a05a', -0.05 + 0.08 * speck(Math.round(x / 9), Math.round(z / 9)))) }));
   const P = groundPatches();
@@ -40,7 +43,6 @@ export function createYardScene(db) {
 
   // ---- Structures -------------------------------------------------------------------------------
   const solid = matt({ clear: true }), K = createKit(300);
-  addFence(K, R, gateAngle, 2.4 / R);
   K.within(K.place([Math.cos(gateAngle) * R, 0, Math.sin(gateAngle) * R], [0, Math.PI / 2 - gateAngle, 0]), () => addGate(K));
   K.within(K.place([bench[0], 0, bench[1]]), () => addBench(K));
   K.within(K.place([evo[0], 0, evo[1]]), () => addStation(K));
@@ -63,13 +65,13 @@ export function createYardScene(db) {
   const near = (x, z, [px, pz], r) => Math.hypot(x - px, z - pz) < r;
   const free = (x, z, room = 0) => !(Math.abs(x) < 1.25 + room && z > cot[1]) && !near(x, z, cot, 3.6 + room) && !near(x, z, fire, 3 + room) && !near(x, z, bench, 2.2 + room) && !near(x, z, evo, 2.5 + room) && !near(x, z, pond, 2.1 + room)
     && !(x > S.front - 2.3 - room && x < S.x + 1.8 && z > S.z[0] - 1.4 - room && z < S.z[1] + 2.2 + room) && !(Math.abs(z - 1.5) < 1 && x > 0 && x < 9) && !(Math.abs(z - bench[1]) < 0.9 && x < 0 && x > bench[0]) && !(Math.abs(z - evo[1]) < 1.0 && x < 0 && x > evo[0]);
-  const tufts = [], sprigs = [], flowers = [], clovers = [];
+  const tufts = [], outside = [], sprigs = [], flowers = [], clovers = [];
   for (let i = 0; i < 600 && tufts.length < 150; i++) {
     // Thickest along the fence, where nobody walks.
     const a = rand() * 6.283, r = rand() < 0.6 ? R - 0.4 - rand() * 2.2 : Math.sqrt(rand()) * R, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (free(x, z, 0.2) && !near(x, z, Y.meadow.center, Y.meadow.radius)) tufts.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.75, 1.35), tint: rand.pick(['#96b04f', '#86a248', '#a9ba5a', '#789a47']) });
   }
-  for (let i = 0; i < 220; i++) { const a = rand() * 6.283, r = R + 0.8 + rand() * 22, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) > 1.6 || z < 0) tufts.push({ at: [x, rise(x, z) - 0.03, z], turn: rand() * 6.28, size: rand.range(0.9, 1.7), tint: rand.pick(['#93a953', '#86a04f', '#9bae58']) }); }
+  for (let i = 0; i < 220; i++) { const a = rand() * 6.283, r = R + 0.8 + rand() * 22, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) > 1.6 || z < 0) outside.push({ at: [x, rise(x, z) - 0.03, z], turn: rand() * 6.28, size: rand.range(0.9, 1.7), tint: rand.pick(['#93a953', '#86a04f', '#9bae58']) }); }
   for (let i = 0; i < 900 && sprigs.length < 210; i++) { const a = rand() * 6.283, r = Math.sqrt(rand()) * R, x = Math.cos(a) * r, z = Math.sin(a) * r; if (free(x, z)) sprigs.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.7, 1.3), tint: rand.pick(['#9bb253', '#8ca64c', '#aebc5e']) }); }
   for (let i = 0; i < 88; i++) {
     // In small groups around the edge of the meadow, so the creatures have the middle.
@@ -94,7 +96,7 @@ export function createYardScene(db) {
     if (rand() < 0.8) firs.push({ ...item, size: [s, s * rand.range(0.92, 1.25), s] }); else rounds.push({ ...item, size: s * 0.95, tint: rand.pick(['#93a53e', '#a8a63d', '#7e9a3f']) });
   }
   for (let i = 0; i < 34; i++) { const a = rand() * 6.283, r = R + 1.2 + rand() * 12, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) > 2.6 || z < 0) (i % 3 ? bushes : stones).push({ at: [x, rise(x, z) - 0.05, z], turn: rand() * 6.28, size: rand.range(0.7, 1.5) * (i % 3 ? 1 : 0.6), tint: i % 3 ? rand.pick(LEAVES) : '#a39d92' }); }
-  group.add(scatter(plant.firShape(), leaf, firs, { cast: true }), scatter(plant.roundTreeShape(), leaf, rounds, { cast: true }), scatter(plant.bushShape(), leaf, bushes, { cast: true }), scatter(plant.stoneShape(), leaf, stones, { cast: true }));
+  const homeland = createHomeland(db, group, { wild: { tufts: outside, firs, rounds, bushes, stones }, gate: { angle: gateAngle, half: 2.4 / R }, solid, leaf, blade });
 
   // ---- Fire, the floating light, and glows --------------------------------------------------------
   const flames = createFlames();
@@ -143,6 +145,7 @@ export function createYardScene(db) {
     /** Where the shared lamps should shine while at home: [x, y, z, colour, strength, reach]. */
     lamps: [[fire[0], 1.1, fire[1], '#ff9a4a', 30, 15], [cot[0], 2.6, cot[1] + 3.2, '#ffc27a', 18, 12], [gx, 2.6, gz - 0.6, '#ffc27a', 16, 11], [evo[0], 1.8, evo[1], '#a070ff', 16, 9]],
     sync(sim, time, dt, camera, focus) {
+      homeland.sync(sim, time);
       if (sim.yard.rooms !== shownRooms) boards(sim.yard.rooms);
       for (const k in arrows) { const m = arrows[k]; m.visible = !!sim.yard.news?.[k]?.length; m.position.y = m.userData.y + 0.14 * Math.sin(time * 3); m.rotation.y = time * 1.4; }
       ray.origin.copy(camera.position); ray.direction.copy(focus).sub(camera.position); const far = ray.direction.length(); ray.direction.normalize();

@@ -16,7 +16,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0]
 export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) => { const a = Math.PI + ((i + 1) / (T.ring.stones + 1)) * Math.PI * 2, r = T.ring.radius + 0.5; return { what: 'old stone', at: [T.ring.at[0] + Math.sin(a) * r, T.ring.at[1] + Math.cos(a) * r], r: 0.42, top: 1.9 + 0.35 * ((i * 5) % 3) }; });
 
 /**
- * `kit`: { time, party: [{ id, species, form, start }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip }
+ * `kit`: { time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null }
  */
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, night = kit.time === 'night';
@@ -55,7 +55,7 @@ export function startTrip(sim, kit) {
   for (const at of T.morsels) { const pos = flat(at); keepOut(sim.solids, pos, 0.5); F.addMorsel(pos, { left: Infinity }); }
 
   const drone = mode.drone = createDrone(sim, mode);
-  const friends = mode.friends = createFriends(sim, F, kit.party);
+  const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest);
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
     if (!sim.journal) return;
@@ -123,6 +123,7 @@ export function startTrip(sim, kit) {
       sim.emit({ type: 'throw', thing: def.id });
       F.lob([p.pos[0], 1.6, p.pos[2]], sim.throwLanding(1), T.throwing.flight, { side: 'own', thing: def.id, status: def.status, color: def.color, size: 0.24, land: (q) => {
         F.say('tossed', { id: def.id, pos: q, radius: def.radius, status: def.status, smash: !!def.smash });
+        if (def.food) { friends.feed(def.food); return; } // everyone eats, wherever they are
         if (def.status && F.setOff(def.status, q, def.radius, name)) return; // it met an area it reacts with
         for (const f of F.foes) if (!f.dead && d2(f.pos, q) - f.radius <= def.radius) F.hurtFoe(f, def.damage, { from: q, status: def.status, gain: def.gain, smash: def.smash, knock: def.knock || 0, who: name });
         if (def.status) F.addPatch({ status: def.status, radius: def.radius, seconds: def.seconds, who: name }, q);

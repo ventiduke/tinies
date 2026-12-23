@@ -13,7 +13,12 @@ export const PARTS = 10;
  * Values every scenery material reads: the time for the wind, the player, who must stay in sight,
  * and where tall grass gives way so nothing is lost in it (x, z, radius, strength).
  */
-export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, parts: { value: Array.from({ length: PARTS }, () => new THREE.Vector4()) }, rim: { value: new THREE.Color(0, 0, 0) } };
+export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, parts: { value: Array.from({ length: PARTS }, () => new THREE.Vector4()) }, rim: { value: new THREE.Color(0, 0, 0) }, cloudShade: { value: 0 } };
+/** Shadows of clouds, drifting over the land: 0 in the open, 1 in the middle of one. Soft and wide, so they are never taken for a mark on the ground. */
+const CLOUD_SHADOW = `
+uniform float uCloud, uTimeF;
+float puffAt( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); vec4 h = fract( sin( vec4( dot( i, vec2( 12.99, 78.23 ) ), dot( i + vec2( 1.0, 0.0 ), vec2( 12.99, 78.23 ) ), dot( i + vec2( 0.0, 1.0 ), vec2( 12.99, 78.23 ) ), dot( i + 1.0, vec2( 12.99, 78.23 ) ) ) ) * 4375.85 ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y ); }
+float cloudAt( vec2 p ) { p = p * 0.042 + vec2( 0.045, 0.026 ) * uTimeF; return smoothstep( 0.5, 0.66, 0.7 * puffAt( p ) + 0.3 * puffAt( p * 2.3 + 7.0 ) ); }`;
 
 /**
  * Adds the pale edge that lifts living things off the ground, strongest at night. For use in onBeforeCompile.
@@ -34,7 +39,7 @@ export function matt({ sway = 0, clear = false, leafy = false, part = false, rim
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...(leafy ? { side: THREE.DoubleSide } : {}), ...options });
   const power = mat.userData.glow = { value: 1 };
   mat.onBeforeCompile = (s) => {
-    s.uniforms.uTime = shared.time; s.uniforms.uFocus = shared.focus; s.uniforms.uGlow = power; s.uniforms.uParts = shared.parts;
+    s.uniforms.uTime = shared.time; s.uniforms.uFocus = shared.focus; s.uniforms.uGlow = power; s.uniforms.uCloud = shared.cloudShade; s.uniforms.uTimeF = shared.time; s.uniforms.uParts = shared.parts;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt; uniform float uTime;${part ? ` uniform vec4 uParts[ ${PARTS} ];` : ''}`)
       .replace('#include <project_vertex>', `
@@ -59,7 +64,8 @@ export function matt({ sway = 0, clear = false, leafy = false, part = false, rim
         mvPosition = viewMatrix * mvPosition;
         gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vAt; uniform vec3 uFocus; uniform float uGlow;')
+      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vAt; uniform vec3 uFocus; uniform float uGlow;' + CLOUD_SHADOW)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif ( uCloud > 0.0 ) reflectedLight.directDiffuse *= 1.0 - uCloud * cloudAt( vAt.xz );')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * uGlow;')
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${leafy ? '\nnormal = normalize( vNormal );' : ''}`)
       .replace('#include <clipping_planes_fragment>', clear ? `#include <clipping_planes_fragment>

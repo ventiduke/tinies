@@ -305,6 +305,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     field?.onEvent(e, sim); trip?.onEvent(e, sim);
     const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
     if (act) traveller.act(act);
+    if (e.type === 'yard' && e.kind === 'built') { bursts.dust(e.pos, 10 + Math.round(e.size * 5), 0.8 + e.size * 0.35); bursts.hoop(e.pos, e.size + 0.6, '#ffe2a0', 0.5); }
     if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
     if (e.type === 'fuse') fuses.push({ at: sim.time, seconds: e.seconds, pos: e.pos, targetId: e.targetId, color: db.effects[e.id].color, power: e.power ?? 1 });
     else if (e.type === 'crash') { bursts.dust(e.pos, 14, 1 + e.radius); if (e.dazed) bursts.spray(12, 'chunk', [e.pos[0], 0.5, e.pos[2]], 3, 3.4, { from: 0.1, to: 0.04, life: 0.7, pull: 11, spin: 8, floor: true, color: '#8790a0' }); }

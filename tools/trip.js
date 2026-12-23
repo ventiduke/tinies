@@ -2,15 +2,17 @@
 // It shows how long a trip takes, what comes home, how often one goes wrong, and whether throwing
 // and leading well is worth it.
 //
-//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both] [from=0]
+//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both] [from=0] [built=1]
 //
 // `from` is the first game, so that a long check can be split over several processes.
+// `built` starts with every kind of building at home, to see how much they help.
 // `nests` is how many it breaks before it turns for home. More is greedier.
 
 import { loadDb } from '../tests/helpers.js';
 import { createSim } from '../src/core/sim.js';
 import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
+import { haveEverything } from '../src/core/trip/homeland.js';
 import { press } from './tripPlayer.js';
 
 const STEP = 1 / 60;
@@ -34,7 +36,7 @@ export function spend(db, camp) {
   const want = camp.animals.filter(C.canGo).sort((a, b) => b.start - a.start || (b.form ? 1 : 0) - (a.form ? 1 : 0) || a.trips - b.trips), team = [];
   for (const a of want) if (team.length < C.power(camp) && !team.some((b) => b.species === a.species)) team.push(a);
   if (team.length) camp.party = team.map((a) => a.id);
-  for (const id of ['marshWater', 'ash', 'stoneDust', 'shadeMoss']) if ((camp.stores[id] || 0) > 3) C.pack(db, camp, id, 1);
+  for (const id of ['marshWater', 'ash', 'stoneDust', 'shadeMoss', 'basket']) if ((camp.stores[id] || 0) > (id === 'basket' ? 0 : 3)) C.pack(db, camp, id, 1);
   return news;
 }
 
@@ -44,6 +46,7 @@ if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
     const rows = Array.from({ length: trips }, () => []);
     for (let g = Number(arg.from) || 0, end = g + games; g < end; g++) {
       const db = loadDb(), camp = C.createCamp(db), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(camp, arg.staff); }
+      if (arg.built) haveEverything(db, camp);
       for (let t = 0; t < trips; t++) {
         const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });
         r.news = spend(db, camp); r.party = camp.party.length; rows[t].push(r);

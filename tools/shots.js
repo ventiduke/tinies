@@ -9,7 +9,8 @@
 //                                                         on every computer, also without a graphics card
 //
 // Groups: home, day, night, fight, effects, player, creatures, forms (each friend, plain and with
-// both of its evolutions), drone (its screen, with the words on it).
+// both of its evolutions), drone (its screen, with the words on it),
+// land (what is built around the yard).
 // It needs `playwright-core` and a Chrome or Edge: see browser.js. Without a graphics card the pictures
 // are right but slow to make, and `perf` says nothing about a real computer.
 
@@ -41,6 +42,12 @@ add('home', 'pen', '', at(3, 4.6, 6.6, 10, -0.2));
 add('home', 'meadow', '', at(0, 6, -8, 2));
 add('home', 'station', '', at(-5, -1, -12, -5.5));
 add('home', 'above', '', { camera: [[0, 34, -26], [0, 0, 1]] });
+// Home with land around it: empty lots, and everything built.
+const LAND = (id) => { const l = JSON.parse(readFileSync(new URL('../data/buildings.json', import.meta.url))), a = l.lands.find((x) => x.id === id).angle * Math.PI / 180, r = l.land.away; return [Math.cos(a), Math.sin(a), r]; };
+for (const id of ['west', 'stones', 'cottage', 'stables', 'bench']) { const [x, z, r] = LAND(id); add('land', id, '', { ...at(x * 13.5, z * 13.5, x * r, z * r, -0.12), land: 'built' }); }
+{ const [x, z, r] = LAND('west'); add('land', 'wild', '', { ...at(x * 8.5, z * 8.5, x * r, z * r, -0.12), land: 'wild' }); add('land', 'cleared', '', { ...at(x * 13.5, z * 13.5, x * r, z * r, -0.12), land: 'cleared' }); }
+for (const kind of ['foodField', 'mapRoom', 'restingPlace', 'pond', 'climbingRock', 'sandBath']) add('land', kind, '', { ...at(0, 5, 0, 16), land: 'built', visit: kind });
+add('land', 'above', '', { camera: [[0, 46, -40], [0, 0, 0]], land: 'built' });
 for (const time of ['day', 'night']) {
   add(time, 'gate', `&time=${time}`, at(0, -44, 0, -57, 0));
   for (const [id, [x, z, r]] of Object.entries(TERRAINS)) {
@@ -76,6 +83,13 @@ function prepare({ setup, reactions }) {
     for (const k of a.card.permanentStatuses) a.rt.suppressed[k] = 99; // their own status effects would hide them
     return a;
   };
+  if (setup.land) { const { camp, game } = globalThis.tinies; if (setup.land === 'built') { game.unlockAll(); } else { game.giveMaterials(); if (setup.land === 'cleared') camp.lands.push('west'); game.campChanged(); } }
+  if (setup.visit) { // one building from close by, with those who love it
+    const b = sim.yard.built.find((x) => x.kind === setup.visit), guests = sim.agents.filter((a) => b.def.everyone || b.def.loved?.includes(a.speciesId)).slice(0, b.def.use?.one ? 1 : 3), s = Math.sin(b.turn), c = Math.cos(b.turn), spot = (x, z) => [b.at[0] + x * c + z * s, b.at[1] - x * s + z * c];
+    guests.forEach((a, i) => { const [x, z] = b.def.use.one ? b.at : spot((i - 1) * 0.8, 0.35 - (i % 2) * 0.7); Object.assign(a, { pos: [x, 0, z], yaw: b.turn + i - 1 }); Object.assign(a.yard, { use: b, there: true, spot: [x, 0, z], range: 0.05, target: [x, 0, z], rest: 1e9, move: 1e9, play: 1e9 }); });
+    for (const a of sim.agents) if (!guests.includes(a) && Math.hypot(a.pos[0] - b.at[0], a.pos[2] - b.at[1]) < 6) a.pos = [0, 0, 6];
+    stand([0, 6], 0); for (let i = 0; i < 60; i++) sim.step(1 / 60, {}); sim.drainEvents(); const [ex, ez] = spot(2.6, 5.2); look([[ex, 3.1, ez], [b.at[0], 0.75, b.at[1]]]);
+  }
   if (setup.drone) {
     const { drone, sites, act } = sim.mode, { stand: [x, z], from, at } = setup.drone, n = sites.find((s) => s.id === at).nest.pos, v = [n[0] - from[0], 1.5 - from[1], n[2] - from[2]];
     P.pos = [x, 0, z]; document.getElementById('click-to-play').remove(); act.launch(); Object.assign(drone, { pos: from, yaw: Math.atan2(v[0], v[2]), pitch: Math.atan2(v[1], Math.hypot(v[0], v[2])), left: 7 });
@@ -147,6 +161,7 @@ if (rest.includes('cost')) {
     const { page, bad } = await open(browser, `${query}&freeze=120`, { viewport: { width: 640, height: 360 } });
     const most = (up) => page.evaluate((up) => { const { drone, act } = tinies.sim.mode || {}; if (up) { act.launch(); drone.pos = [0, 12, -20]; } let draws = 0, triangles = 0; for (let i = 0; i < 24; i++) { (up ? drone : tinies.sim.player).yaw = (i / 24) * Math.PI * 2; tinies.view.render(0, {}); draws = Math.max(draws, tinies.view.info.render.calls); triangles = Math.max(triangles, tinies.view.info.render.triangles); } return { draws, triangles }; }, up);
     const list = [{ name, ...await most(false) }]; if (name === 'trip' && await page.evaluate(() => !!tinies.sim.mode.drone)) list.push({ name: 'trip, from the drone', ...await most(true) });
+    if (name === 'home') { await page.evaluate(() => tinies.game.unlockAll()); list.push({ name: 'home, everything built', ...await most(false) }); }
     rows.push(...list.map((row) => ({ ...row, limit: 200, errors: bad.length }))); await page.close();
   } }));
   await browser.close(); console.table(rows); writeFileSync(join(out, 'cost.json'), JSON.stringify(rows, null, 2));

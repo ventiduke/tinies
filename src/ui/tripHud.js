@@ -16,17 +16,20 @@ function wordsFor(db, t) {
 
 /** The picture of the drone: snow, lines, corners, how long it lasts, and what is in the middle. */
 function droneScreen(db, { setClass, setVar, when }) {
-  const R = db.trip.drone, W = 256, H = 144, snow = h('canvas', 'snow'), left = h('i'), secs = h('b'), bars = h('div', 'bars', [0, 1, 2, 3].map(() => h('i'))), aim = h('div', 'drone-aim'); snow.width = W; snow.height = H;
-  const el = h('div', 'drone-screen', snow, h('div', 'lines'), h('div', 'frame', [0, 1, 2, 3].map(() => h('i'))), h('div', 'drone-top', h('span', 'cell', left), secs, bars), aim, h('div', 'drone-keys', [['W A S D', 'fly'], ['Space', 'up'], ['F or click', 'tag'], ['R', 'come back']].map(([k, what]) => h('span', '', h('kbd', '', k), what))));
-  const pen = snow.getContext('2d'), dots = pen.createImageData(W, H), still = matchMedia('(prefers-reduced-motion: reduce)'); let burst = 0, was = false, last = 0, n = 1, drawn = 0;
+  const R = db.trip.drone, W = 256, H = 144, snow = h('canvas', 'snow'), left = h('i'), secs = h('b'), bars = h('div', 'bars', [0, 1, 2, 3].map(() => h('i'))), aim = h('div', 'drone-aim'), stamp = h('div', 'drone-stamp'); snow.width = W; snow.height = H;
+  const el = h('div', 'drone-screen', snow, h('div', 'lines'), h('div', 'frame', [0, 1, 2, 3].map(() => h('i'))), h('div', 'drone-top', h('span', 'cell', left), secs, bars), aim, stamp, h('div', 'drone-keys', [['W A S D', 'fly'], ['Space', 'up'], ['F or click', 'tag'], ['R', 'come back']].map(([k, what]) => h('span', '', h('kbd', '', k), what))));
+  const pen = snow.getContext('2d'), dots = pen.createImageData(W, H), still = matchMedia('(prefers-reduced-motion: reduce)'); let burst = 0, stamped = -9, was = false, last = 0, n = 1, drawn = 0;
   const chance = () => (n = (n * 16807) % 2147483647) / 2147483647;
   /** Snow with a few torn lines in it. */
   function draw() {
     for (let y = 0; y < H; y++) { const torn = chance() > 0.93; for (let x = 0; x < W; x++) { const v = 40 + chance() * 190, i = (y * W + x) * 4; dots.data[i] = v * 0.8; dots.data[i + 1] = v * 0.97; dots.data[i + 2] = v; dots.data[i + 3] = torn ? 255 : chance() * 255; } }
     pen.putImageData(dots, 0, 0);
   }
-  return { el, update(drone) {
-    const now = performance.now() / 1000, up = drone.flying; if (up !== was) { was = up; burst = 1; } else burst = Math.max(0, burst - (now - last) * 3.5); last = now;
+  return { el,
+  /** A tag that has just been set: the ring in the middle closes on it, and its picture and name stay for a moment. */
+  stamp(name, face) { stamp.replaceChildren(h('i', 'burst'), h('i', 'burst late'), h('div', 'stamp-card', face, h('div', '', h('b', '', 'Tagged'), h('span', '', name)))); setClass(el, 'stamped', true); stamped = performance.now() / 1000; },
+  update(drone) {
+    const now = performance.now() / 1000, up = drone.flying; if (el.classList.contains('stamped') && (!up || now - stamped > 1.5)) { setClass(el, 'stamped', false); stamp.replaceChildren(); } if (up !== was) { was = up; burst = 1; } else burst = Math.max(0, burst - (now - last) * 3.5); last = now;
     setClass(el, 'on', up); setClass(el, 'fading', !up && burst > 0); document.body.dataset.drone = up ? 'on' : '';
     const bad = up ? (1 - drone.signal()) ** 1.6 * 0.82 : 0, k = Math.max(burst * 0.9, bad); setVar(el, '--snow', k.toFixed(2));
     if (k > 0.01 && now - drawn > (still.matches ? 0.5 : 0.05)) { drawn = now; draw(); }
@@ -45,7 +48,18 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false;
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
-  return (mode, { turn, slot }) => {
+  /** What was just tagged, until its marker has shown it. */
+  let fresh = null;
+  const tagged = (e) => {
+    fresh = { kind: e.kind, pos: e.pos, until: performance.now() + 1500 };
+    if (e.kind === 'nest') screen.stamp(e.species ? `Nest with ${an(db.species[e.species].name)}` : 'Nest', e.species ? face(e.species, null) : icon('nest'));
+    else if (e.kind === 'find') screen.stamp(db.materials[e.id].name, materialPicture(view.pictures, e.id));
+    else screen.stamp(e.kind === 'foe' ? db.modes.foe[e.foe].name : 'The far ring', e.kind === 'foe' ? picture(e.foe) : icon('ring'));
+  };
+  /** How far it is. The marker of a thing just tagged pops up. */
+  const metres = (e, pos, kind, p) => { if (!e) return; setText(e.lastChild, `${Math.round(Math.hypot(pos[0] - p[0], pos[2] - p[2]))} m`); if (fresh?.kind === kind && performance.now() < fresh.until && Math.hypot(pos[0] - fresh.pos[0], pos[2] - fresh.pos[2]) < 3) { fresh = null; e.prepend(h('i', 'ping')); e.classList.add('new'); } };
+
+  return Object.assign((mode, { turn, slot }) => {
     const F = mode.field, p = sim.player.pos;
     // Friends: level, how full the next one is, how many there are, and how they are doing.
     when(who, mode.friends.groups.map((g) => `${g.animal}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')))));
@@ -73,23 +87,23 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     when(scout, tip, () => (tip === 'charging' ? 'No nest marked. The drone is charging' : tip ? [h('kbd', '', 'R'), tip === 'lost' ? 'No nest marked. Send up the drone' : 'Send up the drone to look ahead'] : null));
 
     // Out there: the nests the player knows and who they hold, freed creatures, what was tagged, the ways home.
-    const far = (pos) => Math.hypot(pos[0] - p[0], pos[2] - p[2]), metres = (e, pos) => { if (e) setText(e.lastChild, `${Math.round(far(pos))} m`); };
+    const far = (pos) => Math.hypot(pos[0] - p[0], pos[2] - p[2]);
     for (const s of mode.sites) {
       const c = s.captive;
-      if (!s.nest.dead) { if (s.known && (drone.flying || far(s.nest.pos) > 13)) metres(point(`n${s.nest.id}`, [s.nest.pos[0], 4, s.nest.pos[2]], () => h('div', 'far', c ? face(c.speciesId, null) : icon('nest'), h('span')), true), s.nest.pos); }
-      else if (c?.captive === 'free' && far(c.pos) > 8) metres(point(`c${c.id}`, [c.pos[0], 2.4, c.pos[2]], () => h('div', 'far kind', face(c.speciesId, null), h('span')), true), c.pos);
+      if (!s.nest.dead) { if (s.known && (drone.flying || far(s.nest.pos) > 13)) metres(point(`n${s.nest.id}`, [s.nest.pos[0], 4, s.nest.pos[2]], () => h('div', 'far', c ? face(c.speciesId, null) : icon('nest'), h('span')), true), s.nest.pos, 'nest', p); }
+      else if (c?.captive === 'free' && far(c.pos) > 8) metres(point(`c${c.id}`, [c.pos[0], 2.4, c.pos[2]], () => h('div', 'far kind', face(c.speciesId, null), h('span')), true), c.pos, '', p);
     }
-    for (const f of mode.field.foes) if (f.tagged && far(f.pos) > 7) metres(point(`t${f.id}`, [f.pos[0], f.size + 1.3, f.pos[2]], () => h('div', 'far', picture(f.kind), h('span')), true), f.pos);
-    for (const f of mode.field.finds) if (f.tagged && !f.taken && far(f.pos) > 4) metres(point(`g${f.seed}`, [f.pos[0], 2, f.pos[2]], () => h('div', 'far thing', materialPicture(view.pictures, f.id), h('span')), true), f.pos);
+    for (const f of mode.field.foes) if (f.tagged && far(f.pos) > 7) metres(point(`t${f.id}`, [f.pos[0], f.size + 1.3, f.pos[2]], () => h('div', 'far', picture(f.kind), h('span')), true), f.pos, 'foe', p);
+    for (const f of mode.field.finds) if (f.tagged && !f.taken && far(f.pos) > 4) metres(point(`g${f.seed}`, [f.pos[0], 2, f.pos[2]], () => h('div', 'far thing', materialPicture(view.pictures, f.id), h('span')), true), f.pos, 'find', p);
     const gate = db.world.gate, ring = [T.ring.at[0], 0, T.ring.at[1]];
-    if (sim.wild.leftGate && far(gate) > 9) metres(point('gate', [gate[0], 4, gate[2]], () => h('div', 'far home', icon('home'), h('span')), true), gate);
-    if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring);
+    if (sim.wild.leftGate && far(gate) > 9) metres(point('gate', [gate[0], 4, gate[2]], () => h('div', 'far home', icon('home'), h('span')), true), gate, '', p);
+    if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring, 'ring', p);
     const near = drone.flying ? null : mode.near();
     if (near && !(near.ring && (!mode.ringOpen || mode.waking))) {
       const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : ['w', ring, 'Wake the ring', true];
       const e = point(id, [at[0], at[1] + 1.7, at[2]], () => h('div', 'do', h('kbd', '', 'E'), h('span'))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
     }
-  };
+  }, { tagged });
 }
 
 /** Words for the things that happen on a trip. */
@@ -101,6 +115,8 @@ export function tripWords(e, db, say) {
   else if (e.what === 'rescued') say(`${e.name} hops into the sack`, 1.8);
   else if (e.what === 'noRoom') say(e.needs > 1 ? `${e.name} needs ${e.needs} free places. Throw something, or drop it with X` : 'The sack is full', 2.2);
   else if (e.what === 'droneBack' && e.why === 'hit') say('Something hit you', 1.6);
+  else if (e.what === 'rested') say('Everyone is rested and hits harder for a while', 2.6);
+  else if (e.what === 'restOver') say('The rest has worn off', 1.8);
   else if (e.what === 'coldRing') say('The stones are cold', 1.6);
   else if (e.what === 'waking') say('Hold on. They heard it', 2.4);
   else return false;

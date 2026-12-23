@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createKit, matt, glows, shade, speck } from '../scenery/kit.js';
 import { addSack, lampBox } from '../yard/furniture.js';
+import { addBasket } from '../yard/buildings.js';
 import { FUND_COLORS, dominant } from '../../core/vec.js';
 
 /** Each material has its own outline. About half a metre tall, standing on 0. */
@@ -14,6 +15,7 @@ const SHAPES = {
   bitterroot(K) { for (let i = 0; i < 3; i++) { const a = i * 2.1; K.tube([[Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2], [Math.sin(a) * 0.12, 0.16, Math.cos(a) * 0.12], [0, 0.3, 0]], [0.035, 0.07, 0.1], (r, j) => shade('#7c5a86', (speck(i, r, j) - 0.5) * 0.3), { sides: 6 }); } K.lit(0.35, () => { for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; K.facet([[0, 0.3, 0], [Math.sin(a - 0.4) * 0.12, 0.44, Math.cos(a - 0.4) * 0.12], [Math.sin(a) * 0.26, 0.5, Math.cos(a) * 0.26], [Math.sin(a + 0.4) * 0.12, 0.42, Math.cos(a + 0.4) * 0.12]].map((p) => new THREE.Vector3(...p)), shade('#a9cf52', -0.14 * (i % 2))); } }); },
   shadeMoss(K) { K.lit(0.45, () => { for (const [x, z, s] of [[0, 0, 0.22], [0.2, 0.06, 0.15], [-0.17, 0.1, 0.16], [0, -0.18, 0.14]]) K.rock([s, s * 0.95, s], '#8a70d8', { at: [x, 0, z], sides: 7, rows: 4, vary: 0.3 }); }); K.lit(1, () => { for (let i = 0; i < 3; i++) { const a = i * 2.2; K.tube([[Math.sin(a) * 0.1, 0.15, Math.cos(a) * 0.1], [Math.sin(a) * 0.14, 0.38, Math.cos(a) * 0.14]], [0.012, 0.012], '#c7b5ff', { sides: 3 }); K.ball(0.035, '#dccfff', { at: [Math.sin(a) * 0.14, 0.4, Math.cos(a) * 0.14], sides: 5, rows: 3 }); } }); },
   heartstone(K) { const rows = [[0.66, 0.01], [0.52, 0.17], [0.34, 0.22], [0.12, 0.12], [0, 0.01]]; K.lit(1.0, () => { K.skinRows(rows.map(([y, r], k) => Array.from({ length: 6 }, (_, i) => new THREE.Vector3(Math.sin(((i + (k % 2) / 2) / 6) * 6.283) * r, y, Math.cos(((i + (k % 2) / 2) / 6) * 6.283) * r))), (r, i) => shade('#ff4f80', 0.45 * speck(r, i) - 0.12)); K.ball(0.07, '#ffe0ea', { at: [0, 0.34, 0], sides: 5, rows: 3 }); }); for (let i = 0; i < 3; i++) K.rock([0.1, 0.07, 0.1], '#4b3d60', { at: [Math.sin(i * 2.1) * 0.15, 0, Math.cos(i * 2.1) * 0.15], sides: 5, rows: 3 }); },
+  basket(K) { addBasket(K); },
   bristlePlate(K) { for (let i = 0; i < 3; i++) K.within(K.place([(i - 1) * 0.13, 0, (i % 2) * 0.08], [0.3 * (i - 1), i, 0.25 * (1 - i)]), () => K.box([0.22, 0.42, 0.07], '#a5502c', { taper: 0.75, wonk: 0.05, vary: 0.24 })); },
   puddlerJelly(K) { K.lit(0.3, () => { K.rock([0.24, 0.24, 0.24], '#2f9a92', { sides: 7, rows: 5, vary: 0.3, wonk: 0.2 }); K.rock([0.12, 0.12, 0.12], '#6fd0c0', { at: [0.2, 0, 0.12], sides: 6, rows: 4 }); }); },
   nibblerTeeth(K) { for (let i = 0; i < 5; i++) { const a = i * 1.26; K.within(K.place([Math.sin(a) * 0.14, 0, Math.cos(a) * 0.14], [0.35, a, 0]), () => K.drum([[0, 0.065], [0.14, 0.055], [0.32, 0.004]], '#f6efdc', { sides: 5, vary: 0.16 })); } K.rock([0.15, 0.08, 0.15], '#a8447e', { sides: 6, rows: 3 }); },
