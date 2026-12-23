@@ -2,10 +2,11 @@
 //
 //   time        seconds of play            offset      a head start, so no two move together
 //   pace        0 standing, 1 moving       walked      metres covered, which drives the feet
+//   turning     how hard it turns, -1 to 1      rising      metres a second upwards
 //   untilHit    seconds to the next attack, or null when it has nothing in reach
 //   sinceHit    seconds since its last one sinceHurt   seconds since it was last hurt
 
-export const createMotion = (offset = 0) => ({ time: 0, offset, pace: 0, walked: 0, untilHit: null, sinceHit: 99, sinceHurt: 99, last: null });
+export const createMotion = (offset = 0) => ({ time: 0, offset, pace: 0, walked: 0, turning: 0, rising: 0, untilHit: null, sinceHit: 99, sinceHurt: 99, last: null, seen: null });
 
 /** Brings `m` up to date with a creature. Reads the simulation and never writes to it. */
 export function follow(m, a, sim, dt) {
@@ -16,6 +17,12 @@ export function follow(m, a, sim, dt) {
   if (moved < 1) m.walked += moved; // further than that in one frame is a jump, not a step
   const going = Math.hypot(a.vel[0], a.vel[2]) > 0.3 ? 1 : 0;
   m.pace += (going - m.pace) * Math.min(1, dt * 12);
+  if (m.seen && dt > 0) {
+    let turn = a.yaw - m.seen.yaw; turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
+    m.turning += (Math.max(-1, Math.min(1, turn / dt / 5)) - m.turning) * Math.min(1, dt * 8);
+    m.rising = (a.pos[1] - m.seen.y) / dt;
+  }
+  m.seen = { yaw: a.yaw, y: a.pos[1] };
   m.sinceHit = sim.time - a.lastAttack;
   m.sinceHurt = a.rt.sinceDamage;
   const target = a.drive === 'attack' ? a.driveTarget : null;

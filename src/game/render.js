@@ -261,7 +261,7 @@ export function createRenderer(canvas, db, sim, models = null) {
     }
     group.traverse((o) => { if (o.isMesh && !orbs.includes(o)) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(group);
-    return { group, units, ring, orbs, skins, motion: createMotion(a.id * 1.7), dominant: a.card.dominant, radius: a.radius };
+    return { group, units, ring, orbs, skins, motion: createMotion(a.id * 1.7), petted: 9, dominant: a.card.dominant, radius: a.radius };
   }
 
   function dropAgent(id) {
@@ -281,7 +281,10 @@ export function createRenderer(canvas, db, sim, models = null) {
       if (v && (v.dominant !== a.card.dominant || Math.abs(v.radius - a.radius) > 1e-6)) { dropAgent(a.id); v = null; }
       if (!v) { v = buildAgent(a); views.set(a.id, v); }
       const sink = a.burrowed ? -a.card.stats.size * 1.1 : 0;
-      v.group.position.set(a.pos[0], a.pos[1] + sink, a.pos[2]);
+      // Two happy hops when it is petted.
+      if (v.petted < 0.9) v.petted += dt;
+      const joy = v.petted < 0.9 ? Math.abs(Math.sin((v.petted / 0.9) * Math.PI * 2)) * 0.32 * (1 - v.petted * 0.6) : 0;
+      v.group.position.set(a.pos[0], a.pos[1] + sink + joy, a.pos[2]);
       v.group.rotation.y = a.yaw;
       v.group.scale.setScalar(sizeMultiplier(a.rt));
       const cloaked = isCloaked(a.rt);
@@ -292,7 +295,7 @@ export function createRenderer(canvas, db, sim, models = null) {
       if (v.units[0].userData.pose) follow(v.motion, a, sim, dt);
       v.units.forEach((u, i) => {
         u.visible = i < alive;
-        if (u.userData.pose) { if (u.visible) { u.position.set(u.userData.base[0], 0, u.userData.base[1]); u.userData.pose(v.motion); } return; }
+        if (u.userData.pose) { if (u.visible) { u.position.set(u.userData.base[0], 0, u.userData.base[1]); u.userData.pose(v.motion); if (u.userData.wings?.length) flap(u.userData.wings, time + u.userData.phase); } return; }
         const [bx, bz] = u.userData.base;
         const wob = v.units.length > 1 ? 0.06 : 0;
         u.position.set(bx + Math.sin(time * 5 + u.userData.phase) * wob, moving ? Math.abs(Math.sin(time * 9 + u.userData.phase)) * 0.06 : 0, bz + Math.cos(time * 4 + u.userData.phase) * wob);
@@ -398,6 +401,7 @@ export function createRenderer(canvas, db, sim, models = null) {
   function onEvent(e) {
     const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
     if (act) traveller.act(act);
+    if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
     if (e.type === 'reaction') {
       const eff = db.effects[e.id];
       const size = eff.params.blast ? eff.params.blast.radius : eff.params.chain ? 1.6 : 2;
