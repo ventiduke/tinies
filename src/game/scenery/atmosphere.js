@@ -16,7 +16,7 @@ export const MOODS = {
   },
   night: {
     top: '#18235E', middle: '#22497F', haze: '#2F7F95', hill: '#2C6A88', glow: '#BFE6FF', glowSize: 0.55,
-    cloud: '#4B74A6', cloudShade: '#294A7C', from: [26, 40, 44], sun: '#B4D0FF', sunPower: 2.1, up: '#7FA6EA', down: '#24566A', fill: 1.75, near: 40, far: 150, stars: 1,
+    cloud: '#4B74A6', cloudShade: '#294A7C', from: [26, 40, 44], sun: '#C2D8FF', sunPower: 2.9, up: '#8FB0EC', down: '#3A6078', fill: 1.8, near: 40, far: 150, stars: 1,
   },
 };
 const SHADOW_SPAN = 21; // metres each way from the middle that have shadows

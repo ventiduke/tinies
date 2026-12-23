@@ -7,6 +7,8 @@ import { FUND_COLORS, dominant } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
 import { createYardScene } from './yardScene.js';
+import { createWildLand } from './wild/land.js';
+import { createThings, createMaterials } from './wild/things.js';
 import { createAtmosphere } from './scenery/atmosphere.js';
 import { shared } from './scenery/kit.js';
 import { createPlayer, sackState } from './player.js';
@@ -15,22 +17,6 @@ import { flap } from './models.js';
 import { createMotion, follow } from './creatures/motion.js';
 
 const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a, neutral: 0xf4f4f4 };
-
-function groundTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#5f8a4a'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 500; i++) {
-    g.fillStyle = `rgba(${70 + Math.random() * 50},${120 + Math.random() * 60},${55 + Math.random() * 35},0.5)`;
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 4, 2 + Math.random() * 4);
-  }
-  g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 export function createRenderer(canvas, db, sim, models = null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -43,86 +29,11 @@ export function createRenderer(canvas, db, sim, models = null) {
   // the graphics driver prepare every material again.
   const lamps = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 12, 1.6); scene.add(l); return l; });
 
-  const half = db.tuning.world.arenaHalfSize;
-  const tex = groundTexture();
-  tex.repeat.set(half / 2, half / 2);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
-  // Everything that belongs to the wild area sits in one group, hidden while at home.
+  // The wild and home each sit in one group, and only the one you are in is shown.
+  const wild = createWildLand(db), materials = createMaterials(db), things = createThings(db, materials);
   const wildGroup = new THREE.Group();
-  wildGroup.add(ground);
+  wildGroup.add(wild.group, things.group);
   scene.add(wildGroup);
-  // Scattered rocks, purely for a sense of place and motion.
-  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6f7480, roughness: 1, flatShading: true });
-  let seed = 12345;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 60; i++) {
-    const x = (rand() - 0.5) * half * 1.9, z = (rand() - 0.5) * half * 1.9;
-    if (Math.hypot(x, z) < 5) continue;
-    const r = new THREE.Mesh(rockGeo, rockMat);
-    const s = 0.3 + rand() * 0.9;
-    r.position.set(x, s * 0.3, z); r.scale.set(s, s * 0.7, s); r.rotation.y = rand() * 6;
-    wildGroup.add(r);
-  }
-
-  // ---- The wild area: terrain, gate, material nodes, lantern --------------------------------
-  const terrainViews = [];
-  const propMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
-  const tuftGeo = new THREE.ConeGeometry(0.22, 1.1, 5), stumpGeo = new THREE.CylinderGeometry(0.12, 0.2, 0.9, 6);
-  for (const t of db.world.terrains) {
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(t.radius, 48), new THREE.MeshStandardMaterial({ color: t.color, roughness: 1, transparent: true, opacity: 0.82 }));
-    disc.rotation.x = -Math.PI / 2; disc.position.set(t.center[0], 0.012, t.center[1]);
-    wildGroup.add(disc);
-    terrainViews.push({ t, disc });
-    // A few props so each terrain reads from a distance.
-    const prop = t.id === 'tallGrass' ? [tuftGeo, propMat(0x6fae4a), 90, 0.55] : t.id === 'shadedRocks' ? [rockGeo, propMat(0x4b5068), 26, 0.5]
-      : t.id === 'ashField' ? [stumpGeo, propMat(0x2c2826), 22, 0.45] : t.id === 'marsh' ? [tuftGeo, propMat(0x35606a), 40, 0.5] : null;
-    if (!prop) continue;
-    for (let i = 0; i < prop[2]; i++) {
-      const ang = rand() * Math.PI * 2, r = Math.sqrt(rand()) * t.radius * 0.97;
-      const m = new THREE.Mesh(prop[0], prop[1]);
-      const s = 0.7 + rand() * 1.1;
-      m.scale.setScalar(s * (t.id === 'shadedRocks' ? 1.5 : 1));
-      m.position.set(t.center[0] + Math.cos(ang) * r, prop[3] * s, t.center[1] + Math.sin(ang) * r);
-      m.rotation.y = rand() * 6;
-      wildGroup.add(m);
-    }
-  }
-  const gate = new THREE.Group();
-  const postGeo = new THREE.BoxGeometry(0.4, 3.2, 0.4), postMat = propMat(0x7a5a3a);
-  for (const x of [-2, 2]) { const post = new THREE.Mesh(postGeo, postMat); post.position.set(x, 1.6, 0); gate.add(post); }
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.4, 0.5), postMat); lintel.position.y = 3.3; gate.add(lintel);
-  gate.position.set(db.world.gate[0], 0, db.world.gate[2] - 1.5);
-  const gateRing = new THREE.Mesh(new THREE.RingGeometry(db.tuning.wild.gateRadius - 0.15, db.tuning.wild.gateRadius, 40), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
-  gateRing.rotation.x = -Math.PI / 2; gateRing.position.set(db.world.gate[0], 0.03, db.world.gate[2]);
-  wildGroup.add(gateRing);
-  const droppedSack = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 1 }));
-  droppedSack.scale.set(1, 0.75, 1); droppedSack.visible = false;
-  wildGroup.add(droppedSack);
-  wildGroup.add(gate);
-
-  const nodeGeo = new THREE.IcosahedronGeometry(0.28, 0);
-  let nodeSource = null;
-  const nodeViews = [];
-  function syncNodes(time) {
-    const nodes = sim.wild ? sim.wild.nodes : null;
-    if (nodes !== nodeSource) {
-      for (const v of nodeViews) { scene.remove(v.m); v.m.material.dispose(); }
-      nodeViews.length = 0;
-      nodeSource = nodes;
-      for (const n of nodes || []) {
-        const color = FUND_COLORS[dominant(db.materials[n.materialId].composition)];
-        const m = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.4, flatShading: true }));
-        scene.add(m); nodeViews.push({ n, m });
-      }
-    }
-    for (const { n, m } of nodeViews) {
-      m.visible = !n.taken;
-      m.position.set(n.pos[0], 0.45 + Math.sin(time * 2 + n.id) * 0.08, n.pos[2]);
-      m.rotation.y = time * 0.8 + n.id;
-    }
-  }
 
   // Defeated hostile creatures: a slumped body with a ring of stars while it can still be netted,
   // and what it drops floating over it.
@@ -148,9 +59,8 @@ export function createRenderer(canvas, db, sim, models = null) {
         g.add(body, stars);
         let gem = null;
         if (hk.materialId) {
-          const c = FUND_COLORS[dominant(db.materials[hk.materialId].composition)];
-          gem = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.5, roughness: 0.4, flatShading: true }));
-          gem.scale.setScalar(0.7);
+          gem = materials.make(hk.materialId);
+          gem.scale.setScalar(0.75);
           g.add(gem);
         }
         g.position.set(hk.pos[0], 0, hk.pos[2]);
@@ -171,19 +81,10 @@ export function createRenderer(canvas, db, sim, models = null) {
     for (const [id, v] of huskViews) {
       if (seen.has(id)) continue;
       scene.remove(v.g);
-      v.body.material.dispose(); v.stars.material.dispose(); if (v.gem) v.gem.material.dispose();
+      v.body.material.dispose(); v.stars.material.dispose();
       huskViews.delete(id);
     }
   }
-
-  const lantern = new THREE.Group();
-  const lampColor = db.effects[db.tuning.tools.lanternEffect].color;
-  const lampMat = new THREE.MeshStandardMaterial({ color: lampColor, emissive: lampColor, emissiveIntensity: 1.6 });
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), lampMat); lamp.position.y = 0.75;
-  const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.6, 6), propMat(0x3a3a3a)); lampPost.position.y = 0.3;
-  lantern.add(lamp, lampPost);
-  lantern.visible = false;
-  scene.add(lantern);
 
   // Home: a fenced yard in late-afternoon light.
   const yard = createYardScene(db);
@@ -199,17 +100,16 @@ export function createRenderer(canvas, db, sim, models = null) {
       wildGroup.visible = !atHome;
       yard.group.visible = atHome;
       air.set(tod);
-      lamps.forEach((l, i) => { const at = atHome ? yard.lamps[i] : null; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
-      for (const v of terrainViews) v.disc.material.opacity = v.t.activeAt && v.t.activeAt !== tod ? 0.3 : 0.82;
+      lamps.forEach((l, i) => { const at = atHome ? yard.lamps[i] : wild.lamps[tod][i]; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
+      if (!atHome) wild.set(tod);
     }
-    gateRing.material.opacity = sim.wild && sim.wild.leftGate ? 0.55 + 0.25 * Math.sin(time * 3) : 0;
-    droppedSack.visible = !!sim.droppedSack;
-    if (sim.droppedSack) droppedSack.position.set(sim.droppedSack.pos[0], 0.3, sim.droppedSack.pos[2]);
-    lantern.visible = !!sim.lantern;
-    if (sim.lantern) { lantern.position.set(sim.lantern.pos[0], 0, sim.lantern.pos[2]); lamps[0].position.set(sim.lantern.pos[0], 0.9, sim.lantern.pos[2]); lamps[0].color.set(lampColor); lamps[0].distance = 16; }
-    if (!sim.yard) lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
-    else lamps[0].intensity = yard.lamps[0][4] * (0.85 + 0.15 * Math.sin(time * 11) * Math.sin(time * 7.3));
-    syncNodes(time);
+    if (!sim.yard) {
+      lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
+      if (sim.lantern) { lamps[0].position.set(sim.lantern.pos[0], 0.9, sim.lantern.pos[2]); lamps[0].color.set(things.lanternColor); lamps[0].distance = 16; }
+      // Tall grass gives way around whoever and whatever is in it.
+      wild.part([{ pos: sim.player.pos, radius: 0.5 }, ...sim.agents, ...things.nodes.filter((v) => !v.n.taken).map((v) => ({ pos: v.n.pos, radius: 0.35 })), ...(sim.wild?.husks || []).filter((h) => !h.taken), ...(sim.lantern ? [{ pos: sim.lantern.pos, radius: 0.4 }] : [])], camera);
+    } else lamps[0].intensity = yard.lamps[0][4] * (0.85 + 0.15 * Math.sin(time * 11) * Math.sin(time * 7.3));
+    things.sync(sim, time);
     syncHusks(time);
     if (sim.yard) yard.sync(sim, time, dt, camera, shared.focus.value);
   }

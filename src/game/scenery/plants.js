@@ -53,6 +53,18 @@ const clump = (seed, blades, tall, wide, spread) => {
   return g;
 };
 export const tuftShape = once(() => clump(21, 6, 0.5, 0.13, 0.13));
+/** Tall grass to a traveller's waist: broad flat blades, few facets, because there are thousands. */
+export const bladesShape = once(() => {
+  const K = createKit(23);
+  for (let b = 0; b < 5; b++) {
+    const a = (b / 5) * 6.283 + speck(23, b), h = 0.62 + 0.42 * speck(23, b, 2), w = 0.085 + 0.03 * speck(23, b, 3), r = 0.1 + 0.16 * speck(23, b, 4), lean = 0.1 + 0.2 * speck(23, b, 5), t = a + 1.3 + speck(23, b, 6);
+    const at = (y, out, across) => new THREE.Vector3(Math.sin(a) * (r + out) + Math.sin(t) * across, y, Math.cos(a) * (r + out) + Math.cos(t) * across), tone = (k) => shade('#ffffff', -0.14 * speck(23, b, 7) - k);
+    K.facet([at(0, 0, -w * 0.6), at(0, 0, w * 0.6), at(h * 0.55, lean * 0.35, w), at(h * 0.55, lean * 0.35, -w)], tone(0.34)); K.facet([at(h * 0.55, lean * 0.35, -w), at(h * 0.55, lean * 0.35, w), at(h, lean, 0)], tone(0));
+  }
+  const g = K.geometry(), n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) { const x = n.getX(i) * 0.25, z = n.getZ(i) * 0.25, l = Math.hypot(x, 1, z); n.setXYZ(i, x / l, 1 / l, z / l); }
+  return g;
+});
 export const sprigShape = once(() => clump(22, 4, 0.24, 0.09, 0.1));
 
 /** A five-petalled flower on a stalk, 0.3 m tall. */
