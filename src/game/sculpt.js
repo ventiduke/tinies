@@ -19,13 +19,16 @@ export function createSculpture() {
     return joints.length - 1;
   }
 
-  /** One flat facet of three or more corners, listed anticlockwise as seen from outside. */
+  /**
+   * One flat facet of three or more corners, listed anticlockwise as seen from outside. `bone` is a joint, or
+   * for cloth a list with one entry for each corner: a joint, or up to four [joint, share].
+   */
   function facet(points, paint, bone = 0, place = null) {
     c.set(paint);
     let at = place ? points.map((p) => v3(p).clone().applyMatrix4(place)) : points.map(v3);
     if (origin) at = at.map((p) => p.clone().applyMatrix4(origin));
-    for (let i = 1; i < at.length - 1; i++) for (const p of [at[0], at[i], at[i + 1]]) {
-      position.push(p.x, p.y, p.z); color.push(c.r, c.g, c.b); skin.push(bone); glow.push(shine);
+    for (let i = 1; i < at.length - 1; i++) for (const k of [0, i, i + 1]) {
+      const p = at[k]; position.push(p.x, p.y, p.z); color.push(c.r, c.g, c.b); skin.push(Array.isArray(bone) ? bone[k] : bone); glow.push(shine);
     }
   }
 
@@ -90,7 +93,7 @@ export function createSculpture() {
     if (glow.some((k) => k > 0)) g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1));
     if (joints.length) {
       const index = new Uint16Array(n * 4), weight = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) { index[i * 4] = skin[i]; weight[i * 4] = 1; }
+      for (let i = 0; i < n; i++) (Array.isArray(skin[i]) ? skin[i] : [[skin[i], 1]]).forEach(([bone, share], k) => { index[i * 4 + k] = bone; weight[i * 4 + k] = share; });
       g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
     }

@@ -75,8 +75,8 @@ It should feel alive while you stand still. The style stays (`LOOK.md`): chunky,
 
 ## 5. The player is a robot
 
-- [ ] 5a. **From the designer:** the picture, as `art/reference/robot.jpg`
-- [ ] 5b. Build it in code in `src/game/player.js`, like today's traveller. Same size and joints, so that walking, throwing, the staff and
+- [x] 5a. **From the designer:** the picture, as `art/reference/robot.jpg`
+- [x] 5b. Build it in code in `src/game/player.js` (the cape is `cape.js`), like today's traveller. Same size and joints, so that walking, throwing, the staff and
       the sack go on working. Look at the `player` pictures, by day and at night too
 - [ ] 5c. Not close enough to the picture? Then Tripo and Blender, on the designer's computer
 

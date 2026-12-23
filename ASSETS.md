@@ -41,6 +41,8 @@ Not loaded by the game. Made with the Gemini API (`gemini-nano-banana-2.1`, paid
 Take out the entry in `data/models.json` to go back to the placeholder.
 
 The other eight creatures, the player, both places and every effect are made in code and need no file.
+The player follows `art/reference/robot.jpg` (made with Gemini by the designer, added 2026-12-23; the game does not load it).
+The player alone may have 9,000 triangles.
 Creatures are in `src/game/creatures/`, one file each; add a new one to `index.js`. The same triangle
 budget applies. `model.html?studio=slickBeetle,emberMite` shows creatures side by
 side in soft light, and `&do=idle`, `walk` or `attack` plays one movement.
