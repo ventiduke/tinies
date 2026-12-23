@@ -1,0 +1,102 @@
+// Plays the game through the real page and says whether it still works: home, its menus, a trip,
+// both endings, saving, older saves, the camera, and the test area. It starts its own server.
+//
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves] [url=...]
+//
+// With OUTDIR it also saves pictures (at half the size without a graphics card).
+//
+// Exit code 1 if anything failed or the page reported an error. It needs `playwright-core` and a
+// Chrome or Edge: see browser.js. It waits for things to happen instead of counting seconds, so it
+// also works on a slow computer without a graphics card. It cannot say whether the game is fun.
+
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, soft } from './browser.js';
+
+const rest = process.argv.slice(2), opt = Object.fromEntries(rest.filter((a) => a.includes('=')).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]));
+const outArg = rest.find((a) => !a.includes('=')), out = outArg ? resolve(outArg) : null, LONG = soft ? 90000 : 20000; if (out) mkdirSync(out, { recursive: true });
+
+let server = null, base = opt.url;
+if (!base) {
+  const port = 8200 + (process.pid % 700); base = `http://localhost:${port}/`;
+  server = spawn(process.execPath, [fileURLToPath(new URL('./serve.js', import.meta.url)), String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((ready, fail) => { server.stdout.once('data', ready); server.once('exit', () => fail(new Error('The server did not start'))); });
+}
+
+const browser = await launch(), bad = []; let failed = 0, passed = 0;
+const say = (name, ok) => { ok ? passed++ : failed++; console.log(ok ? 'ok  ' : 'FAIL', name); };
+/** Waits until `test` is true in the page. */
+const until = async (page, name, test, arg) => say(name, await page.waitForFunction(test, arg, { timeout: LONG, polling: 50 }).then(() => true, () => false));
+const shot = async (page, name) => { if (!out) return; await frames(page, 2); await page.screenshot({ path: join(out, `${name}.jpg`), type: 'jpeg', quality: 86, timeout: LONG }); };
+const frames = (page, n = 3) => page.evaluate(async (n) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); }, n);
+const key = async (page, k) => { await page.keyboard.down(k); await frames(page); await page.keyboard.up(k); await frames(page); };
+
+async function open(query, save) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: soft ? 0.5 : 1 });
+  // The game reads its saves at the start, so an older one must be there before the page is.
+  if (save) await context.addInitScript(([name, text]) => { if (!sessionStorage.put) { sessionStorage.put = 1; localStorage.setItem(name, text); } }, save);
+  const page = await context.newPage(); page.setDefaultTimeout(LONG);
+  page.on('pageerror', (e) => bad.push(e.stack || e.message));
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver|404|swiftshader|software|fallback/i.test(m.text())) bad.push(m.text()); });
+  // Where the camera stands in the first pictures: it once started far away and rushed in.
+  await page.addInitScript(() => { let g; globalThis.far = 0; Object.defineProperty(globalThis, 'tinies', { configurable: true, get: () => g, set: (v) => { g = v; const { view, sim } = v, render = view.render; let n = 0; view.render = (...a) => { render(...a); if (n++ < 30) { const c = view.camera.position, p = sim.player.pos; globalThis.far = Math.max(globalThis.far, Math.hypot(c.x - p[0], c.z - p[2])); } }; } }); });
+  await page.goto(base + query, { timeout: LONG }); await page.waitForFunction(() => globalThis.__game?.ready); return page;
+}
+
+async function trips() {
+  const p = await open('?seed=2');
+  await p.evaluate(() => { tinies.sim.player.pos = [0, 0, 13.6]; }); await frames(p, 5); await key(p, 'KeyE');
+  await until(p, 'E at the gate opens it', () => tinies.campView.kind === 'gate'); await shot(p, 'gate');
+  await p.click('[data-pack=marshWater]'); await p.click('#go-day');
+  await until(p, 'out on a trip, with what was packed', () => tinies.sim.mode?.id === 'trip' && tinies.sim.mode.bag.items.length === 1 && tinies.sim.mode.time > 0.2); await shot(p, 'trip-day');
+  await key(p, 'KeyM'); await until(p, 'M pauses', () => tinies.campView.kind === 'pause'); const t = await p.evaluate(() => tinies.sim.mode.time); await frames(p, 8);
+  say('nothing moves while it is paused', await p.evaluate((t) => tinies.sim.mode.time === t, t)); await key(p, 'Escape'); await until(p, 'and it goes on', (t) => tinies.sim.mode.time > t, t);
+  await p.keyboard.down('KeyQ'); await p.waitForFunction(() => tinies.sim.player.aiming); await frames(p, 4); await p.keyboard.up('KeyQ'); await until(p, 'Q throws', () => tinies.sim.mode.bag.items.length === 0);
+  await p.evaluate(() => { const m = tinies.sim.mode; tinies.game.godMode = true; m.bag.items.push({ kind: 'thing', id: 'heartstone', n: 1 }, { kind: 'creature', species: 'sparkMoth' }); tinies.sim.player.pos = [0, 0, -30]; }); await frames(p, 6); await p.evaluate(() => { tinies.sim.player.pos = [0, 0, -57]; });
+  await until(p, 'home by the gate, with everything', () => tinies.mode === 'home' && tinies.campView.kind === 'result' && tinies.camp.animals.length === 2 && tinies.camp.stores.heartstone === 1 && !tinies.sim.mode); await shot(p, 'home-safe');
+  await p.click('[data-todo=bench]'); await p.click('[data-staff=oak]'); await until(p, 'a stronger staff', () => tinies.camp.staffs.oak === 2); await key(p, 'Escape');
+  await p.reload(); await p.waitForFunction(() => globalThis.__game?.ready); await until(p, 'it was saved', () => tinies.camp.staffs.oak === 2 && tinies.sim.agents.length === 2);
+  await p.evaluate(() => { globalThis.ash = tinies.camp.stores.ash || 0; tinies.game.startTrip('night'); tinies.sim.mode.bag.items.push({ kind: 'thing', id: 'ash', n: 2 }); }); await frames(p, 6); await shot(p, 'trip-night'); await p.evaluate(() => tinies.sim.hurtPlayer(1e5));
+  await until(p, 'a fall loses the sack and nothing else', () => tinies.mode === 'home' && tinies.campView.kind === 'result' && (tinies.camp.stores.ash || 0) === globalThis.ash && tinies.camp.animals.length === 2); await shot(p, 'fell');
+  await p.context().close();
+}
+
+async function home() {
+  const p = await open('?fresh&seed=1'); await frames(p, 6); say('the camera starts close behind the player', await p.evaluate(() => globalThis.far > 1 && globalThis.far < 12));
+  await p.evaluate(() => { const { game, camp, campView } = tinies, add = (species, more) => camp.animals.push({ id: camp.nextId++, species, form: null, forms: [], start: 1, best: 4, trips: 1, ...more }); Object.assign(camp.animals[0], { best: 5, forms: ['furnaceMite'] }); add('puddleSlug'); add('sparkMoth', { guest: true }); add('gnasherGrub', { guest: true, spent: true }); camp.staffs.oak = 2; game.giveMaterials(); campView.hideWelcome(); }); await frames(p, 5); await shot(p, 'yard');
+  for (const kind of ['stables', 'stones', 'bench', 'hearth', 'cottage']) { await p.evaluate((k) => tinies.campView.show(k), kind); await until(p, `menu: ${kind}`, (k) => tinies.campView.kind === k && document.body.innerText.length > 40, kind); await shot(p, `menu-${kind}`); }
+  await p.evaluate(() => tinies.campView.show('stables', 4)); say('one that had its trip cannot go again', await p.isDisabled('[data-take="4"]'));
+  await p.click('[data-room]'); await until(p, 'a stall for it', () => !tinies.camp.animals[3].guest); await p.click('[data-train="4"]'); await until(p, 'training', () => tinies.camp.animals[3].start === 2);
+  await p.evaluate(() => tinies.campView.show('stables', 1)); await p.click('[data-wear=furnaceMite]'); await key(p, 'Escape'); await until(p, 'another form, seen in the yard', () => tinies.sim.agents.some((a) => a.form === 'furnaceMite')); await p.context().close();
+}
+
+async function camera() {
+  const p = await open('?fresh&trip=day&seed=4'); await p.evaluate(() => { const { sim, game } = tinies; game.godMode = true; sim.mode.field.foes.length = 0; sim.mode.raidIn = 1e9; sim.player.pos = [-45, 0, 30]; }); await frames(p, 4);
+  const yaw = await p.evaluate(() => tinies.input.state.yaw); await p.keyboard.down('KeyS');
+  await until(p, 'running back, the camera swings behind and the run stays straight', (y) => { const { sim, input } = tinies, d = input.state.yaw - y - Math.PI; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.05 && Math.abs(sim.player.pos[0] + 45) < 0.3; }, yaw); await shot(p, 'camera'); await p.keyboard.up('KeyS'); await p.context().close();
+}
+
+async function area() {
+  const p = await open('?fresh'), was = await p.evaluate(() => localStorage['tinies.trip.v1']);
+  const pick = async (id) => { await p.evaluate(() => { tinies.debug.show('modes'); tinies.debug.setOpen(true); }); await p.click(`[data-area=${id}]`); };
+  for (const id of ['card', 'swarm', 'friend', 'line', 'rounds']) { await pick(id); await until(p, `test area: ${id}`, (id) => tinies.sim.mode?.id === id && !tinies.debug.open, id); await frames(p, 4); await shot(p, `area-${id}`); await p.evaluate(() => tinies.game.goHome()); }
+  await pick('night'); await until(p, 'test area: the sack of cards', () => tinies.sim.wild?.time === 'night' && tinies.sim.sack.items.length > 0 && !tinies.sim.mode); await p.evaluate(() => tinies.game.goHome()); await frames(p);
+  say('none of them touched the save', await p.evaluate((x) => tinies.mode === 'home' && localStorage['tinies.trip.v1'] === x, was)); await p.context().close();
+}
+
+async function saves() {
+  const journal = { reactions: {}, species: {}, materials: {}, pockets: [] }, first = JSON.stringify({ version: 1, home: { storage: { creatures: { frostSnail: 2, puddleSlug: 1 }, materials: {} }, loadout: ['sparkMoth'], plots: [], patches: [], unlocked: [], variants: {}, runs: 3, loadoutMaterials: {} }, journal });
+  const p = await open('', ['tinies.save.v1', first]); await until(p, 'a save of the first game moves in', () => ['frostSnail', 'puddleSlug', 'sparkMoth'].every((s) => tinies.camp.animals.some((a) => a.species === s))); say('and is left alone', await p.evaluate((t) => localStorage['tinies.save.v1'] === t, first)); await p.context().close();
+  const stock = (id, species, form, best) => ({ id, species, form, best, trips: 2, tired: false }), camp = { version: 1, animals: [stock(1, 'emberMite', null, 4), stock(2, 'puddleSlug', 'springSlug', 5), stock(3, 'puddleSlug', null, 2)], party: [3], staff: 'oak', staffs: { oak: 2, horn: 1 }, sack: 1, stables: 0, stores: { heartstone: 1 }, packed: {}, hearth: 2, trips: 5, falls: 1, nextId: 4, seen: ['emberMite', 'puddleSlug', 'springSlug'] };
+  const q = await open('', ['tinies.trip.v1', JSON.stringify({ version: 1, camp, journal })]); await until(q, 'a save with a stock of creatures becomes one of each', () => tinies.camp.animals.length === 2 && tinies.camp.animals[1].forms.includes('springSlug') && tinies.camp.party[0] === 2 && tinies.camp.hearth === 2); await q.context().close();
+}
+
+// Without a graphics card every page draws on the processor, so only two at a time.
+const jobs = Object.entries({ trips, area, home, camera, saves }).filter(([name]) => !opt.only || opt.only.split(',').includes(name)), began = Date.now();
+await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
+await browser.close(); server?.removeAllListeners('exit'); server?.kill();
+const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);
+console.log(`${passed} ok, ${failed} failed, ${errors.length} errors on the page, ${Math.round((Date.now() - began) / 1000)} s${soft ? ' (no graphics card)' : ''}`);
+process.exit(failed || errors.length ? 1 : 0);

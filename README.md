@@ -54,7 +54,8 @@ should look like.
 | `art/` | Originals of models and pictures. |
 | `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. `creatures/` holds creatures modelled in code, `yard/` and `wild/` the two places, `scenery/` what both are built with, `effects/` statuses, reactions and rings. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
-| `tools/` | The headless playtest script and the local server. |
+| `tools/` | Scripted players, the balance and page checks, pictures, and the local server. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |
 | `vendor/` | three.js and the add-ons the game uses, vendored so the page needs no network beyond this repo. |
+| `CLOUD.md` | How an agent in a cloud session works on this repo. |
 | `DECISIONS.md` | Choices made where the brief was silent, plus findings from building it. |

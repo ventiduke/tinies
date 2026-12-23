@@ -315,6 +315,8 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B48 | **What is drawn lies between the last two steps** (`src/game/between.js`). | The jitter: the world moves 60 times a second and the screen draws at other moments. The player shook 2 to 2.5 pixels a frame while running; now 0.01. |
 | B49 | **The camera swings behind after 2 seconds of walking another way** (`src/game/follow.js`). The run stays straight while it turns. Moving the mouse, aiming or fighting stops it, and standing still leaves it alone. | The designer's idea. Without the straight run, holding S would lead in circles. |
 
+| B50 | **The balance and page checks are in the repo** (`tools/balance.js`, `tools/page.js`), and GitHub runs the page check on every pull request. | Cloud sessions can work on the game now (`CLOUD.md`), and only have what is in the repo. The page check found the camera starting 46 m away when the page loads slowly. |
+
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.
 
@@ -498,6 +500,16 @@ clouds, and Steam reaches Understood within about two runs. The other reactions 
 creatures (Slick Beetle, Frost Snail), so the journal's pace after Steam depends on the net.
 
 ## Open questions
+
+**About the trip, waiting for the designer.** Do not settle these without them:
+
+- Are the creatures too big?
+- Does it feel fair that levels are health, and that only food brings them back?
+- Is 2 seconds the right wait before the camera swings behind, and is the swing the right speed?
+- Is one trip from the holding pen a good reason to build a stall?
+- By night, going for all five nests comes home about one time in four (6 of 24). Too hard, or right for a gamble?
+
+**From the older game:**
 
 None block work; defaults are in place and each is cheap to change.
 
