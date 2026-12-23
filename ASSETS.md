@@ -9,6 +9,15 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | `assets/models/sparkMoth.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/sparkMoth.py` | 2026-12-22 |
 | `assets/models/frostSnail.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/frostSnail.py` | 2026-12-22 |
 
+## Pictures used as guides
+
+Not loaded by the game. Made with the Gemini API (`gemini-nano-banana-2.1`, paid tier) on 2026-12-22.
+
+| File | Prompt |
+|---|---|
+| `art/look/target-home.jpg`, `target-day.jpg`, `target-night.jpg` | `art/gemini/targets.json` |
+| `art/reference/slickBeetle.jpg`, `art/look/other-creatures.jpg` | `art/gemini/creatures.json` |
+
 ## Making a creature model
 
 1. **Look at the placeholder** at `model.html?creature=puddleSlug` and note its size.
@@ -30,3 +39,7 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | One member of a swarm (up to 12 are drawn for one creature) | 600 | 100 KB |
 
 Take out the entry in `data/models.json` to go back to the placeholder.
+
+A creature can also be modelled in code: see `src/game/creatures/slickBeetle.js`. The same triangle
+budget applies, and it needs no file. `model.html?studio=slickBeetle,emberMite` shows creatures side by
+side in soft light, and `&do=idle`, `walk` or `attack` plays one movement.

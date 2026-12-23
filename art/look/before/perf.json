@@ -1,0 +1,50 @@
+[
+  {
+    "name": "home",
+    "ms": 4.9,
+    "msWorst5": 5.9,
+    "ms4x": 9.8,
+    "ms4xWorst5": 14.9,
+    "draws": 240,
+    "triangles": 23164,
+    "agents": 12,
+    "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "bad": []
+  },
+  {
+    "name": "day",
+    "ms": 2.9,
+    "msWorst5": 3.9,
+    "ms4x": 7.3,
+    "ms4xWorst5": 15.6,
+    "draws": 338,
+    "triangles": 19584,
+    "agents": 13,
+    "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "bad": []
+  },
+  {
+    "name": "night",
+    "ms": 2.9,
+    "msWorst5": 3.9,
+    "ms4x": 7.9,
+    "ms4xWorst5": 13.6,
+    "draws": 339,
+    "triangles": 19376,
+    "agents": 12,
+    "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "bad": []
+  },
+  {
+    "name": "fight",
+    "ms": 3.6,
+    "msWorst5": 4.7,
+    "ms4x": 10.2,
+    "ms4xWorst5": 19.4,
+    "draws": 476,
+    "triangles": 52968,
+    "agents": 32,
+    "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "bad": []
+  }
+]

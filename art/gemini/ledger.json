@@ -1,0 +1,7 @@
+[
+  {"name": "home", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-22", "dollars": 0.0509},
+  {"name": "day", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-22", "dollars": 0.0505},
+  {"name": "night", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-22", "dollars": 0.0527},
+  {"name": "slickBeetle", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-22", "dollars": 0.0415},
+  {"name": "others", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-22", "dollars": 0.0486}
+]
