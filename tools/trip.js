@@ -26,10 +26,12 @@ export function playTrip(db, camp, { seed = 1, style = 'lead', nests = 2, time =
 export function spend(db, camp) {
   const news = [];
   if (C.strengthen(db, camp, camp.staff)) news.push(`${camp.staff} leads ${C.power(camp)}`);
-  for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (camp.animals.length > 1 && C.power(camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
+  if (C.guests(camp).length && C.buildStall(db, camp)) news.push('stall');
+  for (const id of camp.party) if (C.power(camp) > 1 && C.train(db, camp, id)) news.push('trained');
+  for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (!a.forms.length && C.power(camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
   if (C.widenSack(db, camp)) news.push('sack');
   const l = C.power(camp) > 1 && C.feedHearth(db, camp); if (l) news.push(`hearth ${l.level}`);
-  const want = camp.animals.filter((a) => !a.tired).sort((a, b) => (b.form ? 1 : 0) - (a.form ? 1 : 0) || a.trips - b.trips), team = [];
+  const want = camp.animals.filter(C.canGo).sort((a, b) => b.start - a.start || (b.form ? 1 : 0) - (a.form ? 1 : 0) || a.trips - b.trips), team = [];
   for (const a of want) if (team.length < C.power(camp) && !team.some((b) => b.species === a.species)) team.push(a);
   if (team.length) camp.party = team.map((a) => a.id);
   for (const id of ['marshWater', 'ash', 'stoneDust', 'shadeMoss']) if ((camp.stores[id] || 0) > 3) C.pack(db, camp, id, 1);

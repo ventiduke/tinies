@@ -11,7 +11,7 @@ What reaches the gate in your sack makes the next trip go further.
 ```
  home: choose friends, staff, what to pack
    -> out by day or night -> fight, gather, free -> the danger grows -> go deeper, or go home?
-   -> home safe: everything in the sack is yours     -> fell: the sack is gone, your friends are tired
+   -> home safe: everything in the sack is yours     -> fell: the sack is gone, come home with nothing
    -> stronger staff, new forms, brighter hearth     -> out again
 ```
 
@@ -23,7 +23,7 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 |---|---|---|---|
 | **Heartstone** | Nothing. It only takes up a place | Everything important: staff slots, forms, the hearth | Inside nests. One more by night in nests that hold someone |
 | **Six materials** (marsh water, ash, glow resin, bitterroot, shade moss, stone dust) | Thrown: soak, burn, jolt, poison, freeze, or a heavy blow | The rest of every price | On the ground, each in its own land. Glow resin only by night |
-| **Captive creatures** | Nothing. One takes two places | A new kind for the stables, or a second one to give another form | Held above nests |
+| **Captive creatures** | Nothing. One takes two places | A new kind, unlocked for good. One you know already leaves 2 heartstones as thanks | Held above nests, new kinds first |
 | **Morsels** | Eaten on the spot: food heals friends first, and what is left over levels them up | Nothing, levels last one trip | The ground, and what falls |
 
 **The sack is small on purpose** (8 places, 12 at most). A full sack is a question: throw it, drop it (X), or go home.
@@ -33,11 +33,11 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 | | Home safe | Fell |
 |---|---|---|
 | What is in the sack, packed things and freed creatures too | Yours | **Lost** |
-| Your friends | Rested, unless they were beaten out cold | Safe, but **tired**: weaker next trip unless they rest |
+| Your friends | Safe | Safe |
 | Staffs, forms, the hearth | Safe | Safe |
 | The levels of this trip | Gone | Gone |
 
-You lose the trip, never the collection. The stables are what people grow fond of, so they are not at stake.
+You lose the trip, never the collection. The creatures are what people grow fond of, so they are not at stake.
 
 ## What pushes you home
 
@@ -62,17 +62,19 @@ woken it: twelve seconds of holding your ground, and everything nearby hears it.
 - **The staff decides how many follow.** Each starts with one. Making it stronger adds a slot: the oak leads three at most, the others two.
 - **Every creature has its own path.** It grows *or* splits, by itself, at each level. You never choose in a fight.
 - **The level is the health.** One that grows shrinks a level when it is beaten down. One that splits loses a body. Nothing comes back by itself, so running away mends nothing: only food does, or a staff or friend that heals.
-- **Out cold:** with no level left, a friend lies down until it has eaten enough, and starts again at level 1. If it is still out when you get home, it is tired.
+- **Out cold:** with no level left, a friend lies down until it has eaten enough, and starts again at level 1.
 - **Two friends are for reactions.** One soaks, the other burns. What the pair cannot do, a throw can: that is why finds are thrown.
-- **Forms** are permanent and chosen at home. Each creature has two, and a form can turn a splitter into a grower. Reach level 3 with it once, then pay. The stables can hold several forms of the same creature.
+- **Forms** are learned at home, two for each kind, and a creature can change between the ones it knows. A form can turn a splitter into a grower. Reach level 3 with it once, then pay.
+- **Starting level:** training at the stables raises the level a creature begins a trip with, from 1 to 5. It costs heartstones and what that kind likes to eat.
 
 ## Home
 
 | Place | For |
 |---|---|
-| The yard | Everyone who lives here roams it. Walk up to one to look at it (E) or pet it (T) |
-| Stables | How many can live here: 4 at first, 16 at most. A newcomer without room stays as a guest and leaves when you next set out |
-| Changing stones | Give a creature a form |
+| The yard | The kinds you have unlocked roam it, one of each. There is no stock: any of them can go on any trip |
+| Stables | One stall for each kind, 2 at first and 7 in the end. Training is here too |
+| Holding pen | Where a new kind waits without a stall. It can go on one trip, and again once it has a stall |
+| Changing stones | Teach a creature a form |
 | Workbench | Staffs, friend slots, a wider sack |
 | Hearth | The long goal: five levels, each a lasting help |
 | Gate | Pack, choose day or night, go |

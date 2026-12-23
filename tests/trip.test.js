@@ -50,7 +50,7 @@ test('food levels a friend by itself, without any choice', () => {
 });
 
 test('the level is health: beaten down a level, never back by itself, and food heals before it grows', () => {
-  const w = quiet(out({ setup: (c) => { c.party = [C.addAnimal(c, 'puddleSlug').id]; } })), [g] = w.mode.friends.groups, H = w.mode.friends;
+  const w = quiet(out({ setup: (c) => { c.party = [C.unlock(db, c, 'puddleSlug').id]; } })), [g] = w.mode.friends.groups, H = w.mode.friends;
   w.mode.friends.feed(foodFor(db, 1) + foodFor(db, 2)); assert.equal(g.level, 3);
   const u = w.F.units[0], big = u.scale; w.F.hurtUnit(u, 1e6);
   assert.equal(g.level, 2); assert.ok(!u.dead && u.scale < big, 'it shrinks'); w.F.hurtUnit(u, 1e6); assert.equal(g.level, 2, 'safe for a moment');
@@ -60,11 +60,11 @@ test('the level is health: beaten down a level, never back by itself, and food h
   w.run(30); assert.ok(g.out, 'it stays down'); H.feed(T.levels.wake); assert.ok(!g.out); assert.equal(g.level, 1);
 });
 
-test('one that splits loses a level with a body, and is tired at home if it was beaten out', () => {
+test('one that splits loses a level with a body', () => {
   const w = quiet(out()), [g] = w.mode.friends.groups; w.mode.friends.feed(foodFor(db, 1) + foodFor(db, 2)); assert.equal(g.level, 3);
   w.F.hurtUnit(w.F.units[0], 1e6); w.run(0.1); assert.equal(g.level, 2); assert.equal(w.mode.friends.bodies(g).length, 2);
   for (const u of w.F.units.slice()) w.F.hurtUnit(u, 1e6); assert.ok(g.out);
-  w.mode.finish(true); C.endTrip(db, w.camp, w.sim); assert.ok(w.camp.animals[0].tired); assert.equal(w.camp.animals[0].best, 3, 'the best level still counts');
+  w.mode.finish(true); C.endTrip(db, w.camp, w.sim); assert.equal(w.camp.animals[0].best, 3, 'the best level still counts');
 });
 
 test('with the free camera the body faces where it walks, and what it strikes', () => {
@@ -75,15 +75,35 @@ test('with the free camera the body faces where it walks, and what it strikes', 
   w.mode.act.aim(true); w.run(0.6, { yaw: 0 }); near(p.face, 0); assert.equal(w.sim.eye, T.aimEye); w.mode.act.aim(false); assert.equal(w.sim.eye, T.eye);
 });
 
-test('the stables decide how many can live at home; whoever does not fit leaves with the next trip', () => {
-  const camp = C.createCamp(db), n = C.rooms(db, camp); while (C.residents(camp).length < n) C.addAnimal(camp, 'puddleSlug');
-  const mode = { kit: { party: [] }, result: { outcome: 'home', levels: [], bag: { things: {}, creatures: ['sparkMoth', 'frostSnail'] } } }, sim = createSim(db, { seed: 1 });
-  const sum = C.endTrip(db, camp, Object.assign(sim, { mode })); assert.ok(sum.newcomers.every((x) => x.guest)); assert.equal(C.togglePlace(camp, sum.newcomers[0].id), null);
-  assert.ok(C.letGo(db, camp, camp.animals[1].id)); assert.ok(!camp.animals.find((a) => a.species === 'sparkMoth').guest, 'the first in line moves in');
-  for (const [id, k] of Object.entries(C.roomCost(db, camp))) C.store(camp, id, k); assert.ok(C.widenStables(db, camp)); assert.equal(C.guests(camp).length, 0);
-  while (C.residents(camp).length < C.rooms(db, camp)) C.addAnimal(camp, 'emberMite'); C.addAnimal(camp, 'emberMite').guest = true;
-  C.beginTrip(db, camp, createSim(db, { seed: 1 })); assert.equal(camp.animals.length, C.rooms(db, camp));
-  const old = C.createCamp(db); for (let i = 0; i < 8; i++) C.addAnimal(old, 'puddleSlug'); delete old.stables; assert.ok(C.rooms(db, C.loadCamp(C.saveCamp(old, createJournal()), db).camp) >= 9, 'old saves keep everyone');
+const homeWith = (camp, creatures, party = []) => { const sim = createSim(db, { seed: 1 }); sim.mode = { kit: { party: party.map((id) => ({ id })) }, result: { outcome: 'home', levels: [], bag: { things: {}, creatures } } }; return C.endTrip(db, camp, sim); };
+
+test('home holds kinds, not a stock: one of each, and a second one only says thanks', () => {
+  const camp = C.createCamp(db), sum = homeWith(camp, ['puddleSlug', 'puddleSlug', 'emberMite']);
+  assert.deepEqual(camp.animals.map((a) => a.species), ['emberMite', 'puddleSlug']); assert.deepEqual(sum.newcomers.map((n) => n.first), [true, false, false]);
+  assert.equal(camp.stores.heartstone, 2 * T.thanks.heartstone); assert.equal(C.rooms(db, C.createCamp(db)) + T.stables.upgrades.length, T.friends.length, 'in the end there is a stall for every kind');
+});
+
+test('without a stall a new kind waits in the holding pen and can go on one trip, until it gets one', () => {
+  const camp = C.createCamp(db); homeWith(camp, ['puddleSlug', 'sparkMoth', 'frostSnail']);
+  const [, , moth, snail] = camp.animals; assert.deepEqual(C.guests(camp), [moth, snail]);
+  camp.party = []; assert.equal(C.togglePlace(camp, moth.id), 'in'); assert.equal(C.train(db, camp, moth.id), false);
+  homeWith(camp, [], [moth.id]); assert.ok(moth.spent); assert.ok(!camp.party.includes(moth.id)); assert.equal(C.togglePlace(camp, moth.id), null, 'only once');
+  for (const [id, k] of Object.entries(C.roomCost(db, camp))) C.store(camp, id, k);
+  assert.ok(C.buildStall(db, camp, moth.id)); assert.ok(!moth.guest && C.canGo(moth)); assert.ok(snail.guest, 'the other one still waits');
+});
+
+test('training raises the level a creature starts with', () => {
+  const camp = C.createCamp(db), a = camp.animals[0]; assert.equal(C.train(db, camp, a.id), false);
+  C.store(camp, 'heartstone', 20); C.store(camp, 'ash', 20); while (C.train(db, camp, a.id)); assert.equal(a.start, T.training.length + 1); assert.ok(a.start < T.levels.most);
+  const sim = createSim(db, { seed: 1 }), mode = C.beginTrip(db, camp, sim, {}); assert.equal(mode.friends.groups[0].level, a.start); assert.equal(mode.friends.bodies(mode.friends.groups[0]).length, a.start);
+});
+
+test('a save with a stock of creatures becomes one of each kind, and nothing they had is lost', () => {
+  const camp = C.createCamp(db); camp.animals = [['emberMite', null, 2], ['emberMite', 'furnaceMite', 5], ['puddleSlug', null, 3], ['emberMite', 'cinderBrood', 1], ['frostSnail', null, 1], ['frostSnail', null, 1]].map(([species, form, best], i) => ({ id: i + 1, species, form, best, trips: 1, tired: false }));
+  camp.party = [2, 3]; camp.nextId = 7; camp.stables = 1; camp.stores = {};
+  const c = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp;
+  assert.deepEqual(c.animals.map((a) => a.species), ['emberMite', 'puddleSlug', 'frostSnail']); assert.deepEqual(c.animals[0].forms, ['furnaceMite', 'cinderBrood']); assert.equal(c.animals[0].best, 5);
+  assert.deepEqual(c.party, [1, 3]); assert.equal(c.stores.heartstone, 3 * T.thanks.heartstone); assert.equal(C.guests(c).length, 0); assert.ok(C.rooms(db, c) >= 3);
 });
 
 test('friends sent to an empty spot come back by themselves, also when the player walks on', () => {
@@ -94,7 +114,7 @@ test('friends sent to an empty spot come back by themselves, also when the playe
 });
 
 test('two friends share the food, and one alone levels faster', () => {
-  const two = quiet(out({ setup: (c) => { c.staffs.oak = 2; C.togglePlace(c, C.addAnimal(c, 'puddleSlug').id); } }));
+  const two = quiet(out({ setup: (c) => { c.staffs.oak = 2; C.togglePlace(c, C.unlock(db, c, 'puddleSlug').id); } }));
   assert.equal(two.mode.friends.groups.length, 2);
   two.mode.friends.feed(foodFor(db, 1)); assert.deepEqual(two.mode.friends.groups.map((g) => g.level), [1, 1]);
   two.mode.friends.feed(foodFor(db, 1)); assert.deepEqual(two.mode.friends.groups.map((g) => g.level), [2, 2]);
@@ -133,7 +153,7 @@ test('a broken nest frees who it held and leaves heartstones; the creature takes
   assert.equal(site.captive.captive, 'free'); assert.ok(w.sim.agents.includes(site.captive)); assert.deepEqual(w.mode.freed, []);
 });
 
-test('home by the gate keeps the sack; a fall loses it and leaves the friends tired', () => {
+test('home by the gate keeps the sack; a fall loses it', () => {
   for (const safe of [true, false]) {
     const w = quiet(out()), before = { ...w.camp.stores };
     B.put(T, w.mode.bag, 'ash', 3); B.putCreature(T, w.mode.bag, 'sparkMoth');
@@ -141,7 +161,7 @@ test('home by the gate keeps the sack; a fall loses it and leaves the friends ti
     assert.equal(w.mode.state, safe ? 'home' : 'fell');
     const sum = C.endTrip(db, w.camp, w.sim);
     assert.equal(w.camp.animals.length, safe ? 2 : 1); assert.equal(sum.newcomers.length, safe ? 1 : 0);
-    assert.equal(w.camp.stores.ash || 0, (before.ash || 0) + (safe ? 3 : 0)); assert.equal(w.camp.animals[0].tired, !safe);
+    assert.equal(w.camp.stores.ash || 0, (before.ash || 0) + (safe ? 3 : 0));
     assert.equal(w.sim.mode, null); assert.equal(w.sim.agents.length, 0);
   }
 });
@@ -156,13 +176,13 @@ test('staying longer brings worse, and the old ring is a second way home once th
 });
 
 test('at home: a stronger staff leads one more, forms need a level and what was found', () => {
-  const camp = C.createCamp(db), a = camp.animals[0], b = C.addAnimal(camp, 'puddleSlug');
+  const camp = C.createCamp(db), a = camp.animals[0], b = C.unlock(db, camp, 'puddleSlug');
   assert.equal(C.power(camp), 1); C.togglePlace(camp, b.id); assert.deepEqual(camp.party, [b.id], 'one place: they swap');
   assert.equal(C.strengthen(db, camp, 'oak'), false); C.store(camp, 'heartstone', 3); assert.ok(C.strengthen(db, camp, 'oak'));
   C.togglePlace(camp, a.id); assert.deepEqual(camp.party, [b.id, a.id]); assert.equal(C.togglePlace(camp, a.id), 'out'); assert.equal(C.togglePlace(camp, b.id), 'last');
   C.store(camp, 'ash', 5); assert.equal(C.whyNotEvolve(db, camp, a.id, 'cinderBrood'), 'level');
-  a.best = 3; assert.ok(C.evolveTo(db, camp, a.id, 'cinderBrood')); assert.equal(C.whyNotEvolve(db, camp, a.id, 'furnaceMite'), 'done');
-  const other = C.addAnimal(camp, 'emberMite'); assert.equal(other.form, null, 'two of one kind, two forms');
+  a.best = 3; assert.ok(C.evolveTo(db, camp, a.id, 'cinderBrood')); assert.equal(C.whyNotEvolve(db, camp, a.id, 'cinderBrood'), 'done');
+  assert.equal(C.whyNotEvolve(db, camp, a.id, 'furnaceMite'), 'needs', 'it can learn the other one too'); assert.ok(C.wear(camp, a.id)); assert.equal(a.form, null); assert.ok(!C.wear(camp, a.id, 'furnaceMite')); assert.ok(C.wear(camp, a.id, 'cinderBrood'));
   assert.ok(C.pack(db, camp, 'ash', 1)); assert.equal(C.pack(db, camp, 'heartstone', 1), false, 'not for throwing');
   const back = C.loadCamp(C.saveCamp(camp, createJournal())); assert.deepEqual(back.camp, camp); assert.equal(C.loadCamp('nonsense'), null);
 });
@@ -170,7 +190,7 @@ test('at home: a stronger staff leads one more, forms need a level and what was 
 test('no staff leads more than three, and everything costs something that can be found', () => {
   for (const s of T.staffs) assert.ok(s.most <= 3);
   const found = new Set(['heartstone', ...db.world.materials.map((m) => m.material)]);
-  for (const c of [...T.forms.map((f) => f.needs), ...T.staffs.map((s) => s.needs), ...T.power, ...T.sack.upgrades, ...T.stables.upgrades, ...T.hearth.map((l) => l.needs)]) for (const id of Object.keys(c || {})) assert.ok(found.has(id), id);
+  for (const c of [...T.forms.map((f) => f.needs), ...T.staffs.map((s) => s.needs), ...T.power, ...T.sack.upgrades, ...T.stables.upgrades, ...T.training.map((c) => ({ heartstone: c.heartstone })), ...T.friends.map((f) => ({ [f.treat]: 1 })), ...T.hearth.map((l) => l.needs)]) for (const id of Object.keys(c || {})) assert.ok(found.has(id), id);
   const held = new Set([...['emberMite'], ...T.sites.flatMap((s) => [...(s.day || []), ...(s.night || [])])]);
   for (const f of T.friends) assert.ok(held.has(f.id), `${f.id} can be found`);
 });
@@ -186,7 +206,7 @@ test('a whole first trip can be won, and is the same every time', () => {
 });
 
 test('at home everyone roams, and every station can be reached', () => {
-  const camp = C.createCamp(db); for (const f of T.friends) C.addAnimal(camp, f.id); C.addAnimal(camp, 'emberMite', 'furnaceMite'); C.addAnimal(camp, 'puddleSlug').guest = true;
+  const camp = C.createCamp(db); camp.stables = 3; for (const f of T.friends) C.unlock(db, camp, f.id); camp.animals[0].form = 'furnaceMite'; assert.equal(C.guests(camp).length, 2);
   const sim = createSim(db, { seed: 2, journal: createJournal() }); enterCamp(db, camp, sim);
   assert.equal(sim.agents.length, camp.animals.length); assert.ok(sim.agents.some((a) => a.form === 'furnaceMite'));
   assert.equal(inside(campSolids(db), sim.player.pos, 0.6), null);
@@ -198,7 +218,8 @@ test('at home everyone roams, and every station can be reached', () => {
   sim.agents = all; sim.player.pos = [0, 0, -8];
   const from = all.map((a) => a.pos.slice()), gone = all.map(() => 0);
   for (let t = 0; t < 60; t += STEP) { sim.step(STEP, {}); all.forEach((a, i) => { gone[i] = Math.max(gone[i], Math.hypot(a.pos[0] - from[i][0], a.pos[2] - from[i][2])); }); }
-  assert.ok(gone.filter((d) => d > 2.5).length >= all.length - 1, `they move about: ${gone.map((d) => d.toFixed(1))}`);
+  const free = all.map((a, i) => (a.yard.kind === 'home' ? gone[i] : null)).filter((d) => d != null); assert.ok(free.filter((d) => d > 2.5).length >= free.length - 1, `they move about: ${gone.map((d) => d.toFixed(1))}`);
   for (const a of all) { assert.ok(Math.hypot(a.pos[0], a.pos[2]) < db.home.yard.radius, a.card.name); assert.equal(inside(campSolids(db), a.pos, 0), null, a.card.name); }
+  const pen = T.home.guestSpot; for (const a of all.filter((x) => x.yard.kind === 'guest')) assert.ok(Math.hypot(a.pos[0] - pen.at[0], a.pos[2] - pen.at[1]) < pen.range + 0.8);
   const home = all.find((a) => a.yard.kind === 'home'); sim.player.pos = [home.pos[0], 0, home.pos[2] - 0.8]; assert.ok(nearStation(db, sim));
 });

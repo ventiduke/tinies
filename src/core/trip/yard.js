@@ -8,9 +8,11 @@ import { keepOut } from '../solids.js';
 
 const flat = (xz) => [xz[0], 0, xz[1]], d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
-export const campSolids = (db) => [...db.home.yard.solids, ...db.trip.home.solids];
+/** Where the posts of the holding pen stand. The gap is towards the fire. */
+export function penPosts(spot) { const [x, z] = spot.at, R = spot.range + 0.75, open = Math.atan2(-x, -z); return Array.from({ length: 9 }, (_, i) => { const a = open + 0.55 + (i / 8) * (Math.PI * 2 - 1.1); return [x + Math.sin(a) * R, z + Math.cos(a) * R]; }); }
+export const campSolids = (db) => [...db.home.yard.solids, ...db.trip.home.solids, ...penPosts(db.trip.home.guestSpot).map((at) => ({ what: 'pen post', at, r: 0.12, top: 0.65 }))];
 
-/** Where a creature spends its time: the ones that come along near the gate, guests by the stables, everyone else somewhere in the yard. */
+/** Where a creature spends its time: the ones that come along near the gate, the ones without a stall in the holding pen, everyone else somewhere in the yard. */
 function placeOf(db, camp, sim, animal) {
   const H = db.trip.home;
   if (animal.guest) return { kind: 'guest', ...H.guestSpot };
@@ -33,7 +35,7 @@ export function refreshCamp(db, camp, sim) {
       a.yard = { animal: animal.id, rest: null, follow: 0, hop: at ? 0.45 : 0, target: a.pos.slice(), move: sim.rng.range(8, 30) };
     }
     if (place) Object.assign(a.yard, { kind: place.kind, spot: flat(place.at), range: place.range });
-    a.rt.scale = friendDef(db, animal.species, animal.form).scale; a.tired = animal.tired;
+    a.rt.scale = friendDef(db, animal.species, animal.form).scale;
     list.push(a);
   }
   sim.agents = list;

@@ -21,6 +21,8 @@ import { createModeHud } from '../ui/modeHud.js';
 import { startMode, endMode } from '../core/modes/index.js';
 import { createJournal } from '../core/journal.js';
 import { FUND_COLORS } from '../core/vec.js';
+import { createFollow } from './follow.js';
+import { createBetween } from './between.js';
 import { baseCard } from '../ui/parts.js';
 import { createTestArea } from '../ui/testArea.js';
 import { deserialize } from '../core/home.js';
@@ -119,7 +121,7 @@ async function boot() {
     packDefaultSack: () => packDefaultSack(sim),
     /** Debug: stock the stores, or have everything, so the menus of home can be tried straight away. */
     giveMaterials() { for (const id of ['heartstone', ...db.trip.throws.map((t) => t.id)]) C.store(camp, id, 6); campChanged(); campView.render(); },
-    unlockAll() { for (const f of db.trip.forms) if (!camp.animals.some((a) => a.form === f.id)) C.addAnimal(camp, f.of, f.id).best = 5; for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; campChanged(); campView.render(); },
+    unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; a.forms = C.formsOf(db, a.species).map((f) => f.id); } for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; campChanged(); campView.render(); },
   };
 
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
@@ -251,6 +253,7 @@ async function boot() {
     return 1;
   }
 
+  const follow = createFollow(db.trip.eye.follow), between = createBetween(sim);
   let last = performance.now(), acc = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -297,6 +300,11 @@ async function boot() {
     if (picked != null && picked < size) selected = picked;
     if (fighting) testControls(pressed, released, turned);
     const ctl = playing || atHome || fighting ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
+    const looked = input.takeLook();
+    if (loose && ctl.forward != null) { // the free camera swings round behind whoever walks another way for a while
+      const F = sim.mode?.field, w = follow.step(dt, ctl, { looked, busy: aimed || !!input.state.ring || (F ? F.sinceAttack < db.trip.eye.follow.fight || !!F.twirl : false) });
+      input.state.yaw += w.turn; ctl.yaw = input.state.yaw; ctl.forward = w.forward; ctl.strafe = w.strafe;
+    } else follow.reset();
     sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
     if (released && playing && (released.slot ?? 0) < size && !sim.deployOne(selected, chargeOf(released.held)) && !sim.sack.hand[selected]) hud.toast(sim.sack.items.length ? 'The next one is still climbing up' : 'The sack is empty', 0.9);
 
@@ -305,7 +313,7 @@ async function boot() {
     acc += running ? dt * game.timeScale * pace(dt) : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
-      sim.step(FIXED_DT, ctl);
+      between.mark(); sim.step(FIXED_DT, ctl);
       if (game.godMode) sim.player.rt.hp = sim.player.rt.maxHp;
       acc -= FIXED_DT; steps++;
     }
@@ -326,6 +334,7 @@ async function boot() {
     const held = playing && aiming && sim.sack.hand[selected] ? aiming.held : null;
     const charge = held != null ? chargeOf(held) : null;
     const aiming2 = fighting && out && aimed;
+    between.shift(acc / FIXED_DT);
     view.render(dt, { charge, throwing: sim.sack.hand[selected]?.card || null, fixed: fixedCamera(test, sim), ring: fighting && sim.mode.def.aims && (!sim.mode.rounds || sim.mode.rounds.phase === 'plan') ? sim.mode.def.aims : aiming2 ? 1 : null, reach: aiming2 ? db.trip.throwOf[sim.mode.bag.items[slot]?.id]?.radius || 0 : 0 });
     globalThis.__game.ready = true;
     hud.update(dt, view, {
@@ -333,6 +342,7 @@ async function boot() {
       locked: input.state.locked, uiOpen: !(playing || atHome || fighting), homeHint, selected,
     });
     modeHud.update({ turn: input.state.ring, slot, quiet: panelOpen() });
+    between.back();
     journalView.tick(dt);
     if (debug.open) { lab.tick(dt); world.tick(); }
     requestAnimationFrame(frame);
