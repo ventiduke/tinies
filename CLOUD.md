@@ -46,6 +46,7 @@ give it a 10 minute limit, or run one part at a time: `only=trips`, `area`, `hom
 ## Changing the balance
 
 1. Run `node tools/balance.js games=8` **before** you change anything, and keep the table.
+   That takes about 3 minutes on a cloud computer, so give it a longer limit too.
 2. Change one thing, in `data/`. Numbers do not belong in the code.
 3. Run it again. Few games are noisy: a trip or two out of 24 means nothing. Use `games=16` for a close call.
 4. A `?` in front of a line means it is not what the game is meant to be. Explain it or fix it.

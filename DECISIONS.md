@@ -507,7 +507,7 @@ creatures (Slick Beetle, Frost Snail), so the journal's pace after Steam depends
 - Does it feel fair that levels are health, and that only food brings them back?
 - Is 2 seconds the right wait before the camera swings behind, and is the swing the right speed?
 - Is one trip from the holding pen a good reason to build a stall?
-- By night, going for all five nests comes home about one time in three. Too hard, or right for a gamble?
+- By night, going for all five nests comes home about one time in four (6 of 24). Too hard, or right for a gamble?
 
 **From the older game:**
 
