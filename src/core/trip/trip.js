@@ -9,6 +9,8 @@ import { witnessReaction, noteSpecies, noteMaterial } from '../journal.js';
 import { createBag, put, putCreature, takeOne, contents } from './bag.js';
 import { createFriends } from './friends.js';
 import { createDrone } from './drone.js';
+import { createWorld } from './world.js';
+import { createWilds } from './wilds.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0], 0, at[1]];
 
@@ -16,43 +18,52 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0]
 export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) => { const a = Math.PI + ((i + 1) / (T.ring.stones + 1)) * Math.PI * 2, r = T.ring.radius + 0.5; return { what: 'old stone', at: [T.ring.at[0] + Math.sin(a) * r, T.ring.at[1] + Math.cos(a) * r], r: 0.42, top: 1.9 + 0.35 * ((i * 5) % 3) }; });
 
 /**
- * `kit`: { time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null }
+ * `seed` is the land's, `gates` the keys of old gates that are awake, `from` the one to start at.
+ * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null }
  */
 export function startTrip(sim, kit) {
-  const db = sim.db, T = db.trip, W = db.world, night = kit.time === 'night';
+  const db = sim.db, T = db.trip, W = db.world, L = db.lands, night = kit.time === 'night';
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.yard = null; sim.lantern = null; sim.eye = T.eye;
   sim.resetPlayer();
-  sim.solids = [...W.solids.filter((s) => s.top), ...ringStones(T)];
+  const world = createWorld(db, kit.seed ?? 1), luck = sim.rng.getState(); sim.solids = world.solids(ringStones(T));
   sim.wild = { time: kit.time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
   const p = sim.player, perks = T.hearth.filter((l) => l.level <= kit.hearth), perk = (key, otherwise) => perks.reduce((v, l) => l[key] ?? v, otherwise);
-  p.pos = flat(T.place.start); p.yaw = T.place.yaw; p.pitch = sim.eye.pitch;
+  const from = kit.from && (kit.gates || []).includes(kit.from) ? world.cell(...kit.from.split(',').map(Number)).at : null;
+  p.pos = from ? [from[0], 0, from[1] + L.gates.start] : flat(T.place.start); p.yaw = T.place.yaw; p.pitch = sim.eye.pitch;
   p.rt.maxHp += perk('health', 0); p.rt.hp = p.rt.maxHp;
 
   const F = createField(sim, { reactions: T.reactions, patches: { every: T.throwing.patchEvery, gain: T.throwing.patchGain, damage: T.throwing.patchDamage } });
   const mode = sim.mode = {
-    id: 'trip', free: true, def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
+    id: 'trip', free: true, world, def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
     bag: createBag(kit.slots), throwCd: 0, clock: night ? T.danger.nightStart : 0, stage: 0, raidIn: T.danger.stages[0].raidEvery,
-    sites: [], goal: { done: 0, all: T.sites.length, what: 'nests' }, ringOpen: !!perk('ring', false), waking: null, picked: {}, freed: [],
+    sites: [], goal: { done: 0, all: 0, what: 'nests' }, ringOpen: !!perk('ring', false), waking: null, picked: {}, freed: [], woke: [], farthest: 0,
   };
   for (const [id, n] of Object.entries(kit.things || {})) put(T, mode.bag, id, n);
 
   // ---- The land: nests with their guards and whoever they hold, things to find, food ------------
-  for (const s of T.sites) {
-    const nest = F.addFoe('nest', flat(s.at), { scale: s.scale, tough: s.tough }), all = s[kit.time] || [], unmet = all.filter((id) => !kit.known?.includes(id)), folk = unmet.length ? unmet : all; // nests hold kinds the player does not have yet, where they can
-    for (const [kind, count] of Object.entries(s.guards)) for (let i = 0; i < count; i++) { const a = sim.rng.range(0, 6.283), r = sim.rng.range(2.4, 6.5); F.addFoe(kind, [s.at[0] + Math.sin(a) * r, 0, s.at[1] + Math.cos(a) * r], { scale: s.tough, ...(kind === 'shard' ? { nest: nest.id } : {}) }); }
+  /** A nest like one of data/trip.json: in the middle where it stands there, elsewhere where a land of its kind lies. */
+  function addSite(s, at, rng, square, tier = L.tiers[0]) {
+    const tough = s.tough * tier.tough, nest = F.addFoe('nest', flat(at), { scale: s.scale * tier.tough, tough, square }), all = s[kit.time] || [], unmet = all.filter((id) => !kit.known?.includes(id)), folk = unmet.length ? unmet : all; // nests hold kinds the player does not have yet, where they can
+    for (const [kind, count] of Object.entries(s.guards)) for (let i = 0; i < count; i++) { const a = rng.range(0, 6.283), r = rng.range(2.4, 6.5); guard(kind, [at[0] + Math.sin(a) * r, 0, at[1] + Math.cos(a) * r], s.tough, tier, square, kind === 'shard' ? { nest: nest.id } : {}); }
     let captive = null;
-    if (folk.length) { captive = sim.spawn(folk[Math.floor(sim.rng.next() * folk.length)], { faction: 'neutral', pos: [nest.pos[0], nest.size + 0.25, nest.pos[2]] }); captive.captive = 'held'; captive.yaw = sim.rng.range(0, 6.283); }
-    mode.sites.push({ id: s.id, nest, captive, hearts: s.hearts + (night && folk.length ? T.nightHearts : 0) });
+    if (folk.length) { captive = sim.spawn(folk[Math.floor(rng.next() * folk.length)], { faction: 'neutral', pos: [nest.pos[0], nest.size + 0.25, nest.pos[2]] }); captive.captive = 'held'; captive.yaw = rng.range(0, 6.283); }
+    const site = { id: square === 'middle' ? s.id : `${s.id} ${square}`, land: s.id, square, nest, captive, hearts: s.hearts + tier.hearts + (night && folk.length ? T.nightHearts : 0), known: false };
+    mode.sites.push(site); return site;
   }
-  const find = (id, pos, n = T.findCount) => { keepOut(sim.solids, pos, 0.8); F.finds.push({ id, n, pos, taken: false, seed: F.finds.length }); };
+  function guard(kind, pos, tough, tier, square, more = {}) { return F.addFoe(kind, pos, { scale: tough * tier.tough, damage: db.modes.foe[kind].damage * tier.bite, square, ...more }); }
+  for (const s of T.sites) addSite(s, s.at, sim.rng, 'middle');
+  let finds = 0;
+  const find = (id, pos, n = T.findCount) => { keepOut(sim.solids, pos, 0.8); F.finds.push({ id, n, pos, taken: false, seed: finds++ }); };
+  const food = (pos) => { keepOut(sim.solids, pos, 0.5); F.addMorsel(pos, { left: Infinity }); };
   for (const at of T.early.at) find(T.early.ids[Math.floor(sim.rng.next() * T.early.ids.length)], flat(at));
   for (const rule of W.materials) {
     if (rule.time && rule.time !== 'any' && rule.time !== kit.time) continue;
     const t = db.terrains[rule.terrain];
     for (let i = 0; i < rule.nodes; i++) { const a = sim.rng.range(0, 6.283), r = t.radius * (rule.edge ? sim.rng.range(0.8, 1) : 0.25 + 0.67 * Math.sqrt(sim.rng.next())); find(rule.material, [t.center[0] + Math.sin(a) * r, 0, t.center[1] + Math.cos(a) * r]); }
   }
-  for (const at of T.morsels) { const pos = flat(at); keepOut(sim.solids, pos, 0.5); F.addMorsel(pos, { left: Infinity }); }
+  for (const at of T.morsels) food(flat(at));
+  const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
 
   const drone = mode.drone = createDrone(sim, mode);
   const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest);
@@ -71,12 +82,14 @@ export function startTrip(sim, kit) {
   };
 
   // ---- What the player can do ---------------------------------------------------------------------
+  const tierHere = () => world.tierAt(p.pos[0], p.pos[2]);
   const nearest = (list, reach) => { let best = null, bd = reach; for (const o of list) { const d = d2(o.pos, p.pos); if (d <= bd) { bd = d; best = o; } } return best; };
   const loose = () => mode.sites.filter((s) => s.captive?.captive === 'free').map((s) => s.captive);
-  /** What is within reach of E: { find } or { creature } or { ring }, or null. */
+  /** What is within reach of E: { find }, { creature }, { gate } (one that sleeps) or { ring }, or null. */
   mode.near = () => {
     const creature = nearest(loose(), 2.4); if (creature) return { creature };
     const f = nearest(F.finds.filter((x) => !x.taken), 2.2); if (f) return { find: f };
+    const gate = nearest(wilds.gates.filter((g) => !g.awake), L.gates.reach); if (gate) return { gate };
     return d2(p.pos, flat(T.ring.at)) <= T.ring.radius ? { ring: true } : null;
   };
   mode.act = {
@@ -89,7 +102,7 @@ export function startTrip(sim, kit) {
       if (near.creature) {
         const c = near.creature; if (!putCreature(T, mode.bag, c.speciesId)) { F.say('noRoom', { needs: T.sack.creature, name: c.card.name }); return null; }
         c.captive = 'taken'; mode.freed.push(c.speciesId);
-        if (sim.journal && noteSpecies(sim.journal, c.speciesId, { terrain: mode.sites.find((s) => s.captive === c).id, time: kit.time, condition: null })) sim.emit({ type: 'journal', kind: 'species', id: c.speciesId, name: c.card.speciesName });
+        if (sim.journal && noteSpecies(sim.journal, c.speciesId, { terrain: mode.sites.find((s) => s.captive === c).land, time: kit.time, condition: null })) sim.emit({ type: 'journal', kind: 'species', id: c.speciesId, name: c.card.speciesName });
         F.say('rescued', { name: c.card.name, species: c.speciesId, pos: c.pos.slice() }); return near;
       }
       if (near.find) {
@@ -98,8 +111,8 @@ export function startTrip(sim, kit) {
         if (sim.journal) { const t = sim.terrainAt(f.pos); noteMaterial(sim.journal, f.id, { terrain: t?.id || null, time: 'any', condition: null }); }
         F.say('found', { id: f.id, count: got, pos: f.pos }); return near;
       }
-      if (!mode.ringOpen) { F.say('coldRing'); return null; }
-      if (!mode.waking) { mode.waking = { t: 0 }; raid(T.ring.raid); F.say('waking', { pos: flat(T.ring.at) }); }
+      if (near.ring && !mode.ringOpen) { F.say('coldRing'); return null; }
+      if (!mode.waking) { mode.waking = { t: 0, at: near.gate ? near.gate.pos : flat(T.ring.at), reach: near.gate ? L.gates.reach : T.ring.radius, gate: near.gate || null }; raid(T.ring.raid); F.say('waking', { pos: mode.waking.at, gate: !!near.gate }); }
       return near;
     },
     /** Leave what is in a place of the sack behind, to make room. */
@@ -138,8 +151,8 @@ export function startTrip(sim, kit) {
 
   // ---- What comes after the player ------------------------------------------------------------------
   function raid(who) {
-    const a = sim.rng.range(0, 6.283), at = T.danger.stages[mode.stage], M = db.modes; let n = 0;
-    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < count; i++) { F.addFoe(kind, [p.pos[0] + Math.sin(a) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(a) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, scale: at.tough, damage: M.foe[kind].damage * at.bite }); n += 1; }
+    const a = sim.rng.range(0, 6.283), at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
+    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { F.addFoe(kind, [p.pos[0] + Math.sin(a) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(a) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
     F.say('raid', { count: n, yaw: a });
   }
   const pace = perk('slow', 1);
@@ -155,16 +168,16 @@ export function startTrip(sim, kit) {
   function end(outcome, way = null) {
     if (mode.state !== 'play') return;
     drone.back('over'); mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
-    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out })), time: kit.time };
+    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out })), time: kit.time, woke: mode.woke, farthest: Math.round(mode.farthest) };
     sim.emit({ type: 'tripEnd', outcome });
   }
   mode.finish = (won) => end(won ? 'home' : 'fell');
 
+  const began = p.pos.slice(); began[2] -= L.gates.start;
   function wayHome(dt) {
-    const gate = W.gate, d = d2(p.pos, gate);
-    if (!sim.wild.leftGate && d > T.leave) sim.wild.leftGate = true; else if (sim.wild.leftGate && d <= db.tuning.wild.gateRadius) { end('home', 'gate'); return; }
-    if (!mode.waking) return;
-    if (d2(p.pos, flat(T.ring.at)) > T.ring.radius) { mode.waking.t = Math.max(0, mode.waking.t - dt * 0.5); if (mode.waking.t <= 0) mode.waking = null; } else if ((mode.waking.t += dt) >= T.ring.seconds) end('home', 'ring');
+    if (!sim.wild.leftGate && d2(p.pos, began) > T.leave) sim.wild.leftGate = true; else if (sim.wild.leftGate && d2(p.pos, wilds.home()) <= db.tuning.wild.gateRadius) { end('home', 'gate'); return; }
+    const w = mode.waking; if (!w) return;
+    if (d2(p.pos, w.at) > w.reach) { w.t = Math.max(0, w.t - dt * 0.5); if (w.t <= 0) mode.waking = null; } else if ((w.t += dt) >= T.ring.seconds) { if (w.gate) { w.gate.awake = true; mode.woke.push(w.gate.key); } end('home', w.gate ? 'oldGate' : 'ring'); }
   }
 
   mode.step = (dt, input) => {
@@ -172,17 +185,17 @@ export function startTrip(sim, kit) {
     mode.time += dt; mode.throwCd = Math.max(0, mode.throwCd - dt);
     sim.stepPlayer(dt, drone.flying ? {} : input);
     if (p.state !== 'active') { end('fell'); return; }
-    danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
+    wilds.step(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();
     for (const s of mode.sites) {
-      const c = s.captive; if (!c || c.captive === 'taken') continue;
+      const c = s.captive; if (!c || c.captive === 'taken' || !wilds.awake(s)) continue;
       out.add(c);
       if (c.captive === 'held') { c.pos[1] = s.nest.size + 0.3 + 0.08 * Math.sin(sim.time * 1.7 + c.id); c.yaw += dt * 0.4; continue; }
       if (c.pos[1] > 0) { c.pos[1] = Math.max(0, c.pos[1] - dt * 5); c.pos[2] -= dt * 1.2; } else { c.yaw = Math.atan2(p.pos[0] - c.pos[0], p.pos[2] - c.pos[2]); const d = d2(c.pos, p.pos); c.vel = d > 2.2 && d < 14 ? [Math.sin(c.yaw) * 2.6, 0, Math.cos(c.yaw) * 2.6] : [0, 0, 0]; c.pos[0] += c.vel[0] * dt; c.pos[2] += c.vel[2] * dt; keepOut(sim.solids, c.pos, 0.4); }
     }
-    sim.agents = sim.agents.filter((a) => out.has(a));
+    sim.agents = sim.agents.filter((a) => out.has(a)); for (const c of out) if (!sim.agents.includes(c)) sim.agents.push(c);
     wayHome(dt);
   };
   sim.emit({ type: 'run', time: kit.time });

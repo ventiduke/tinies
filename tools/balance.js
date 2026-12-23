@@ -19,6 +19,8 @@ const PLANS = [
   { name: 'all five, by night', args: 'nests=5 style=lead time=night', want: [0.2, 0.75], says: 'harder than by day' },
   { name: 'four, careless', args: 'nests=4 style=lazy', want: [0, 0.9], says: 'worse than careful' },
   { name: 'four, careful', args: 'nests=4 style=lead', want: [0.6, 1], says: 'better than careless' },
+  { name: 'two, farther out', args: 'nests=2 style=lead reach=middle', want: [0.6, 1], says: 'harder, and pays more' },
+  { name: 'two, in the far wild', args: 'nests=2 style=lead reach=far', want: [0.25, 0.85], says: 'a gamble, and pays the most' },
 ];
 
 const run = (args) => new Promise((done, fail) => { const p = spawn(process.execPath, [trip, ...args], { stdio: ['ignore', 'pipe', 'inherit'] }); let text = ''; p.stdout.on('data', (d) => { text += d; }); p.on('error', fail); p.on('close', (code) => (code ? fail(new Error(`trip.js ${args.join(' ')} stopped with ${code}`)) : done(text))); });

@@ -8,13 +8,21 @@ const nearest = (list, pos) => list.reduce((b, o) => (!b || d2(o.pos, pos) < d2(
 /** Turns the camera so that a throw lands on a spot. */
 function aim(sim, to) { const p = sim.player, d = Math.max(0.5, d2(p.pos, to)); face(p, to); p.pitch = -Math.atan2(sim.eye.height, d); p.yaw += Math.atan2(sim.eye.side, d); }
 const WORTH = { heartstone: 9 };
+/** For trips past the middle: the closest nest that far out, or the closest land there that has not been looked at. It walks to `pos`. */
+function fartherOut(sim, mode, reach, m) {
+  const p = sim.player.pos, W = mode.world, tier = (c) => W.tierAt(...c.at).id === reach;
+  const nest = nearest(mode.sites.filter((s) => !s.nest.dead && s.square !== 'middle' && tier(W.cell(...s.square.split(',').map(Number)))).map((s) => ({ nest: s.nest, pos: s.nest.pos })), p); if (nest) return nest;
+  if (m.goal && !mode.wilds.squares.has(m.goal.key)) return m.goal;
+  const c = nearest(W.around(p[0], p[2], 260).filter((q) => q.land && tier(q) && !mode.wilds.squares.has(q.key)).map((q) => ({ key: q.key, pos: [q.at[0], 0, q.at[1]] })), p);
+  return (m.goal = c && { key: c.key, nest: { pos: c.pos, radius: 0 } });
+}
 
 /** What the player presses this step. `m` remembers. */
-export function press(sim, mode, { style, nests }, m) {
+export function press(sim, mode, { style, nests, reach = 'near' }, m) {
   const F = mode.field, p = sim.player, db = sim.db, T = db.trip, now = sim.time;
   const near = nearest(F.foes, p.pos), d = near ? d2(near.pos, p.pos) - near.radius : 99;
   const done = mode.goal.done >= nests || p.rt.hp < p.rt.maxHp * 0.3 || mode.friends.groups.every((g) => !mode.friends.bodies(g).length);
-  const target = mode.sites.filter((s) => !s.nest.dead).sort((a, b) => T.sites.findIndex((s) => s.id === a.id) - T.sites.findIndex((s) => s.id === b.id))[0];
+  const target = reach === 'near' ? mode.sites.filter((s) => !s.nest.dead && s.square === 'middle').sort((a, b) => T.sites.findIndex((s) => s.id === a.id) - T.sites.findIndex((s) => s.id === b.id))[0] : fartherOut(sim, mode, reach, m);
   p.pitch = sim.eye.pitch;
   // Take what lies about when it is quiet.
   if (d > 7 || done) {
@@ -48,7 +56,7 @@ export function press(sim, mode, { style, nests }, m) {
   const slamMe = F.foes.find((f) => f.move?.kind === 'slam' && d2(f.pos, p.pos) < 4.2); if (slamMe) { face(p, slamMe.pos); return { forward: -1, sprint: true }; }
   const morsel = nearest(F.morsels, p.pos); if (morsel && d2(morsel.pos, p.pos) < (style === 'lead' && mode.friends.groups.some((g) => mode.friends.health(g) < 0.6) ? 26 : 9) && d > 4) { face(p, morsel.pos); return { forward: 1 }; }
   if (done || !target) { // home: the ring if it is open and nearer, or the gate
-    const ring = [T.ring.at[0], 0, T.ring.at[1]], gate = db.world.gate;
+    const ring = [T.ring.at[0], 0, T.ring.at[1]], gate = mode.wilds.home();
     if (mode.ringOpen && d2(p.pos, ring) < d2(p.pos, gate)) { if (d2(p.pos, ring) < 1.5) { if (!mode.waking) mode.act.gather(); return {}; } face(p, ring); return { forward: 1, sprint: d > 5 }; }
     if (!sim.wild.leftGate) return { forward: 1 };
     face(p, gate); return { forward: 1, sprint: true };

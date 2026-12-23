@@ -436,6 +436,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   sim.facePlayer = (yaw, seconds = 0.45) => { sim.player.holdYaw = yaw; sim.player.hold = seconds; };
 
   function clampToArena(b) {
+    if (sim.mode?.world) return; // the big wild has no edge
     const h = T.world.arenaHalfSize;
     b.pos[0] = Math.max(-h, Math.min(h, b.pos[0]));
     b.pos[2] = Math.max(-h, Math.min(h, b.pos[2]));
@@ -678,7 +679,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   sim.resetPlayer = () => { sim.player = makePlayer(); sim.sack = newSack(); sim.pendingShuffles = 0; sim.pending = []; sim.droppedSack = null; };
   /** Empty the sack in place (at home it mirrors the packed loadout). */
   sim.clearSack = () => { sim.sack = newSack(); };
-  sim.terrainAt = (pos) => terrainAt(db, pos);
+  sim.terrainAt = (pos) => (sim.mode?.world ? sim.mode.world.landAt(pos) : terrainAt(db, pos));
   sim.addMaterial = (materialId, count = 1) => addMaterial(db, sim.sack, materialId, count);
   /** Pick up the nearest material node in reach. */
   sim.gather = () => gather(sim);
