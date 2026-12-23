@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createSculpture, shade, speck } from '../sculpt.js';
 import { strike, gait, blink } from './motion.js';
+import { glossy } from './parts.js';
 
 const SHELL = '#0b6b3f', HONEY = '#d08c2e', TIP = '#e3a544', GOLD = '#f2c64a', DARK = '#15151d', UNDER = '#1a3a2e', BACK = '#a85f22';
 // Facets that caught the oil, as row,column counted from the head and from the centre line.
@@ -72,7 +73,7 @@ const DEG = Math.PI / 180;
 export const slickBeetle = {
   /** One beetle. All of them share the geometry; the caller owns the material. */
   build(material) { shared ||= S.geometry(); return S.body(shared, material); },
-  material: () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.58, side: THREE.DoubleSide }),
+  material: () => glossy(0.58),
 
   /** Puts the joints where they belong for this moment. See motion.js for what `m` holds. */
   pose(j, m) {
