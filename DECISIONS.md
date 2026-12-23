@@ -234,6 +234,10 @@ The guide is `LOOK.md`. The plan and its stages are in `art/look/plan.md`.
 | L15 | **A defeated enemy is its own body,** dulled, tipped over, with a pale edge, and stars while it can be netted. | It shows what can be caught without a word on screen. |
 | L16 | **The view shakes a little** for an explosion, shatter or shock chain close by. It is off when the system asks for less motion, and has a switch in the debug panel (World). | The HUD and menus were to stay as they are. A place in a normal menu is the designer's call. |
 | L17 | **Slower computers step down by themselves** (`src/game/quality.js`): fewer pixels, and shadows redrawn less often. If that does not help, full quality comes back. | Keeps play smooth without a settings screen. |
+| L18 | **Scenery comes from a library** (`NATURE.md`): shapes from Blender scripts, colour in the corners, no textures. | Many sessions can draw on the same pieces, in one style. A script can be changed and run again, and 171 pieces are 2.4 MB. |
+| L19 | **Snow, rain, wind, night and season are done by one material,** not by extra models. | One pine is a pine in every season and weather. |
+| L20 | **The moon is broken, with an arc of pieces beside it.** | It makes this sky its own. The game does not explain it. |
+| L21 | **The library stays out of the game until the designer says so.** | Trips and home look as they did, and the first load is no bigger. |
 
 ## Combat as a deck (playtest round 2)
 

@@ -5,6 +5,7 @@
 // follows exactly one joint, which suits hard facets.
 
 import * as THREE from 'three';
+import { speck } from './random.js';
 
 const v3 = (p) => (p.isVector3 ? p : new THREE.Vector3(...p));
 
@@ -130,5 +131,4 @@ export function shade(color, k) {
   return k >= 0 ? c.lerp(new THREE.Color('#ffffff'), k) : c.multiplyScalar(1 + k);
 }
 
-/** The same "random" number for the same place every time, 0 to 1. */
-export const speck = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+export { speck };

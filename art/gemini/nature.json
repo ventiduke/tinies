@@ -1,0 +1,17 @@
+{
+  "shared": "Style: a handmade toy diorama rendered in real time in a web browser. Chunky low-poly shapes, large flat facets, clear flat colours, one soft-edged light, no photo textures, no fine noise, no outlines, no text, no interface, no characters or animals. Match the look of the attached picture: same facets, same colours, same light quality.",
+  "jobs": [
+    {
+      "name": "nature-night",
+      "aspect": "16:9",
+      "images": ["art/look/target-night.jpg"],
+      "prompt": "Paint a wide night view of open land. In the sky, large and high, a broken moon: a pale faceted moon with about a quarter of it shattered away, the pieces still hanging beside it as a drifting arc of big and small angular chunks, the broken face darker and layered. Around it a deep blue sky with many small stars, a soft band of milky light, a faint green and violet aurora low over the mountains. Below: layered faceted mountains with snow caps, a pine forest edge, a still lake reflecting the moon, and in the middle distance the overgrown remains of a few huge old concrete structures, pillars and a broken bridge, covered in ivy and moss, peaceful and not grim."
+    },
+    {
+      "name": "nature-sheet",
+      "aspect": "16:9",
+      "images": ["art/look/target-day.jpg"],
+      "prompt": "A collection sheet of low-poly environment models on one plain pale grey floor with clear gaps between them, seen from slightly above in soft daylight. Row one, trees: a broad oak with separate leaf clusters on visible branches, a slim birch, a layered snowy pine, a drooping willow, a round pink blossom tree, a bare twisted dead tree. Row two: a mossy boulder, a modular cliff piece with ledges, tall basalt columns, a cluster of ice spikes, a fallen hollow log with mushrooms, a fern, a berry bush, a clump of reeds. Row three, old overgrown remains: a cracked concrete pillar with ivy, a broken wall with bent steel rods and a window opening, a leaning street lamp with vines, a half buried satellite dish with grass growing in it, a rusty car shell full of flowers, a big mossy pipe."
+    }
+  ]
+}
