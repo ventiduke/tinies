@@ -2,12 +2,16 @@
 // the colour of each fundamental, since a strain can change its dominant one through evolution.
 //
 //   model.html?creature=puddleSlug&view=front     views: angle, front, side, back
+//   A creature modelled in code moves: &do=idle, walk or attack, or all three in turn. &at=1.5 holds one moment.
+//   model.html?studio=slickBeetle,emberMite     creatures side by side at one size, in soft light
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadDb } from './loadData.js';
 import { loadModels, flap } from './models.js';
 import { placeholderBody } from './creatureBody.js';
+import { withCoded } from './creatures/index.js';
+import { createMotion } from './creatures/motion.js';
 import { FUNDS, FUND_NAMES, FUND_COLORS, dominant } from '../core/vec.js';
 
 const params = new URLSearchParams(location.search);
@@ -33,8 +37,42 @@ function triangles(object) {
   return n;
 }
 
+/** Several creatures on a plain floor, each about a metre long, for comparing their style. */
+async function studio(ids) {
+  const [db, files] = await Promise.all([loadDb(), loadModels()]), models = withCoded(files);
+  document.querySelector('aside').hidden = true;
+  scene.clear();
+  scene.background = new THREE.Color(0xd9dde0);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const key = new THREE.DirectionalLight(0xfff6ea, 2.3);
+  key.position.set(-3, 5, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.normalBias = 0.02;
+  Object.assign(key.shadow.camera, { left: -ids.length, right: ids.length, top: 3, bottom: -3 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+  scene.add(key, new THREE.HemisphereLight(0xffffff, 0xb9b2a8, 1.9), floor);
+  ids.forEach((id, i) => {
+    const species = db.species[id], body = models.has(id) ? models.dress(id, 1, FUND_COLORS[dominant(species.composition)], 0).bodies[0]
+      : placeholderBody(species.body.locomotion, species.body.size, new THREE.MeshStandardMaterial({ color: FUND_COLORS[dominant(species.composition)] }));
+    const extent = measure(body).getSize(new THREE.Vector3());
+    body.scale.multiplyScalar(1.05 / Math.max(extent.x, extent.y, extent.z));
+    body.position.x = (i - (ids.length - 1) / 2) * 1.45;
+    body.rotation.y = -0.6;
+    body.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(body);
+    if (body.userData.pose) poses.push(body.userData.pose);
+  });
+  speed = 1;
+  const reach = Math.max(2.9, ids.length * 1.45);
+  controls.target.set(0, 0.36, 0);
+  camera.position.set(0, 0.36 + reach * 0.34, reach);
+  controls.update();
+  globalThis.__viewer = { ready: true, lines: ids, warnings: models.problems };
+}
+
 async function show() {
-  const [db, models] = await Promise.all([loadDb(), loadModels()]);
+  const [db, files] = await Promise.all([loadDb(), loadModels()]);
+  const models = withCoded(files);
   const species = db.species[params.get('creature')] || db.playerSpecies[0];
   for (const s of db.speciesList) {
     const a = document.createElement('a');
@@ -66,7 +104,8 @@ async function show() {
     x += box.max.x - box.min.x + size * 0.6;
     scene.add(body);
   }
-  for (const body of row) wings.push(...(body.userData.wings || []));
+  for (const body of row) { wings.push(...(body.userData.wings || [])); if (body.userData.pose) poses.push(body.userData.pose); }
+  speed = species.body.speed;
   const all = new THREE.Box3();
   for (const body of row) all.union(measure(body));
   const middle = all.getCenter(new THREE.Vector3()), reach = Math.max(all.getSize(new THREE.Vector3()).length() * 1.25, size * 5);
@@ -86,6 +125,17 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
-const wings = [];
-renderer.setAnimationLoop((now) => { flap(wings, now / 1000); renderer.render(scene, camera); });
-show().catch((err) => { info.textContent = `Could not show the model: ${err.message}`; console.error(err); });
+const wings = [], poses = [], motion = createMotion(), held = params.has('at') ? Number(params.get('at')) : null;
+let speed = 1;
+/** The movements a creature makes in the game, played on the spot. */
+function act(time) {
+  const turn = Math.floor(time / 4) % 3, doing = params.get('do') || ['idle', 'walk', 'attack'][turn], beat = time % 1;
+  motion.time = time;
+  motion.pace = doing === 'walk' ? 1 : 0;
+  motion.walked = time * speed;
+  motion.untilHit = doing === 'attack' && beat < 0.5 ? 0.5 - beat : null;
+  motion.sinceHit = doing === 'attack' && beat >= 0.5 ? beat - 0.5 : 99;
+  for (const pose of poses) pose(motion);
+}
+renderer.setAnimationLoop((now) => { const t = held ?? now / 1000; flap(wings, t); act(t); renderer.render(scene, camera); });
+(params.has('studio') ? studio(params.get('studio').split(',')) : show()).catch((err) => { info.textContent = `Could not show the model: ${err.message}`; console.error(err); });

@@ -6,6 +6,7 @@ import { createSim, FIXED_DT } from '../core/sim.js';
 import { populateTestArena, packDefaultSack } from './arena.js';
 import { createRenderer } from './render.js';
 import { loadModels } from './models.js';
+import { withCoded } from './creatures/index.js';
 import { readTestView, fixedCamera } from './testView.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
@@ -51,7 +52,8 @@ async function boot() {
   const panelOpen = () => homeView.open || station.isOpen;
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
-  const view = createRenderer(canvas, db, sim, models);
+  // `?try=slickBeetle` shows a creature that is still being tried out.
+  const view = createRenderer(canvas, db, sim, withCoded(models, (params.get('try') || '').split(',')));
   const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim);
   const carried = document.getElementById('carried');
 
