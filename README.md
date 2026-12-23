@@ -57,5 +57,6 @@ should look like.
 | `tools/` | Scripted players, the balance and page checks, pictures, and the local server. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |
 | `vendor/` | three.js and the add-ons the game uses, vendored so the page needs no network beyond this repo. |
+| `NEXT.md` | What to build next, in steps. |
 | `CLOUD.md` | How an agent in a cloud session works on this repo. |
 | `DECISIONS.md` | Choices made where the brief was silent, plus findings from building it. |

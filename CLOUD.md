@@ -159,6 +159,7 @@ older version must still be able to read them.
 - Decide small things yourself and say what you chose. Ask only what changes the direction.
 - Give the plain link, https://ventiduke.github.io/tinies/, never one with `cam`, `look` or `freeze`.
 - End with one or two things to try while playing.
+- What to build next is in `NEXT.md`, cut into steps. Take one step, not a whole chapter.
 - What waits for the designer is in `DECISIONS.md`, "Open questions". Do not decide those.
 
 ## Do not lose work

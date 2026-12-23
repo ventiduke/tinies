@@ -1,0 +1,106 @@
+# What comes next
+
+The designer's list of 2026-12-23, cut into steps. In a cloud session: read `CLOUD.md`, then take **one step**, with a pull
+request of its own. Numbers are starting points. When a step is done, tick it here and note what you decided in `DECISIONS.md`.
+
+| | What | Size | Where |
+|---|---|---|---|
+| **1** | Drone: fly ahead and tag things | Small | Cloud |
+| **2** | A home you build yourself | Medium | Cloud |
+| **3** | A big, open wild | Large | Cloud, speed checked by the designer |
+| **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
+| **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
+| **6** | Evolution as discovery | Design first | Cloud writes options, the designer picks |
+
+**At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
+
+## 1. Drone
+
+The player sends up a free-flying camera with its own screen look, sees what lies ahead, and tags it.
+
+- About 12 seconds, 40 metres from the player, 45 seconds to charge. The picture breaks up near the edge.
+- The player stands still meanwhile. A hit ends the flight.
+- Tags stay for the trip: nests and who they hold, foes, finds, ways home.
+- **Today every nest has a marker from the start, so there is nothing to scout.** Only show what was seen or tagged.
+
+- [ ] 1a. Rules and tests: `src/core/trip/drone.js`, numbers in `data/trip.json`
+- [ ] 1b. Flying, screen look, tags: `input.js`, `render.js`, `tripHud.js`
+- [ ] 1c. Markers only for what is known. A first trip must still be clear
+
+*Done when* you can find a nest by drone, tag it, and walk there by the tag.
+
+## 2. A home you build yourself
+
+Materials clear land around the yard, in any order. Each piece of land has lots: choose a lot, choose a building. Moving is free.
+
+- **Useful:** map room, food field, resting place. **For creatures:** pond, climbing rock, sand bath. **Pretty:** lamps, paths, flowers.
+- **Feeling loved:** each kind likes certain things, uses them, and gets a small lasting help from them, with a limit (starting level,
+  health, faster learning). The hearth helps the player, buildings help creatures.
+- **Food** from a field is packed for a trip and takes a place in the sack.
+- **Rest:** friends always start a trip healthy, so a resting place gives something *extra* that wears off. Do not bring tiredness back.
+
+- [ ] 2a. The frame, without pictures: `data/buildings.json`, `src/core/trip/homeland.js`, saving, older saves, tests
+- [ ] 2b. Clearing and placing in the yard with plain shapes. The yard (`yardScene.js`) is fixed today and must learn to grow
+- [ ] 2c. Six finished examples, two of each sort
+- [ ] 2d. Creatures use what they like. Then more buildings, a few at a time
+
+*Done when* two homes look different after ten trips, and `tools/balance.js` shows that the help is small.
+
+## 3. A big, open wild
+
+Today: one fixed square of 120 metres, five places, one gate. It should feel endless.
+
+- **From a seed, out of good pieces:** lands are spread by rules, nests and landmarks are made by hand and placed by rules.
+- **Farther is harder:** distance from the nearest gate sets the foes and the finds. Time still raises the danger.
+- **Several gates:** old ones are found and woken. Then they are ways home and places to start. The far ring already works like this.
+
+- [ ] 3a. The rules, without pictures: `src/core/trip/world.js`. Same seed, same world. Look up solids by square: today every step checks them all
+- [ ] 3b. Draw it in squares around the player, without a jolt. 140 of 200 draw calls are used now, so far squares must be simpler
+- [ ] 3c. Difficulty by distance, with near, middle and far in `tools/balance.js`
+- [ ] 3d. More gates, choosing one at home, a map, and the map room
+
+*Done when* you can walk two minutes in any direction and keep finding something worth stopping for.
+
+## 4. Sky, trees, grass, clouds
+
+It should feel alive while you stand still. The style stays (`LOOK.md`): chunky, faceted, clear colours.
+
+- [ ] 4a. Sky: drifting clouds with volume, warm light near the sun, better stars and moon, cloud shadows on the land
+- [ ] 4b. Trees: crowns of leaf clusters, branches that move, falling leaves
+- [ ] 4c. Grass: denser near the player, gusts that travel, blades that bend away from whoever walks there
+- [ ] 4d. Small life: birds, butterflies, seeds. Never mistaken for a creature or a find
+
+4a can start now. Do 4b and 4c after 3b, or they are built twice. **Before merging 4b or 4c, ask the designer to run
+`node tools/shots.js shots/ perf`:** leaves and grass can be slow in a way that counting does not show.
+
+## 5. The player is a robot
+
+- [ ] 5a. **From the designer:** the picture, as `art/reference/robot.jpg`
+- [ ] 5b. Build it in code in `src/game/player.js`, like today's traveller. Same size and joints, so that walking, throwing, the staff and
+      the sack go on working. Look at the `player` pictures, by day and at night too
+- [ ] 5c. Not close enough to the picture? Then Tripo and Blender, on the designer's computer
+
+The drone can start from its back.
+
+## 6. Evolution as discovery
+
+Now: two fixed forms for each kind, bought. The first idea was chance and discovery. Its rules still exist and are tested:
+`src/core/evolution.js`, `HANDOFF.md` 12.
+
+- [ ] 6a. One page with two or three ways to do it, an example for each, and what becomes of the 14 forms. **No code until the designer picks**
+
+A place to start: what a creature lives through on trips (food, reactions, places) makes it lean one way, with some luck. Home shows that
+it is changing, not into what.
+
+## Open questions
+
+Build on the right column until the designer says otherwise, and keep it easy to change.
+
+| Question | Until then |
+|---|---|
+| Is the big wild new on every trip? | The land stays the same for each save, and the map fills in. Nests, finds and foes change |
+| Can buildings stand anywhere? | On lots. Small decorations anywhere |
+| What happens to forms already bought? | They are kept, always |
+
+**The setting:** the world has a story, and it is private. This repo is public. Do not look for it, quote it or guess: use no names and no
+story in the game until the designer has written here what may be said.
