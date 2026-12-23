@@ -53,7 +53,7 @@
   {"id":"flowerpatch1","group":"plants","tags":["meadow","garden","flower"],"size":[0.9,0.23,0.86],"triangles":660,"wind":0.05,"leafy":true,"note":"A round bed of small flowers, for filling space","far":144},
   {"id":"frostflower1","group":"plants","tags":["snow","night","flower"],"size":[0.32,0.41,0.31],"triangles":150,"wind":0.03,"leafy":true,"note":"Glows softly"},
   {"id":"bush1","group":"plants","tags":["forest","meadow","garden","small"],"size":[2.04,0.96,1.37],"triangles":170,"leaves":"green","wind":0.08,"far":64},
-  {"id":"bush2","group":"plants","tags":["forest","meadow","small"],"size":[2.01,1.13,1.48],"triangles":616,"leaves":"green","wind":0.08,"leafy":true,"far":98},
+  {"id":"bush2","group":"plants","tags":["forest","meadow","small"],"size":[2.01,1.13,1.78],"triangles":616,"leaves":"green","wind":0.08,"leafy":true,"far":98},
   {"id":"berrybush1","group":"plants","tags":["forest","garden","small"],"size":[1.74,0.94,1.22],"triangles":440,"leaves":"green","wind":0.06},
   {"id":"hedge1","group":"plants","tags":["garden","ruin","small"],"size":[2.26,0.99,0.77],"triangles":176,"leaves":"green","wind":0.03,"note":"2 m long. Stands end to end","far":64},
   {"id":"fern1","group":"plants","tags":["forest","marsh","small"],"size":[1.09,0.36,1.18],"triangles":162,"leaves":"green","wind":0.09,"leafy":true},

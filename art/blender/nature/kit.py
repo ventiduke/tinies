@@ -91,6 +91,8 @@ class Piece:
             bm.transform(M)
         if fix:
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            if bm.calc_volume(signed=True) < 0:  # Blender sometimes turns a whole shape inside out
+                bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.normal_update()
         for f in bm.faces:
             if f.calc_area() < 1e-7:
