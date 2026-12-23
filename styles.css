@@ -267,3 +267,6 @@ body[data-mode=carried] #carried { display: grid; }
 .evo-tools { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .evo-name { background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; width: 240px; }
 .home-plot.waiting { border-color: #ffe14a; }
+
+/* ?hud=0: only the game itself, for pictures. */
+body[data-hud="off"] > :not(#game) { display: none !important; }

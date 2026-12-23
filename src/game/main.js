@@ -5,6 +5,8 @@ import { loadDb } from './loadData.js';
 import { createSim, FIXED_DT } from '../core/sim.js';
 import { populateTestArena, packDefaultSack } from './arena.js';
 import { createRenderer } from './render.js';
+import { loadModels } from './models.js';
+import { readTestView, fixedCamera } from './testView.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
 import { createDebugPanel, createTuningEditor, loadSavedTuning } from '../ui/debug.js';
@@ -29,9 +31,11 @@ function loadSave(db) {
 }
 
 async function boot() {
-  const db = await loadDb();
+  const [db, models] = await Promise.all([loadDb(), loadModels()]);
   loadSavedTuning(db); // tuning changes made in the debug panel carry over between sessions
   const params = new URLSearchParams(location.search);
+  const test = readTestView(params);
+  if (!test.hud) document.body.dataset.hud = 'off';
   const seed = Number(params.get('seed')) || 20261221;
   if (params.has('fresh')) { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
 
@@ -47,7 +51,7 @@ async function boot() {
   const panelOpen = () => homeView.open || station.isOpen;
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
-  const view = createRenderer(canvas, db, sim);
+  const view = createRenderer(canvas, db, sim, models);
   const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim);
   const carried = document.getElementById('carried');
 
@@ -164,6 +168,12 @@ async function boot() {
     input.releaseLock();
   }
 
+  // `?freeze=N`: play N steps at once, without drawing them, and then hold still.
+  if (test.freeze != null) {
+    for (let i = 0; i < test.freeze; i++) sim.step(FIXED_DT, { yaw: input.state.yaw, pitch: input.state.pitch });
+    sim.drainEvents();
+  }
+
   let last = performance.now(), acc = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -217,7 +227,7 @@ async function boot() {
     if (released != null && atHome) { if (letOut(db, home, sim)) persist(); else hud.toast('The sack is empty', 0.9); }
 
     // The world runs during a run, the carried-home scene and at home (where it is peaceful); it waits while the journal is open.
-    const running = !journalView.open;
+    const running = !journalView.open && test.freeze == null;
     acc += running ? dt * game.timeScale : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
@@ -240,7 +250,8 @@ async function boot() {
 
     const held = playing ? input.chargeHeld() : null;
     const charge = held != null ? chargeOf(held) : null;
-    view.render(dt, { charge });
+    view.render(dt, { charge, fixed: fixedCamera(test, sim) });
+    globalThis.__game.ready = true;
     hud.update(dt, view, {
       chargeFraction: held != null ? Math.min(1, held / P.throwChargeTime) : null,
       locked: input.state.locked, uiOpen: !(playing || atHome), homeHint,
@@ -249,6 +260,13 @@ async function boot() {
     if (debug.open) { lab.tick(dt); world.tick(); }
     requestAnimationFrame(frame);
   }
+  // What an automated check needs to know about the game.
+  globalThis.__game = {
+    ready: false, models,
+    get state() { return { mode, time: sim.time, agents: sim.agents.length }; },
+    get draws() { return view.info.render.calls; },
+    get triangles() { return view.info.render.triangles; },
+  };
   requestAnimationFrame(frame);
 
   // For poking at from the console.

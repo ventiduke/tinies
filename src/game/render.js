@@ -1,11 +1,13 @@
 // three.js view of the sim. Reads sim state every frame and never writes game rules.
-// Placeholder art: primitives tinted by dominant fundamental, statuses as orbiting orbs.
+// Creatures use their model from data/models.json when there is one (models.js). The rest is
+// placeholder art: primitives tinted by dominant fundamental, statuses as orbiting orbs.
 
 import * as THREE from 'three';
 import { FUND_COLORS, dominant } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
 import { createYardScene } from './yardScene.js';
+import { placeholderBody } from './creatureBody.js';
 
 const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a, neutral: 0xf4f4f4 };
 const SKY = { day: 0x8fb7d9, night: 0x10172b, home: 0xf0b48a };
@@ -26,7 +28,7 @@ function groundTexture() {
   return t;
 }
 
-export function createRenderer(canvas, db, sim) {
+export function createRenderer(canvas, db, sim, models = null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene();
@@ -217,18 +219,9 @@ export function createRenderer(canvas, db, sim) {
 
   // ---- Shared geometry --------------------------------------------------------------------
   const sphere = new THREE.SphereGeometry(1, 14, 10);
-  const geoms = {
-    walk: sphere,
-    crawl: sphere,
-    fly: new THREE.OctahedronGeometry(1, 0),
-    burrow: new THREE.CylinderGeometry(0.7, 1, 1.6, 10),
-    float: sphere,
-  };
-  const bodyScale = { walk: [1, 0.85, 1.15], crawl: [1.05, 0.5, 1.4], fly: [1, 0.55, 1.3], burrow: [0.8, 0.8, 0.8], float: [1, 1, 1] };
   const ringGeo = new THREE.RingGeometry(1.0, 1.15, 28);
   const orbGeo = new THREE.SphereGeometry(0.09, 8, 6);
   const noseGeo = new THREE.SphereGeometry(0.28, 8, 6);
-  const wingGeo = new THREE.BoxGeometry(2.6, 0.06, 0.7);
   const discGeo = new THREE.CircleGeometry(1, 32);
   const dark = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.6 });
 
@@ -259,20 +252,11 @@ export function createRenderer(canvas, db, sim) {
     const units = [];
     const size = a.card.stats.size;
     const maxUnits = n > 1 ? n * 2 : 1; // room for Multiply
+    // A finished model if the species has one, else the placeholder shapes.
+    const dressed = models?.has(a.speciesId) ? models.dress(a.speciesId, maxUnits, FUND_COLORS[a.card.dominant]) : null;
+    const skins = dressed ? dressed.skins : [{ mat, color: mat.color.clone(), emissive: null, transparent: false, opacity: 1 }];
     for (let i = 0; i < maxUnits; i++) {
-      const u = new THREE.Group();
-      const body = new THREE.Mesh(geoms[loco] || sphere, mat);
-      body.scale.set(...bodyScale[loco].map((s) => s * size));
-      body.position.y = size * bodyScale[loco][1];
-      const nose = new THREE.Mesh(noseGeo, dark);
-      nose.scale.setScalar(size);
-      nose.position.set(0, size * bodyScale[loco][1] * 1.1, size * bodyScale[loco][2] * 0.9);
-      u.add(body, nose);
-      if (loco === 'fly') {
-        const wing = new THREE.Mesh(wingGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-        wing.scale.setScalar(size); wing.position.y = size * 0.7;
-        u.add(wing); u.userData.wing = wing;
-      }
+      const u = dressed ? dressed.bodies[i] : placeholderBody(loco, size, mat);
       // Swarm units sit on a disc around the centre.
       const ang = i * 2.399963, r = n > 1 ? a.radius * 0.75 * Math.sqrt((i + 0.5) / n) : 0;
       u.visible = false;
@@ -289,13 +273,13 @@ export function createRenderer(canvas, db, sim) {
       o.visible = false; group.add(o); orbs.push(o);
     }
     scene.add(group);
-    return { group, units, ring, orbs, mat, baseColor: new THREE.Color(FUND_COLORS[a.card.dominant]), dominant: a.card.dominant, radius: a.radius };
+    return { group, units, ring, orbs, skins, dominant: a.card.dominant, radius: a.radius };
   }
 
   function dropAgent(id) {
     const v = views.get(id);
     scene.remove(v.group, v.ring);
-    v.mat.dispose();
+    for (const s of v.skins) s.mat.dispose();
     views.delete(id);
   }
 
@@ -312,8 +296,7 @@ export function createRenderer(canvas, db, sim) {
       v.group.position.set(a.pos[0], a.pos[1] + sink, a.pos[2]);
       v.group.rotation.y = a.yaw;
       v.group.scale.setScalar(sizeMultiplier(a.rt));
-      v.mat.transparent = isCloaked(a.rt);
-      v.mat.opacity = isCloaked(a.rt) ? 0.3 : 1;
+      const cloaked = isCloaked(a.rt);
       v.ring.position.set(a.pos[0], 0.04, a.pos[2]);
       v.ring.visible = a.state === 'active' && !sim.yard;
       const alive = sim.unitsAlive(a);
@@ -326,9 +309,20 @@ export function createRenderer(canvas, db, sim) {
         if (u.userData.wing) u.userData.wing.rotation.z = Math.sin(time * 22 + u.userData.phase) * 0.5;
       });
       // Tint: frozen solid goes icy, stunned flickers.
-      v.mat.color.copy(v.baseColor);
-      if (a.rt.frozenLock > 0) v.mat.color.lerp(ICE, 0.8);
-      else if (a.rt.stun > 0 && Math.sin(time * 40) > 0) v.mat.color.lerp(FLASH, 0.6);
+      const frozen = a.rt.frozenLock > 0, flash = !frozen && a.rt.stun > 0 && Math.sin(time * 40) > 0;
+      for (const s of v.skins) {
+        s.mat.transparent = cloaked || s.transparent;
+        s.mat.opacity = cloaked ? 0.3 : s.opacity;
+        if (s.color) {
+          s.mat.color.copy(s.color);
+          if (frozen) s.mat.color.lerp(ICE, 0.8); else if (flash) s.mat.color.lerp(FLASH, 0.6);
+        }
+        // A model's texture can be dark enough to hide the tint, so it glows a little as well.
+        if (s.emissive) {
+          s.mat.emissive.copy(s.emissive);
+          if (frozen) s.mat.emissive.lerp(ICE, 0.35); else if (flash) s.mat.emissive.lerp(FLASH, 0.35);
+        }
+      }
       // Status orbs.
       const st = activeStatuses(a.rt);
       v.orbs.forEach((o, i) => {
@@ -438,7 +432,7 @@ export function createRenderer(canvas, db, sim) {
     return { x: (tmp.x * 0.5 + 0.5) * canvas.clientWidth, y: (-tmp.y * 0.5 + 0.5) * canvas.clientHeight };
   }
 
-  function render(dt, { charge = null } = {}) {
+  function render(dt, { charge = null, fixed = null } = {}) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
       renderer.setSize(w, h, false);
@@ -458,6 +452,7 @@ export function createRenderer(canvas, db, sim) {
     const dist = 6.5;
     camera.position.set(focus[0] - aim[0] * dist, Math.max(0.3, focus[1] - aim[1] * dist), focus[2] - aim[2] * dist);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
+    if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
 
     const land = sim.throwLanding(charge ?? 1);
     aimRing.position.set(land[0], 0.03, land[2]);
@@ -491,5 +486,5 @@ export function createRenderer(canvas, db, sim) {
     return best;
   }
 
-  return { render, onEvent, project, lookedAt, camera, scene };
+  return { render, onEvent, project, lookedAt, camera, scene, info: renderer.info };
 }
