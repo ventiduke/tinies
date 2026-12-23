@@ -333,6 +333,8 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B64 | **A field grows 2 baskets with every trip, home safe or not, up to 6.** A basket is packed like any other throw and feeds everyone at once where it lands. | It takes a place in the small sack, so it is a choice. Feeding all at once saves aiming at a friend in a fight. |
 | B65 | **Rested friends hit 20% harder for the first 2 minutes.** The map room marks the nearest nest. | An extra that wears off, so nobody is ever tired without it. The map room does not replace the drone, which finds the rest. |
 | B66 | **Creatures walk to what they love and use it:** in the pond, on top of the rock (one at a time), rolling in the sand. A heart shows when they get there. Friends waiting at the gate go too, a little less often. | With one creature at home, the yard would otherwise look unused. |
+| B67 | **The sky moves:** clouds of heaped lumps at three heights, each at its own pace, bright at the edge near the sun. A sun disc, a moon with dark seas, a band of small stars, and now and then a falling star. | From the plan, 4a: it should feel alive while you stand still. All clouds are still one draw call. |
+| B68 | **Cloud shadows are wide and soft, strongest by day** (`shade` in `scenery/atmosphere.js`). | They must never look like a mark on the ground or hide a foe at night. |
 
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.
