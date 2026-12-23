@@ -26,7 +26,7 @@ const SHAKE = { explosion: 1, shatter: 0.55, shockChain: 0.5 };
 const readFlag = (key, otherwise) => { try { const v = localStorage.getItem(key); return v == null ? otherwise : v === '1'; } catch { return otherwise; } };
 
 /** The edge light on each side's creatures out in the wild. */
-const SIDE_EDGE = { player: 0x2fb8e6, wild: 0xe0301c };
+const SIDE_EDGE = { player: 0x3fd0ff, wild: 0xff3a22 };
 
 export function createRenderer(canvas, db, sim, models = null, { steady = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -64,8 +64,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       tip.rotation.y = turn; if (n > 1) tip.position.set(Math.sin(turn) * hk.radius * 2.4, 0, Math.cos(turn) * hk.radius * 2.4);
       g.add(tip);
     });
-    for (const s of skins) s.mat.color.multiplyScalar(0.62);
-    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    for (const s of skins) { s.mat.color.multiplyScalar(0.55); (s.mat.userData.side ||= { value: new THREE.Color() }).value.set(0xb9bfd0); } // dull, with a pale edge
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.renderOrder = 1; } });
     g.position.set(hk.pos[0], 0, hk.pos[2]);
     let gem = null;
     if (hk.materialId) { gem = materials.make(hk.materialId); gem.scale.setScalar(0.75); g.add(gem); }
@@ -80,8 +80,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       let v = huskViews.get(hk.id);
       if (!v) huskViews.set(hk.id, v = buildHusk(hk));
       // The stars shrink away through the last three seconds.
-      if (hk.dazed > 0) for (let i = 0; i < 5; i++) { const a = time * 2.6 + (i / 5) * 6.283; D.draw('star', hk.pos[0] + Math.sin(a) * v.r, v.top + 0.18 + Math.sin(time * 4 + i) * 0.04, hk.pos[2] + Math.cos(a) * v.r, 0.13 * Math.min(1, hk.dazed / 3), '#ffe45c', [0, a, 0]); }
-      if (v.gem) { v.gem.visible = hk.count > 0; v.gem.position.y = v.top + 0.45 + Math.sin(time * 2 + hk.id) * 0.06; v.gem.rotation.y = time * 1.2; }
+      if (hk.dazed > 0) for (let i = 0; i < 5; i++) { const a = time * 2.6 + (i / 5) * 6.283; D.draw('star', hk.pos[0] + Math.sin(a) * v.r, v.top + 0.35 + Math.sin(time * 4 + i) * 0.05, hk.pos[2] + Math.cos(a) * v.r, 0.2 * Math.min(1, hk.dazed / 3), i % 2 ? '#ffffff' : '#ffe45c', [0, a, 0]); }
+      if (v.gem) { v.gem.visible = hk.count > 0; v.gem.position.y = v.top + 0.75 + Math.sin(time * 2 + hk.id) * 0.06; v.gem.rotation.y = time * 1.2; }
     }
     for (const [id, v] of huskViews) if (!seen.has(id)) { scene.remove(v.g); for (const s of v.skins) s.mat.dispose(); huskViews.delete(id); }
   }
@@ -148,7 +148,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       u.userData.phase = i * 1.7;
       group.add(u); units.push(u);
     });
-    group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // Thin wings cast next to nothing, and each would be drawn once more for it.
+    group.traverse((o) => { if (o.isMesh) { o.castShadow = !/^wing/i.test(o.name); o.receiveShadow = true; o.renderOrder = 1; } });
     scene.add(group);
     // `body` is what effects need to know: where it is, how wide and tall, and where a swarm's members are.
     const body = { x: 0, y: 0, z: 0, r: n > 1 ? size * 0.9 : Math.max(size * 0.75, a.radius * 0.8), h: tall, f: Math.min(0.55, 0.16 + tall * 0.3), yaw: 0, seed: a.id * 1.3, spots: [], all: units.map((u) => u.userData.base), turned: units.map(() => [0, 0]), held: false };
@@ -344,7 +345,14 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     D.begin(); floor.begin();
     const land = sim.throwLanding(charge ?? 1);
     aimed = charge != null ? land : null;
-    floor.landing(!sim.yard && p.state === 'active', land[0], land[2], charge, time);
+    const far = Math.hypot(land[0] - camera.position.x, land[2] - camera.position.z);
+    floor.landing(!sim.yard && p.state === 'active', land[0], land[2], charge, time, far);
+    if (aimed && !sim.yard && p.state === 'active') {
+      // A marker hangs over the spot, because from behind the player the ring itself is seen almost edge-on.
+      const s = Math.max(0.6, far / 15), y = s * 1.7 + Math.sin(time * 7) * 0.1 * s;
+      D.draw('crystal', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], '#ffe24a', [Math.PI, time * 2, 0]);
+      D.glow(land[0], y - s * 0.4, land[2], s * 0.9, '#ffd24a', 0.35);
+    }
 
     shared.time.value = time;
     shared.focus.value.set(p.pos[0], p.pos[1] + 1.1, p.pos[2]);

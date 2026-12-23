@@ -11,7 +11,7 @@ export const MOODS = {
     cloud: '#FFF0DC', cloudShade: '#C9A7A6', from: [-38, 19, 13], sun: '#FFC07C', sunPower: 4.3, up: '#BFD0F2', down: '#6E6A50', fill: 1.12, near: 30, far: 125, stars: 0, rim: ['#ffc98a', 0.1],
   },
   day: {
-    top: '#6FBDF8', middle: '#A9DBFB', haze: '#F4F3DF', hill: '#A2CCE5', glow: '#FFFFFF', glowSize: 0.35,
+    top: '#6FBDF8', middle: '#A9DBFB', haze: '#F4F3DF', hill: '#8FBEDD', glow: '#FFFFFF', glowSize: 0.35,
     cloud: '#FFFFFF', cloudShade: '#C3D6E6', from: [-24, 46, -26], sun: '#FFF0D2', sunPower: 3.1, up: '#CFE6FF', down: '#6E7F4C', fill: 1.55, near: 48, far: 150, stars: 0, rim: ['#ffffff', 0.06],
   },
   night: {

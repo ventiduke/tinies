@@ -222,7 +222,18 @@ The guide is `LOOK.md`. The plan and its stages are in `art/look/plan.md`.
 | L3 | **Gemini goes through `tools/art/gemini.py`,** which counts pictures and cost in `art/gemini/ledger.json` and stops at the limit: 40 pictures, $2, 3 tries each. | The limit holds in every session. |
 | L4 | **A creature modelled in code is one mesh with rigid joints** (`src/game/sculpt.js`): each corner follows one joint. | One draw call however many parts move, and facets stay flat. |
 | L5 | **Movement is worked out from the game's state** (`src/game/creatures/motion.js`): feet follow distance covered, and an attack's furthest point is the moment the rules say it lands. | Feet do not slide, hits look true, and the rules need no new events. |
-| L6 | **The coded Slick Beetle is a trial,** shown only with `?try=slickBeetle` and on the model page until the designer decides. | It is there to choose how the other seven are made. |
+| L6 | **The other eight creatures are modelled in code,** like the Slick Beetle, and are on for everyone. The designer approved the beetle on 2026-12-22. | One file each, about 0 KB to load as pictures, joints that move, and no credits spent. |
+| L7 | **All scenery comes from one kit** (`src/game/scenery/kit.js`): matt materials with flat colours per facet, seeded shapes, one shared wind. | Everything looks made by the same hand, and a view always gives the same picture. |
+| L8 | **Three moods set the light** (`scenery/atmosphere.js`): home, day and night, each with one sun or moon that casts shadows. Four lamps are reused everywhere. | Adding or removing a lamp would make the graphics driver prepare every material again. |
+| L9 | **Whatever hides the player turns see-through there,** and tall grass gives way around creatures, materials and the landing spot. | The camera is close behind the player, and small creatures stand in tall grass. |
+| L10 | **The four models from files are bent in the shader** (`creatures/living.js`) to breathe, step and blink. | Better movement without touching their designs or adding skeletons. |
+| L11 | **Friend and foe differ three ways:** ring colour, ring shape, and a coloured edge on the body in the wild. | At play distance a ring is seen almost edge-on, and grass covers part of it. |
+| L12 | **Effects ask for their pieces again every frame** (`effects/pieces.js`): one draw call per shape, nothing created in play. Areas are drawn with the ground. | A busy fight costs little more than a quiet one, and an area never hides a creature or a ring. |
+| L13 | **Reactions leave their middle open.** | The creature it happened to stays in sight. |
+| L14 | **A charged throw shows a ring that grows with distance and a marker floating over it.** | A ring 12 m away is only a thin line from behind the player. |
+| L15 | **A defeated enemy is its own body,** dulled, tipped over, with a pale edge, and stars while it can be netted. | It shows what can be caught without a word on screen. |
+| L16 | **The view shakes a little** for an explosion, shatter or shock chain close by. It is off when the system asks for less motion, and has a switch in the debug panel (World). | The HUD and menus were to stay as they are. A place in a normal menu is the designer's call. |
+| L17 | **Slower computers step down by themselves** (`src/game/quality.js`): fewer pixels, and shadows redrawn less often. If that does not help, full quality comes back. | Keeps play smooth without a settings screen. |
 
 ## Findings
 

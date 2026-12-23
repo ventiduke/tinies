@@ -14,7 +14,7 @@ const DARK = '#10202e';
 const points = (K, n, inner, tip, half, color) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; K.facet([at(inner, a - half), at(tip, a), at(inner, a + half)], color); } };
 const SIDES = {
   player: (K) => { band(K, 0, TAU, 0.94, 1.36, 40, DARK); band(K, 0, TAU, 1, 1.28, 40, '#35dcff'); },
-  wild: (K) => { points(K, 8, 1.1, 1.86, 0.29, DARK); band(K, 0, TAU, 0.94, 1.32, 40, DARK); points(K, 8, 1.1, 1.72, 0.21, '#ff3b2c'); band(K, 0, TAU, 1, 1.25, 40, '#ff3b2c'); },
+  wild: (K) => { points(K, 6, 1.1, 2.0, 0.36, DARK); band(K, 0, TAU, 0.92, 1.4, 42, DARK); points(K, 6, 1.1, 1.84, 0.27, '#ff3b2c'); band(K, 0, TAU, 1, 1.33, 42, '#ff3b2c'); },
   neutral: (K) => { for (let i = 0; i < 8; i++) band(K, (i / 8) * TAU, ((i + 0.62) / 8) * TAU, 1.02, 1.12, 5, '#ffffff'); },
 };
 
@@ -23,13 +23,17 @@ export function createFloor(scene) {
   // every creature still stands in front of them.
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   const solid = (color, order) => new THREE.MeshBasicMaterial({ color, vertexColors: true, toneMapped: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide, userData: { order } });
+  const through = (opacity) => Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide, opacity, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), { onBeforeCompile: (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4( outgoingLight, opacity );'); }, customProgramCacheKey: () => 'seen through' });
   const sides = {};
-  for (const [name, make] of Object.entries(SIDES)) { const K = createKit(860); make(K); const m = new THREE.InstancedMesh(K.geometry(), solid('#ffffff'), 64); m.frustumCulled = false; m.renderOrder = -8; m.count = 0; scene.add(m); sides[name] = { m, n: 0 }; }
+  for (const [name, make] of Object.entries(SIDES)) { const K = createKit(860); make(K); const m = new THREE.InstancedMesh(K.geometry(), solid('#ffffff'), 64); m.frustumCulled = false; m.renderOrder = -8; m.count = 0; scene.add(m);
+    // Drawn once more, faintly, over grass and the player's back but before any creature: a ring is never quite lost.
+    const veil = new THREE.InstancedMesh(m.geometry, through(name === 'neutral' ? 0.25 : 0.55), 64); veil.instanceMatrix = m.instanceMatrix; veil.frustumCulled = false; veil.renderOrder = 0.5; veil.count = 0; scene.add(veil);
+    sides[name] = { m, veil, n: 0 }; }
 
   const land = new THREE.Group(), L = createKit(861), D = createKit(862);
   band(D, 0, TAU, 0.5, 0.74, 32); band(D, 0, TAU, 0, 0.17, 12); band(L, 0, TAU, 0.55, 0.69, 32); band(L, 0, TAU, 0, 0.11, 12); for (let i = 0; i < 4; i++) band(L, (i / 4) * TAU - 0.09, (i / 4) * TAU + 0.09, 0.69, 0.92, 2);
   const dark = new THREE.Mesh(D.geometry(), solid('#1a2230')), light = new THREE.Mesh(L.geometry(), solid('#ffffff'));
-  dark.renderOrder = -7.9; light.renderOrder = -7.8; land.add(dark, light); scene.add(land);
+  dark.renderOrder = -7.9; light.renderOrder = -7.8; const over = new THREE.Mesh(light.geometry, through(0.6)); over.material.color = light.material.color; over.renderOrder = 0.5; land.add(dark, light, over); scene.add(land);
 
   // Areas: strongest at the edge and nearly clear in the middle, so whoever stands in one is seen.
   const CAP = 40, quad = new THREE.PlaneGeometry(2, 2); quad.rotateX(-Math.PI / 2);
@@ -44,7 +48,7 @@ export function createFloor(scene) {
         float edge = 0.95 + 0.03 * sin( a * 5.0 + vM.x + flow ) + 0.02 * sin( a * 9.0 - vM.x * 2.0 - flow );
         if ( r > edge ) discard;
         float rim = smoothstep( edge - 0.13, edge - 0.09, r ), ripple = smoothstep( 0.86, 1.0, sin( r * 15.0 - uTime * 2.4 + vM.x ) ) * vM.z;
-        float k = mix( 0.2 + 0.12 * r, 0.82, rim ) + ripple * 0.3;
+        float k = mix( 0.3 + 0.14 * r, 0.9, rim ) + ripple * 0.3;
         gl_FragColor = vec4( mix( vC, vec3( 1.0 ), ripple * 0.35 + rim * 0.12 ), k * vM.y );
         #include <colorspace_fragment>
       }`,
@@ -57,14 +61,14 @@ export function createFloor(scene) {
     begin() { for (const k in sides) sides[k].n = 0; nz = 0; },
     side(faction, x, z, radius, turn) { const s = sides[faction]; if (!s || s.n >= 64) return; s.m.setMatrixAt(s.n++, M.compose(P.set(x, 0.01, z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(Math.max(0.42, radius)))); },
     zone(x, z, radius, color, seed, strength, ripples) { if (nz >= CAP) return; zones.setMatrixAt(nz, M.compose(P.set(x, 0.03 + (seed % 7) * 0.003, z), Q.identity(), S.setScalar(radius))); zones.setColorAt(nz, C.set(color)); more.setXYZ(nz, seed, strength, ripples); nz += 1; },
-    /** The landing ring: small and quiet until a throw is being charged. */
-    landing(show, x, z, charge, time) {
+    /** The landing ring: small and quiet until a throw is being charged. It grows with the distance from the camera (`far`), so a long throw is as clear as a short one. */
+    landing(show, x, z, charge, time, far) {
       land.visible = show; if (!show) return;
       land.position.set(x, 0.012, z); land.rotation.y = time * (charge == null ? 0.2 : 1.1);
-      land.scale.setScalar(charge == null ? 0.62 : 1.05 + 0.07 * Math.sin(time * 9)); light.material.color.set(charge == null ? '#f3efe2' : '#ffe24a');
+      land.scale.setScalar(Math.max(1, far / (charge == null ? 11 : 9)) * (charge == null ? 0.72 : 1.05 + 0.07 * Math.sin(time * 9))); light.material.color.set(charge == null ? '#f3efe2' : '#ffe24a');
     },
     end() {
-      for (const k in sides) { const s = sides[k]; s.m.count = s.n; s.m.visible = s.n > 0; if (s.n) s.m.instanceMatrix.needsUpdate = true; }
+      for (const k in sides) { const s = sides[k]; s.m.count = s.veil.count = s.n; s.m.visible = s.veil.visible = s.n > 0; if (s.n) s.m.instanceMatrix.needsUpdate = true; }
       zones.count = nz; zones.visible = nz > 0; if (nz) { zones.instanceMatrix.needsUpdate = zones.instanceColor.needsUpdate = more.needsUpdate = true; }
     },
   };

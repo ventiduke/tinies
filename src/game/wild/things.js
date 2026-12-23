@@ -30,7 +30,7 @@ export function createMaterials(db) {
         shapes[id] = K.geometry();
       }
       const mesh = new THREE.Mesh(shapes[id], mat);
-      mesh.castShadow = true;
+      mesh.castShadow = false; // small, and it floats or sits on its own dark spot
       return mesh;
     },
   };

@@ -45,6 +45,7 @@ K.tube([[-0.15, 1.06, 0.16], [-0.2, 0.93, 0.225], [-0.23, 0.78, 0.26]], [0.05, 0
 // ---- Head and hood ---------------------------------------------------------------------------------
 const HEAD = [0.235, 0.225, 0.22], HC = v(0, 1.29, 0.04);
 K.lit(0.22, () => K.ball(HEAD, SKIN, { bone: head, at: HC.toArray(), sides: 12, rows: 8, vary: 0.07 })); // the hood shades it
+K.ball([0.262, 0.255, 0.235], tone(HAIR, 12, 0.2), { bone: head, at: [HC.x, HC.y + 0.01, HC.z - 0.05], sides: 12, rows: 8 });
 const onHead = (x, y, lift = 0) => v(HC.x + x, HC.y + y, HC.z + HEAD[2] * Math.sqrt(Math.max(0, 1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2)) + lift);
 [1, -1].forEach((s, n) => {
   const at = onHead(s * 0.09, -0.015, -0.008), q = new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), v(s * 0.42, 0, 1).normalize());
@@ -90,7 +91,7 @@ function patch(a, y, r, size, color, id, tilt = 0) {
   const m = K.place([Math.sin(a * DEG) * -r, y, SC.z - Math.cos(a * DEG) * r * 0.93], [0, (180 + a) * DEG, 0]).multiply(K.place([0, 0, 0.012], [-tilt * DEG, 0, (speck(id) - 0.5) * 0.5]));
   const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, yy], i) => v(x * size * (0.9 + 0.25 * speck(id, i)), yy * size * (0.85 + 0.25 * speck(id, i, 2)), 0));
   K.facet(c, color, sack, m); K.facet([v(0, 0, 0.006), c[1].clone().multiplyScalar(0.98), c[2].clone().multiplyScalar(0.98)], shade(color, 0.08), sack, m);
-  for (let e = 0; e < 4; e++) for (const t of [0.25, 0.7]) { const p = c[e].clone().lerp(c[(e + 1) % 4], t), out = p.clone().normalize().multiplyScalar(0.022); K.tube([p.clone().sub(out).setZ(0.008), p.clone().add(out).setZ(0.004)], [0.0065, 0.0065], '#4d2f1f', { sides: 3, bone: sack, place: m }); }
+  for (let e = 0; e < 4; e++) for (const t of [0.25, 0.7]) { const p = c[e].clone().lerp(c[(e + 1) % 4], t), out = p.clone().normalize().multiplyScalar(0.013); K.tube([p.clone().sub(out).setZ(0.008), p.clone().add(out).setZ(0.004)], [0.0065, 0.0065], '#4d2f1f', { sides: 3, bone: sack, place: m }); }
 }
 patch(-42, 0.64, 0.385, 0.075, '#c9b186', 1); patch(18, 0.52, 0.392, 0.088, '#8fa07a', 2); patch(66, 0.6, 0.36, 0.066, '#d2a05e', 3); patch(-6, 0.79, 0.322, 0.055, '#c08d58', 4, 32);
 lumps.forEach((bone, i) => { const at = [[0.26, 0.66, -0.55], [-0.24, 0.55, -0.62], [0.03, 0.85, -0.74]][i]; K.ball([0.13, 0.12, 0.13], shade(CANVAS, 0.06), { bone, at, sides: 7, rows: 5 }); });

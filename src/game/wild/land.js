@@ -11,7 +11,7 @@ const GRASS = '#8fae5c', PATH = '#c4ac80';
 const GOLD = '#d6be6c', DEEP = '#5d8a42', MUD = '#5b7f78', POOL = '#63bfd0', ASH = '#7a6b60', SLATE = '#75828f';
 const LEAVES = ['#6c9a4a', '#5f8f4d', '#7ba552', '#578546'];
 /** What the land is multiplied by, so the night turns it blue while creatures keep their colours. */
-const TINT = { day: { land: '#ffffff', patch: '#ffffff', gold: '#ffffff', leaf: '#ffffff', stone: '#ffffff' }, night: { land: '#6fa4f2', patch: '#b4bede', gold: '#c4bdcf', leaf: '#86b4e6', stone: '#c6d2e4' } };
+const TINT = { day: { land: '#dfe8dc', patch: '#eeeeea', gold: '#fbf4ea', leaf: '#f4f8f0', stone: '#dde8ff' }, night: { land: '#6fa4f2', patch: '#b4bede', gold: '#c4bdcf', leaf: '#86b4e6', stone: '#c6d2e4' } };
 
 export function createWildLand(db) {
   const half = db.tuning.world.arenaHalfSize, group = new THREE.Group(), rand = seeded(9090), W = db.world;
@@ -37,7 +37,7 @@ export function createWildLand(db) {
   const G = groundPatches(), P = groundPatches();
   for (let i = 0; i < 46; i++) { const x = rand.range(-56, 56), z = rand.range(-56, 56); G.blob(x, z, rand.range(1.4, 4), shade(GRASS, i % 2 ? 0.06 : -0.08), { sides: 11, wonk: 0.32 }); }
   P.path([[gate[0], gate[1] - 26], [gate[0], gate[1]], [0.3, -50], [-0.4, -44], [0.2, T.sunlitClearing.z - T.sunlitClearing.r + 1]], 2.1, PATH);
-  for (const [to, bend] of [['tallGrass', -9], ['marsh', 9]]) { const t = T[to]; P.path([[t.x * 0.5, -25 + 3], [t.x * 0.5 + bend * 0.4, -14], [t.x * 0.72, t.z - t.r * 0.62]], 1.2, shade(PATH, -0.1)); }
+  for (const [to, bend] of [['tallGrass', -9], ['marsh', 9]]) { const t = T[to]; P.path([[0, -45.5], [t.x * 0.26, -40], [t.x * 0.56, -30], [t.x * 0.5 + bend * 0.4, -14], [t.x * 0.72, t.z - t.r * 0.62]], 1.2, shade(PATH, -0.1)); }
   // An uneven edge, with crumbs of the terrain spilling over it on both sides.
   const terrain = (t, color, edge) => {
     G.blob(t.x, t.z, t.r + 0.8, edge, { sides: 64, wonk: 0.1 });

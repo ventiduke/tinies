@@ -21,7 +21,7 @@ export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() 
 export function rimLight(s, mat) {
   s.uniforms.uRim = shared.rim; s.uniforms.uSide = mat.userData.side ||= { value: new THREE.Color(0, 0, 0) };
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim, uSide;')
-    .replace('#include <opaque_fragment>', 'float edge = 1.0 - max( 0.0, dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight += uRim * edge * edge * ( 0.35 + 0.65 * max( 0.0, normal.y ) ); outgoingLight = mix( outgoingLight, uSide, step( 0.001, dot( uSide, uSide ) ) * smoothstep( 0.35, 0.95, edge ) * 0.7 );\n#include <opaque_fragment>');
+    .replace('#include <opaque_fragment>', 'float edge = 1.0 - max( 0.0, dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight += uRim * edge * edge * ( 0.35 + 0.65 * max( 0.0, normal.y ) ); outgoingLight = mix( outgoingLight, uSide, step( 0.001, dot( uSide, uSide ) ) * smoothstep( 0.3, 0.85, edge ) * 0.75 );\n#include <opaque_fragment>');
 }
 
 /** A repeatable stream of numbers from 0 to 1. */

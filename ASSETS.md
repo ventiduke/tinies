@@ -40,6 +40,7 @@ Not loaded by the game. Made with the Gemini API (`gemini-nano-banana-2.1`, paid
 
 Take out the entry in `data/models.json` to go back to the placeholder.
 
-A creature can also be modelled in code: see `src/game/creatures/slickBeetle.js`. The same triangle
-budget applies, and it needs no file. `model.html?studio=slickBeetle,emberMite` shows creatures side by
+The other eight creatures, the player, both places and every effect are made in code and need no file.
+Creatures are in `src/game/creatures/`, one file each; add a new one to `index.js`. The same triangle
+budget applies. `model.html?studio=slickBeetle,emberMite` shows creatures side by
 side in soft light, and `&do=idle`, `walk` or `attack` plays one movement.

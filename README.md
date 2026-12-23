@@ -51,7 +51,7 @@ should look like.
 | `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal, home, the home yard, evolution and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
 | `assets/models/` | Finished models the game loads, listed in `data/models.json`. |
 | `art/` | Originals of models and pictures. |
-| `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. `creatures/` holds creatures modelled in code. |
+| `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. `creatures/` holds creatures modelled in code, `yard/` and `wild/` the two places, `scenery/` what both are built with, `effects/` statuses, reactions and rings. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
 | `tools/` | The headless playtest script and the local server. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |
