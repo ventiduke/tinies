@@ -106,6 +106,8 @@ export function validate(db) {
     for (const t of T.throws) if (!db.materials[t.id] || (t.status && !db.effects[t.status])) problems.push(`trip: throw ${t.id} is not known`);
     for (const s of T.staffs) if (!db.modes.item[s.id]) problems.push(`trip: staff ${s.id} has no attack`);
     for (const r of T.reactions) if (!db.effects[r.id]) problems.push(`trip: unknown reaction ${r.id}`);
+    for (const id of T.drone.first) if (!T.sites.some((s) => s.id === id)) problems.push(`trip: the first trip knows an unknown site ${id}`);
+    if (!(T.drone.fuzzy < T.drone.range)) problems.push('trip: the picture of the drone must break up before the end of its reach');
     for (const s of T.sites) { if (!db.terrains[s.id]) problems.push(`trip: unknown site ${s.id}`); for (const id of [...(s.day || []), ...(s.night || [])]) if (!T.friend[id]) problems.push(`trip: ${s.id} holds unknown ${id}`); }
   }
   for (const r of db.reactions) {

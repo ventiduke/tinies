@@ -76,6 +76,19 @@ async function camera() {
   const p = await open('?fresh&trip=day&seed=4'); await p.evaluate(() => { const { sim, game } = tinies; game.godMode = true; sim.mode.field.foes.length = 0; sim.mode.raidIn = 1e9; sim.player.pos = [-45, 0, 30]; }); await frames(p, 4);
   const yaw = await p.evaluate(() => tinies.input.state.yaw); await p.keyboard.down('KeyS');
   await until(p, 'running back, the camera swings behind and the run stays straight', (y) => { const { sim, input } = tinies, d = input.state.yaw - y - Math.PI; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.05 && Math.abs(sim.player.pos[0] + 45) < 0.3; }, yaw); await shot(p, 'camera'); await p.keyboard.up('KeyS'); await p.context().close();
+  await drone();
+}
+
+/** Up, forward, tag a nest, and back, with the keys a player uses. */
+async function drone() {
+  const p = await open('?fresh&trip=day&seed=4'); await p.evaluate(() => { const { sim, game } = tinies, F = sim.mode.field; game.godMode = true; F.foes = F.foes.filter((f) => f.kind === 'nest'); F.finds.length = 0; sim.mode.raidIn = 1e9; }); await frames(p, 4);
+  const was = await p.evaluate(() => ({ at: tinies.sim.player.pos.slice(), yaw: tinies.input.state.yaw })); await key(p, 'KeyR'); await until(p, 'R sends up the drone', () => tinies.sim.mode.drone.flying && document.body.dataset.drone === 'on');
+  await p.evaluate(() => { tinies.sim.mode.drone.left = 1e9; }); await p.keyboard.down('KeyW'); await until(p, 'W flies it while the player stands still', (a) => { const { drone } = tinies.sim.mode, q = tinies.sim.player.pos; return drone.pos[2] - a[2] > 10 && Math.hypot(q[0] - a[0], q[2] - a[2]) < 0.05; }, was.at); await p.keyboard.up('KeyW');
+  await p.evaluate(() => { const { sim, input } = tinies, { drone, sites } = sim.mode, n = sites.find((s) => s.id === 'marsh').nest.pos; drone.vel = [0, 0, 0]; drone.pos = [n[0] - 14, 7, n[2] - 14]; sim.player.pos = [0, 0, -20]; input.state.yaw = Math.PI / 4; input.state.pitch = -Math.atan2(5.5, Math.hypot(14, 14)); });
+  await until(p, 'it names the nest it looks at', () => /^Nest with a/.test(document.querySelector('.drone-aim').textContent)); await shot(p, 'drone'); await key(p, 'KeyF');
+  await until(p, 'F tags it, with a marker', () => tinies.sim.mode.sites.find((s) => s.id === 'marsh').known && document.querySelectorAll('.far .portrait').length === 1);
+  await key(p, 'KeyR'); await until(p, 'R calls it back, and the camera is where it was', (yaw) => { const { sim, view, input } = tinies, c = view.camera.position, q = sim.player.pos; return !sim.mode.drone.flying && !document.body.dataset.drone && Math.abs(input.state.yaw - yaw) < 0.01 && Math.hypot(c.x - q[0], c.z - q[2]) < 12; }, was.yaw);
+  await key(p, 'KeyR'); say('then it has to charge', await p.evaluate(() => !tinies.sim.mode.drone.flying && tinies.sim.mode.drone.wait > 0)); await shot(p, 'drone-back'); await p.context().close();
 }
 
 async function area() {

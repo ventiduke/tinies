@@ -45,6 +45,10 @@ You lose the trip, never the collection. The creatures are what people grow fond
 Each stage sends more and tougher foes after you, and the sky shows it. Greed and safety pull against each other:
 the best nests are the farthest from the gate.
 
+**Not knowing.** A trip starts without markers. A nest gets one when you come near enough to see it, or when you tag it
+from **the drone** (R): twelve seconds of flying ahead while you stand still, and foes do not wait. It also shows who a
+nest holds, so you can choose the walk that is worth it.
+
 **Two ways out.** The gate, always open and a long walk. Or the far ring, deep in the wild, once the hearth has
 woken it: twelve seconds of holding your ground, and everything nearby hears it.
 

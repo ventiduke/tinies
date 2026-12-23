@@ -79,7 +79,7 @@ Read `LOOK.md` first: its numbered checks are what a picture is judged by. Nearl
    node tools/shots.js shots/before url=http://localhost:8090/ only=home,day,night
    ```
 
-   Groups: `home`, `day`, `night`, `fight`, `effects`, `player`, `creatures`, `forms` (evolutions). Take the ones your change can touch.
+   Groups: `home`, `day`, `night`, `fight`, `effects`, `player`, `creatures`, `forms` (evolutions), `drone`. Take the ones your change can touch.
    Always `day` **and** `night` for anything in the wild, and `home` too for creatures.
 2. **Make the change.** Drawing only: sizes, positions and hit areas come from the data. Seeded randomness,
    never `Math.random()`. Something that is not in any fixed picture needs a line of its own in `tools/shots.js`.

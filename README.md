@@ -18,7 +18,7 @@ much. What reaches the gate in your sack makes the next trip go further. If you 
 
 **In the wild:** WASD move, Shift sprint, Space jump, the mouse or arrow keys turn the camera. Click or F
 strikes with the staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 to 5, or the right
-button held, give commands. E picks up, frees a creature or wakes the far ring. X drops what is chosen. M
+button held, give commands. R sends up the drone: fly ahead with the same keys, tag nests and finds with a click, R again comes back. E picks up, frees a creature or wakes the far ring. X drops what is chosen. M
 pauses, J opens the journal, H hides the keys.
 
 **At home:** your creatures roam the yard. E uses whatever you stand at: a creature, the stables (stalls and training), the changing stones (new forms), the workbench

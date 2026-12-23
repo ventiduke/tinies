@@ -7,7 +7,7 @@ import { badge, icon } from './icons.js';
 
 /** The keys of each way to fight. */
 export const KEYS = {
-  trip: [['F or click', 'attack'], ['Q', 'throw'], ['Wheel', 'choose what'], ['E', 'pick up'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['Shift', 'sprint']],
+  trip: [['F or click', 'attack'], ['Q', 'throw'], ['Wheel', 'choose what'], ['E', 'pick up'], ['R', 'drone'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['Shift', 'sprint']],
   card: [['F or click', 'throw'], ['R', 'draw again'], ['V or right-click', 'attack'], ['Q', 'whistle them back'], ['WASD', 'walk'], ['Shift', 'sprint']],
   swarm: [['F or click', 'throw a group'], ['Q or wheel', 'next kind'], ['R', 'make more of this kind'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['E', 'pick up'], ['V', 'sweep']],
   friend: [['F or click', 'attack'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['Z', 'grow'], ['X', 'split in two'], ['E', 'pick up']],

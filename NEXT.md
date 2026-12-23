@@ -5,12 +5,12 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 | | What | Size | Where |
 |---|---|---|---|
-| **1** | Drone: fly ahead and tag things | Small | Cloud |
+| ~~1~~ | Drone: fly ahead and tag things. **Done**, try it with R | Small | Cloud |
 | **2** | A home you build yourself | Medium | Cloud |
 | **3** | A big, open wild | Large | Cloud, speed checked by the designer |
 | **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
-| **6** | Evolution as discovery | Design first | Cloud writes options, the designer picks |
+| **6** | Evolution as discovery | Design first | The options are in `EVOLUTION.md`, the designer picks |
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
@@ -21,11 +21,11 @@ The player sends up a free-flying camera with its own screen look, sees what lie
 - About 12 seconds, 40 metres from the player, 45 seconds to charge. The picture breaks up near the edge.
 - The player stands still meanwhile. A hit ends the flight.
 - Tags stay for the trip: nests and who they hold, foes, finds, ways home.
-- **Today every nest has a marker from the start, so there is nothing to scout.** Only show what was seen or tagged.
+- Only what was seen or tagged has a marker. Before, every nest had one from the start.
 
-- [ ] 1a. Rules and tests: `src/core/trip/drone.js`, numbers in `data/trip.json`
-- [ ] 1b. Flying, screen look, tags: `input.js`, `render.js`, `tripHud.js`
-- [ ] 1c. Markers only for what is known. A first trip must still be clear
+- [x] 1a. Rules and tests: `src/core/trip/drone.js`, numbers in `data/trip.json`
+- [x] 1b. Flying, screen look, tags: `input.js`, `render.js`, `tripHud.js`
+- [x] 1c. Markers only for what is known. A first trip must still be clear (B52 to B56 in `DECISIONS.md`)
 
 *Done when* you can find a nest by drone, tag it, and walk there by the tag.
 
@@ -87,7 +87,8 @@ The drone can start from its back.
 Now: two fixed forms for each kind, bought. The first idea was chance and discovery. Its rules still exist and are tested:
 `src/core/evolution.js`, `HANDOFF.md` 12.
 
-- [ ] 6a. One page with two or three ways to do it, an example for each, and what becomes of the 14 forms. **No code until the designer picks**
+- [x] 6a. One page with two or three ways to do it, an example for each, and what becomes of the 14 forms: `EVOLUTION.md`
+- [ ] 6b. **From the designer:** which way. **No code until the designer picks**
 
 A place to start: what a creature lives through on trips (food, reactions, places) makes it lean one way, with some luck. Home shows that
 it is changing, not into what.

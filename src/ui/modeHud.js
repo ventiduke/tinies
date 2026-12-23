@@ -41,7 +41,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   }
 
   const LAYOUT = {
-    trip: () => tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point }),
+    trip: () => tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }),
     card() {
       const slot = h('div', 'warm-slot'), next = h('div', 'pile-next'), more = h('span', 'pile-more'), again = h('div', 'redraw', h('span', '', h('kbd', '', 'R'), 'Draw again'), h('i')), words = h('div', 'warm-words'), out = h('div', 'out-now');
       low.append(h('div', 'mode-cards', h('div', 'card-side', out), slot, h('div', 'card-side', h('div', 'pile-title', 'Next'), h('div', 'pile-row', next, more), again)));
@@ -106,7 +106,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
 
   // ---- Over the world -------------------------------------------------------------------------
   function overFoes(F) {
-    const seen = new Set(), p = sim.player.pos;
+    const seen = new Set(), p = (sim.mode?.drone?.eyes() || sim.player).pos;
     for (const f of F ? F.foes : []) {
       if (f.size < 1 && f !== F.mark) continue;
       if (Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) > 34 || (f.hp >= f.max && f !== F.sight && f !== F.mark && !f.move)) continue;
@@ -121,7 +121,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   /** Arrows and words that point at places: nests far away, spots in the plan, what a foe will do. */
   function point(key, pos, make, far = false) {
     const w = innerWidth, ht = innerHeight; let at = view.project(pos), out = false;
-    if (far) { const p = sim.player, dx = pos[0] - p.pos[0], dz = pos[2] - p.pos[2], a = Math.atan2(dx, dz) - p.yaw, m = 70; if (!at || at.x < m || at.x > w - m || at.y < m) { out = true; const s = -Math.sin(a), c = Math.cos(a); at = { x: c > 0 ? Math.max(m, Math.min(w - m, w / 2 + s * w * 0.6)) : s > 0 ? w - m : m, y: c > 0 ? 96 : ht * 0.5 }; } }
+    if (far) { const p = sim.mode?.drone?.eyes() || sim.player, dx = pos[0] - p.pos[0], dz = pos[2] - p.pos[2], a = Math.atan2(dx, dz) - p.yaw, m = 70; if (!at || at.x < m || at.x > w - m || at.y < m) { out = true; const s = -Math.sin(a), c = Math.cos(a); at = { x: c > 0 ? Math.max(m, Math.min(w - m, w / 2 + s * w * 0.6)) : s > 0 ? w - m : m, y: c > 0 ? 96 : ht * 0.36 }; } }
     if (!at) return;
     let e = points.get(key); if (!e) { e = { el: make(), seen: 0 }; marks.append(e.el); points.set(key, e); }
     e.seen = sim.frameMark; setClass(e.el, 'out', out); e.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
@@ -136,7 +136,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     update({ turn = null, slot = 0, quiet = false } = {}) {
       const mode = sim.mode; el.hidden = !mode || quiet;
       if (mode !== shown) {
-        shown = mode; document.body.dataset.rules = mode ? mode.id : ''; delete document.body.dataset.phase;
+        shown = mode; document.body.dataset.rules = mode ? mode.id : ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
         for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
         if (mode) { parts.update = LAYOUT[mode.id](); keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
       }

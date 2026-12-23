@@ -412,7 +412,14 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     if (dist < 1.4 && !fixed) playerView.visible = false; // too close to see past
     camera.position.set(focus[0] - aim[0] * dist, Math.max(0.3, focus[1] - aim[1] * dist), focus[2] - aim[2] * dist);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
-    shake(dt, time);
+    // Through the drone: its own place, its own look, and a wider picture.
+    const drone = sim.mode?.drone?.flying ? sim.mode.drone : null, wide = drone ? 72 : 60;
+    if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
+    if (drone) {
+      const cp = Math.cos(drone.pitch); boom.world = null;
+      camera.position.set(...drone.pos); camera.lookAt(drone.pos[0] + Math.sin(drone.yaw) * cp, drone.pos[1] + Math.sin(drone.pitch), drone.pos[2] + Math.cos(drone.yaw) * cp);
+      playerView.visible = p.state === 'active';
+    } else shake(dt, time);
     if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
 
     D.begin(); floor.begin(); D.eye.copy(camera.position);
@@ -432,6 +439,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
 
     shared.time.value = time;
     shared.focus.value.set(p.pos[0], p.pos[1] + 1.1, p.pos[2]);
+    if (drone) camera.getWorldDirection(shared.focus.value).add(camera.position); // nothing is hidden but what is right in front of it
     syncWorld(time, dt);
     // Shadows cover the ground ahead of the camera, where the eye is.
     camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > 1e-6) tmp.normalize();
@@ -450,6 +458,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
 
   /** The creature nearest the reticle, for the target card. */
   function lookedAt(maxAngle = 0.12) {
+    if (sim.mode?.drone?.flying) return null; // it has its own (drone.look)
     const aim = sim.aimDirection();
     let best = null, bestA = maxAngle;
     for (const a of sim.agents) {
