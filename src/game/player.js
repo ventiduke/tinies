@@ -22,7 +22,7 @@ const arms = [1, -1].map((s) => K.joint(s > 0 ? 'armL' : 'armR', [s * 0.265, 0.9
 const elbows = [1, -1].map((s, n) => K.joint(s > 0 ? 'elbowL' : 'elbowR', [s * 0.35, 0.845, 0.02], arms[n]));
 const eyes = [1, -1].map((s) => K.joint(s > 0 ? 'eyeL' : 'eyeR', [s * 0.112, 1.405, 0.21], head));
 const sack = K.joint('sack', [0, 1.05, -0.2], body), net = K.joint('net', [-0.395, 0.61, 0.08], arms[1]);
-const LUMPS = [[0.13, 0.86, -0.42], [-0.13, 0.84, -0.42], [0.02, 1.04, -0.42]], lumps = LUMPS.map((at, i) => K.joint(`lump${i}`, at, sack));
+const LUMPS = [[0.14, 1.0, -0.365], [-0.145, 0.95, -0.365], [0, 1.0, -0.365]], lumps = LUMPS.map((at, i) => K.joint(`lump${i}`, at, sack));
 
 const tone = (color, id, k = 0.12) => (r, i) => shade(color, (speck(id, r, i) - 0.5) * k);
 /** A round bar between two points. */
@@ -206,7 +206,7 @@ K.skinRows([web(1, 0), web(0.8, 0.2), web(0.3, 0.42), [v(-0.395, 0.26, 1.33)]], 
   bar([0.25, 0.945, -0.3], [0.25, 1.06, -0.3], 0.05, GOLD, sack, { id: 105 }); bar([0.25, 0.985, -0.3], [0.25, 1.018, -0.3], 0.055, IRON, sack, { id: 106 }); bar([0.25, 1.058, -0.3], [0.25, 1.08, -0.3], 0.03, LEAD, sack, { id: 107 }); bar([0.25, 1.078, -0.3], [0.25, 1.103, -0.3], 0.036, GOLD, sack, { id: 108, sides: 6 });
   K.box([0.1, 0.15, 0.15], PACK, { bone: sack, at: [0.245, 0.775, -0.3], wonk: 0.012, vary: 0.2, taper: 0.06 }); K.box([0.112, 0.05, 0.162], IRON, { bone: sack, at: [0.245, 0.885, -0.3], wonk: 0.01, vary: 0.16 }); K.box([0.016, 0.046, 0.03], GOLD, { bone: sack, at: [0.303, 0.865, -0.3], wonk: 0, vary: 0.16 });
   K.box([0.085, 0.2, 0.14], PACK, { bone: sack, at: [-0.235, 0.8, -0.3], wonk: 0.014, vary: 0.2, taper: 0.1 }); // and one at the right
-  lumps.forEach((bone, i) => K.ball([0.07, 0.065, 0.05], shade(PACK, 0.05), { bone, at: LUMPS[i], sides: 7, rows: 5 }));
+  lumps.forEach((bone, i) => K.ball([0.08, 0.08, 0.075], shade(PACK, 0.1), { bone, at: LUMPS[i], sides: 7, rows: 5 }));
   // The bedroll, rolled up so its ends show.
   const y = 1.245, z = -0.365, X = 0.285;
   K.lit(0.08, () => K.tube([[-X, y, z], [X, y, z]], [0.093, 0.093], (r, i) => (r === 1 ? shade(PINK, (speck(110, i) - 0.5) * 0.18) : null), { sides: 10, bone: sack }));
@@ -296,7 +296,7 @@ export function createPlayer() {
       j.sack.rotation.set(Math.max(-0.1, swingX.at), 0, swingZ.at + s.upset * Math.sin(t * 9) * 0.05);
       for (let i = 0; i < 3; i++) { // something inside pushes now and then, more when it is upset
         const beat = Math.max(0, Math.sin(t * (1.1 + s.upset * 5) + i * 2.1)) ** (8 - s.upset * 5), out = s.load > 0 ? beat * (0.35 + s.upset * 0.75) : 0;
-        j[`lump${i}`].scale.setScalar(0.55 + out * 0.75);
+        const lump = j[`lump${i}`]; lump.scale.setScalar(0.55 + out * 0.75); lump.position.z = lump.userData.rest.z - out * 0.06;
       }
       j.tilt.updateMatrix(); j.hips.updateMatrix(); j.body.updateMatrix();
       cape.pose(dt, t, [side, ahead], turned, [j.tilt, j.hips]);
