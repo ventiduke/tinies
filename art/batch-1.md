@@ -1,5 +1,7 @@
 # Batch 1: Ember Mite, Spark Moth, Frost Snail
 
+**Finished on 2026-12-22.** What was made is under "4. Result".
+
 The Ember Mite and Spark Moth live in the yard from the start, next to the Puddle Slug. The Frost
 Snail can share the slug's look.
 
@@ -97,3 +99,19 @@ Save the exports as `art/tripo/<name>.glb`.
 2. Look at each one in the yard's orange light, in the wild by day, and at night. Colours must read in all three.
 3. Open a pull request, merge it when the tests pass, check the live page, then share the plain live link.
    Links with `cam` or `look` hold the camera still and are only for taking pictures.
+
+## 4. Result
+
+Made through Tripo's connected tools with Smart Mesh P1, no texture, one try each: 3 x 35 = 105 credits by
+Tripo's price list. Those tools have no privacy setting.
+
+| Creature | Asked for | Tripo made | In the game | Size (wide, long, high) | File |
+|---|---|---|---|---|---|
+| Ember Mite | 550 | 566 | 598 | 0.26 x 0.36 x 0.25 m | 16 KB |
+| Spark Moth | 2,200 | 2,100 | 2,184 | 0.65 x 0.25 x 0.39 m | 57 KB |
+| Frost Snail | 2,000 | 1,980 | 1,916 | 0.50 x 1.25 x 0.72 m | 47 KB |
+
+P1 keeps to the triangle count, and gives clean facets and separate parts (shell, crystals, wings, eyes), so
+the colours could be painted by part. The snail's spiral is part of the shape. What it left out was added in
+Blender as thin patches on the surface: the mite's face, and the moth's smile and wing spots.
+`art/blender/creature.py` holds the shared steps, and each creature has its own short script.

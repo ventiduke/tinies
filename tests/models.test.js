@@ -34,6 +34,19 @@ test('models: every listed model exists, fits the budget and can be loaded', () 
   }
 });
 
+test('models: wings hang from hinges that are at the body, before and after compression', () => {
+  const hinges = (path) => { const { nodes } = readGlb(path).gltf; return nodes.filter((n) => /^wing/i.test(n.name || '') && n.children).map((n) => ({ ...n, hasMesh: nodes[n.children[0]].mesh != null })); };
+  const small = hinges(`${ROOT}assets/models/sparkMoth.glb`), original = hinges(`${ROOT}art/blender/sparkMoth.glb`);
+  assert.equal(small.length, 4);
+  for (const wing of small) {
+    assert.ok(wing.hasMesh, `${wing.name} holds its mesh`);
+    assert.ok(!wing.scale && !wing.rotation, `${wing.name} is only moved`);
+    const [x, y] = wing.translation, before = original.find((n) => n.name === wing.name).translation;
+    assert.ok(Math.abs(x) > 0.02 && Math.abs(x) < 0.1 && y > 0, `${wing.name} turns at the side of the body`);
+    wing.translation.forEach((v, i) => assert.ok(Math.abs(v - before[i]) < 0.001, `${wing.name} has moved`));
+  }
+});
+
 test('test view: switches are read safely, and nothing is fixed unless asked for', () => {
   const read = (q) => readTestView(new URLSearchParams(q));
   assert.deepEqual(read(''), { hud: true, freeze: null, cam: null, look: null });

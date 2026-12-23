@@ -8,6 +8,7 @@ import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
 import { createYardScene } from './yardScene.js';
 import { placeholderBody } from './creatureBody.js';
+import { flap } from './models.js';
 
 const FACTION_RING = { player: 0x58d0ff, wild: 0xff5a4a, neutral: 0xf4f4f4 };
 const SKY = { day: 0x8fb7d9, night: 0x10172b, home: 0xf0b48a };
@@ -306,6 +307,7 @@ export function createRenderer(canvas, db, sim, models = null) {
         const [bx, bz] = u.userData.base;
         const wob = v.units.length > 1 ? 0.06 : 0;
         u.position.set(bx + Math.sin(time * 5 + u.userData.phase) * wob, moving ? Math.abs(Math.sin(time * 9 + u.userData.phase)) * 0.06 : 0, bz + Math.cos(time * 4 + u.userData.phase) * wob);
+        if (u.userData.wings?.length) flap(u.userData.wings, time + u.userData.phase);
         if (u.userData.wing) u.userData.wing.rotation.z = Math.sin(time * 22 + u.userData.phase) * 0.5;
       });
       // Tint: frozen solid goes icy, stunned flickers.
