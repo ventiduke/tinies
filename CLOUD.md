@@ -40,7 +40,7 @@ node tools/page.js shots/
 
 `page.js` starts its own server, plays through home, a trip, saving and the test area, and ends with exit
 code 1 if something broke. It takes 2 to 4 minutes without a graphics card, longer than a command normally may:
-give it a 10 minute limit, or run parts of it with `only=home,saves` (also `trips`, `camera`, `area`).
+give it a 10 minute limit, or run one part at a time: `only=trips`, `area`, `home`, `camera` or `saves`.
 `node tools/shots.js shots/ only=day,night` makes the fixed pictures. Never commit `shots/`.
 
 ## Changing the balance
@@ -73,7 +73,7 @@ Keep `body.md` out of the commit. If that is refused too, push the branch and sa
 **Merge it yourself** when all of this is true. Otherwise leave it open and say what you need.
 
 - The designer asked for this change. An idea of your own is a suggestion, not a release.
-- Every check on the last commit says `success`.
+- On the last commit, `test` and the four `page (...)` checks say `success`. (One more `page` that says `skipped` is normal.)
 - It is numbers, rules, tools, tests, documents or a fix, not a new look.
 - Saves still load, if you touched `camp.js` or what is saved (`node tools/page.js only=saves`).
 
