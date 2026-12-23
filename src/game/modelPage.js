@@ -12,6 +12,7 @@ import { loadModels, flap } from './models.js';
 import { placeholderBody } from './creatureBody.js';
 import { withCoded } from './creatures/index.js';
 import { createMotion } from './creatures/motion.js';
+import { createPlayer } from './player.js';
 import { FUNDS, FUND_NAMES, FUND_COLORS, dominant } from '../core/vec.js';
 
 const params = new URLSearchParams(location.search);
@@ -37,6 +38,25 @@ function triangles(object) {
   return n;
 }
 
+/** The player's movements side by side: ?player&view=back. */
+const MOVES = { still: {}, walk: { vel: [0, 0, 5] }, sideways: { vel: [5, 0, 0] }, jump: { up: 0.9, vel: [0, 0, 5] }, aim: { charge: 1 }, throw: { act: 'throw' }, attack: { act: 'attack' }, scoop: { act: 'bend' }, net: { act: 'net' }, hurt: { hurt: 0.05 } };
+function showPlayer() {
+  const around = { front: 0.5, side: 1.57, back: 3.6 }[params.get('view')] ?? 0.5;
+  Object.entries(MOVES).forEach(([, move], i) => {
+    const one = createPlayer();
+    one.view.position.set((i % 5) * 1.9 - 3.8, 0, i < 5 ? 0 : 2.4); one.view.rotation.y = around; scene.add(one.view);
+    const beat = held ?? null;
+    poses.push(() => {
+      const base = { yaw: 0, vel: [0, 0, 0], up: 0, charge: null, load: i / 9, upset: i === 0 ? 1 : 0, hurt: 9, ...move };
+      if (beat == null) { const t = performance.now() / 1000; if (move.act && t % 1.2 < 0.02) one.act(move.act); one.pose({ ...base, time: t, dt: 1 / 60 }); return; }
+      if (one.done) return;
+      one.done = true;
+      for (let k = 0; k < 60; k++) one.pose({ ...base, time: beat - 1 + k / 60, dt: 1 / 60 });
+      if (move.act) { one.act(move.act); for (let k = 0; k < 6; k++) one.pose({ ...base, time: beat + k / 60, dt: 1 / 60 }); }
+    });
+  });
+}
+
 /** Several creatures on a plain floor, each about a metre long, for comparing their style. */
 async function studio(ids) {
   const [db, files] = await Promise.all([loadDb(), loadModels()]), models = withCoded(files);
@@ -47,10 +67,11 @@ async function studio(ids) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const key = new THREE.DirectionalLight(0xfff6ea, 2.3);
   key.position.set(-3, 5, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.normalBias = 0.02;
-  Object.assign(key.shadow.camera, { left: -ids.length, right: ids.length, top: 3, bottom: -3 });
+  Object.assign(key.shadow.camera, { left: -Math.max(ids.length, 6), right: Math.max(ids.length, 6), top: 3, bottom: -3 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.16 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   scene.add(key, new THREE.HemisphereLight(0xffffff, 0xb9b2a8, 1.9), floor);
+  if (!ids.length) showPlayer();
   ids.forEach((id, i) => {
     const species = db.species[id], body = models.has(id) ? models.dress(id, 1, FUND_COLORS[dominant(species.composition)], 0).bodies[0]
       : placeholderBody(species.body.locomotion, species.body.size, new THREE.MeshStandardMaterial({ color: FUND_COLORS[dominant(species.composition)] }));
@@ -63,7 +84,7 @@ async function studio(ids) {
     if (body.userData.pose) poses.push(body.userData.pose);
   });
   speed = 1;
-  const reach = Math.max(2.9, ids.length * 1.45);
+  const reach = ids.length ? Math.max(2.9, ids.length * 1.45) : 9.5;
   controls.target.set(0, 0.36, 0);
   camera.position.set(0, 0.36 + reach * 0.34, reach);
   controls.update();
@@ -138,4 +159,4 @@ function act(time) {
   for (const pose of poses) pose(motion);
 }
 renderer.setAnimationLoop((now) => { const t = held ?? now / 1000; flap(wings, t); act(t); renderer.render(scene, camera); });
-(params.has('studio') ? studio(params.get('studio').split(',')) : show()).catch((err) => { info.textContent = `Could not show the model: ${err.message}`; console.error(err); });
+(params.has('player') ? studio([]) : params.has('studio') ? studio(params.get('studio').split(',')) : show()).catch((err) => { info.textContent = `Could not show the model: ${err.message}`; console.error(err); });
