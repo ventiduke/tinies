@@ -93,5 +93,5 @@ export function multiplySwarm(db, rt) {
   return add;
 }
 
-export const sizeMultiplier = (rt) => (rt.buffs.grow > 0 ? 1.25 : 1);
+export const sizeMultiplier = (rt) => (rt.buffs.grow > 0 ? 1.25 : 1) * (rt.scale || 1);
 export const isCloaked = (rt) => rt.buffs.cloak > 0;

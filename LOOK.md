@@ -55,7 +55,9 @@ Judge a screenshot against these. Numbers are for the pictures from `tools/shots
     people who do not see red and green apart.
 17. **Enemies look like enemies without the ring:** spikes, brows, heavier and darker shapes.
 18. **Where a throw lands** is a bright ring with a centre dot, clear on every terrain, day and night.
-19. **No effect hides a creature.** Clouds are see-through in the middle and strongest at the edge.
+19. **No effect hides a creature.** Clouds are see-through in the middle and strongest at the edge, in uneven banks, never an even ring.
+    **No words hide an effect:** a reaction is named once, above the scene, and each target has one number.
+    Judge effects from where the player stands, not close up.
 
 ## Palette
 

@@ -111,7 +111,7 @@ export function createPlayer() {
   const swing = { x: 0, vx: 0, z: 0, vz: 0 }, before = { vx: 0, vz: 0 };
 
   return {
-    view, mat,
+    view, mat, joints: j,
     act(name) { if (name in did) did[name] = 0; },
     /** `s`: { time, dt, vel, up (metres off the ground), yaw, charge (0 to 1 or null), load (0 to 1), upset (0 to 1), hurt (seconds since) } */
     pose(s) {

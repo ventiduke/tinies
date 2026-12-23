@@ -91,7 +91,7 @@ export function startRun(sim, { time = 'day' } = {}) {
   if (!sim.wildListening) {
     sim.wildListening = true;
     sim.listeners.push((e) => {
-      if (e.type !== 'death' || e.faction !== 'wild' || !sim.wild) return;
+      if (e.type !== 'death' || e.faction !== 'wild' || !sim.wild || sim.mode) return;
       sim.wild.graves.push({ pos: e.pos.slice(), t: db.tuning.wild.graveDelay });
       // A defeated hostile creature lies dazed for a while: net it to keep it, or take what it drops.
       const species = db.species[e.speciesId];

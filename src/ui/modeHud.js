@@ -1,0 +1,172 @@
+// What is on screen while a test mode is played. Each mode shows only what its own decisions need.
+// It reads the state and never changes it.
+
+import { FUND_COLORS } from '../core/vec.js';
+import { hand, pile } from '../core/sack.js';
+import { findNear } from '../core/modes/map.js';
+import { runsOf } from '../core/modes/line.js';
+import { icon, badge } from './icons.js';
+import { h, setText, portraitOf, materialPicture } from './parts.js';
+import { KEYS } from './modesView.js';
+
+const setClass = (el, name, on) => { if (el.classList.contains(name) !== !!on) el.classList.toggle(name, !!on); };
+const setVar = (el, name, value) => { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); };
+/** Rebuild an element only when what it shows has changed. */
+const when = (el, key, make) => { if (el.dataset.key !== key) { el.dataset.key = key; el.replaceChildren(...[make()].flat().filter((x) => x != null)); return true; } return false; };
+
+export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
+  const M = db.modes, el = h('div'); el.id = 'mode-hud'; el.hidden = true; root.append(el);
+  const goal = h('div', 'mode-goal'), keys = h('div', 'mode-keys'), low = h('div', 'mode-low'), mid = h('div', 'mode-mid'), ring = h('div', 'mode-ring'), side = h('div', 'mode-left'), marks = h('div', 'mode-marks');
+  el.append(goal, keys, side, low, mid, ring, marks);
+  let shown = null, parts = {};
+  const bars = new Map(), points = new Map();
+
+  // ---- Pieces -------------------------------------------------------------------------------
+  /** The five commands of the staff. */
+  function orders() {
+    const row = h('div', 'orders'), list = M.orders.map((o) => { const c = h('i'), e = h('div', 'order', h('span', 'order-icon', icon(`order-${o.id}`), c), h('b', '', o.name), h('kbd', '', o.key)); e.style.setProperty('--c', o.color); row.append(e); return { o, e }; });
+    const wheel = h('div', 'wheel', h('span', 'wheel-dot'), M.orders.map((o, i) => { const a = (i / M.orders.length) * Math.PI * 2, e = h('div', 'spoke', icon(`order-${o.id}`), h('b', '', o.name)); e.style.setProperty('--c', o.color); e.style.left = `${50 + Math.sin(a) * 36}%`; e.style.top = `${50 - Math.cos(a) * 36}%`; return e; }));
+    ring.replaceChildren(wheel);
+    return { row, update(F, turn) {
+      for (const { o, e } of list) { const left = F.cooldowns[o.id] || 0, on = o.id === 'brave' ? F.brave > 0 : o.id === 'wind' ? F.wind > 0 : F.order.id === o.id; setClass(e, 'on', on); setClass(e, 'waits', left > 0.9); setVar(e, '--k', (left > 0.9 ? left / o.cooldown : 0).toFixed(3)); }
+      setClass(ring, 'open', !!turn); if (turn) { const pick = spokeOf(turn); [...wheel.querySelectorAll('.spoke')].forEach((s, i) => { setClass(s, 'on', i === pick); setClass(s, 'waits', (F.cooldowns[M.orders[i].id] || 0) > 0.9); }); const dot = wheel.firstChild; dot.style.transform = `translate(${turn.x}px, ${turn.y}px)`; }
+    } };
+  }
+  /** A creature as a card: for the modes that throw the creatures of the main game. */
+  function card(item) {
+    const c = item.card, hp = h('i'), e = h('div', 'hcard', h('div', 'hcard-body', portraitOf(view.pictures.creature, item.speciesId, c), h('div', 'hcard-marks', c.hitStatuses.map((id) => badge(db, id, { size: 26 }))), h('div', 'hcard-words', h('b', '', c.name), h('span', '', c.move?.name || '')), h('div', 'hcard-hp', hp)));
+    e.style.setProperty('--dom', FUND_COLORS[c.dominant]); hp.style.width = `${Math.max(0, (item.rt.hp / item.rt.maxHp) * 100)}%`;
+    return e;
+  }
+
+  const LAYOUT = {
+    card() {
+      const slot = h('div', 'warm-slot'), next = h('div', 'pile-next'), more = h('span', 'pile-more'), again = h('div', 'redraw', h('span', '', h('kbd', '', 'R'), 'Draw again'), h('i')), words = h('div', 'warm-words'), out = h('div', 'out-now');
+      low.append(h('div', 'mode-cards', h('div', 'card-side', out), slot, h('div', 'card-side', h('div', 'pile-title', 'Next'), h('div', 'pile-row', next, more), again)));
+      mid.append(words);
+      return (mode) => {
+        const it = hand(db, sim.sack)[0], below = pile(sim.sack), heat = mode.warmth();
+        when(slot, it ? String(it.id) : `up ${below[0]?.id}`, () => (it ? card(it) : h('div', 'hcard empty', h('div', 'hcard-body'))));
+        setVar(slot, '--k', heat.toFixed(3)); setClass(slot, 'hot', heat >= 1); setClass(slot, 'climbing', !it);
+        when(next, below.slice(0, 3).map((x) => x.id).join(), () => below.slice(0, 3).map((x) => portraitOf(view.pictures.creature, x.speciesId, x.card)));
+        setText(more, below.length > 3 ? `+${below.length - 3}` : '');
+        setClass(again, 'waits', mode.redrawCd > 0 || !it); setVar(again, '--k', (1 - mode.redrawCd / mode.def.redraw).toFixed(3));
+        const list = sim.agents.filter((a) => a.faction === 'player' && !a.homing);
+        when(out, `${list.map((a) => a.id).join()}/${mode.def.out}`, () => [h('div', 'pile-title', `Out: ${Math.min(list.length, mode.def.out)} of ${mode.def.out}`), h('div', 'pile-next apart', list.map((a) => portraitOf(view.pictures.creature, a.speciesId, a.card)))]);
+      };
+    },
+    rounds() {
+      const row = h('div', 'cards'), breath = h('div', 'breath'), go = h('div', 'go', h('kbd', '', 'R'), 'Go'), banner = h('div', 'phase');
+      low.append(h('div', 'mode-cards', h('div', 'card-side', breath), row, h('div', 'card-side', go))); mid.append(banner);
+      return (mode, { slot }) => {
+        const R = mode.rounds, plan = R.phase === 'plan', left = mode.breathLeft();
+        document.body.dataset.phase = R.phase;
+        when(row, R.hand.map((x) => x.id).join() || 'none', () => R.hand.map((x, i) => { const e = card(x); e.append(h('kbd', '', String(i + 1)), h('div', 'cost', Array.from({ length: mode.cost(x) }, () => h('i')))); return e; }));
+        [...row.children].forEach((e, i) => { setClass(e, 'selected', plan && i === slot); setClass(e, 'dear', plan && R.hand[i] && mode.cost(R.hand[i]) > left); });
+        when(breath, `${left}`, () => [h('div', 'pile-title', 'Breath'), h('div', 'dots', Array.from({ length: mode.def.breath }, (_, i) => h('i', i < left ? 'full' : '')))]);
+        setClass(go, 'ready', plan); setClass(row, 'away', !plan);
+        const what = plan ? (R.plan.length ? 'Time stands still. R to let it run.' : 'Time stands still. Where will they land?') : R.phase === 'act' ? '' : mode.wave >= mode.def.waves.length && !R.intents.length ? '' : 'Here they come';
+        setText(banner, what);
+      };
+    },
+    swarm() {
+      const pockets = h('div', 'pockets'), bag = h('div', 'bag'), count = h('div', 'supply'), cmd = orders(); side.append(cmd.row);
+      low.append(h('div', 'field-row', h('div', 'pocket-row', pockets, h('div', 'pocket-side', count, bag))));
+      return (mode, { turn }) => {
+        const S = mode.sack, supply = mode.supply();
+        when(pockets, S.pockets.map((p) => p.kind).join(), () => S.pockets.map((p) => { const e = h('div', 'pocket', picture(p.kind), h('b', 'ready'), h('span', 'pocket-name', M.kind[p.kind].name), h('i', 'work'), h('span', 'more', 'making more')); e.style.setProperty('--c', M.kind[p.kind].color); return e; }));
+        [...pockets.children].forEach((e, i) => { const p = S.pockets[i]; if (!p) return; setClass(e, 'selected', i === S.chosen); setClass(e, 'favoured', i === S.favour); setClass(e, 'none', !p.ready); setText(e.querySelector('.ready'), String(p.ready)); setVar(e, '--k', Math.min(1, p.work / M.kind[p.kind].seconds).toFixed(3)); });
+        setText(count, `${supply.now} of ${supply.most} small ones`); setClass(count, 'full', supply.now >= supply.most);
+        when(bag, S.bag.join() || 'none', () => S.bag.map((id) => materialPicture(view.pictures, id)));
+        cmd.update(mode.field, turn);
+      };
+    },
+    friend() {
+      const food = h('i'), bar = h('div', 'food', food, h('span')), grow = h('div', 'choice', h('kbd', '', 'Z'), h('b', '', 'Grow'), h('span', '', 'Bigger and stronger')), split = h('div', 'choice', h('kbd', '', 'X'), h('b', '', 'Split'), h('span', '', 'One more of them')), pair = h('div', 'choices', grow, split), who = h('div', 'who'), tool = h('div', 'tool'), cmd = orders(); side.append(cmd.row);
+      low.append(h('div', 'field-row', h('div', 'friend-row', who, bar, tool))); mid.append(pair);
+      return (mode, { turn }) => {
+        const G = mode.growth, F = mode.field, id = mode.picks[0][0];
+        when(who, `${G.size},${G.many}`, () => [picture(id), h('b', '', `×${G.many}`), h('span', '', G.size ? `size ${G.size + 1}` : 'small')]);
+        when(tool, mode.item, () => picture(mode.item, 'items')); setVar(tool, '--k', (1 - F.attackCd / M.item[mode.item].every).toFixed(2));
+        setVar(bar, '--k', Math.min(1, G.food / G.need).toFixed(3)); setText(bar.lastChild, G.steps >= mode.def.steps ? 'Fully grown' : G.ready ? 'Ready' : `Food ${Math.floor(G.food)} of ${G.need}`);
+        setClass(pair, 'on', G.ready); cmd.update(F, turn);
+      };
+    },
+    line() {
+      const row = h('div', 'line-row'), hint = h('div', 'pile-title', 'The first strikes first');
+      low.append(h('div', 'field-row', hint, row));
+      return (mode) => {
+        const runs = runsOf(mode.field.units);
+        when(row, runs.map((r) => r.kind + r.count).join(), () => runs.map((r) => { const e = h('div', `run ${r.count > 2 ? 'long' : ''}`, picture(r.kind), r.count > 1 ? h('b', '', `×${r.count}`) : null); e.style.setProperty('--c', M.kind[r.kind].color); return e; }));
+      };
+    },
+  };
+
+  // ---- Over the world -------------------------------------------------------------------------
+  function overFoes(F) {
+    const seen = new Set(), p = sim.player.pos;
+    for (const f of F ? F.foes : []) {
+      if (f.size < 1 && f !== F.mark) continue;
+      if (Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) > 34 || (f.hp >= f.max && f !== F.sight && f !== F.mark && !f.move)) continue;
+      const at = view.project([f.pos[0], f.size * 1.08 + 0.35, f.pos[2]]); if (!at) continue;
+      seen.add(f.id);
+      let b = bars.get(f.id); if (!b) { const hp = h('i'), e = h('div', 'nametag wild named', h('div', 'marks'), h('div', 'tag-name', f.def.name), h('div', 'hp', hp)); tags.append(e); bars.set(f.id, b = { e, hp }); }
+      b.e.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`; b.hp.style.width = `${Math.max(0, (f.hp / f.max) * 100)}%`;
+      const st = Object.keys(f.status).filter((id) => f.status[id].k > 0.3); when(b.e.firstChild, st.join(), () => st.map((id) => badge(db, id, { size: 18 })));
+    }
+    for (const [id, b] of bars) if (!seen.has(id)) { b.e.remove(); bars.delete(id); }
+  }
+  /** Arrows and words that point at places: nests far away, spots in the plan, what a foe will do. */
+  function point(key, pos, make, far = false) {
+    const w = innerWidth, ht = innerHeight; let at = view.project(pos), out = false;
+    if (far) { const p = sim.player, dx = pos[0] - p.pos[0], dz = pos[2] - p.pos[2], a = Math.atan2(dx, dz) - p.yaw, m = 70; if (!at || at.x < m || at.x > w - m || at.y < m) { out = true; const s = -Math.sin(a), c = Math.cos(a); at = { x: Math.max(m, Math.min(w - m, w / 2 + s * w * 0.6)), y: c > 0 ? 96 : ht * 0.55 }; } }
+    if (!at) return;
+    let e = points.get(key); if (!e) { e = { el: make(), seen: 0 }; marks.append(e.el); points.set(key, e); }
+    e.seen = sim.frameMark; setClass(e.el, 'out', out); e.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
+    return e.el;
+  }
+
+  const spokeOf = (turn) => { if (Math.hypot(turn.x, turn.y) < 22) return -1; let a = Math.atan2(turn.x, -turn.y); if (a < 0) a += Math.PI * 2; return Math.round((a / (Math.PI * 2)) * M.orders.length) % M.orders.length; };
+
+  return {
+    /** Which command the ring points at, or null. */
+    orderOf(turn) { const i = spokeOf(turn); return i < 0 ? null : M.orders[i].id; },
+    update({ turn = null, slot = 0, quiet = false } = {}) {
+      const mode = sim.mode; el.hidden = !mode || quiet;
+      if (mode !== shown) {
+        shown = mode; document.body.dataset.rules = mode ? mode.id : ''; delete document.body.dataset.phase;
+        for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
+        if (mode) { parts.update = LAYOUT[mode.id](); keys.replaceChildren(...[...KEYS[mode.id], ['M', 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
+      }
+      if (!mode) { overFoes(null); return; }
+      sim.frameMark = (sim.frameMark || 0) + 1;
+      const g = mode.goal, s = Math.floor(mode.time);
+      when(goal, `${g.done}/${g.all}`, () => [icon(g.what === 'nests' ? 'nest' : 'stun'), h('b', '', g.what === 'nests' ? `Nests ${g.done} of ${g.all}` : `Wave ${Math.min(g.all, g.done + 1)} of ${g.all}`), h('span', 'clock')]);
+      setText(goal.lastChild, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+      parts.update(mode, { turn, slot });
+      overFoes(mode.field);
+      const F = mode.field, p = sim.player.pos;
+      if (g.what === 'nests') F.foes.filter((f) => f.kind === 'nest').forEach((f) => { const d = Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]); if (d > 16) { const e = point(`n${f.id}`, [f.pos[0], 3.4, f.pos[2]], () => h('div', 'far', icon('nest'), h('span')), true); if (e) setText(e.lastChild, `${Math.round(d)} m`); } });
+      if (F?.finds.length) { const near = findNear(sim, F); if (near) point('find', [near.pos[0], 1.5, near.pos[2]], () => h('div', 'do', h('kbd', '', 'E'), h('span'))).lastChild.textContent = db.materials[near.id].name; }
+      const R = mode.rounds;
+      if (R) {
+        R.plan.forEach((x, i) => { if (R.phase === 'plan' || i >= R.sent) point(`p${x.item.id}`, [x.at[0], 0.9, x.at[2]], () => h('div', 'spot', portraitOf(view.pictures.creature, x.item.speciesId, x.item.card), h('b', '', String(i + 1)))); });
+        if (R.phase === 'plan') for (const it of R.intents) { const a = sim.byId(it.id); if (a) point(`i${R.round}/${it.id}`, [a.pos[0], a.radius * 2 + 1.5, a.pos[2]], () => h('div', `intent ${it.what}`, h('b', '', it.what === 'move' ? it.name : it.what === 'dazed' ? 'Dazed' : 'Comes closer'), it.what === 'move' ? h('span', '', String(it.damage)) : null)); }
+      }
+      for (const [k, e] of points) if (e.seen !== sim.frameMark) { e.el.remove(); points.delete(k); }
+    },
+    /** Words for the things that happen. */
+    onEvent(e) {
+      if (e.type !== 'field') return;
+      const say = (text, s = 1.8) => hud.toast(text, s);
+      if (e.what === 'newKind') say(`Two things fit together. The sack makes a new kind: ${M.kind[e.kind].name}`, 3.6);
+      else if (e.what === 'found') { if (!e.fits) say(sim.mode?.id === 'swarm' ? `${db.materials[e.id].name}. Into the bag, it might fit with something` : `${db.materials[e.id].name}: a feast`, 2); }
+      else if (e.what === 'raid') say('Shards are coming', 1.6);
+      else if (e.what === 'wave') say(`Wave ${e.n}`, 1.4);
+      else if (e.what === 'favour') say(`The sack works on ${M.kind[e.kind].name}s`, 1.3);
+      else if (e.what === 'cut') say(`The line is cut. ${e.count} left behind`, 1.8);
+      else if (e.what === 'broken') say('Interrupted', 1);
+      else if (e.what === 'full') say('Full. Bigger, or one more?', 2);
+    },
+  };
+}

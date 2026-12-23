@@ -1,0 +1,412 @@
+// The small-unit world of the test modes: many simple units a side instead of a few creatures with
+// cards. Units think for themselves and follow orders; foes are dark shapes with one trick each.
+// Numbers come from data/modes.json. The renderer reads this state and never changes it.
+
+import { keepOut } from '../solids.js';
+
+const TAU = Math.PI * 2, GOLD = 2.399963;
+const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const turnTo = (o, x, z, dt, rate = 10) => { let d = Math.atan2(x, z) - o.yaw; d -= TAU * Math.round(d / TAU); o.yaw += d * Math.min(1, dt * rate); };
+
+export function createField(sim) {
+  const M = sim.db.modes, T = M.field, rng = sim.rng;
+  const F = {
+    units: [], foes: [], shots: [], morsels: [], finds: [], strays: [], later: [],
+    order: { id: 'free' },        // what everyone was last told
+    mark: null,                   // the foe everyone was sent at
+    spot: null,                   // or the place, if there was no foe there
+    sight: null,                  // the foe the player is looking at
+    brave: 0, wind: 0,            // seconds left of the two calls
+    cooldowns: {}, twirl: null, attackCd: 0, sinceAttack: 9,
+    felled: 0, lost: 0, eaten: 0, react: 0,
+    onMorsel: null, onFelled: null, onUnitLost: null, heals: 0,
+  };
+  const say = (what, more = {}) => sim.emit({ type: 'field', what, ...more });
+  const after = (seconds, run) => F.later.push({ t: seconds, run });
+  F.say = say; F.after = after;
+  const mid = (o) => [o.pos[0], o.pos[1] + o.size * 0.5, o.pos[2]];
+  const live = (o) => o && !o.dead;
+
+  // ---- Making things ------------------------------------------------------------------------
+
+  F.addUnit = (kindId, pos, more = {}) => {
+    const k = M.kind[kindId];
+    const u = {
+      id: sim.nextId++, side: 'own', kind: kindId, def: k, pos: [pos[0], pos[1] || 0, pos[2]], vel: [0, 0, 0], yaw: rng.range(0, TAU),
+      hp: k.hp, max: k.hp, damage: k.damage, rate: k.rate, range: k.range, speed: k.speed, size: k.size, radius: k.size * 0.42, hover: k.hover || 0, attack: k.attack, gain: k.gain,
+      air: null, cd: rng.range(0, 0.6), think: rng.range(0, 0.25), target: null, order: { id: 'free' }, anchor: null, fear: 0, from: null, seed: rng.range(0, 99),
+      lunge: 0, hurt: 0, slot: 0, dead: false, steady: !!k.steady, splash: 0, ...more,
+    };
+    F.units.push(u);
+    return u;
+  };
+  F.addFoe = (id, pos, more = {}) => {
+    const k = M.foe[id], scale = more.scale || 1;
+    const f = {
+      id: sim.nextId++, side: 'foe', kind: id, def: k, pos: [pos[0], 0, pos[2]], vel: [0, 0, 0], yaw: rng.range(0, TAU), home: [pos[0], 0, pos[2]],
+      hp: k.hp * scale, max: k.hp * scale, damage: k.damage, speed: k.speed, size: k.size * (k.still ? 0.85 + 0.15 * scale : 1), radius: k.radius, cd: rng.range(0, 0.8), think: rng.range(0, 0.3), target: null,
+      move: null, moveCd: (k.move ? k.move.cooldown : 0) * rng.range(0.3, 0.7), stun: 0, held: 0, status: {}, rest: 0, hurt: 0, seed: rng.range(0, 99), born: F.time || 0,
+      hunt: false, broodCd: 2, lunge: 0, dead: false, ...more,
+    };
+    keepOut(sim.solids, f.pos, f.radius);
+    F.foes.push(f);
+    return f;
+  };
+  F.addMorsel = (pos, more = {}) => { const a = rng.range(0, TAU), r = rng.range(0, 0.7); F.morsels.push({ id: sim.nextId++, pos: [pos[0] + Math.sin(a) * r, 0, pos[2] + Math.cos(a) * r], left: T.morselSeconds, seed: rng.range(0, 99), pull: 0, ...more }); };
+
+  // ---- Harm ---------------------------------------------------------------------------------
+
+  F.hurtFoe = (f, amount, { from = null, status = null, gain = 0, smash = false, knock = 0, quiet = false, harvest = 1 } = {}) => {
+    if (!live(f)) return;
+    const dealt = amount * (f.status.frozen ? 1.1 : 1) * (F.mark === f ? M.order.attack.power : 1); // pointed out: everyone aims for its weak spot
+    f.hp -= dealt; f.hurt = 0.12; f.hunt = true;
+    if (f.move && f.def.move.breaks && (f.move.taken += dealt) >= f.def.move.breaks && f.move.phase === 'windup') { say('broken', { pos: mid(f), id: f.id }); f.move = null; f.moveCd = f.def.move.cooldown; f.stun = 1.6; }
+    if (!quiet) say('hit', { pos: mid(f), damage: dealt, status, foe: f.kind, id: f.id });
+    if (knock && !f.def.heavy && from) { const l = d2(f.pos, from) || 1; f.vel[0] += ((f.pos[0] - from[0]) / l) * knock; f.vel[2] += ((f.pos[2] - from[2]) / l) * knock; f.stun = Math.max(f.stun, 0.35); }
+    if (f.hp <= 0) {
+      f.dead = true; F.felled += 1;
+      say('felled', { pos: mid(f), foe: f.kind, size: f.size });
+      for (let i = 0; i < f.def.drops * harvest; i++) F.addMorsel(f.pos);
+      F.onFelled?.(f);
+      return;
+    }
+    if (status || smash) F.touch(f, status, gain, smash, from);
+  };
+
+  /** A status reaches a foe: it reacts with what is on it already, or adds up. */
+  F.touch = (f, status, gain, smash = false, from = null) => {
+    if (!live(f)) return;
+    if (f.rest <= 0) for (const r of M.reactions) {
+      const on = f.status[r.on];
+      if (on && on.k >= T.ripe && (r.by === status || (smash && r.by === 'smash'))) { react(f, r, from); return; }
+    }
+    if (!status) return;
+    const s = f.status[status] ||= { k: 0, t: 0 }, was = s.k;
+    s.k = Math.min(1, s.k + gain * (f.def.heavy ? 0.45 : 1)); s.t = T.statusSeconds;
+    if (was < T.ripe && s.k >= T.ripe) say('took', { pos: mid(f), status, id: f.id });
+  };
+
+  function react(f, r, from) {
+    f.rest = T.reactionRest; delete f.status[r.on]; F.react += 1;
+    const chain = [], struck = [{ foe: f, wait: 0 }];
+    if (r.reach) { // it runs from one wet foe to the next
+      const seen = new Set([f]), queue = [{ foe: f, depth: 0 }];
+      while (queue.length) {
+        const { foe: a, depth } = queue.shift();
+        for (const b of F.foes) {
+          if (seen.has(b) || b.dead || !b.status[r.on] || d2(a.pos, b.pos) - b.radius > r.reach) continue;
+          seen.add(b); chain.push([mid(a), mid(b), depth * 0.08]); struck.push({ foe: b, wait: (depth + 1) * 0.08 }); queue.push({ foe: b, depth: depth + 1 });
+        }
+      }
+    } else if (r.radius) for (const b of F.foes) if (b !== f && !b.dead && d2(f.pos, b.pos) - b.radius <= r.radius) struck.push({ foe: b, wait: 0.05 });
+    sim.emit({ type: 'reaction', power: 1, id: r.id, name: sim.db.effects[r.id].name, pos: mid(f), chain, targetId: f.id, field: true });
+    const at = f.pos.slice();
+    for (const s of struck) after(s.wait, () => {
+      if (s.foe.dead) return;
+      if (r.reach) delete s.foe.status[r.on];
+      s.foe.rest = T.reactionRest; if (r.stun) s.foe.stun = Math.max(s.foe.stun, r.stun);
+      F.hurtFoe(s.foe, r.damage, { from: at, knock: r.knock || 0 });
+    });
+  }
+
+  F.hurtUnit = (u, amount, from = null, fling = 0) => {
+    if (!live(u) || u.air) return;
+    u.hp -= amount; u.hurt = 0.14;
+    if (fling && !u.steady && from) { const l = d2(u.pos, from) || 1; u.vel[0] += ((u.pos[0] - from[0]) / l) * fling; u.vel[2] += ((u.pos[2] - from[2]) / l) * fling; }
+    if (u.hp > 0) return;
+    u.dead = true; F.lost += 1;
+    say('lost', { pos: mid(u), kind: u.kind, id: u.id });
+    F.onUnitLost?.(u);
+  };
+
+  // ---- Orders -------------------------------------------------------------------------------
+
+  /** The foe closest to where the player looks, seen from the camera over the shoulder. */
+  F.lookFor = (cone = 0.16, far = 45) => {
+    const p = sim.player, aim = sim.aimDirection(), { side, back, height } = sim.eye;
+    const eye = [p.pos[0] - Math.cos(p.yaw) * side - aim[0] * back, p.pos[1] + height - aim[1] * back, p.pos[2] + Math.sin(p.yaw) * side - aim[2] * back];
+    let best = null, bestA = cone;
+    for (const f of F.foes) {
+      if (f.dead) continue;
+      const c = mid(f), v = [c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]], d = Math.hypot(...v);
+      if (d2(f.pos, p.pos) > far) continue;
+      const ang = Math.acos(Math.min(1, (v[0] * aim[0] + v[1] * aim[1] + v[2] * aim[2]) / d)) - Math.atan2(Math.max(f.radius, 0.4), d);
+      if (ang < bestA) { best = f; bestA = ang; }
+    }
+    return best;
+  };
+
+  /** The player twirls the staff. The order takes hold a moment later. */
+  F.command = (id) => {
+    const o = M.order[id];
+    if (!o || F.twirl || (F.cooldowns[id] || 0) > 0 || sim.player.state !== 'active') return false;
+    F.twirl = { id, t: 0, total: 0.75, at: M.twirl, done: false };
+    F.cooldowns[id] = o.cooldown;
+    say('twirl', { order: id });
+    return true;
+  };
+  function takeHold(id) {
+    const o = M.order[id], p = sim.player;
+    if (id === 'brave') { F.brave = o.seconds; for (const u of F.units) u.fear = 0; }
+    else if (id === 'wind') F.wind = o.seconds;
+    else {
+      F.mark = null; F.spot = null;
+      if (id === 'attack') {
+        F.mark = F.sight || F.lookFor(0.5);
+        if (!F.mark) { const l = sim.throwLanding(0.9); F.spot = [l[0], 0, l[2]]; }
+      }
+      F.order = { id };
+      for (const u of F.units) { u.order = F.order; u.anchor = null; u.think = 0; }
+    }
+    say('order', { order: id, pos: p.pos.slice(), at: F.mark ? F.mark.pos.slice() : F.spot });
+  }
+
+  // ---- The player's own attack ----------------------------------------------------------------
+
+  F.playerAttack = (itemId) => {
+    const it = M.item[itemId], p = sim.player;
+    if (!it || F.attackCd > 0 || F.twirl || p.state !== 'active') return false;
+    F.attackCd = it.every; F.sinceAttack = 0;
+    const aim = [Math.sin(p.yaw), 0, Math.cos(p.yaw)], hit = { from: p.pos, status: it.status || null, gain: it.gain || 0, knock: it.knock || 0, harvest: it.harvest || 1 };
+    if (it.kind === 'sweep') {
+      let n = 0;
+      for (const f of F.foes) {
+        if (f.dead) continue;
+        const dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.hypot(dx, dz);
+        if (d - f.radius > it.range || (d > 0.6 && Math.acos(Math.max(-1, Math.min(1, (dx * aim[0] + dz * aim[2]) / d))) > it.arc)) continue;
+        F.hurtFoe(f, it.damage, hit); n += 1;
+      }
+      say('swing', { item: it.id, pos: p.pos.slice(), yaw: p.yaw, range: it.range, arc: it.arc, hits: n });
+    } else {
+      const to = F.sight && d2(F.sight.pos, p.pos) <= it.range ? F.sight : F.lookFor(0.22, it.range);
+      const land = sim.throwLanding(0.8), end = to ? mid(to) : [p.pos[0] + aim[0] * Math.min(it.range, 12), 0.6, p.pos[2] + aim[2] * Math.min(it.range, 12)];
+      if (it.kind === 'bolt') {
+        say('bolt', { from: [p.pos[0] - aim[2] * -0.4, 1.5, p.pos[2] + aim[0] * -0.4], to: end, color: it.color });
+        if (to) F.hurtFoe(to, it.damage, hit);
+      } else {
+        const at = to ? to.pos : land;
+        F.lob([p.pos[0], 1.5, p.pos[2]], at, 0.45, { side: 'own', item: it.id, status: it.status, color: it.color, size: 0.3, land: (q) => {
+          say('splash', { pos: q, radius: it.radius, status: it.status });
+          for (const f of F.foes) if (!f.dead && d2(f.pos, q) - f.radius <= it.radius) F.hurtFoe(f, it.damage, { ...hit, from: q });
+          for (const u of F.units) if (!u.dead && d2(u.pos, q) - u.radius <= it.radius) { u.hp = Math.min(u.max, u.hp + (it.heal || 0)); say('mended', { pos: mid(u) }); }
+        } });
+      }
+    }
+    return true;
+  };
+
+  // ---- Shots --------------------------------------------------------------------------------
+
+  /** Something thrown in an arc that lands after `flight` seconds. */
+  F.lob = (from, to, flight, more) => {
+    const g = 14, s = { id: sim.nextId++, arc: true, pos: from.slice(), vel: [(to[0] - from[0]) / flight, (0.05 - from[1]) / flight + 0.5 * g * flight, (to[2] - from[2]) / flight], g, left: flight, to: [to[0], 0, to[2]], size: 0.2, color: '#ffffff', ...more };
+    F.shots.push(s);
+    return s;
+  };
+  function shoot(u, f) {
+    const c = mid(u), zap = u.attack === 'zap';
+    F.shots.push({ id: sim.nextId++, arc: false, side: 'own', pos: c, target: f, speed: zap ? T.zapSpeed : T.shotSpeed, status: u.def.status, color: u.def.color, size: 0.1 + u.size * 0.12, zap, left: 2, hit: { damage: power(u), gain: u.gain, splash: u.splash } });
+  }
+  const power = (u) => u.damage * (F.brave > 0 ? M.order.brave.power : 1);
+  function strike(u, f) {
+    u.lunge = 0.2;
+    F.hurtFoe(f, power(u), { from: u.pos, status: u.def.status, gain: u.gain, smash: u.def.smash });
+    if (u.splash) for (const b of F.foes) if (b !== f && !b.dead && d2(f.pos, b.pos) <= u.splash + b.radius) F.hurtFoe(b, power(u) * 0.5, { from: u.pos, status: u.def.status, gain: u.gain * 0.5 });
+  }
+
+  // ---- Our units ----------------------------------------------------------------------------
+
+  const nearest = (list, pos, far, ok = null) => { let best = null, bd = far; for (const o of list) { if (o.dead || (ok && !ok(o))) continue; const d = d2(o.pos, pos) - o.radius; if (d < bd) { bd = d; best = o; } } return best; };
+
+  function chooseFor(u) {
+    const p = sim.player.pos, o = u.order.id;
+    if (o === 'attack') { if (live(F.mark)) return F.mark; if (F.mark) { F.mark = null; } return nearest(F.foes, u.pos, F.spot ? 4 : T.seesFree); }
+    if (o === 'gather') return nearest(F.foes, u.pos, T.seesGather + u.range, (f) => d2(f.pos, p) < 4 + u.range);
+    const far = (o === 'spread' ? T.seesSpread : T.seesFree) + (u.range > 2 ? 1.5 : 0);
+    return nearest(F.foes, u.pos, far, (f) => d2(f.pos, p) < T.leash);
+  }
+
+  function stepUnit(u, i, dt) {
+    const p = sim.player, ground = u.hover;
+    u.hurt = Math.max(0, u.hurt - dt); u.lunge = Math.max(0, u.lunge - dt);
+    if (u.air) { // on its way out of the sack
+      u.vel[1] -= 14 * dt; for (let k = 0; k < 3; k++) u.pos[k] += u.vel[k] * dt;
+      if ((u.air.left -= dt) > 0 && u.pos[1] > 0) return;
+      u.air = null; u.vel = [0, 0, 0]; u.pos[1] = ground; keepOut(sim.solids, u.pos, u.radius);
+      u.anchor = { pos: u.pos.slice(), left: T.stayAtLanding };
+      const f = nearest(F.foes, u.pos, T.impactRadius);
+      if (f) F.hurtFoe(f, u.damage * T.impactScale, { from: u.pos, status: u.def.status, gain: u.gain, smash: u.def.smash });
+      say('landed', { pos: u.pos.slice(), kind: u.kind });
+      return;
+    }
+    const haste = F.wind > 0 ? M.order.wind.haste : 1;
+    let speed = u.speed * (F.wind > 0 ? M.order.wind.speed : 1), goal = null, close = 0.15;
+    u.cd = Math.max(0, u.cd - dt * haste);
+    if (F.brave > 0) u.fear = 0;
+    if (u.fear > 0) {
+      u.fear -= dt; u.target = null;
+      const from = u.from || p.pos, l = d2(u.pos, from) || 1;
+      goal = [u.pos[0] + ((u.pos[0] - from[0]) / l) * 3 + Math.sin(sim.time * 5 + u.seed) * 1.5, 0, u.pos[2] + ((u.pos[2] - from[2]) / l) * 3 + Math.cos(sim.time * 4 + u.seed) * 1.5];
+    } else {
+      if ((u.think -= dt) <= 0) { u.think = 0.22; u.target = chooseFor(u); }
+      const f = live(u.target) ? u.target : null, order = u.order.id;
+      if (f) {
+        const gap = d2(u.pos, f.pos) - f.radius - u.radius;
+        if (gap <= u.range) {
+          turnTo(u, f.pos[0] - u.pos[0], f.pos[2] - u.pos[2], dt);
+          if (u.cd <= 0) { u.cd = 1 / u.rate; if (u.attack === 'touch') strike(u, f); else { u.lunge = 0.2; shoot(u, f); } }
+        } else goal = f.pos;
+      }
+      if (!goal && !(f && order !== 'gather')) {
+        const a = i * GOLD, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+        if (order === 'gather') { const r = 1.0 + 0.34 * Math.sqrt(i); goal = [p.pos[0] + Math.sin(a) * r, 0, p.pos[2] + Math.cos(a) * r]; speed *= 1.35; }
+        else if (order === 'spread') { const r = 1.4 + T.spreadGap * 0.62 * Math.sqrt(i + 1); goal = [p.pos[0] + fx * 2.5 + Math.sin(a) * r, 0, p.pos[2] + fz * 2.5 + Math.cos(a) * r]; close = 0.5; }
+        else if (order === 'attack' && F.spot) { const r = 0.4 * Math.sqrt(i); goal = [F.spot[0] + Math.sin(a) * r, 0, F.spot[2] + Math.cos(a) * r]; }
+        else if (u.anchor && (u.anchor.left -= dt) > 0) { goal = u.anchor.pos; close = 1.2; }
+        else { u.anchor = null; const r = T.trail * (0.45 + 0.55 * ((i * 0.618) % 1)), b = p.yaw + Math.PI + (((i * 0.37) % 1) - 0.5) * 2.4; goal = [p.pos[0] + Math.sin(b) * r, 0, p.pos[2] + Math.cos(b) * r]; close = 0.7; if (d2(u.pos, p.pos) > 7) speed *= 1.35; }
+      }
+    }
+    let wx = 0, wz = 0;
+    if (goal) { const dx = goal[0] - u.pos[0], dz = goal[2] - u.pos[2], d = Math.hypot(dx, dz); if (d > close) { const s = speed * Math.min(1, d / 0.6); wx = (dx / d) * s; wz = (dz / d) * s; turnTo(u, dx, dz, dt); } }
+    const k = Math.min(1, (T.accel / Math.max(speed, 1)) * dt);
+    u.vel[0] += (wx - u.vel[0]) * k; u.vel[2] += (wz - u.vel[2]) * k;
+    u.pos[0] += u.vel[0] * dt; u.pos[2] += u.vel[2] * dt; u.pos[1] += (ground - u.pos[1]) * Math.min(1, dt * 8);
+    keepOut(sim.solids, u.pos, u.radius, { vel: u.vel, around: true });
+  }
+
+  // ---- Foes ---------------------------------------------------------------------------------
+
+  const everyone = () => { const p = sim.player; return p.state === 'active' ? [...F.units.filter((u) => !u.dead && !u.air), { player: true, pos: p.pos, radius: p.radius, size: 1.7 }] : F.units.filter((u) => !u.dead && !u.air); };
+  function harm(o, amount, from, fling = 0) {
+    if (o.player) { sim.hurtPlayer(amount); if (fling) sim.knockPlayer(from, fling * 0.7); } else { F.hurtUnit(o, amount, from, fling); }
+  }
+
+  function stepMove(f, dt, folk) {
+    const m = f.move, def = f.def.move;
+    m.t -= dt;
+    if (m.t > 0) return;
+    f.move = null; f.moveCd = def.cooldown;
+    if (def.kind === 'slam') {
+      say('slam', { pos: f.pos.slice(), radius: def.radius }); f.lunge = 0.3;
+      for (const o of folk) if (d2(o.pos, f.pos) - o.radius <= def.radius && o.pos[1] < 1.4) harm(o, f.damage, f.pos, def.fling);
+    } else if (def.kind === 'howl') {
+      say('howl', { pos: mid(f), radius: def.radius, calm: F.brave > 0 });
+      if (F.brave <= 0) for (const u of F.units) if (!u.dead && !u.firm && d2(u.pos, f.pos) <= def.radius) { u.fear = def.fear * rng.range(0.8, 1.1); u.from = f.pos; }
+    } else if (def.kind === 'lob') {
+      const at = m.at; f.lunge = 0.2;
+      F.lob([f.pos[0], f.size * 0.95, f.pos[2]], at, def.flight, { side: 'foe', color: '#c04bd8', size: 0.24, radius: def.radius, total: def.flight, land: (q) => {
+        say('burst', { pos: q, radius: def.radius });
+        for (const o of everyone()) if (d2(o.pos, q) - o.radius <= def.radius) harm(o, f.damage, q, 2.5);
+      } });
+    }
+  }
+
+  function stepFoe(f, dt, folk) {
+    f.hurt = Math.max(0, f.hurt - dt); f.lunge = Math.max(0, f.lunge - dt); f.rest = Math.max(0, f.rest - dt); f.held = Math.max(0, f.held - dt);
+    let burn = 0;
+    for (const id in f.status) { const s = f.status[id]; s.t -= dt; if (id === 'burning') burn += T.burnPerSecond * s.k; if (id === 'toxic') burn += T.toxicPerSecond * s.k; if (s.t <= 0 && (s.k -= dt * 0.8) <= 0) delete f.status[id]; }
+    if (burn && (f.burn = (f.burn || 0) + dt) > 0.5) { f.burn -= 0.5; F.hurtFoe(f, burn * 0.5, { quiet: true }); if (f.dead) return; }
+    f.moveCd = Math.max(0, f.moveCd - dt); f.cd = Math.max(0, f.cd - dt);
+    if (f.stun > 0) { f.stun -= dt; slide(f, 0, 0, dt); return; }
+    if (f.move) { slide(f, 0, 0, dt); stepMove(f, dt, folk); return; }
+    if (f.def.still) {
+      const B = f.def.broods, p = sim.player.pos;
+      if (B && d2(p, f.pos) < f.def.sees + 6 && (f.broodCd -= dt) <= 0) { f.broodCd = B.every; if (F.foes.filter((o) => o.nest === f.id && !o.dead).length < B.near) { const a = rng.range(0, TAU); F.addFoe(B.kind, [f.pos[0] + Math.sin(a) * 1.7, 0, f.pos[2] + Math.cos(a) * 1.7], { nest: f.id, fresh: 0.6 }); say('hatched', { pos: f.pos.slice(), at: a }); } }
+      return;
+    }
+    if (f.fresh > 0) f.fresh -= dt;
+    if ((f.think -= dt) <= 0) {
+      f.think = 0.3; let best = null, bd = f.hunt ? 60 : f.def.sees;
+      for (const o of folk) { const d = d2(o.pos, f.pos) + (o.player ? 1.5 : 0); if (d < bd) { bd = d; best = o; } }
+      f.target = best; if (best) f.hunt = f.hunt || bd < f.def.sees * 0.7;
+    }
+    const o = f.target && !f.target.dead ? f.target : null;
+    const slow = (f.held > 0 ? 0 : 1) * (1 - T.chillSlow * (f.status.frozen ? f.status.frozen.k : 0));
+    let gx = 0, gz = 0;
+    if (o) {
+      const at = o.player ? sim.player.pos : o.pos, dx = at[0] - f.pos[0], dz = at[2] - f.pos[2], d = Math.hypot(dx, dz) || 1, gap = d - f.radius - o.radius, mv = f.def.move;
+      if (mv && f.moveCd <= 0 && gap <= mv.range && f.held <= 0) { f.move = { phase: 'windup', kind: mv.kind, t: mv.windup, total: mv.windup, at: [at[0], 0, at[2]], taken: 0 }; say('windup', { id: f.id, foe: f.kind, pos: f.pos.slice() }); return; }
+      const keeps = f.def.keeps || 0;
+      if (keeps && gap < keeps * 0.65) { gx = -dx / d; gz = -dz / d; } else if (gap > (keeps || f.def.range || (mv ? mv.radius * 0.45 : 0.5))) { gx = dx / d; gz = dz / d; }
+      turnTo(f, dx, dz, dt, 7);
+      if (f.def.range && gap <= f.def.range && f.cd <= 0 && slow > 0.2) { f.cd = 1 / (f.def.rate * (0.5 + 0.5 * slow)); f.lunge = 0.2; harm(o, f.damage, f.pos); if (!o.player && o.def.prick) F.hurtFoe(f, o.def.prick, { from: o.pos }); }
+    } else { const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { gx = (dx / d) * 0.6; gz = (dz / d) * 0.6; turnTo(f, dx, dz, dt, 4); } }
+    slide(f, gx * f.speed * slow, gz * f.speed * slow, dt);
+  }
+  function slide(f, wx, wz, dt) {
+    if (f.def.still) return;
+    const k = Math.min(1, 7 * dt); f.vel[0] += (wx - f.vel[0]) * k; f.vel[2] += (wz - f.vel[2]) * k;
+    f.pos[0] += f.vel[0] * dt; f.pos[2] += f.vel[2] * dt;
+    keepOut(sim.solids, f.pos, f.radius, { vel: f.vel, around: true });
+  }
+
+  /** Nobody stands inside anybody else. Spread out, our own keep much further apart. */
+  function separate(dt) {
+    const wide = F.order.id === 'spread', all = [...F.units.filter((u) => !u.air && !u.held), ...F.foes], n = all.length;
+    for (let i = 0; i < n; i++) {
+      const a = all[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = all[j], own = a.side === 'own' && b.side === 'own';
+        let min = (a.radius + b.radius) * (a.side === b.side ? 1.05 : 0.95); if (own && wide) min = Math.max(min, T.spreadGap);
+        const dx = b.pos[0] - a.pos[0]; if (dx > min || dx < -min) continue;
+        const dz = b.pos[2] - a.pos[2]; if (dz > min || dz < -min) continue;
+        const d = Math.hypot(dx, dz); if (d >= min) continue;
+        const nx = d > 1e-5 ? dx / d : Math.sin(i), nz = d > 1e-5 ? dz / d : Math.cos(i), push = (min - d) * T.separation * (own && wide && d > a.radius + b.radius ? Math.min(1, dt * 7) : 0.5);
+        const wa = a.def.still ? 0 : a.def.heavy ? 0.1 : 1, wb = b.def.still ? 0 : b.def.heavy ? 0.1 : 1, w = wa + wb || 1;
+        a.pos[0] -= nx * push * (wa / w); a.pos[2] -= nz * push * (wa / w); b.pos[0] += nx * push * (wb / w); b.pos[2] += nz * push * (wb / w);
+      }
+    }
+    const p = sim.player;
+    for (const f of F.foes) { const dx = p.pos[0] - f.pos[0], dz = p.pos[2] - f.pos[2], d = Math.hypot(dx, dz), min = f.radius + p.radius; if (d < min && d > 1e-5 && f.def.heavy) { p.pos[0] += (dx / d) * (min - d); p.pos[2] += (dz / d) * (min - d); } }
+  }
+
+  function stepShots(dt) {
+    for (const s of F.shots) {
+      s.left -= dt;
+      if (s.arc) {
+        s.vel[1] -= s.g * dt; for (let i = 0; i < 3; i++) s.pos[i] += s.vel[i] * dt;
+        if (s.left <= 0) { s.dead = true; s.land(s.to); }
+        continue;
+      }
+      if (!live(s.target) || s.left <= 0) { s.dead = true; continue; }
+      const c = mid(s.target), dx = c[0] - s.pos[0], dy = c[1] - s.pos[1], dz = c[2] - s.pos[2], d = Math.hypot(dx, dy, dz), step = s.speed * dt;
+      s.dir = [dx / (d || 1), dy / (d || 1), dz / (d || 1)];
+      if (d > step + s.target.radius) { for (let i = 0; i < 3; i++) s.pos[i] += s.dir[i] * step; continue; }
+      s.dead = true;
+      const f = s.target; F.hurtFoe(f, s.hit.damage, { from: s.pos, status: s.status, gain: s.hit.gain });
+      if (s.hit.splash) for (const b of F.foes) if (b !== f && !b.dead && d2(f.pos, b.pos) <= s.hit.splash + b.radius) F.hurtFoe(b, s.hit.damage * 0.5, { from: s.pos, status: s.status, gain: s.hit.gain * 0.5 });
+    }
+    F.shots = F.shots.filter((s) => !s.dead);
+  }
+
+  function stepMorsels(dt) {
+    const p = sim.player;
+    for (const m of F.morsels) {
+      if (m.left !== Infinity) m.left -= dt;
+      const dx = p.pos[0] - m.pos[0], dz = p.pos[2] - m.pos[2], d = Math.hypot(dx, dz);
+      if (p.state !== 'active' || d > T.morselReach) { m.pull = 0; continue; }
+      m.pull = Math.min(1, m.pull + dt * 4); const s = Math.min(d, (3 + 9 * m.pull) * dt); m.pos[0] += (dx / (d || 1)) * s; m.pos[2] += (dz / (d || 1)) * s;
+      if (d < 0.55) { m.left = 0; m.taken = true; F.eaten += 1; say('morsel', { pos: [m.pos[0], 0.4, m.pos[2]] }); F.onMorsel?.(m); }
+    }
+    F.morsels = F.morsels.filter((m) => m.left > 0);
+  }
+
+  /** One step of everything. The player has already moved. */
+  F.step = (dt, { units = true } = {}) => {
+    F.time = (F.time || 0) + dt;
+    for (const id in F.cooldowns) F.cooldowns[id] = Math.max(0, F.cooldowns[id] - dt);
+    F.attackCd = Math.max(0, F.attackCd - dt); F.sinceAttack += dt; F.brave = Math.max(0, F.brave - dt); F.wind = Math.max(0, F.wind - dt);
+    if (F.twirl) { F.twirl.t += dt; if (!F.twirl.done && F.twirl.t >= F.twirl.at) { F.twirl.done = true; takeHold(F.twirl.id); } if (F.twirl.t >= F.twirl.total) F.twirl = null; }
+    F.sight = F.lookFor();
+    if (F.order.id === 'attack' && !F.mark && !F.spot) F.order = { id: 'free' };
+    if (F.mark && F.mark.dead) { F.mark = null; F.order = { id: 'free' }; for (const u of F.units) if (u.order.id === 'attack') u.order = F.order; }
+    const due = F.later; F.later = []; for (const l of due) { l.t -= dt; if (l.t <= 0) l.run(); else F.later.push(l); }
+    if (units) F.units.forEach((u, i) => { if (!u.dead) stepUnit(u, i, dt); });
+    const folk = everyone();
+    for (const f of F.foes.slice()) if (!f.dead) stepFoe(f, dt, folk);
+    stepShots(dt); stepMorsels(dt);
+    F.units = F.units.filter((u) => !u.dead); F.foes = F.foes.filter((f) => !f.dead);
+    separate(dt);
+  };
+  return F;
+}

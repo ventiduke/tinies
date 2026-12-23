@@ -56,17 +56,20 @@ export function addMaterial(db, sack, materialId, count = 1) {
 export const kindsIn = (sack, out = []) => new Set([...sack.items.map((it) => it.speciesId), ...out]);
 /** Why something cannot go in: 'kinds' (no pocket left for a new kind), 'weight', or null when it can. */
 export function whyNot(db, sack, item, out = []) {
+  if (sack.free) return null; // a test mode, where the pack is what it is
   const kinds = kindsIn(sack, out);
   if (!kinds.has(item.speciesId) && kinds.size >= kindLimit(db, sack)) return 'kinds';
   return totalWeight(sack) + itemWeight(item) <= capacity(db, sack) + 1e-9 ? null : 'weight';
 }
 
 /** Movement multiplier: the player slows as the sack fills. */
-export const speedFactor = (db, sack) => 1 - db.tuning.sack.slowAtFull * clamp(totalWeight(sack) / capacity(db, sack), 0, 1);
+export const speedFactor = (db, sack) => (sack.free ? 1 : 1 - db.tuning.sack.slowAtFull * clamp(totalWeight(sack) / capacity(db, sack), 0, 1));
 
+/** How many creatures are ready to throw at once. */
+export const handSize = (db, sack) => sack.handSize || db.tuning.sack.handSize;
 /** The hand: one entry for each slot, null where a slot is empty. Packing deals it from the top. */
 export function hand(db, sack) {
-  const n = db.tuning.sack.handSize;
+  const n = handSize(db, sack);
   if (!sack.dealt) { sack.hand = Array.from({ length: n }, (_, i) => sack.items[i] || null); sack.draw = null; sack.dealt = true; }
   while (sack.hand.length < n) sack.hand.push(null);
   return sack.hand;
@@ -109,6 +112,7 @@ export function stow(db, sack, slot) {
 /** How long the next creature needs to climb up: longer for heavy ones, much longer without fuel. */
 export function drawTime(db, sack, item) {
   const S = db.tuning.sack;
+  if (sack.drawSeconds) return sack.drawSeconds;
   return (S.drawBase + S.drawPerWeight * itemWeight(item)) * (sack.fuel > 0 ? 1 : S.hungryDraw);
 }
 

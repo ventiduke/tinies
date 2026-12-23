@@ -27,6 +27,9 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
+| `src/core/modes/`, `data/modes.json` | The five test modes ("Ways to fight", M at home): rules and numbers. They leave the save alone |
+| `src/game/modes/`, `src/ui/modesView.js`, `modeHud.js` | How they look: small bodies, foes, the staff, their menu and what is on screen |
+| `tools/modes.js` | Scripted players for them: `node tools/modes.js mode=swarm games=4 style=lead`. Leading (`lead`) should beat the simplest play (`lazy`) |
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
@@ -48,7 +51,7 @@ Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a m
 ## Facts that save time
 
 - The ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
-- The camera is 6.5 m behind the player, so the **sack on the player's back** is on screen all the time.
+- The camera is 7.2 m behind the player and 2.8 m up (`NEAR` in `render.js`; the test modes use `eye` in `data/modes.json`), so the **sack on the player's back** is on screen all the time.
 - What blocks the way is a list: `solids` in `data/world.json` and `data/home.json` (`src/core/solids.js`).
   Move a rock there, and the drawing follows. The camera comes closer when one is behind the player.
 - `render.js` reads `sim` every frame and gets events through `onEvent`. An effect that needs
@@ -57,6 +60,7 @@ Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a m
   (`renderOrder` -8.4 to -7.8), so creatures always stand in front of them.
 - Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
   post-processing passes, so check before copying an example.
+- `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `&time=night` by night.
 - `globalThis.tinies` and `globalThis.__game` are there for checks and the console.
 
 ## Working here

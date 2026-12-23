@@ -183,7 +183,7 @@ test('no special-case code: the core never names a species or a reaction', () =>
   const db = loadDb();
   const names = [...db.speciesList.map((s) => s.id), ...db.reactions.map((r) => r.id)];
   const dir = `${ROOT}src/core/`;
-  for (const f of readdirSync(dir)) {
+  for (const f of readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js'))) {
     const src = readFileSync(dir + f, 'utf8');
     for (const n of names) assert.ok(!new RegExp(`\\b${n}\\b`).test(src), `${f} mentions ${n}`);
   }

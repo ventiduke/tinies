@@ -11,10 +11,14 @@ export function drawZone(D, floor, z, color, t) {
   const spot = (i, k) => { const a = i * 2.399963 + id; return [x + Math.sin(a) * R * k, y + Math.cos(a) * R * k, a]; };
   floor.mark(z.kind === 'mist' ? 'mist' : z.statusId, x, y, R, color, { seed: id * 7.3, strength: fade });
   const cloud = (n, tint, strong, low) => {
-    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + t * 0.08 + 0.3 * speck(id, i), s = R * (0.3 + 0.14 * speck(id, i, 2)), out = R * (0.86 + 0.1 * Math.sin(t * 0.7 + i)); D.sprite('smoke', x + Math.sin(a) * out, low + 0.1 * Math.sin(t * 0.9 + i), y + Math.cos(a) * out, s, s * 0.6, tint, { fade: strong * fade, age: 0.35 + 0.2 * Math.sin(t * 0.4 + i), seed: i * 1.7 + id, turn: 0.15 * Math.sin(t * 0.3 + i) }); }
+    // Uneven banks that drift: big soft ones low down, a few wisps above. Never an even ring.
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.399963 + t * 0.06 * (i % 2 ? 1 : -0.7) + id, g = speck(id, i), out = R * (0.38 + 0.52 * Math.sqrt(speck(id, i, 4))), s = R * (0.3 + 0.32 * g), in_ = 1 - 0.55 * Math.max(0, 1 - out / (R * 0.6));
+      D.sprite('smoke', x + Math.sin(a) * out, low * (0.8 + g) + 0.06 * Math.sin(t * 0.7 + i), y + Math.cos(a) * out, s * 1.25, s * 0.5, tint, { fade: strong * fade * (0.55 + 0.5 * g) * in_, age: 0.3 + 0.2 * Math.sin(t * 0.3 + i), seed: i * 1.7 + id, turn: 0.12 * Math.sin(t * 0.3 + i) });
+    }
     for (let i = 0; i < n / 2; i++) { const q = t * 0.13 + i * 0.39, f = fract(q), [px, pz] = spot(i + Math.floor(q), 0.25 + 0.4 * speck(id, i, 3)); D.sprite('smoke', px, low + f * 0.7, pz, R * (0.18 + 0.2 * f), R * (0.1 + 0.1 * f), tint, { fade: strong * 0.45 * Math.sin(f * Math.PI) * fade, age: f, seed: i + Math.floor(q) }); }
   };
-  if (z.kind === 'mist') return cloud(13, '#ffffff', 0.46, 0.24);
+  if (z.kind === 'mist') return cloud(13, '#ffffff', 0.36, 0.24);
   const looks = {
     burning(i, px, pz) { // tall at the back and the sides, ankle-high in front, so whoever stands inside is seen
       const ex = D.eye.x - x, ez = D.eye.z - y, near = ((px - x) * ex + (pz - y) * ez) / (Math.hypot(ex, ez) * R), out = Math.hypot(px - x, pz - y) / R;

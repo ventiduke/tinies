@@ -31,6 +31,10 @@ day or by night, and walk back through the gate in the wild to come home. Progre
 in the browser; add `?fresh` to the URL to start over, or `?time=day` / `?time=night` to skip
 home and try the wild with a default sack.
 
+**Ways to fight** (M at home) has five test modes: One card, Swarm, One friend, The line, and Stop and go.
+Each has its own rules and keys, shown in its menu, and none of them touches your progress.
+`?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts one directly.
+
 ## Models and pictures
 
 Creatures are placeholder shapes until they have a model. `ASSETS.md` says how to add one, and

@@ -40,7 +40,7 @@ caught and gathered, breed new strains, and go out again.
 
 ## 3. Status of the web prototype
 
-**Built and tested** (149 automated tests, all passing; a scripted headless player; browser checks):
+**Built and tested** (189 automated tests, all passing; a scripted headless player; browser checks):
 the core model and decoder, cards, the effect catalog, drives, combat with the type cycle and
 reactions, energy and payoffs, the sack, eating, the wild area with spawn rules and tools,
 materials, the journal and latent map, home with plots and packing, death and return,
@@ -73,6 +73,22 @@ current design.
 | "More dynamic creature behaviour after throwing." | Every species has a signature move (7.6), then tires and runs home. |
 | "Everything is instant, so it's hard to see what's really happening." | Wind-ups, fuses and travelling chains (7.5), and preparing is separate from setting off. |
 | "Gathering materials during play helps keep it fuelled." | Materials are the sack's fuel (section 9). |
+
+### 3.3 What the third playtest changed
+
+The designer found the packing more meaningful but the fight itself still "wait to throw and throw when you can", and asked for
+several kinds of combat to try. They are **test modes** next to the ordinary run (M at home). Do not carry any of them to Unity
+until the designer has chosen.
+
+| Mode | The decision it is built on |
+|---|---|
+| **One card** | One creature is drawn. Hold it and it warms up (a weak entrance at once, a very strong one after 3.5 s), throw it cold, or draw again (3.5 s to recharge). Two out at most; a third calls the first home. |
+| **Swarm** | The sack makes small units over time. Choose which kind it favours, throw groups, and command with the staff: to me, spread out, get it, no fear, breath of wind. Two finds that fit open a pocket for a new kind. Break three nests. |
+| **One friend** | One creature and one item. Food fills a bar, and a full bar is a choice: grow, or split in two. The item is the player's own attack, and can react with the friend's status. |
+| **The line** | Units trail behind the player. Closing a loop makes everyone in it strike what is inside, front to back; the same kind in a row hits harder. Foes bite through the line. |
+| **Stop and go** | Time waits while three breaths are spent on placing creatures. Every foe shows its next move. Then a few seconds play out. |
+
+Rules in `src/core/modes/`, numbers in `data/modes.json`, scripted players in `tools/modes.js`.
 
 ## 4. Architecture rules to carry over
 
