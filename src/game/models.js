@@ -5,6 +5,7 @@
 //
 // Models are in metres at the species' own size, stand on the floor at the origin and face +Z.
 // `tint` (0 to 1) is how strongly the colour of the dominant fundamental shows through.
+// Parts whose name starts with "wing" flap. Each is an empty node at the body with the wing inside it.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -15,6 +16,19 @@ export const DEFAULT_TINT = 0.15;
 const ROOT = new URL('../../', import.meta.url);
 const WHITE = new THREE.Color(0xffffff);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+/** The parts that flap, with the side each one is on. A wing's own mesh sits inside its hinge. */
+function findWings(body) {
+  const wings = [];
+  body.traverse((o) => { if (/^wing/i.test(o.name) && !o.isMesh) wings.push({ hinge: o, side: Math.sign(o.position.x) || 1 }); });
+  return wings;
+}
+
+/** Sweeps the wings back and forth around their hinges. `time` is in seconds. */
+export function flap(wings, time) {
+  const back = 0.3 + Math.sin(time * 18) * 0.5;
+  for (const { hinge, side } of wings) hinge.rotation.y = side * back;
+}
 
 export async function loadModels(base = ROOT) {
   const loaded = new Map(), problems = [];
@@ -58,6 +72,7 @@ export async function loadModels(base = ROOT) {
         body.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(skin) : skin(o.material); });
         const holder = new THREE.Group();
         holder.add(body);
+        holder.userData.wings = findWings(body);
         bodies.push(holder);
       }
       return { bodies, skins: [...skins.values()] };

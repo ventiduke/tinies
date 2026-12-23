@@ -5,14 +5,17 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | File in the game | Made with | Plan or licence | Prompt or link | Date |
 |---|---|---|---|---|
 | `assets/models/puddleSlug.glb` | Picture: Gemini. Shape: Tripo. Colours and clean-up: Blender | Tripo paid membership | `art/puddleSlug.md`, `art/blender/puddleSlug.py` | 2026-12-22 |
+| `assets/models/emberMite.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo, through the connected Studio account | `art/batch-1.md`, `art/blender/emberMite.py` | 2026-12-22 |
+| `assets/models/sparkMoth.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo, through the connected Studio account | `art/batch-1.md`, `art/blender/sparkMoth.py` | 2026-12-22 |
+| `assets/models/frostSnail.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo, through the connected Studio account | `art/batch-1.md`, `art/blender/frostSnail.py` | 2026-12-22 |
 
 ## Making a creature model
 
 1. **Look at the placeholder** at `model.html?creature=puddleSlug` and note its size.
 2. **Make the model.** Originals go in `art/`, uncompressed. They are also the files to give the Unity build.
-3. **Prepare it:** metres, standing on the floor at the origin, facing +Z in the GLB (-Y in Blender), no skeleton needed. The game moves creatures itself and does not play animation clips yet.
+3. **Prepare it:** metres, standing on the floor at the origin, facing +Z in the GLB (-Y in Blender), no skeleton needed. The game moves creatures itself and does not play animation clips yet. Wings flap in code: make each one an empty called `wing...` at the point where it meets the body, with its mesh inside. Compression moves the origin of a mesh, but not of the empty around it.
 4. **Give it its own clear colours,** light enough to read at night. The game adds a light wash of its dominant fundamental, which can change through evolution.
-5. **Compress a copy** into `assets/models/` with Meshopt and WebP. Draco and KTX2 files will not load here.
+5. **Compress a copy** into `assets/models/` with Meshopt and WebP. Draco and KTX2 files will not load here. With `@gltf-transform/cli`: `gltf-transform optimize IN.glb OUT.glb --compress meshopt --texture-compress webp --flatten false --join false --palette false --instance false --simplify false --prune false`.
 6. **List it** in `data/models.json`:
 
    ```json

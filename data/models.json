@@ -1,5 +1,8 @@
 {
   "creatures": {
-    "puddleSlug": { "file": "assets/models/puddleSlug.glb", "tint": 0.15 }
+    "puddleSlug": { "file": "assets/models/puddleSlug.glb", "tint": 0.15 },
+    "emberMite": { "file": "assets/models/emberMite.glb", "tint": 0.15 },
+    "sparkMoth": { "file": "assets/models/sparkMoth.glb", "tint": 0.15 },
+    "frostSnail": { "file": "assets/models/frostSnail.glb", "tint": 0.15 }
   }
 }

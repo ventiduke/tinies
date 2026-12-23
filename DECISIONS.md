@@ -209,6 +209,7 @@ brief** (and the decisions noted), at the designer's direction.
 | G2 | **The model list is not part of the core's data.** Only `src/game/` reads it, so models cannot change a rule. Hit areas still come from `species.json`. | Keeps S2: the core knows nothing about drawing. |
 | G3 | **A model has its own colours, with a light wash of its dominant fundamental** (`tint`, 0.15), and frozen, stunned and cloaked creatures change as the placeholders do. | Playtest: a pale model with a strong wash looked uncoloured by day. The card, not the body, is where the type is read. |
 | G4 | **Models are compressed with Meshopt and WebP only.** | One small decoder, no build step. |
+| G5 | **A model's wings flap in code.** Any part whose name starts with `wing` turns around its own origin; models play no animation clips. | A flyer with still wings looks broken, and one line of movement needs no skeleton. |
 
 ## Findings
 

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadDb } from './loadData.js';
-import { loadModels } from './models.js';
+import { loadModels, flap } from './models.js';
 import { placeholderBody } from './creatureBody.js';
 import { FUNDS, FUND_NAMES, FUND_COLORS, dominant } from '../core/vec.js';
 
@@ -66,6 +66,7 @@ async function show() {
     x += box.max.x - box.min.x + size * 0.6;
     scene.add(body);
   }
+  for (const body of row) wings.push(...(body.userData.wings || []));
   const all = new THREE.Box3();
   for (const body of row) all.union(measure(body));
   const middle = all.getCenter(new THREE.Vector3()), reach = Math.max(all.getSize(new THREE.Vector3()).length() * 1.25, size * 5);
@@ -85,5 +86,6 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+const wings = [];
+renderer.setAnimationLoop((now) => { flap(wings, now / 1000); renderer.render(scene, camera); });
 show().catch((err) => { info.textContent = `Could not show the model: ${err.message}`; console.error(err); });
