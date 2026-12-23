@@ -1,10 +1,10 @@
 # Puddle Slug: first model
 
-Target: about 0.85 m wide, 0.45 m high and 1.15 m long, at most 3,000 triangles. No skeleton.
+Target: about 1.15 m long, and as wide and high as the picture suggests, at most 3,000 triangles. No skeleton.
 
 ## 1. Gemini picture
 
-Save the approved picture as `art/reference/puddleSlug.png`.
+The approved picture is `art/reference/puddleSlug.jpg`, made with Gemini on 2026-12-22.
 
 ```
 A single small creature for 3D modelling: a friendly puddle slug, about twice as long as it is tall, with a low rounded body, a smooth wet-looking back, a wide flat foot, two short thick eye stalks with round dark eyes, and a small smile. Style: cozy stylized low-poly game creature, soft chunky shapes, clean flat colours. Colours: very pale cream #E9E2D0 body, slightly darker beige #CFC4AC back, near-black #1B1D22 eyes.
@@ -20,7 +20,12 @@ The colours are pale on purpose: the game adds the colour of the creature's type
 
 ## 2. Tripo model
 
-Upload the picture, make the model, export it as GLB with textures, and save it as `art/tripo/puddleSlug.glb`.
+1. In 3D Workspace choose **Smart Mesh**, with **triangles** and a count of about **2,000**.
+2. Upload `art/reference/puddleSlug.jpg` as a single picture.
+3. Set **Privacy** to **Private**, read the credit cost, then generate.
+4. Turn it round. Keep it if both eye stalks are whole, the back is smooth and the foot is flat.
+5. On the **Texture** tab, add the texture from the same picture.
+6. Export as **GLB** with textures, and save it as `art/tripo/puddleSlug.glb`.
 
 ## 3. Then
 
