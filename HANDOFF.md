@@ -77,7 +77,7 @@ current design.
 ### 3.3 What the third playtest changed
 
 The designer found the packing more meaningful but the fight itself still "wait to throw and throw when you can", and asked for
-several kinds of combat to try. They are **test modes** next to the ordinary run (M at home). Do not carry any of them to Unity
+several kinds of combat to try. They are **test modes**, now in the debug panel under "Test area". Do not carry any of them to Unity
 until the designer has chosen.
 
 | Mode | The decision it is built on |
@@ -89,6 +89,22 @@ until the designer has chosen.
 | **Stop and go** | Time waits while three breaths are spent on placing creatures. Every foe shows its next move. Then a few seconds play out. |
 
 Rules in `src/core/modes/`, numbers in `data/modes.json`, scripted players in `tools/modes.js`.
+
+### 3.4 One friend was chosen
+
+"One friend was the best, hands down." **It is now the main game, and it changes the frame of this document.** Read `TRIP.md`
+first. Where it disagrees with sections 2, 9, 11 and 12, `TRIP.md` is newer.
+
+| Designer's direction | What changed |
+|---|---|
+| "Addition of a friend slot, maybe based on staff power", no more than 2 or 3 kinds | The staff sets how many follow. Making it stronger adds a slot, three at most. |
+| "Each creature should just have an auto-selected path" | Growing or splitting happens by itself at each level. |
+| Interactions through player abilities or thrown finds | Finds are thrown from a small sack. The same finds are what home needs. |
+| "Growing creatures doesn't really make sense anymore; maybe we have stables" | Stables, changing stones (two forms for each creature), workbench and hearth in place of plots and breeding. |
+| "What do we collect, why, what's at risk?" | Heartstones, materials and captives; rising danger; a fall loses the sack. |
+
+The plots, strains and packing of sections 9, 11 and 12 still exist in the core and its tests, but have no screen. **Do not
+build them in Unity before asking the designer.**
 
 ## 4. Architecture rules to carry over
 

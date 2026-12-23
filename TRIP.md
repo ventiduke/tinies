@@ -1,0 +1,92 @@
+# The trip: why go out, what to bring back, what can go wrong
+
+This is the frame of the game since "One friend" was chosen. It says what each part is *for*, so that new
+content has a place to go. The numbers are in `data/trip.json`, the rules in `src/core/trip/`.
+
+## The loop in one breath
+
+Go out with one to three friends, break nests, free the creatures they hold, and **decide when to turn back**.
+What reaches the gate in your sack makes the next trip go further.
+
+```
+ home: choose friends, staff, what to pack
+   -> out by day or night -> fight, gather, free -> the danger grows -> go deeper, or go home?
+   -> home safe: everything in the sack is yours     -> fell: the sack is gone, your friends are tired
+   -> stronger staff, new forms, brighter hearth     -> out again
+```
+
+## What we collect, and why
+
+Every find has **a use out there and a use at home**. That is the heart of it: throwing something is spending it.
+
+| Find | Out there | At home | Where |
+|---|---|---|---|
+| **Heartstone** | Nothing. It only takes up a place | Everything important: staff slots, forms, the hearth | Inside nests. One more by night in nests that hold someone |
+| **Six materials** (marsh water, ash, glow resin, bitterroot, shade moss, stone dust) | Thrown: soak, burn, jolt, poison, freeze, or a heavy blow | The rest of every price | On the ground, each in its own land. Glow resin only by night |
+| **Captive creatures** | Nothing. One takes two places | A new kind for the stables, or a second one to give another form | Held above nests |
+| **Morsels** | Eaten on the spot: friends level up | Nothing, levels last one trip | The ground, and what falls |
+
+**The sack is small on purpose** (6 places, 10 at most). A full sack is a question: throw it, drop it (X), or go home.
+
+## What is at risk
+
+| | Home safe | Fell |
+|---|---|---|
+| What is in the sack, packed things and freed creatures too | Yours | **Lost** |
+| Your friends | Rested | Safe, but **tired**: weaker next trip unless they rest |
+| Staffs, forms, the hearth | Safe | Safe |
+| The levels of this trip | Gone | Gone |
+
+You lose the trip, never the collection. The stables are what people grow fond of, so they are not at stake.
+
+## What pushes you home
+
+**Danger** rises with time, and jumps with every nest you break: *Quiet, Something stirs, They hunt you, The Gloom*.
+Each stage sends more and tougher foes after you, and the sky shows it. Greed and safety pull against each other:
+the best nests are the farthest from the gate.
+
+**Two ways out.** The gate, always open and a long walk. Or the far ring, deep in the wild, once the hearth has
+woken it: twelve seconds of holding your ground, and everything nearby hears it.
+
+## Day or night
+
+| | Day | Night |
+|---|---|---|
+| Danger | Starts at nothing | Starts well on its way |
+| Heartstones | As they come | One more in every nest that holds someone |
+| Captives | Six kinds. Gnasher Grubs, Slick Beetles and Pebblebacks only now | Four kinds. Spark Moths only now |
+| Finds | Everything but glow resin | Everything, and glow resin |
+
+## Friends
+
+- **The staff decides how many follow.** Each starts with one. Making it stronger adds a slot: the oak leads three at most, the others two.
+- **Every creature has its own path.** It grows *or* splits, by itself, at each level. You never choose in a fight.
+- **Two friends are for reactions.** One soaks, the other burns. What the pair cannot do, a throw can: that is why finds are thrown.
+- **Forms** are permanent and chosen at home. Each creature has two, and a form can turn a splitter into a grower. Reach level 3 with it once, then pay. The stables can hold several forms of the same creature.
+
+## Home
+
+| Place | For |
+|---|---|
+| Stables | Everyone you found. Choose who comes along |
+| Changing stones | Give a creature a form |
+| Workbench | Staffs, friend slots, a wider sack |
+| Hearth | The long goal: five levels, each a lasting help |
+| Gate | Pack, choose day or night, go |
+
+**Why it all matters, in a sentence:** the hearth keeps the Gloom off the yard, and it burns what only the wild has.
+
+## Ideas for later (not built)
+
+- **A safe pouch:** one place in the sack that survives a fall. Softens the risk, so only if falling feels too harsh.
+- **Requests:** a creature in the stables asks for something from one land. A reason to go somewhere particular.
+- **Weather and omens:** the gate shows what is unusual today, such as a marsh in flood or a nest with two captives.
+- **A deep nest** that only opens in the Gloom, for those who stay too long on purpose.
+- **Lost sacks:** the one you dropped lies where you fell, for one trip.
+
+## Adding things
+
+- **A find:** one line in `materials.json` and one in `throws`. Give it both uses, or it does not belong.
+- **A form:** one line in `forms`, a `wears` from `src/game/creatures/forms.js`, and one of the knacks in `src/core/trip/friends.js`.
+- **A site:** one line in `sites`: where, how tough, who guards, who is held by day and by night.
+- Check with `node tools/trip.js games=4 trips=4 nests=3`. Two nests should be safe, four a gamble, and careless play worse than careful.

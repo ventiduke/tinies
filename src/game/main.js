@@ -1,5 +1,6 @@
 // Entry point: load data and the save, create the sim, renderer, HUD and screens, and run the
-// loop. The game is either at home (a yard to walk around), out on a run, or being carried home.
+// loop. The game is either at home (a yard to walk around), out on a trip, or being carried home.
+// The older ways to play are in the debug panel, under "Test area". They leave the save alone.
 
 import { loadDb } from './loadData.js';
 import { createSim, FIXED_DT } from '../core/sim.js';
@@ -14,25 +15,30 @@ import { createDebugPanel, createTuningEditor, loadSavedTuning } from '../ui/deb
 import { createLab } from '../ui/lab.js';
 import { createWorldPanel } from '../ui/worldPanel.js';
 import { createJournalView } from '../ui/journalView.js';
-import { createHomeView } from '../ui/homeView.js';
+import { createCampView } from '../ui/campView.js';
 import { createModesView } from '../ui/modesView.js';
 import { createModeHud } from '../ui/modeHud.js';
 import { startMode, endMode } from '../core/modes/index.js';
-import { createEvolutionStation } from '../ui/evolutionView.js';
 import { createJournal } from '../core/journal.js';
 import { FUND_COLORS } from '../core/vec.js';
-import { createHome, cardOf, beginRun, finishRun, syncUnlocks, serialize, deserialize } from '../core/home.js';
-import { enterYard, refreshYard, nearby, pettable, pickUp, letOut, pet } from '../core/yard.js';
+import { baseCard } from '../ui/parts.js';
+import { createTestArea } from '../ui/testArea.js';
+import { deserialize } from '../core/home.js';
+import { pet } from '../core/yard.js';
+import * as C from '../core/trip/camp.js';
+import { enterCamp, refreshCamp, nearStation, pettable } from '../core/trip/yard.js';
 
-const SAVE_KEY = 'tinies.save.v1';
+const SAVE_KEY = 'tinies.trip.v1', OLD_SAVE = 'tinies.save.v1'; // the older game's save is read once and never changed
 const CARRIED_SECONDS = 4.5;
 
 function loadSave(db) {
   try {
-    const saved = deserialize(localStorage.getItem(SAVE_KEY) || '');
+    const saved = C.loadCamp(localStorage.getItem(SAVE_KEY) || '');
     if (saved) return saved;
+    const old = deserialize(localStorage.getItem(OLD_SAVE) || '');
+    if (old) return { camp: C.campFromOldHome(db, old.home), journal: old.journal };
   } catch { /* storage unavailable: play without saving */ }
-  return { home: createHome(db), journal: createJournal() };
+  return { camp: C.createCamp(db), journal: createJournal() };
 }
 
 async function boot() {
@@ -44,70 +50,58 @@ async function boot() {
   const seed = Number(params.get('seed')) || 20261221;
   if (params.has('fresh')) { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
 
-  // The save: home (storage, strains, plots) and the journal. The sim shares both.
-  const save = loadSave(db);
-  const home = save.home;
-  const journal = save.journal;
-  const sim = createSim(db, { seed, variants: home.variants, journal });
-  const persist = () => { try { localStorage.setItem(SAVE_KEY, serialize(home, journal)); } catch { /* ignore */ } };
+  // The save: the stables, the stores and the journal. The sim shares the journal.
+  const save = loadSave(db), journal = save.journal, variants = {};
+  let camp = save.camp;
+  const sim = createSim(db, { seed, variants, journal });
+  const persist = () => { try { localStorage.setItem(SAVE_KEY, C.saveCamp(camp, journal)); } catch { /* ignore */ } };
 
   const canvas = document.getElementById('game');
   const debug = createDebugPanel(document.body, { onToggle: (open) => { if (open) input.releaseLock(); } });
-  const panelOpen = () => homeView.open || station.isOpen || modesView.open;
+  const panelOpen = () => campView.open || modesView.open;
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
   const view = createRenderer(canvas, db, sim, withCoded(models), { steady: test.freeze != null });
   const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim, { portrait: view.pictures.creature });
   const carried = document.getElementById('carried');
 
-  // 'home': the yard. 'run': out in the wild (or the debug test arena). 'carried': the scene after a fall.
+  // 'home': the yard. 'run': out in the wild (a trip, or something from the test area). 'carried': the scene after a fall.
   let mode = 'home', carriedTimer = 0, freePlay = false;
   let selected = 0; // the slot of the hand that F and the mouse button throw
   const setMode = (m) => { mode = m; document.body.dataset.mode = m; };
 
   function goHome(summary = null) {
-    const unlocked = syncUnlocks(db, home, journal);
     persist();
-    enterYard(db, home, sim);
-    input.state.yaw = sim.player.yaw;
-    homeView.hide();
-    station.close();
-    setMode('home');
-    homeView.welcome(summary, unlocked);
+    enterCamp(db, camp, sim);
+    input.state.yaw = sim.player.yaw; input.state.pitch = -0.24;
+    campView.hide(); setMode('home');
+    if (summary) { campView.result(summary); input.releaseLock(); } else campView.welcome();
   }
   /** The walk home after a fall: the player on the backs of four small friends. */
   function carriedScene() {
-    const row = carried.querySelector('.carried-scene'), card = cardOf(db, home, Object.keys(db.home.starter.creatures)[0]);
+    const row = carried.querySelector('.carried-scene'), a = C.animalOf(camp, camp.party[0]) || camp.animals[0];
     const picture = (url, cls) => { const i = document.createElement('img'); i.src = url || ''; i.alt = ''; i.className = cls; return i; };
-    const friend = view.pictures.creature(card.speciesId, FUND_COLORS[card.dominant]);
+    const friend = view.pictures.creature(a.species, FUND_COLORS[baseCard(db, a.species).dominant], a.form);
     row.replaceChildren(picture(view.pictures.fallen(), 'you'), ...[0, 1, 2, 3].map(() => picture(friend, 'friend')));
   }
-  /** Home changed (packing, planting, a new strain, a patch): save, and bring the yard in line. */
-  function homeChanged() {
-    persist();
-    if (mode === 'home') refreshYard(db, home, sim);
-  }
+  /** Something changed at home: save, and bring the yard in line. */
+  function campChanged() { persist(); if (mode === 'home') refreshCamp(db, camp, sim); }
   function goOut(time) {
-    freePlay = false;
-    beginRun(db, home, sim, { time });
-    persist();
-    homeView.hide();
-    homeView.hideWelcome();
-    station.close();
-    setMode('run');
+    freePlay = false; slot = 0;
+    C.beginTrip(db, camp, sim, { time });
+    input.state.yaw = sim.player.yaw; input.state.pitch = sim.eye.pitch;
+    campView.hide(); campView.hideWelcome(); setMode('run');
+    hud.toast(time === 'night' ? 'Into the wild, by night' : 'Into the wild, by day', 1.8);
   }
   /** Debug: a run that does not touch storage. */
   function freeRun(time, arena = false) {
     freePlay = true;
-    sim.mode = null;
+    sim.mode = null; sim.eye = null;
     sim.yard = null;
     sim.resetPlayer();
     if (arena) { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; sim.wild = null; sim.solids = []; sim.lantern = null; populateTestArena(sim); } else sim.startRun({ time });
     packDefaultSack(sim);
-    homeView.hide();
-    homeView.hideWelcome();
-    station.close();
-    setMode('run');
+    campView.hide(); campView.hideWelcome(); setMode('run');
   }
 
   const game = {
@@ -118,59 +112,55 @@ async function boot() {
     startRun(time) { freeRun(time); },
     testArena() { freeRun('day', true); },
     playTest: (id, more) => playTest(id, more),
-    goHome() { if (mode === 'run' && !freePlay) goHome(finishRun(db, home, sim, 'return')); else { if (sim.mode) endMode(sim); sim.resetPlayer(); sim.wild = null; sim.agents.length = 0; goHome(); } },
+    /** Leaving a trip this way counts as a fall. Anything else from the test area just ends. */
+    goHome() { if (sim.mode?.id === 'trip') { sim.mode.finish(false); return; } if (sim.mode) endMode(sim); goHome(); },
+    startTrip: (time) => goOut(time),
     clearCreatures() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; },
     packDefaultSack: () => packDefaultSack(sim),
-    /** Debug: stock the home stores so the evolution station can be tried straight away. */
-    giveMaterials() { for (const m of db.materialList) home.storage.materials[m.id] = (home.storage.materials[m.id] || 0) + 6; homeChanged(); if (homeView.open) homeView.render(); if (station.isOpen) station.render(); },
-    unlockAll() {
-      for (const u of db.home.unlocks) if (!home.unlocked.includes(u.id)) { home.unlocked.push(u.id); if (u.kind === 'plot') home.plots.push({ type: u.plotType, variantId: null }); }
-      homeChanged(); if (homeView.open) homeView.render(); if (station.isOpen) station.render();
-    },
+    /** Debug: stock the stores, or have everything, so the menus of home can be tried straight away. */
+    giveMaterials() { for (const id of ['heartstone', ...db.trip.throws.map((t) => t.id)]) C.store(camp, id, 6); campChanged(); campView.render(); },
+    unlockAll() { for (const f of db.trip.forms) if (!camp.animals.some((a) => a.form === f.id)) C.addAnimal(camp, f.of, f.id).best = 5; for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; campChanged(); campView.render(); },
   };
 
-  const owned = () => {
-    const ids = new Set([...Object.keys(home.storage.creatures), ...home.loadout, ...sim.sack.items.map((it) => it.variantId)]);
-    return [...ids].map((id) => cardOf(db, home, id));
-  };
-  const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: owned });
-  const homeView = createHomeView(document.body, {
-    db, pictures: view.pictures, getHome: () => home, getJournal: () => journal, onChange: homeChanged, onGo: goOut,
-    onJournal: () => journalView.toggle(true),
-    onEvolve: (plot) => station.open(plot),
+  const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
+  const campView = createCampView(document.body, {
+    db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut,
+    onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
-      // Keep the same strains object: the sim and the lab hold on to it.
-      const blank = createHome(db), strains = home.variants;
-      for (const k of Object.keys(strains)) delete strains[k];
-      for (const k of Object.keys(home)) delete home[k];
-      Object.assign(home, blank, { variants: strains });
+      camp = C.createCamp(db);
       for (const k of Object.keys(journal)) delete journal[k];
       Object.assign(journal, createJournal());
       goHome();
     },
   });
 
-  const station = createEvolutionStation(document.body, {
-    db, pictures: view.pictures, seed, getHome: () => home, getJournal: () => journal,
-    onChange: () => { homeChanged(); if (homeView.open) homeView.render(); },
-  });
-
-  // Other ways to fight, to try out. They leave the save alone.
   const modesView = createModesView(document.body, { db, pictures: view.pictures, onStart: playTest, onHome: () => game.goHome() });
   const modeHud = createModeHud(document.getElementById('hud'), document.getElementById('tags'), { db, sim, hud, view, picture: modesView.picture });
-  document.getElementById('modes-toggle').addEventListener('click', () => { homeView.hideWelcome(); modesView.show(); });
-  let slot = 0; // the card chosen in stop and go
+  let slot = 0; // what is chosen in the sack, or the card in stop and go
   function playTest(id, { picks = [], time = 'day' } = {}) {
     freePlay = true; slot = 0;
-    homeView.hide(); homeView.hideWelcome(); station.close(); modesView.hide();
+    campView.hide(); campView.hideWelcome(); modesView.hide();
     const m = startMode(sim, id, { picks, time });
     input.state.yaw = sim.player.yaw; input.state.pitch = sim.eye.pitch;
     setMode('run');
     hud.toast(m.def.name, 1.6);
   }
-  /** The keys of a test mode. The rules decide what each one does. */
+  /** On a trip: the staff strikes, and what is chosen in the sack flies when Q is let go. */
+  function tripControls(m, pressed, turned) {
+    const n = m.bag.items.length;
+    if (turned && n) slot = (((slot + turned) % n) + n) % n;
+    slot = Math.max(0, Math.min(slot, n - 1));
+    if (input.holding() || input.attacking()) m.act.attack();
+    const it = m.bag.items[slot], can = it && db.trip.throwOf[it.id];
+    if (pressed.has('KeyQ')) { if (can) aimed = true; else hud.toast(it ? 'That one goes home with you' : 'Nothing to throw', 1); }
+    if (aimed && !input.down('KeyQ')) { aimed = false; if (can) m.act.toss(slot); }
+    if (pressed.has('KeyX')) m.act.drop(slot);
+  }
+  let aimed = false;
+  /** The keys of a trip or a test mode. The rules decide what each one does. */
   function testControls(pressed, released, turned) {
     const m = sim.mode, act = m.act, id = m.id, main = released || pressed.has('KeyF') && id !== 'friend';
+    if (id === 'trip') tripControls(m, pressed, turned);
     if (m.field && !m.line) {
       M_ORDERS.forEach((o, i) => { if (pressed.has(`Digit${i + 1}`) || pressed.has(`Numpad${i + 1}`)) act.command(o.id); });
       const ring = input.takeRing(), order = ring && modeHud.orderOf(ring); if (order) act.command(order);
@@ -202,10 +192,11 @@ async function boot() {
   }
   const M_ORDERS = db.modes.orders;
 
+  createTestArea(debug.addTab('modes', 'Test area'), { db, game, picture: modesView.picture, onModes: () => { debug.setOpen(false); campView.hideWelcome(); modesView.show(); }, onClose: () => debug.setOpen(false) });
   const world = createWorldPanel(debug.addTab('world', 'World'), { db, getSim: () => sim, game, hud });
   const lab = createLab(debug.addTab('lab', 'Lab'), {
-    db, variants: home.variants,
-    onVariantChange: (speciesId) => { sim.refreshSpecies(speciesId); homeChanged(); if (homeView.open) homeView.render(); },
+    db, variants,
+    onVariantChange: (speciesId) => sim.refreshSpecies(speciesId),
   });
   const tuning = createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => {
     lab.refresh();
@@ -214,9 +205,10 @@ async function boot() {
   document.getElementById('debug-toggle').addEventListener('click', () => debug.toggle());
   document.getElementById('boot').remove();
 
-  // `?time=day` or `?time=night` skips home and starts a free run with a default sack (for testing).
-  // `?mode=swarm` starts a test mode with its usual picks.
+  // `?trip=day` or `?trip=night` skips home. `?mode=swarm` starts a test mode with its usual picks,
+  // and `?time=day` or `?time=night` the older game with a default sack.
   if (db.modes.mode[params.get('mode')]) playTest(params.get('mode'), { time: params.get('time') === 'night' ? 'night' : 'day' });
+  else if (params.has('trip')) goOut(params.get('trip') === 'night' ? 'night' : 'day');
   else if (params.has('time')) freeRun(params.get('time') === 'night' ? 'night' : 'day'); else goHome();
 
   function onRunEnd(e) {
@@ -226,7 +218,10 @@ async function boot() {
       if (e.outcome === 'death') { hud.toast('You fell. (Free run: starting again.)', 2); setTimeout(() => { if (freePlay) freeRun(sim.wild ? sim.wild.time : 'day'); }, 1800); } else { sim.wild.ended = null; sim.wild.leftGate = false; hud.toast('Free run: the gate is closed.', 1.5); }
       return;
     }
-    if (e.outcome === 'return') { goHome(finishRun(db, home, sim, 'return')); return; }
+    if (e.outcome === 'return') { goHome(); return; }
+    fall();
+  }
+  function fall() {
     setMode('carried');
     carriedTimer = CARRIED_SECONDS;
     carriedScene();
@@ -267,30 +262,18 @@ async function boot() {
     const free = !debug.open && !journalView.open && !panelOpen();
     const testing = mode === 'run' && !!sim.mode, playing = mode === 'run' && free && !testing, atHome = mode === 'home' && free, fighting = testing && free && sim.mode.state === 'play';
     input.state.digitsThrow = !testing; input.state.rings = testing && !!sim.mode.field && !sim.mode.line;
-    if ((atHome || fighting) && pressed.has('KeyM')) { homeView.hideWelcome(); modesView.show(fighting); input.releaseLock(); }
-    if (testing && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
-    // At home: walk up to things and use them. E on a creature picks it up, E at a station opens it.
+    const out = sim.mode?.id === 'trip';
+    if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
+    if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
+    if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }
+    // At home: walk up to things and use them with E.
     let homeHint = '';
     if (atHome) {
-      const near = nearby(db, home, sim), friend = pettable(db, sim);
-      if (near && near.kind === 'creature') homeHint = `E pick up ${near.agent.card.name}`;
-      else if (near && near.kind === 'station') homeHint = `E ${near.station.name}: ${near.station.prompt}`;
-      else if (near && near.kind === 'plot') {
-        const plot = home.plots[near.index];
-        homeHint = `E ${db.plotTypes[plot.type].name} ${near.index + 1}: ${plot.variantId ? `growing ${cardOf(db, home, plot.variantId).name}` : 'nothing planted'}`;
-      }
+      const near = nearStation(db, sim), friend = pettable(db, sim), a = near?.animal != null ? C.animalOf(camp, near.animal) : null;
+      if (near) homeHint = a ? `E ${sim.agents.find((x) => x.yard.animal === a.id)?.card.name || 'Look'}` : `E ${near.station.name}${near.station.prompt ? `: ${near.station.prompt}` : ''}`;
       if (friend) homeHint += `${homeHint ? ' · ' : ''}T pet ${friend.card.name}`;
-      if (pressed.has('KeyE') && near) {
-        if (near.kind === 'creature') { if (!pickUp(db, home, sim, near.agent)) hud.toast('It does not fit in the sack', 1.2); else persist(); }
-        else {
-          const kind = near.kind === 'plot' ? 'plot' : near.station.kind;
-          if (kind === 'evolution') station.open(); else homeView.show(kind, near.kind === 'plot' ? near.index : null);
-          homeView.hideWelcome();
-          input.releaseLock();
-        }
-      }
+      if (pressed.has('KeyE') && near) { campView.show(near.station.kind, near.animal ?? null); input.releaseLock(); }
       if (pressed.has('KeyT')) pet(db, sim);
-      if (pressed.has('KeyC')) hud.toggleHeldCard();
     }
     if (playing) {
       if (pressed.has('KeyG') && !sim.eat(selected)) hud.toast('Nothing there to eat', 0.8);
@@ -304,8 +287,8 @@ async function boot() {
       if (pressed.has('KeyL')) sim.toggleLantern();
     }
 
-    const P = db.tuning.player, C = db.tuning.combat;
-    const chargeOf = (held) => C.throwChargeMin + (C.throwChargeMax - C.throwChargeMin) * Math.min(1, held / P.throwChargeTime);
+    const P = db.tuning.player, K = db.tuning.combat;
+    const chargeOf = (held) => K.throwChargeMin + (K.throwChargeMax - K.throwChargeMin) * Math.min(1, held / P.throwChargeTime);
     const size = db.tuning.sack.handSize, turned = input.takeWheel(), released = input.takeThrow(), aiming = input.aiming();
     if (turned) selected = (((selected + turned) % size) + size) % size;
     const picked = released?.slot ?? aiming?.slot;
@@ -314,10 +297,9 @@ async function boot() {
     const ctl = playing || atHome || fighting ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
     sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
     if (released && playing && (released.slot ?? 0) < size && !sim.deployOne(selected, chargeOf(released.held)) && !sim.sack.hand[selected]) hud.toast(sim.sack.items.length ? 'The next one is still climbing up' : 'The sack is empty', 0.9);
-    if (released && atHome) { if (letOut(db, home, sim)) persist(); else hud.toast('The sack is empty', 0.9); }
 
     // The world runs during a run, the carried-home scene and at home (where it is peaceful); it waits while the journal is open.
-    const running = !journalView.open && test.freeze == null && !(testing && modesView.open);
+    const running = !journalView.open && test.freeze == null && !(testing && panelOpen());
     acc += running ? dt * game.timeScale * pace(dt) : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
@@ -336,12 +318,13 @@ async function boot() {
     }
     if (mode === 'carried') {
       carriedTimer -= dt;
-      if (carriedTimer <= 0) goHome(finishRun(db, home, sim, 'death'));
+      if (carriedTimer <= 0) goHome(sim.mode?.id === 'trip' ? C.endTrip(db, camp, sim) : null);
     }
 
     const held = playing && aiming && sim.sack.hand[selected] ? aiming.held : null;
     const charge = held != null ? chargeOf(held) : null;
-    view.render(dt, { charge, throwing: sim.sack.hand[selected]?.card || null, fixed: fixedCamera(test, sim), ring: fighting && sim.mode.def.aims && (!sim.mode.rounds || sim.mode.rounds.phase === 'plan') ? sim.mode.def.aims : null });
+    const aiming2 = fighting && out && aimed;
+    view.render(dt, { charge, throwing: sim.sack.hand[selected]?.card || null, fixed: fixedCamera(test, sim), ring: fighting && sim.mode.def.aims && (!sim.mode.rounds || sim.mode.rounds.phase === 'plan') ? sim.mode.def.aims : aiming2 ? 1 : null, reach: aiming2 ? db.trip.throwOf[sim.mode.bag.items[slot]?.id]?.radius || 0 : 0 });
     globalThis.__game.ready = true;
     hud.update(dt, view, {
       chargeFraction: held != null ? Math.min(1, held / P.throwChargeTime) : null,
@@ -362,7 +345,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // For poking at from the console.
-  globalThis.tinies = { db, sim, view, journal, journalView, homeView, modesView, modeHud, station, tuning, debug, lab, hud, game, input, get home() { return home; }, get mode() { return mode; }, variants: home.variants };
+  globalThis.tinies = { db, sim, view, journal, journalView, campView, modesView, modeHud, tuning, debug, lab, hud, game, input, get camp() { return camp; }, get mode() { return mode; }, variants };
 }
 
 boot().catch((err) => {

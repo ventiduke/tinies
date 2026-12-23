@@ -296,6 +296,10 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
         else if (order === 'spread') { const r = 1.4 + T.spreadGap * 0.62 * Math.sqrt(i + 1); goal = [p.pos[0] + fx * 2.5 + Math.sin(a) * r, 0, p.pos[2] + fz * 2.5 + Math.cos(a) * r]; close = 0.5; }
         else if (order === 'attack' && F.spot) { const r = 0.4 * Math.sqrt(i); goal = [F.spot[0] + Math.sin(a) * r, 0, F.spot[2] + Math.cos(a) * r]; }
         else if (u.anchor && (u.anchor.left -= dt) > 0) { goal = u.anchor.pos; close = 1.2; }
+        else if (u.flank) { // beside the player and a little ahead, where they can be seen
+          u.anchor = null; const b = p.yaw + (i % 2 ? 1 : -1) * (0.62 + 0.75 * ((i * 0.37) % 1)), r = T.trail * (0.62 + 0.5 * ((i * 0.618) % 1));
+          goal = [p.pos[0] + Math.sin(b) * r, 0, p.pos[2] + Math.cos(b) * r]; close = 0.7; if (d2(u.pos, p.pos) > 6) speed *= 1.5;
+        }
         else { u.anchor = null; const r = T.trail * (0.45 + 0.55 * ((i * 0.618) % 1)), b = p.yaw + Math.PI + (((i * 0.37) % 1) - 0.5) * 2.4; goal = [p.pos[0] + Math.sin(b) * r, 0, p.pos[2] + Math.cos(b) * r]; close = 0.7; if (d2(u.pos, p.pos) > 7) speed *= 1.35; }
       }
     }

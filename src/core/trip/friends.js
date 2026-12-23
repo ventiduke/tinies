@@ -2,7 +2,6 @@
 // shared out, and a level does what that creature does: one that grows gets bigger, one that splits
 // gets one more. An evolved form may take the other path, and has a knack of its own.
 
-const TAU = Math.PI * 2;
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 /** A friend's numbers with those of its form worked in. `form` is an id or null. */
@@ -25,7 +24,7 @@ export function createFriends(sim, F, party, startLevel = 1) {
   const db = sim.db, T = db.trip, L = T.levels, M = db.modes;
   const groups = party.map((a) => ({ animal: a.id, species: a.species, def: friendDef(db, a.species, a.form), level: startLevel, xp: 0, back: [], vigor: a.tired ? L.tired : 1, tired: !!a.tired }));
   const mine = (g) => F.units.filter((u) => u.group === g && !u.dead);
-  const beside = () => { const p = sim.player, a = sim.rng.range(0, TAU); return [p.pos[0] + Math.sin(a) * 1.5, 0, p.pos[2] + Math.cos(a) * 1.5]; };
+  const beside = () => { const p = sim.player, a = p.yaw + sim.rng.range(0.5, 1.2) * (sim.rng.next() < 0.5 ? -1 : 1); return [p.pos[0] + Math.sin(a) * 2.6, 0, p.pos[2] + Math.cos(a) * 2.6]; };
 
   function numbers(g) {
     const d = g.def, b = bodyAt(db, d, g.level), k = d.knack;
@@ -34,7 +33,7 @@ export function createFriends(sim, F, party, startLevel = 1) {
   function join(g, pos, share = 1) {
     const d = g.def, agent = sim.spawn(g.species, { faction: 'player', pos }), s = numbers(g);
     agent.form = d.form; agent.card = { ...agent.card, name: d.name };
-    const u = F.addUnit(d.like, pos, { rate: d.rate, range: d.range, speed: d.speed, gain: d.gain, status: d.status, smash: d.smash, who: d.name, attack: d.attack || M.kind[d.like].attack, hover: 0, agent, group: g, blows: 0, knackIn: 0, ...s, hp: s.max * share });
+    const u = F.addUnit(d.like, pos, { rate: d.rate, range: d.range, speed: d.speed, gain: d.gain, status: d.status, smash: d.smash, who: d.name, attack: d.attack || M.kind[d.like].attack, hover: 0, agent, group: g, flank: true, blows: 0, knackIn: 0, ...s, hp: s.max * share });
     u.order = F.order;
     return u;
   }

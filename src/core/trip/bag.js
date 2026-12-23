@@ -23,8 +23,10 @@ export function putCreature(T, bag, species) {
 export function takeOne(bag, index) {
   const it = bag.items[index];
   if (!it || it.kind !== 'thing') return null;
-  it.n -= 1;
-  if (it.n <= 0) bag.items.splice(index, 1);
+  // Of several piles of one thing the last is used up first, so the place it is in empties.
+  const last = bag.items.findLastIndex((o) => o.kind === 'thing' && o.id === it.id);
+  bag.items[last].n -= 1;
+  if (bag.items[last].n <= 0) bag.items.splice(last, 1);
   return it.id;
 }
 /** Everything in it: { things: { id: count }, creatures: [species] }. */

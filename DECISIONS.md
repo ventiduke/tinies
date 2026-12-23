@@ -276,6 +276,31 @@ mixed group the plan and the spam come out about the same (21 s against 18 s, an
 67% won). Its creatures react with each other in many ways, so anything it does sets something
 off. It needs people playing it before more tuning.
 
+## One friend becomes the game (playtest round 3)
+
+"One friend was the best, hands down." These rows replace the sack of cards, the garden and breeding as
+the main game. `TRIP.md` has the whole frame in plain words.
+
+| # | Decision | Why |
+|---|---|---|
+| B25 | **A trip with one to three friends is the main game.** The four other modes, the first One friend and the sack of cards are in the debug panel under "Test area". None touches the save. | The designer's choice, and a request to keep the others playable. |
+| B26 | **Friend slots belong to the staff.** Each starts with one. The oak can lead three, the others two. | The designer's idea. A cap of three kinds keeps food and levels easy to follow. |
+| B27 | **Growing or splitting happens by itself at each level**, and which of the two belongs to the creature. | The designer's idea. A question in the middle of a fight was in the way. |
+| B28 | **Reactions come from finds thrown out of the sack**, not from ability slots with cooldowns. | Both were on the table. A find can be thrown *or* brought home, so every throw costs something, and it ties fighting to extraction. A cooldown would only ask to be pressed. |
+| B29 | **Heartstones cannot be thrown and do not stack.** Creatures take two places. | The best things fill the sack fastest, so a good trip ends in a choice. |
+| B30 | **A fall loses the sack, never a friend.** Who came along is tired for the next trip. | Something must be at stake, but not what people grow fond of. |
+| B31 | **Danger rises with time and with each broken nest**, and foes come looking for you. | Without it, staying longer is always right. |
+| B32 | **Two ways home:** the gate, and a ring far out that the hearth wakes. The ring takes twelve loud seconds. | A second way out makes going deep a plan and not only a dare. |
+| B33 | **Evolution is a set of forms**: two for each creature, permanent, bought at the changing stones after reaching level 3 with it. The stables can hold several forms of one creature. | The designer asked for stables with different evolutions. Breeding strains made sense for a sack of many, not for two friends. |
+| B34 | **The garden is gone from the yard; the hearth is the long goal.** | Home needs a reason to want things. |
+| B35 | **The old save is read once and left alone.** One of each creature owned moves into the stables, with the journal. | Nobody loses what they had, and going back stays possible. |
+| B36 | **The old home, breeding and their tests stay in `src/core/`** (`home.js`, `evolution.js`, `tools/playtest.js`), without a screen. | The Unity handoff still describes them, until the designer decides. |
+
+`node tools/trip.js` plays scripted trips, 20 of each here. Turning back after two nests: home every time, in
+about 55 seconds. Going for all five: home 13 times by day and 8 by night, in about 100 to 270 seconds. A player who
+throws nothing and gives no commands is slower, brings home about half as much, and also falls now and then
+on longer trips (home 16 times when going for four). People have not played it yet.
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for

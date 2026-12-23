@@ -111,9 +111,9 @@ export function createWorldPanel(container, ctx) {
       check('Shake the view on big reactions', () => game.shake, (v) => { game.shake = v; }, 'screen-shake'),
       check('Slow down for big reactions', () => game.slowMoments, (v) => { game.slowMoments = v; }, 'slow-moments'),
     ),
-    row(h('span', { class: 'muted', text: 'Free runs use a default sack and do not touch storage.' })),
+    row(h('span', { class: 'muted', text: 'Free runs are the older game with a default sack. They do not touch your home.' })),
     row(button('Free run by day', () => game.startRun('day'), 'run-day'), button('Free run by night', () => game.startRun('night'), 'run-night'), button('Empty test arena', () => game.testArena(), 'test-arena'), button('Go home', () => game.goHome(), 'go-home')),
-    row(button('Home: +6 of every material', () => game.giveMaterials(), 'give-materials'), button('Home: unlock everything', () => game.unlockAll(), 'unlock-all')),
+    row(button('Home: +6 of everything', () => game.giveMaterials(), 'give-materials'), button('Home: have everything', () => game.unlockAll(), 'unlock-all')),
     row(button('Restart this run', () => game.resetArena(), 'reset-arena'), button('Remove all creatures and enemies', () => game.clearCreatures()),
       button('Heal player', () => { const p = sim().player; p.rt.hp = p.rt.maxHp; })),
   ));

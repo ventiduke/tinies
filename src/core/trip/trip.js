@@ -11,6 +11,9 @@ import { createFriends } from './friends.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0], 0, at[1]];
 
+/** The standing stones of the old ring, as solid things. The gap towards the gate is the widest. */
+export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) => { const a = Math.PI + ((i + 1) / (T.ring.stones + 1)) * Math.PI * 2, r = T.ring.radius + 0.5; return { what: 'old stone', at: [T.ring.at[0] + Math.sin(a) * r, T.ring.at[1] + Math.cos(a) * r], r: 0.42, top: 1.9 + 0.35 * ((i * 5) % 3) }; });
+
 /**
  * `kit`: { time, party: [{ id, species, form, tired }], staff, slots, things: { id: n }, hearth: level }
  */
@@ -19,7 +22,7 @@ export function startTrip(sim, kit) {
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.yard = null; sim.lantern = null; sim.eye = db.modes.eye;
   sim.resetPlayer();
-  sim.solids = W.solids.filter((s) => s.top);
+  sim.solids = [...W.solids.filter((s) => s.top), ...ringStones(T)];
   sim.wild = { time: kit.time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
   const p = sim.player, perks = T.hearth.filter((l) => l.level <= kit.hearth), perk = (key, otherwise) => perks.reduce((v, l) => l[key] ?? v, otherwise);
   p.pos = flat(T.place.start); p.yaw = T.place.yaw; p.pitch = sim.eye.pitch;
@@ -94,6 +97,18 @@ export function startTrip(sim, kit) {
       if (!mode.ringOpen) { F.say('coldRing'); return null; }
       if (!mode.waking) { mode.waking = { t: 0 }; raid(T.ring.raid); F.say('waking', { pos: flat(T.ring.at) }); }
       return near;
+    },
+    /** Leave what is in a place of the sack behind, to make room. */
+    drop(index) {
+      const it = mode.bag.items[index]; if (!it) return false;
+      mode.bag.items.splice(index, 1);
+      if (it.kind === 'creature') { // it is out again, and can be picked up again
+        const c = mode.sites.map((s) => s.captive).find((o) => o?.captive === 'taken' && o.speciesId === it.species);
+        mode.freed.splice(mode.freed.indexOf(it.species), 1);
+        if (c) { c.captive = 'free'; c.pos = [p.pos[0] - Math.sin(p.yaw) * 1.6, 0, p.pos[2] - Math.cos(p.yaw) * 1.6]; if (!sim.agents.includes(c)) sim.agents.push(c); }
+        return true;
+      }
+      find(it.id, [p.pos[0] - Math.sin(p.yaw) * 1.6, 0, p.pos[2] - Math.cos(p.yaw) * 1.6], it.n); return true;
     },
     /** Throw one piece out of a place in the sack, to the spot under the reticle. */
     toss(index) {

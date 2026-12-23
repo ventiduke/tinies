@@ -77,6 +77,16 @@ export function evolveTo(db, camp, id, formId) {
 export const hearthNext = (db, camp) => db.trip.hearth.find((l) => l.level === camp.hearth + 1) || null;
 export function feedHearth(db, camp) { const next = hearthNext(db, camp); if (!next || !pay(camp, next.needs)) return null; camp.hearth = next.level; return next; }
 
+/** Which places at home have something the player can do right now. Shown there, so nothing is missed. */
+export function ideas(db, camp) {
+  const T = db.trip, out = { bench: [], stones: [], hearth: [] };
+  for (const s of T.staffs) if (!camp.staffs[s.id] ? has(camp, s.needs) : has(camp, strengthenCost(db, camp, s.id))) out.bench.push(s.id);
+  if (has(camp, sackCost(db, camp))) out.bench.push('sack');
+  for (const a of camp.animals) if (!a.form && formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
+  if (has(camp, hearthNext(db, camp)?.needs)) out.hearth.push('hearth');
+  return out;
+}
+
 // ---- Out and home again -----------------------------------------------------------------------------------
 export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
   camp.party = camp.party.filter((id) => animalOf(camp, id)).slice(0, power(camp));

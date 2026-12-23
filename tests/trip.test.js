@@ -8,6 +8,8 @@ import { createJournal, reactionTier } from '../src/core/journal.js';
 import * as B from '../src/core/trip/bag.js';
 import * as C from '../src/core/trip/camp.js';
 import { bodyAt, friendDef, foodFor } from '../src/core/trip/friends.js';
+import { enterCamp, refreshCamp, nearStation, campSolids, stallPos } from '../src/core/trip/yard.js';
+import { inside } from '../src/core/solids.js';
 import { playTrip } from '../tools/trip.js';
 import { loadDb } from './helpers.js';
 
@@ -82,6 +84,9 @@ test('a broken nest frees who it held and leaves heartstones; the creature takes
   p.pos = [site.nest.pos[0], 0, site.nest.pos[2] - 2]; w.run(1.5);
   for (let i = 0; i < 4 && !w.mode.freed.length; i++) { p.pos = [site.captive.pos[0], 0, site.captive.pos[2]]; w.mode.act.gather(); }
   assert.deepEqual(w.mode.freed, [site.captive.speciesId]); assert.ok(B.used(T, w.mode.bag) >= 2);
+  w.run(0.1); assert.ok(!w.sim.agents.includes(site.captive));
+  assert.ok(w.mode.act.drop(w.mode.bag.items.findIndex((i) => i.kind === 'creature'))); w.run(0.1); // to make room for another
+  assert.equal(site.captive.captive, 'free'); assert.ok(w.sim.agents.includes(site.captive)); assert.deepEqual(w.mode.freed, []);
 });
 
 test('home by the gate keeps the sack; a fall loses it and leaves the friends tired', () => {
@@ -134,4 +139,20 @@ test('someone from the older game keeps the kinds they had', () => {
 test('a whole first trip can be won, and is the same every time', () => {
   const go = () => { const camp = C.createCamp(db), r = playTrip(db, camp, { seed: 3, nests: 1 }); return { r, camp }; }, a = go(), b = go();
   assert.equal(a.r.outcome, 'home'); assert.ok(a.camp.stores.heartstone >= 1); assert.equal(JSON.stringify(a.camp), JSON.stringify(b.camp));
+});
+
+test('at home everyone has a place: a stall, or the meadow if they come along', () => {
+  const camp = C.createCamp(db); for (const f of T.friends) C.addAnimal(camp, f.id); C.addAnimal(camp, 'emberMite', 'furnaceMite'); C.addAnimal(camp, 'puddleSlug');
+  const sim = createSim(db, { seed: 2, journal: createJournal() }); enterCamp(db, camp, sim);
+  assert.equal(sim.agents.length, camp.animals.length); assert.equal(sim.yard.stalls.length, T.home.stable.stalls);
+  assert.ok(sim.agents.some((a) => a.form === 'furnaceMite'));
+  assert.equal(inside(campSolids(db), sim.player.pos, 0.6), null);
+  for (const s of T.home.stations.filter((x) => x.kind !== 'stables')) { // every station can be reached
+    const a = Math.atan2(-s.pos[0], -s.pos[1]) + (s.kind === 'hearth' ? 1.1 : 0), r = s.radius + 1; sim.player.pos = [s.pos[0] + Math.sin(a) * r, 0, s.pos[1] + Math.cos(a) * r];
+    assert.equal(nearStation(db, sim)?.station.kind, s.kind); assert.equal(inside(campSolids(db), sim.player.pos, 0.3), null, s.kind);
+  }
+  sim.player.pos = [8.9, 0, stallPos(db, 3)[2]]; assert.equal(nearStation(db, sim).animal, sim.yard.stalls[3]);
+  for (let t = 0; t < 6; t += STEP) sim.step(STEP, {});
+  for (const a of sim.agents.filter((x) => x.yard.kind === 'stall')) assert.ok(Math.hypot(a.pos[0] - a.yard.spot[0], a.pos[2] - a.yard.spot[2]) < 1.2, a.card.name);
+  C.togglePlace(camp, sim.yard.stalls[3]); refreshCamp(db, camp, sim); assert.equal(sim.agents.filter((a) => a.yard.kind === 'out' && camp.party.includes(a.yard.animal)).length, 1);
 });

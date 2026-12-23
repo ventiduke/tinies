@@ -11,7 +11,7 @@ import { shapeOf, itemShape } from './modes/shapes.js';
 const SIZE = 224;
 
 /** `bodiesOf(speciesId, locomotion, size, count, color)` builds the bodies, as for the world. */
-export function createPortraits(renderer, db, bodiesOf, materials) {
+export function createPortraits(renderer, db, bodiesOf, materials, wearForm = null) {
   const made = new Map(), box = new THREE.Box3(), mid = new THREE.Vector3(), span = new THREE.Vector3();
   let studio = null;
 
@@ -27,9 +27,10 @@ export function createPortraits(renderer, db, bodiesOf, materials) {
   }
 
   /** A creature on its own, or three of a swarm. */
-  function creature(speciesId, color) {
+  function creature(speciesId, color, form = null) {
     const { body } = db.species[speciesId], swarm = body.swarmSize > 1, rand = seeded(31).range;
     const { bodies, skins } = bodiesOf(speciesId, body.locomotion, body.size, swarm ? 3 : 1, color);
+    if (form) wearForm?.(db, speciesId, form, bodies, skins);
     const group = new THREE.Group(), still = { ...createMotion(1.2), time: 1.2 };
     bodies.forEach((b, i) => {
       b.userData.pose?.(still);
@@ -81,7 +82,7 @@ export function createPortraits(renderer, db, bodiesOf, materials) {
   }
   const single = (object, turn = 0) => { const g = new THREE.Group(); object.rotation.y = turn; g.add(object); return g; };
   return {
-    creature: (speciesId, color) => kept(`${speciesId} ${color}`, () => creature(speciesId, color)),
+    creature: (speciesId, color, form = null) => kept(`${speciesId} ${color} ${form || ''}`, () => creature(speciesId, color, form)),
     material: (id) => kept(`material ${id}`, () => shoot(single(materials.make(id), 0.5), 0.5)),
     /** A small unit or a foe of the test modes, and what the player can carry there. */
     shape: (id) => kept(`shape ${id}`, () => shoot(single(new THREE.Mesh(shapeOf(id), matt()), 0.42), 0.2, 1.2)),

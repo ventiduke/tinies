@@ -7,6 +7,7 @@ import { badge, icon } from './icons.js';
 
 /** The keys of each way to fight. */
 export const KEYS = {
+  trip: [['F or click', 'attack'], ['Q', 'throw'], ['Wheel', 'choose what'], ['E', 'pick up'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['Shift', 'sprint']],
   card: [['F or click', 'throw'], ['R', 'draw again'], ['V or right-click', 'attack'], ['Q', 'whistle them back'], ['WASD', 'walk'], ['Shift', 'sprint']],
   swarm: [['F or click', 'throw a group'], ['Q or wheel', 'next kind'], ['R', 'make more of this kind'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['E', 'pick up'], ['V', 'sweep']],
   friend: [['F or click', 'attack'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['Z', 'grow'], ['X', 'split in two'], ['E', 'pick up']],
@@ -53,7 +54,7 @@ export function createModesView(root, { db, pictures, onStart, onHome }) {
     const go = button('Play', () => start(), 'main'); go.disabled = !ready; go.dataset.play = '';
     const day = button([icon('sun'), 'Day'], () => { time = 'day'; keep(); render(); }, time === 'day' ? 'on' : ''), night = button([icon('moon'), 'Night'], () => { time = 'night'; keep(); render(); }, time === 'night' ? 'on' : '');
     const side = h('div', 'side mode-side', h('h3', '', def.name), h('ul', 'teaches', def.teaches.map((x) => h('li', '', x))), h('div', 'keys', KEYS[def.id].map(([k, what]) => h('div', '', h('kbd', '', k), what))), h('div', 'mode-go', h('div', 'row times', day, night), go, playing ? button('Go home', () => { over.hidden = true; onHome(); }, 'quiet') : null));
-    const s = sheet('Ways to fight', playing ? 'The fight waits. Close this to go on.' : 'Five to try. Your pack and your home stay as they are.', hide, 'wide');
+    const s = sheet('Test area', playing ? 'The fight waits. Close this to go on.' : 'The other ways to fight. Your home stays as it is.', hide, 'wide');
     s.body.classList.add('three', 'modes-body');
     s.body.append(scroller('modes', 'mode-scroll', list), scroller('picks', 'mode-picks', body), side);
     swap(over, s.el);

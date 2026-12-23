@@ -1,39 +1,35 @@
 # Tinies
 
 Web prototype of the creature systems for a game with the working title *Critter Sack*:
-grow tiny creatures at home, pack them into a sack, and fight in the wild by throwing them.
+take a few tiny creatures into the wild, free others, and bring home what you find.
 The aim is to prove the systems are fun in a browser, then hand the design to a Unity build.
 
 - **Play:** GitHub Pages serves `index.html` from `main`.
 - **Run locally:** `npm run serve`, then open http://localhost:8080 (there is no build step).
 - **Test:** `npm test` (Node 22 or later, no dependencies).
-- **Headless playtest:** `npm run playtest` runs a scripted player through 72 runs and prints what happened (reactions, payoffs, sack events, losses, the home economy). Add `key=value` to try a tuning change, for example `npm run playtest -- energy.ratePerSecond=1`.
+- **Scripted trips:** `node tools/trip.js games=4 trips=4 nests=3` plays the game without a screen.
+- **Headless playtest of the older game:** `npm run playtest` runs a scripted player through 72 runs and prints what happened (reactions, payoffs, sack events, losses, the home economy). Add `key=value` to try a tuning change, for example `npm run playtest -- energy.ratePerSecond=1`.
 
-## Controls
+## Playing
 
-WASD move, Shift sprint, Space jump, mouse or arrow keys look. 1, 2 and 3 throw a creature of
-your hand (hold to aim). The mouse wheel chooses one, and click or F throws it; X swaps it for
-the next in the pile. Q whistles everyone back, T feeds the sack with what you gathered.
-Right click or V is your own attack, G eats the chosen creature so that you take on its
-nature for a while (your attack carries its status), E to scoop creatures or gather
-materials, R to swing the net at a wild creature or at a hostile one you have just defeated
-(it lies dazed for a few seconds; net it to keep it, or press E to take what it drops instead),
-L to set down or pick up the lantern,
-J opens the journal, C shows the full creature card, H the keys, and backquote opens the debug
-panel (spawn, statuses, sack, day or night run, tuning, lab). Tuning changes made there are
-kept in the browser until reset and can be copied out as JSON.
+Go out with one friend, break nests, free the creatures they hold, and get home before the danger is too
+much. What reaches the gate in your sack makes the next trip go further. If you fall, the sack is lost.
+`TRIP.md` explains the whole idea.
 
-The game starts at home, a yard you walk around. Your stored creatures roam the meadow and
-each planted plot shows its crop. E uses whatever you are standing at (a plot, the packing
-bench, the evolution station, the cottage, the gate) or picks a roaming creature up into the
-sack; click or F lets the top one out again; T pets a creature. Go out through the gate by
-day or by night, and walk back through the gate in the wild to come home. Progress is saved
-in the browser; add `?fresh` to the URL to start over, or `?time=day` / `?time=night` to skip
-home and try the wild with a default sack.
+**In the wild:** WASD move, Shift sprint, Space jump, mouse or arrow keys look. Click or F strikes with the
+staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 to 5, or the right
+button held, give commands. E picks up, frees a creature or wakes the far ring. X drops what is chosen. M
+pauses, J opens the journal, H hides the keys.
 
-**Ways to fight** (M at home) has five test modes: One card, Swarm, One friend, The line, and Stop and go.
-Each has its own rules and keys, shown in its menu, and none of them touches your progress.
-`?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts one directly.
+**At home:** E uses whatever you stand at: the stables, the changing stones (new forms), the workbench
+(staffs, friend slots, sack), the hearth, the cottage and the gate. T pets a creature.
+
+Progress is saved in the browser. `?fresh` starts over without touching the save, and `?trip=day` or
+`?trip=night` skips home.
+
+**Test area:** backquote (or the Debug button) opens the debug panel. Its first tab starts the other ways to
+fight and the older sack of cards. None of them touches your progress. `?mode=swarm` (or `card`, `friend`,
+`line`, `rounds`) starts one directly, and `?time=day` the sack of cards.
 
 ## Models and pictures
 
