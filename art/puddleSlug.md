@@ -27,6 +27,9 @@ The colours are pale on purpose: the game adds the colour of the creature's type
 5. On the **Texture** tab, add the texture from the same picture.
 6. Export as **GLB** with textures, and save it as `art/tripo/puddleSlug.glb`.
 
-## 3. Then
+## 3. What was done with it
 
-Ask Claude to prepare it, following `ASSETS.md`.
+The Tripo export (4,595 triangles) came without a texture, so `art/blender/puddleSlug.py` adds the
+colours of the picture to the mesh. It also simplifies the mouth, which held most of the triangles.
+The result is `art/blender/puddleSlug.glb` (1,247 triangles, 1.15 m long), and the small copy the
+game loads is `assets/models/puddleSlug.glb`.
