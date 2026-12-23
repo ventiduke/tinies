@@ -5,7 +5,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 | | What | Size | Where |
 |---|---|---|---|
-| **1** | Drone: fly ahead and tag things | Small | Cloud |
+| ~~1~~ | Drone: fly ahead and tag things. **Done**, try it with R | Small | Cloud |
 | **2** | A home you build yourself | Medium | Cloud |
 | **3** | A big, open wild | Large | Cloud, speed checked by the designer |
 | **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
@@ -21,11 +21,11 @@ The player sends up a free-flying camera with its own screen look, sees what lie
 - About 12 seconds, 40 metres from the player, 45 seconds to charge. The picture breaks up near the edge.
 - The player stands still meanwhile. A hit ends the flight.
 - Tags stay for the trip: nests and who they hold, foes, finds, ways home.
-- **Today every nest has a marker from the start, so there is nothing to scout.** Only show what was seen or tagged.
+- Only what was seen or tagged has a marker. Before, every nest had one from the start.
 
-- [ ] 1a. Rules and tests: `src/core/trip/drone.js`, numbers in `data/trip.json`
-- [ ] 1b. Flying, screen look, tags: `input.js`, `render.js`, `tripHud.js`
-- [ ] 1c. Markers only for what is known. A first trip must still be clear
+- [x] 1a. Rules and tests: `src/core/trip/drone.js`, numbers in `data/trip.json`
+- [x] 1b. Flying, screen look, tags: `input.js`, `render.js`, `tripHud.js`
+- [x] 1c. Markers only for what is known. A first trip must still be clear (B52 to B56 in `DECISIONS.md`)
 
 *Done when* you can find a nest by drone, tag it, and walk there by the tag.
 

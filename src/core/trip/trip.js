@@ -8,6 +8,7 @@ import { keepOut } from '../solids.js';
 import { witnessReaction, noteSpecies, noteMaterial } from '../journal.js';
 import { createBag, put, putCreature, takeOne, contents } from './bag.js';
 import { createFriends } from './friends.js';
+import { createDrone } from './drone.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0], 0, at[1]];
 
@@ -15,7 +16,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0]
 export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) => { const a = Math.PI + ((i + 1) / (T.ring.stones + 1)) * Math.PI * 2, r = T.ring.radius + 0.5; return { what: 'old stone', at: [T.ring.at[0] + Math.sin(a) * r, T.ring.at[1] + Math.cos(a) * r], r: 0.42, top: 1.9 + 0.35 * ((i * 5) % 3) }; });
 
 /**
- * `kit`: { time, party: [{ id, species, form, start }], staff, slots, things: { id: n }, hearth: level, known: [species] }
+ * `kit`: { time, party: [{ id, species, form, start }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip }
  */
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, night = kit.time === 'night';
@@ -53,6 +54,7 @@ export function startTrip(sim, kit) {
   }
   for (const at of T.morsels) { const pos = flat(at); keepOut(sim.solids, pos, 0.5); F.addMorsel(pos, { left: Infinity }); }
 
+  const drone = mode.drone = createDrone(sim, mode);
   const friends = mode.friends = createFriends(sim, F, kit.party);
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
@@ -129,6 +131,10 @@ export function startTrip(sim, kit) {
     },
   };
 
+  // Whoever flies the drone does nothing else.
+  for (const what of ['command', 'attack', 'gather', 'drop', 'toss']) { const run = mode.act[what]; mode.act[what] = (...x) => (drone.flying ? false : run(...x)); }
+  Object.assign(mode.act, { launch: () => { const up = drone.launch(); if (up) mode.act.aim(false); return up; }, recall: () => drone.back(), tag: () => drone.tag() });
+
   // ---- What comes after the player ------------------------------------------------------------------
   function raid(who) {
     const a = sim.rng.range(0, 6.283), at = T.danger.stages[mode.stage], M = db.modes; let n = 0;
@@ -147,7 +153,7 @@ export function startTrip(sim, kit) {
 
   function end(outcome, way = null) {
     if (mode.state !== 'play') return;
-    mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
+    drone.back('over'); mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
     mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out })), time: kit.time };
     sim.emit({ type: 'tripEnd', outcome });
   }
@@ -163,9 +169,9 @@ export function startTrip(sim, kit) {
   mode.step = (dt, input) => {
     if (mode.state !== 'play') { mode.after += dt; sim.stepPlayer(dt, {}); return; }
     mode.time += dt; mode.throwCd = Math.max(0, mode.throwCd - dt);
-    sim.stepPlayer(dt, input);
+    sim.stepPlayer(dt, drone.flying ? {} : input);
     if (p.state !== 'active') { end('fell'); return; }
-    danger(dt); F.step(dt); friends.step(dt);
+    danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

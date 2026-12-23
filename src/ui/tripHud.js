@@ -1,5 +1,5 @@
 // What is on screen during a trip: the friends with their levels, the sack, how much the wild has
-// noticed, and markers for nests and ways home. modeHud.js calls it and gives it the shared pieces.
+// noticed, what the drone sees, and markers for the nests and ways home the player knows. modeHud.js calls it and gives it the shared pieces.
 
 import { FUND_COLORS } from '../core/vec.js';
 import { foodFor } from '../core/trip/friends.js';
@@ -7,10 +7,42 @@ import { free } from '../core/trip/bag.js';
 import { icon, badge } from './icons.js';
 import { h, setText, materialPicture, baseCard } from './parts.js';
 
-export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point }) {
+const an = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+/** What the drone is looking at, in words. */
+function wordsFor(db, t) {
+  if (t.what === 'nest') return t.of.captive ? `Nest with ${an(t.of.captive.card.name)}` : 'Nest';
+  return t.what === 'find' ? db.materials[t.of.id].name : t.what === 'foe' ? t.of.def.name : 'The far ring';
+}
+
+/** The picture of the drone: snow, lines, corners, how long it lasts, and what is in the middle. */
+function droneScreen(db, { setClass, setVar, when }) {
+  const R = db.trip.drone, W = 256, H = 144, snow = h('canvas', 'snow'), left = h('i'), secs = h('b'), bars = h('div', 'bars', [0, 1, 2, 3].map(() => h('i'))), aim = h('div', 'drone-aim'); snow.width = W; snow.height = H;
+  const el = h('div', 'drone-screen', snow, h('div', 'lines'), h('div', 'frame', [0, 1, 2, 3].map(() => h('i'))), h('div', 'drone-top', h('span', 'cell', left), secs, bars), aim, h('div', 'drone-keys', [['W A S D', 'fly'], ['Space', 'up'], ['F or click', 'tag'], ['R', 'come back']].map(([k, what]) => h('span', '', h('kbd', '', k), what))));
+  const pen = snow.getContext('2d'), dots = pen.createImageData(W, H), still = matchMedia('(prefers-reduced-motion: reduce)'); let burst = 0, was = false, last = 0, n = 1, drawn = 0;
+  const chance = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  /** Snow with a few torn lines in it. */
+  function draw() {
+    for (let y = 0; y < H; y++) { const torn = chance() > 0.93; for (let x = 0; x < W; x++) { const v = 40 + chance() * 190, i = (y * W + x) * 4; dots.data[i] = v * 0.8; dots.data[i + 1] = v * 0.97; dots.data[i + 2] = v; dots.data[i + 3] = torn ? 255 : chance() * 255; } }
+    pen.putImageData(dots, 0, 0);
+  }
+  return { el, update(drone) {
+    const now = performance.now() / 1000, up = drone.flying; if (up !== was) { was = up; burst = 1; } else burst = Math.max(0, burst - (now - last) * 3.5); last = now;
+    setClass(el, 'on', up); setClass(el, 'fading', !up && burst > 0); document.body.dataset.drone = up ? 'on' : '';
+    const bad = up ? (1 - drone.signal()) ** 1.6 * 0.82 : 0, k = Math.max(burst * 0.9, bad); setVar(el, '--snow', k.toFixed(2));
+    if (k > 0.01 && now - drawn > (still.matches ? 0.5 : 0.05)) { drawn = now; draw(); }
+    if (!up) return;
+    setVar(el, '--left', (drone.left / R.seconds).toFixed(3)); setText(secs, String(Math.ceil(drone.left))); setClass(el, 'ending', drone.left < 3);
+    const good = Math.ceil(drone.signal() * 4); [...bars.children].forEach((b, i) => setClass(b, 'full', i < good));
+    const t = drone.look(); setClass(el, 'locked', !!t && !t.tagged);
+    when(aim, t ? `${t.what}${t.of.id ?? ''}${t.of.seed ?? ''}${t.tagged}` : '', () => (t ? [h('b', '', wordsFor(db, t)), t.tagged ? h('span', '', 'Tagged') : h('span', '', h('kbd', '', 'F'), 'Tag it')] : []));
+  } };
+}
+
+export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
   const T = db.trip, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'The ring is waking')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
   side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', name, sack))); mid.append(wake);
-  const top = h('div', 'trip-top', word, dusk); side.append(top);
+  const scout = h('div', 'scout'), top = h('div', 'trip-top', word, dusk, scout); side.append(top);
+  const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false;
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
   return (mode, { turn, slot }) => {
@@ -34,17 +66,25 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
     setClass(wake, 'on', !!mode.waking); if (mode.waking) setVar(wake, '--k', (mode.waking.t / T.ring.seconds).toFixed(3));
 
-    // Out there: nests and who they hold, freed creatures, the ways home.
+    // The drone: how far it has charged, and a word about it when nothing is marked.
+    const drone = mode.drone; screen.update(drone); flown ||= drone.flying;
+    setVar(fly, '--k', (drone.wait / drone.waits).toFixed(3)); setClass(fly, 'waits', drone.wait > 0);
+    const lost = mode.sites.some((s) => !s.nest.dead) && !mode.sites.some((s) => !s.nest.dead && s.known), tip = drone.flying ? '' : lost ? (drone.wait > 0 ? 'charging' : 'lost') : mode.kit.first && !flown ? 'first' : ''; setClass(fly, 'call', !!tip && tip !== 'charging');
+    when(scout, tip, () => (tip === 'charging' ? 'No nest marked. The drone is charging' : tip ? [h('kbd', '', 'R'), tip === 'lost' ? 'No nest marked. Send up the drone' : 'Send up the drone to look ahead'] : null));
+
+    // Out there: the nests the player knows and who they hold, freed creatures, what was tagged, the ways home.
     const far = (pos) => Math.hypot(pos[0] - p[0], pos[2] - p[2]), metres = (e, pos) => { if (e) setText(e.lastChild, `${Math.round(far(pos))} m`); };
     for (const s of mode.sites) {
       const c = s.captive;
-      if (!s.nest.dead) { if (far(s.nest.pos) > 13) metres(point(`n${s.nest.id}`, [s.nest.pos[0], 4, s.nest.pos[2]], () => h('div', 'far', c ? face(c.speciesId, null) : icon('nest'), h('span')), true), s.nest.pos); }
+      if (!s.nest.dead) { if (s.known && (drone.flying || far(s.nest.pos) > 13)) metres(point(`n${s.nest.id}`, [s.nest.pos[0], 4, s.nest.pos[2]], () => h('div', 'far', c ? face(c.speciesId, null) : icon('nest'), h('span')), true), s.nest.pos); }
       else if (c?.captive === 'free' && far(c.pos) > 8) metres(point(`c${c.id}`, [c.pos[0], 2.4, c.pos[2]], () => h('div', 'far kind', face(c.speciesId, null), h('span')), true), c.pos);
     }
+    for (const f of mode.field.foes) if (f.tagged && far(f.pos) > 7) metres(point(`t${f.id}`, [f.pos[0], f.size + 1.3, f.pos[2]], () => h('div', 'far', picture(f.kind), h('span')), true), f.pos);
+    for (const f of mode.field.finds) if (f.tagged && !f.taken && far(f.pos) > 4) metres(point(`g${f.seed}`, [f.pos[0], 2, f.pos[2]], () => h('div', 'far thing', materialPicture(view.pictures, f.id), h('span')), true), f.pos);
     const gate = db.world.gate, ring = [T.ring.at[0], 0, T.ring.at[1]];
     if (sim.wild.leftGate && far(gate) > 9) metres(point('gate', [gate[0], 4, gate[2]], () => h('div', 'far home', icon('home'), h('span')), true), gate);
-    if (mode.ringOpen && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring);
-    const near = mode.near();
+    if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring);
+    const near = drone.flying ? null : mode.near();
     if (near && !(near.ring && (!mode.ringOpen || mode.waking))) {
       const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : ['w', ring, 'Wake the ring', true];
       const e = point(id, [at[0], at[1] + 1.7, at[2]], () => h('div', 'do', h('kbd', '', 'E'), h('span'))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
@@ -60,6 +100,7 @@ export function tripWords(e, db, say) {
   else if (e.what === 'awake') say(`${e.name} is back on its feet`, 2);
   else if (e.what === 'rescued') say(`${e.name} hops into the sack`, 1.8);
   else if (e.what === 'noRoom') say(e.needs > 1 ? `${e.name} needs ${e.needs} free places. Throw something, or drop it with X` : 'The sack is full', 2.2);
+  else if (e.what === 'droneBack' && e.why === 'hit') say('Something hit you', 1.6);
   else if (e.what === 'coldRing') say('The stones are cold', 1.6);
   else if (e.what === 'waking') say('Hold on. They heard it', 2.4);
   else return false;

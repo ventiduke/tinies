@@ -99,6 +99,11 @@
   "aimEye": { "height": 2.5, "side": 1.15, "back": 4.9, "near": 2.2, "far": 17 },
 
   "ring": { "at": [3, 24], "radius": 3.4, "stones": 7, "seconds": 12, "raid": { "shard": 12, "spitter": 1 } },
+  "drone": {
+    "seconds": 12, "charge": 45, "least": 0.25, "range": 40, "fuzzy": 31, "speed": 13, "ease": 5, "start": 4.5, "height": [1.5, 12],
+    "pitch": -0.22, "lowest": -1.3, "highest": 0.4, "sees": 30, "cone": 0.05,
+    "onFoot": { "far": 26, "near": 11, "ahead": 0.55 }, "first": ["sunlitClearing"]
+  },
   "leave": 11,
   "callBack": 24,
 

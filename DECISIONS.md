@@ -318,6 +318,12 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B50 | **The balance and page checks are in the repo** (`tools/balance.js`, `tools/page.js`), and GitHub runs the page check on every pull request. | Cloud sessions can work on the game now (`CLOUD.md`), and only have what is in the repo. The page check found the camera starting 46 m away when the page loads slowly. |
 | B51 | **Cloud sessions may change the look and release it,** with before-and-after pictures in the pull request. | The designer: "we're prototyping, so merging to main and the live game is fine. We can always revert." |
 
+| B52 | **The drone** (`src/core/trip/drone.js`): R sends it up for 12 seconds, up to 40 m from the player, and it charges for 45. Called back early it charges faster, but never in less than a quarter of that. A click or F tags what is in the middle. | The designer's step 1. The short charge makes a quick look worth it, the minimum keeps it from being free. |
+| B53 | **Looking is not tagging.** On foot, a nest within 26 m and in view gets its marker by itself. From the air it takes a tag. | Otherwise flying once in a circle would mark everything, and there would be nothing to choose in 12 seconds. |
+| B54 | **Only a trip's own knowledge has markers:** nests seen or tagged, tagged finds, big foes and the woken ring. The gate always has one. Small foes cannot be tagged. | Tags would otherwise be spent on the shards around a nest. |
+| B55 | **The very first trip knows the way to the nearest nest**, and a line at the top left points to the drone. Later, that line only shows when no nest is marked. | A first trip must be clear without giving the rest away. |
+| B56 | **The drone uses no chance**, so scripted trips are exactly what they were. | The balance did not need to be measured again: `tools/trip.js` prints the same lines before and after. |
+
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.
 
@@ -508,6 +514,7 @@ creatures (Slick Beetle, Frost Snail), so the journal's pace after Steam depends
 - Does it feel fair that levels are health, and that only food brings them back?
 - Is 2 seconds the right wait before the camera swings behind, and is the swing the right speed?
 - Is one trip from the holding pen a good reason to build a stall?
+- The land is open and flat, so the nearer nests can be made out from the gate with the bare eye. Is the drone worth sending up before the big wild (step 3) hides more?
 - By night, going for all five nests comes home about one time in four (6 of 24). Too hard, or right for a gamble?
 
 **From the older game:**

@@ -9,7 +9,7 @@
 //                                                         on every computer, also without a graphics card
 //
 // Groups: home, day, night, fight, effects, player, creatures, forms (each friend, plain and with
-// both of its evolutions).
+// both of its evolutions), drone (its screen, with the words on it).
 // It needs `playwright-core` and a Chrome or Edge: see browser.js. Without a graphics card the pictures
 // are right but slow to make, and `perf` says nothing about a real computer.
 
@@ -32,7 +32,7 @@ const REACTIONS = ['shockChain', 'steam', 'explosion', 'shatter', 'toxicCloud'];
 // Each shot: group, name, page address, and what to set up in the page before the picture.
 const shots = [];
 const at = (x, z, lookX, lookZ, pitch = -0.1) => ({ stand: [x, z], yaw: Math.atan2(lookX - x, lookZ - z), pitch });
-const add = (group, name, query, setup) => { if (!only || only.includes(group)) shots.push({ group, name, query: `?fresh&hud=0&seed=1&freeze=120${opt.try ? `&try=${opt.try}` : ''}${query}`, setup }); };
+const add = (group, name, query, setup) => { if (!only || only.includes(group)) shots.push({ group, name, query: `?fresh&hud=${setup.drone ? 1 : 0}&seed=1&freeze=120${opt.try ? `&try=${opt.try}` : ''}${query}`, setup }); };
 
 add('home', 'gate', '', at(0, -4, 0, 16));
 add('home', 'cottage', '', at(0, 8, 0, -12, -0.02));
@@ -57,6 +57,7 @@ for (const [view, cam] of Object.entries({ front: [0.9, 1.5, 3], side: [3.1, 1.3
 for (const light of ['home', 'day', 'night']) for (const id of SPECIES) add('creatures', `${light}-${id}`, light === 'home' ? '' : `&time=${light}`, { portrait: id });
 
 for (const time of ['day', 'night']) for (const { id } of JSON.parse(readFileSync(new URL('../data/trip.json', import.meta.url))).friends) add('forms', `${time}-${id}`, `&time=${time}`, { forms: id });
+for (const time of ['day', 'night']) for (const [name, stand, from] of [['near', [6, -26], [13, 7, -6]], ['edge', [-14, -32], [13, 7, -6]]]) add('drone', `${time}-${name}`, `&trip=${time}`, { drone: { stand, from, at: 'marsh' } });
 
 /** Runs in the page. The game is frozen, so nothing moves unless it is moved here. */
 function prepare({ setup, reactions }) {
@@ -75,6 +76,10 @@ function prepare({ setup, reactions }) {
     for (const k of a.card.permanentStatuses) a.rt.suppressed[k] = 99; // their own status effects would hide them
     return a;
   };
+  if (setup.drone) {
+    const { drone, sites, act } = sim.mode, { stand: [x, z], from, at } = setup.drone, n = sites.find((s) => s.id === at).nest.pos, v = [n[0] - from[0], 1.5 - from[1], n[2] - from[2]];
+    P.pos = [x, 0, z]; document.getElementById('click-to-play').remove(); act.launch(); Object.assign(drone, { pos: from, yaw: Math.atan2(v[0], v[2]), pitch: Math.atan2(v[1], Math.hypot(v[0], v[2])), left: 7 });
+  }
   if (setup.portrait) {
     clear(); stand([0, -58], 0);
     const [x, z] = sim.yard ? [3, 12] : [0, -40];
@@ -128,19 +133,22 @@ async function open(browser, query, size) {
   const page = await context.newPage(), bad = [];
   page.on('pageerror', (e) => bad.push(e.message));
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !quiet.test(m.text()) && !/404/.test(m.text())) bad.push(m.text()); });
-  await page.goto(base + query, { timeout: 30000 });
-  await page.waitForFunction(() => globalThis.__game?.ready, null, { timeout: 30000 });
+  await page.goto(base + query, { timeout: soft ? 90000 : 30000 });
+  await page.waitForFunction(() => globalThis.__game?.ready, null, { timeout: soft ? 90000 : 30000 });
   return { context, page, bad };
 }
 
 const SCENES = [['home', '?fresh&seed=1&hud=0'], ['day', '?fresh&seed=1&hud=0&time=day'], ['night', '?fresh&seed=1&hud=0&time=night'], ['fight', '?fresh&seed=1&hud=0&time=day'], ['trip', '?fresh&seed=1&hud=0&trip=night']];
 if (rest.includes('cost')) {
   // Turns once around in 24 steps and keeps the most expensive view.
-  const browser = await launch(), rows = await Promise.all(SCENES.filter(([name]) => name !== 'fight').map(async ([name, query]) => {
+  const browser = await launch(), rows = [], jobs = SCENES.filter(([name]) => name !== 'fight'); // two at a time: without a graphics card they slow each other down
+  await Promise.all([1, 2].map(async () => { while (jobs.length) {
+    const [name, query] = jobs.shift();
     const { page, bad } = await open(browser, `${query}&freeze=120`, { viewport: { width: 640, height: 360 } });
-    const most = await page.evaluate(() => { let draws = 0, triangles = 0; for (let i = 0; i < 24; i++) { tinies.sim.player.yaw = (i / 24) * Math.PI * 2; tinies.view.render(0, {}); draws = Math.max(draws, tinies.view.info.render.calls); triangles = Math.max(triangles, tinies.view.info.render.triangles); } return { draws, triangles }; });
-    return { name, ...most, limit: 200, errors: bad.length };
-  }));
+    const most = (up) => page.evaluate((up) => { const { drone, act } = tinies.sim.mode || {}; if (up) { act.launch(); drone.pos = [0, 12, -20]; } let draws = 0, triangles = 0; for (let i = 0; i < 24; i++) { (up ? drone : tinies.sim.player).yaw = (i / 24) * Math.PI * 2; tinies.view.render(0, {}); draws = Math.max(draws, tinies.view.info.render.calls); triangles = Math.max(triangles, tinies.view.info.render.triangles); } return { draws, triangles }; }, up);
+    const list = [{ name, ...await most(false) }]; if (name === 'trip' && await page.evaluate(() => !!tinies.sim.mode.drone)) list.push({ name: 'trip, from the drone', ...await most(true) });
+    rows.push(...list.map((row) => ({ ...row, limit: 200, errors: bad.length }))); await page.close();
+  } }));
   await browser.close(); console.table(rows); writeFileSync(join(out, 'cost.json'), JSON.stringify(rows, null, 2));
   if (rows.some((r) => r.draws > r.limit || r.errors)) process.exitCode = 1;
 } else if (rest.includes('perf')) {

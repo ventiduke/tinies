@@ -7,7 +7,7 @@ const FAR = 1.6; // further than anything moves in one step: it was put somewher
 export function createBetween(sim) {
   const was = new Map(); let body = null; const held = [];
   const each = (run) => {
-    const F = sim.mode?.field; run(sim.player);
+    const F = sim.mode?.field; run(sim.player); if (sim.mode?.drone?.pos) run(sim.mode.drone);
     for (const list of [sim.agents, sim.projectiles, F?.units, F?.foes, F?.shots]) if (list) for (const o of list) if (o.pos) run(o);
   };
   return {

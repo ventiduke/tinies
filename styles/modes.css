@@ -112,3 +112,20 @@ body[data-rules=trip] #target-card, body[data-rules=trip] #charge { display: non
 .trip-friend.gone .ring { background: conic-gradient(#8ff0b8 calc(var(--k, 0) * 360deg), rgba(13, 30, 35, .8) 0); } .trip-friend.gone .level { background: #b9b2a4; } .trip-friend.gone .many { top: 30px; padding: 0 12px; line-height: 1.1; }
 .trip-friend.drop .level { animation: drop .7s ease-out; } @keyframes drop { 0% { transform: scale(2); background: #ff7a62; } 60% { transform: scale(.85); background: #ff7a62; } }
 body[data-mode=home] #reticle { display: none; }
+
+/* The drone: its own picture, with everything else put away */
+.drone-screen { position: absolute; inset: 0; display: none; overflow: hidden; } .drone-screen.on, .drone-screen.fading { display: block; } .drone-screen.fading > :not(.snow) { display: none; }
+.drone-screen .snow { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: var(--snow, 0); }
+.drone-screen .lines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(6, 22, 28, .17) 0 1px, transparent 1px 4px), radial-gradient(ellipse at center, transparent 52%, rgba(4, 20, 28, .62)); }
+.drone-screen .frame { position: absolute; inset: 34px 34px 78px; } .frame i { position: absolute; width: 46px; height: 46px; border: solid var(--ivory); border-width: 3px 0 0 3px; opacity: .85; } .frame i:nth-child(2) { right: 0; transform: scaleX(-1); } .frame i:nth-child(3) { bottom: 0; transform: scaleY(-1); } .frame i:nth-child(4) { right: 0; bottom: 0; transform: scale(-1); }
+.drone-top { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 11px; font-size: 20px; } .drone-top b { min-width: 24px; }
+.drone-top .cell { position: relative; width: 132px; height: 16px; padding: 3px; border: 2px solid var(--ivory); border-radius: 5px; } .cell::after { content: ""; position: absolute; right: -7px; top: 3px; width: 4px; height: 6px; background: var(--ivory); border-radius: 0 2px 2px 0; } .cell i { display: block; height: 100%; width: calc(var(--left, 1) * 100%); background: var(--sky); border-radius: 2px; }
+.drone-screen.ending .cell i { background: var(--coral); } .drone-screen.ending .drone-top b { color: #ff9a86; }
+.bars { display: flex; align-items: flex-end; gap: 3px; } .bars i { width: 5px; background: rgba(247, 241, 227, .3); border-radius: 1px; } .bars i:nth-child(1) { height: 6px; } .bars i:nth-child(2) { height: 10px; } .bars i:nth-child(3) { height: 14px; } .bars i:nth-child(4) { height: 18px; } .bars i.full { background: var(--ivory); }
+.drone-screen::after { content: ""; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 2px solid rgba(247, 241, 227, .7); transition: transform .12s, border-color .12s; } .drone-screen.locked::after { transform: scale(.72); border-color: var(--sky); border-width: 3px; } .drone-screen.fading::after { display: none; }
+.drone-aim { position: absolute; left: 50%; top: calc(50% + 38px); transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; font-size: 18px; white-space: nowrap; } .drone-aim span { font-size: 14px; color: var(--ivory-dim); }
+.drone-keys { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; gap: 22px; font-size: 14px; white-space: nowrap; } .drone-keys kbd { margin-right: 7px; }
+body[data-drone=on] :is(.orders, .trip-low, .trip-top, .mode-keys, .mode-goal, .nametag) { visibility: hidden; } body[data-drone=on] #status-line { z-index: 1; } body[data-drone=on] #game { filter: saturate(.72) contrast(1.07); }
+.drone-order { --c: var(--sky); } .drone-order.call .order-icon { animation: call 1.1s ease-in-out infinite alternate; } @keyframes call { to { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--sky), 0 0 16px 4px rgba(79, 210, 255, .6); } }
+.scout { font-size: 14px; font-weight: 600; white-space: nowrap; } .scout:empty { display: none; } .scout kbd { margin: 0 7px 0 0; }
+.far.thing { color: #ffe9a8; } .far.thing .portrait { box-shadow: 0 0 0 2px #ffe08a; }

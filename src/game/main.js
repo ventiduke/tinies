@@ -149,6 +149,7 @@ async function boot() {
   }
   /** On a trip: the staff strikes, and what is chosen in the sack flies when Q is let go. */
   function tripControls(m, pressed, turned) {
+    if (pressed.has('KeyR')) { if (m.act.launch()) { aimed = false; return; } if (m.drone.wait > 0) hud.toast(`The drone is charging. ${Math.ceil(m.drone.wait)} seconds`, 1.2); }
     const n = m.bag.items.length;
     if (turned && n) slot = (((slot + turned) % n) + n) % n;
     slot = Math.max(0, Math.min(slot, n - 1));
@@ -160,8 +161,14 @@ async function boot() {
     if (pressed.has('KeyX')) m.act.drop(slot);
   }
   let aimed = false;
+  /** The drone is up: it flies with the keys that walk, and tags instead of striking. */
+  function droneControls(m, pressed, released) {
+    if (released || pressed.has('KeyE')) m.act.tag();
+    if (pressed.has('KeyR')) m.act.recall();
+  }
   /** The keys of a trip or a test mode. The rules decide what each one does. */
   function testControls(pressed, released, turned) {
+    if (sim.mode.drone?.flying) { droneControls(sim.mode, pressed, released); return; }
     const m = sim.mode, act = m.act, id = m.id, main = released || pressed.has('KeyF') && id !== 'friend';
     if (id === 'trip') tripControls(m, pressed, turned);
     if (m.field && !m.line) {
@@ -254,7 +261,7 @@ async function boot() {
   }
 
   const follow = createFollow(db.trip.eye.follow), between = createBetween(sim);
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, wasUp = false;
   function frame(now) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first frame can carry a time from before `last`
     last = now;
@@ -265,8 +272,8 @@ async function boot() {
     if (pressed.has('KeyJ')) { journalView.toggle(); if (journalView.open) input.releaseLock(); }
     const free = !debug.open && !journalView.open && !panelOpen();
     const testing = mode === 'run' && !!sim.mode, playing = mode === 'run' && free && !testing, atHome = mode === 'home' && free, fighting = testing && free && sim.mode.state === 'play';
-    input.state.digitsThrow = !testing; input.state.rings = testing && !!sim.mode.field && !sim.mode.line;
-    const loose = !!sim.yard || !!sim.mode?.free; input.state.lowest = loose ? db.trip.eye.lowest : -0.6; input.state.highest = loose ? db.trip.eye.highest : 1;
+    input.state.digitsThrow = !testing; input.state.rings = testing && !!sim.mode.field && !sim.mode.line && !sim.mode.drone?.flying;
+    const loose = !!sim.yard || !!sim.mode?.free; const look = sim.mode?.drone?.flying ? db.trip.drone : loose ? db.trip.eye : null; input.state.lowest = look ? look.lowest : -0.6; input.state.highest = look ? look.highest : 1;
     const out = sim.mode?.id === 'trip';
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
@@ -299,13 +306,16 @@ async function boot() {
     const picked = released?.slot ?? aiming?.slot;
     if (picked != null && picked < size) selected = picked;
     if (fighting) testControls(pressed, released, turned);
+    // The drone looks around by itself. Afterwards the camera is where the player left it.
+    const up = !!sim.mode?.drone?.flying;
+    if (up !== wasUp) { wasUp = up; input.state.yaw = up ? sim.mode.drone.yaw : sim.player.yaw; input.state.pitch = up ? sim.mode.drone.pitch : sim.player.pitch; }
     const ctl = playing || atHome || fighting ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
     const looked = input.takeLook();
-    if (loose && ctl.forward != null) { // the free camera swings round behind whoever walks another way for a while
+    if (loose && !up && ctl.forward != null) { // the free camera swings round behind whoever walks another way for a while
       const F = sim.mode?.field, w = follow.step(dt, ctl, { looked, busy: aimed || !!input.state.ring || (F ? F.sinceAttack < db.trip.eye.follow.fight || !!F.twirl : false) });
       input.state.yaw += w.turn; ctl.yaw = input.state.yaw; ctl.forward = w.forward; ctl.strafe = w.strafe;
     } else follow.reset();
-    sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch;
+    if (!up) { sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch; }
     if (released && playing && (released.slot ?? 0) < size && !sim.deployOne(selected, chargeOf(released.held)) && !sim.sack.hand[selected]) hud.toast(sim.sack.items.length ? 'The next one is still climbing up' : 'The sack is empty', 0.9);
 
     // The world runs during a run, the carried-home scene and at home (where it is peaceful); it waits while the journal is open.
@@ -313,7 +323,7 @@ async function boot() {
     acc += running ? dt * game.timeScale * pace(dt) : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
-      between.mark(); sim.step(FIXED_DT, ctl);
+      between.mark(); sim.step(FIXED_DT, up && !sim.mode?.drone?.flying ? {} : ctl); // the drone came back in the middle of a frame
       if (game.godMode) sim.player.rt.hp = sim.player.rt.maxHp;
       acc -= FIXED_DT; steps++;
     }

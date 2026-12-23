@@ -29,7 +29,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     }
     for (const s of mode.sites) {
       const c = s.captive; if (!c || c.captive === 'taken') continue;
-      const [x, y, z] = c.pos, r = Math.max(0.62, c.radius * 1.55), near = Math.hypot(x - sim.player.pos[0], z - sim.player.pos[2]);
+      const [x, y, z] = c.pos, r = Math.max(0.62, c.radius * 1.55), eyes = mode.drone.eyes().pos, near = Math.hypot(x - eyes[0], z - eyes[2]);
       if (c.captive === 'held') { // in a bubble of dark glass, held by threads from the nest
         if (near > 60) continue;
         D.sprite('bubble', x, y + c.radius * 0.8, z, r, r, '#ff7ad0', { seed: c.id }); D.glow(x, y + c.radius, z, r * 1.7, '#ff5ab0', 0.26);
@@ -40,7 +40,8 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   onEvent(e, sim) {
     if (e.type !== 'field' || sim.mode?.id !== 'trip') return;
     const p = e.pos, color = e.status ? db.effects[e.status].color : '#d8c8a8', me = sim.player.pos, close = p ? Math.max(0, 1 - Math.hypot(p[0] - me[0], p[2] - me[2]) / 18) : 0;
-    if (e.what === 'level') {
+    if (e.what === 'tagged') { bursts.hoop(p, e.radius, '#4fd2ff', 0.5); bursts.hoop(p, e.radius * 0.6, '#d8f6ff', 0.38); }
+    else if (e.what === 'level') {
       bursts.hoop(p, e.radius, '#fff0b0', 0.42); bursts.hoop(p, e.radius * 0.6, color, 0.5); bursts.strong([p[0], 0.7, p[2]]); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
       bursts.spray(26, 'ember', [p[0], 0.2, p[2]], 1.6, 5.5, () => ({ from: 0.05 + rand() * 0.07, to: 0.01, life: 0.7 + rand() * 0.6, drag: 1.6, pull: 1, color: rand() > 0.5 ? '#ffe28a' : color }), 0.5); jolt(0.25 * close);
     } else if (e.what === 'knack') {
