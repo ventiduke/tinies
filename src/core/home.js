@@ -63,10 +63,23 @@ export function loadoutWeight(db, home) {
   return w;
 }
 
-/** Move one member from storage into the sack, on top. Returns false if none is stored or it does not fit. */
+export const loadoutKindLimit = (db, home) => db.tuning.sack.kinds + patchSum(db, home, 'kinds');
+/** The kinds (species) packed: strains of one species share a pocket. */
+export const loadoutKinds = (db, home) => new Set(home.loadout.map((id) => variantOf(db, home, id).speciesId));
+const hasPocket = (db, home, variantId) => {
+  const kinds = loadoutKinds(db, home);
+  return kinds.has(variantOf(db, home, variantId).speciesId) || kinds.size < loadoutKindLimit(db, home);
+};
+/** Why one more of a strain cannot be packed: 'none' stored, no pocket for its 'kinds', or 'weight'. Null when it can. */
+export function whyNotPack(db, home, variantId) {
+  if (stored(home, variantId) < 1) return 'none';
+  if (!hasPocket(db, home, variantId)) return 'kinds';
+  return loadoutWeight(db, home) + cardOf(db, home, variantId).stats.weight > loadoutCapacity(db, home) + 1e-9 ? 'weight' : null;
+}
+
+/** Move one member from storage into the sack, on top. Returns false if none is stored or it may not go in. */
 export function packCreature(db, home, variantId) {
-  if (stored(home, variantId) < 1) return false;
-  if (loadoutWeight(db, home) + cardOf(db, home, variantId).stats.weight > loadoutCapacity(db, home) + 1e-9) return false;
+  if (whyNotPack(db, home, variantId)) return false;
   takeCreature(home, variantId);
   home.loadout.unshift(variantId);
   return true;
@@ -96,6 +109,14 @@ export function unpackMaterial(home, materialId) {
   home.loadoutMaterials[materialId] -= 1;
   home.storage.materials[materialId] = (home.storage.materials[materialId] || 0) + 1;
   return true;
+}
+/** A save from before pockets can hold too many kinds: the last of them go back to storage. */
+export function trimLoadout(db, home) {
+  const limit = loadoutKindLimit(db, home), kept = new Set();
+  for (let i = 0; i < home.loadout.length; i++) {
+    const kind = variantOf(db, home, home.loadout[i]).speciesId;
+    if (kept.has(kind) || kept.size < limit) kept.add(kind); else unpackCreature(home, i--);
+  }
 }
 /** Put everything in the loadout back into storage. */
 export function unpackAll(home) {
@@ -141,6 +162,7 @@ export const hasUnlock = (home, id) => home.unlocked.includes(id);
 /** Fill the sim's sack from the packed loadout: patches, creatures in order (first is on top), materials. */
 export function fillSack(db, home, sim) {
   for (const id of new Set(home.loadout)) sim.variants[id] = variantOf(db, home, id);
+  trimLoadout(db, home);
   sim.clearSack();
   sim.sack.patches = home.patches.slice();
   for (const id of home.loadout.slice().reverse()) sim.pack(id);
@@ -185,7 +207,7 @@ export function finishRun(db, home, sim, outcome) {
   home.runs += 1;
   sim.resetPlayer();
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
-  sim.wild = null; sim.lantern = null;
+  sim.wild = null; sim.lantern = null; sim.pending = [];
   return summary;
 }
 

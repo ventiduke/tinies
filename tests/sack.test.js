@@ -6,8 +6,8 @@ import { createRng } from '../src/core/rng.js';
 import { decode } from '../src/core/decoder.js';
 import { createRuntime, statusStrength, applyStatus, makeHit } from '../src/core/combat.js';
 import {
-  createSack, makeItem, addItem, capacity, containment, totalWeight, itemWeight, speedFactor,
-  hand, shuffle, settle, jumble, stepSack, agitationCause,
+  createSack, makeItem, addItem, tuckItem, whyNot, capacity, containment, totalWeight, itemWeight, speedFactor,
+  hand, pile, shuffle, stepSack, agitationCause, drawTime, feedSack, bestFuel, addMaterial, fuelMax, kindLimit,
 } from '../src/core/sack.js';
 
 const STEP = 1 / 60;
@@ -73,88 +73,155 @@ test('movement slows as the sack fills', () => {
   assert.ok(loaded < empty * 0.85, `full sack ${loaded.toFixed(2)} m vs empty ${empty.toFixed(2)} m`);
 });
 
-test('layering: lighter creatures drift to the top and heavier ones sink', () => {
-  const db = loadDb();
-  const sack = packed(db, ['pebbleback', 'slickBeetle', 'gnasherGrub', 'sparkMoth']);
-  assert.equal(order(sack)[0], 'pebbleback');
-  runSack(db, sack, 3);
-  assert.notEqual(order(sack)[0], 'pebbleback', 'the heavy one starts sinking');
-  runSack(db, sack, 12);
-  assert.deepEqual(order(sack), ['sparkMoth', 'gnasherGrub', 'slickBeetle', 'pebbleback']);
-  const before = order(sack).join();
-  assert.equal(settle(sack), false);
-  assert.equal(order(sack).join(), before, 'a settled sack stays put');
+test('four kinds at most: a fifth needs a pocket, and creatures out in the world keep theirs', () => {
+  const { db, sim } = world();
+  for (const id of ['emberMite', 'sparkMoth', 'puddleSlug', 'slickBeetle']) assert.ok(sim.pack(id));
+  assert.equal(sim.pack('frostSnail'), null, 'no pocket for a fifth kind');
+  assert.ok(sim.pack('emberMite'), 'another of a kind that is in is fine');
+  assert.equal(whyNot(db, sim.sack, fresh(db, sim.sack, 'frostSnail')), 'kinds');
+  // Thrown out, the beetle is still one of the four.
+  assert.equal(sim.deployOne(0).speciesId, 'emberMite');
+  sim.run(1, {});
+  const beetle = sim.deployOne(1);
+  assert.equal(beetle.speciesId, 'slickBeetle');
+  const snail = sim.spawn('frostSnail', { faction: 'neutral', pos: [sim.player.pos[0] + 1, 0, sim.player.pos[2]] });
+  assert.equal(sim.useNet(), null);
+  assert.equal(eventsOf(sim, 'full').at(-1).why, 'kinds');
+  beetle.rt.dead = true; beetle.state = 'dead';
+  sim.run(1, {});
+  sim.player.pos = [snail.pos[0], 0, snail.pos[2]];
+  assert.ok(sim.useNet(), 'with the beetle gone its pocket is free');
+  sim.sack.patches.push('pocket');
+  assert.equal(kindLimit(db, sim.sack), 5);
 });
 
-test('shuffling swaps neighbours; jumping and taking hits shuffle the sack in the world', () => {
+test('the hand has fixed slots: throwing empties one, and the next creature climbs up into it', () => {
+  const { db, sim } = world();
+  for (const id of ['slickBeetle', 'gnasherGrub', 'puddleSlug', 'sparkMoth', 'gnasherGrub']) assert.ok(sim.pack(id));
+  const names = () => hand(db, sim.sack).map((it) => it && it.speciesId);
+  assert.deepEqual(names(), ['gnasherGrub', 'sparkMoth', 'puddleSlug']);
+  const next = pile(sim.sack)[0], wait = drawTime(db, sim.sack, next);
+  assert.equal(sim.deployOne(1).speciesId, 'sparkMoth');
+  assert.deepEqual(names(), ['gnasherGrub', null, 'puddleSlug'], 'the others stay under their keys');
+  assert.equal(sim.deployOne(0), null, 'one throw at a time');
+  sim.run(db.tuning.sack.deployCooldown + 0.05, {});
+  assert.equal(sim.deployOne(1), null, 'and an empty slot throws nothing');
+  const fuel = sim.sack.fuel;
+  sim.run(wait - db.tuning.sack.deployCooldown, {});
+  assert.deepEqual(names(), ['gnasherGrub', 'gnasherGrub', 'puddleSlug']);
+  assert.ok(Math.abs(fuel - sim.sack.fuel - itemWeight(next)) < 1e-6, 'climbing up used fuel');
+});
+
+test('slots refill one after another, slower for heavy creatures and much slower without fuel', () => {
+  const { db, sim } = world();
+  for (const id of ['sparkMoth', 'sparkMoth', 'sparkMoth', 'sparkMoth', 'sparkMoth', 'sparkMoth']) sim.pack(id);
+  hand(db, sim.sack);
+  for (const slot of [0, 1, 2]) { assert.ok(sim.deployOne(slot)); sim.sack.deployCd = 0; }
+  const one = drawTime(db, sim.sack, pile(sim.sack)[0]);
+  sim.run(one + 0.05, {});
+  assert.equal(hand(db, sim.sack).filter(Boolean).length, 1, 'one at a time');
+  sim.run(one * 2 + 0.05, {});
+  assert.equal(hand(db, sim.sack).filter(Boolean).length, 3);
+  const light = fresh(db, sim.sack, 'sparkMoth'), heavy = fresh(db, sim.sack, 'pebbleback');
+  assert.ok(drawTime(db, sim.sack, heavy) > drawTime(db, sim.sack, light) * 1.5);
+  sim.sack.fuel = 0;
+  assert.ok(Math.abs(drawTime(db, sim.sack, light) / one - db.tuning.sack.hungryDraw) < 1e-9);
+});
+
+test('creatures that come back go under the pile, so the sack goes round', () => {
+  const { db, sim } = world();
+  for (const id of ['slickBeetle', 'puddleSlug', 'emberMite', 'sparkMoth']) sim.pack(id);
+  const moth = sim.deployOne(0, 0.5);
+  sim.run(1.2, {});
+  sim.player.pos = [moth.pos[0], 0, moth.pos[2]];
+  assert.equal(sim.scoop().length, 1);
+  assert.equal(order(sim.sack).at(-1), 'sparkMoth');
+  // Stowing swaps a creature you do not want now for the next one.
+  sim.run(5, {});
+  const first = hand(db, sim.sack)[0], up = pile(sim.sack)[0];
+  assert.equal(sim.stow(0), first);
+  assert.equal(pile(sim.sack).at(-1), first);
+  sim.run(5, {});
+  assert.equal(hand(db, sim.sack)[0], up);
+});
+
+test('a creature gets tired, runs back by itself and hops in; a whistle calls it sooner', () => {
+  const { db, sim } = world();
+  for (const id of ['puddleSlug', 'sparkMoth']) sim.pack(id);
+  const moth = sim.deployOne(0, 0.6);
+  sim.run(db.tuning.sack.outSeconds - 1, {});
+  assert.equal(moth.state, 'active', 'still out');
+  assert.equal(moth.homing, false);
+  sim.run(4, {});
+  assert.equal(moth.state, 'scooped');
+  assert.ok(sim.sack.items.some((it) => it.rt === moth.rt));
+  const slug = sim.deployOne(1, 1);
+  sim.run(2, {});
+  assert.equal(sim.recall(), 1);
+  sim.run(3, {});
+  assert.equal(slug.state, 'scooped', 'even a slow one hurries home');
+});
+
+test('feeding the sack: fuel, some health for all, and energy for the creatures that are like it', () => {
+  const { db, sim } = world();
+  for (const id of ['puddleSlug', 'sparkMoth']) sim.pack(id);
+  const [moth, slug] = sim.sack.items;
+  assert.equal(sim.feed(), null, 'nothing gathered, nothing to feed');
+  addMaterial(db, sim.sack, 'ash', 2); addMaterial(db, sim.sack, 'marshWater', 1);
+  slug.rt.hp = 10; sim.sack.fuel = 3;
+  assert.equal(bestFuel(db, sim.sack) , 'ash', 'like the moth is to ash, the slug is to marsh water: then the most plentiful');
+  const w = totalWeight(sim.sack);
+  assert.equal(sim.feed('marshWater'), 'marshWater');
+  assert.equal(sim.sack.fuel, 3 + db.tuning.sack.fuelPerPortion);
+  assert.ok(slug.rt.hp > 10 && slug.rt.energy > 4, 'the slug is fed');
+  assert.equal(moth.rt.energy, 0, 'marsh water does nothing special for the moth');
+  assert.ok(totalWeight(sim.sack) < w);
+  sim.sack.fuel = fuelMax(db, sim.sack);
+  assert.ok(feedSack(db, sim.sack, 'ash'));
+  assert.equal(sim.sack.fuel, fuelMax(db, sim.sack), 'no more than full');
+});
+
+test('shuffling swaps neighbours in the pile; a hit does it in the world, and the hand stays', () => {
   const db = loadDb();
-  const sack = packed(db, ['sparkMoth', 'gnasherGrub', 'slickBeetle', 'pebbleback']);
+  const sack = packed(db, ['sparkMoth', 'gnasherGrub', 'slickBeetle', 'pebbleback', 'sparkMoth', 'gnasherGrub', 'slickBeetle']);
+  hand(db, sack);
   const before = order(sack);
   shuffle(sack, createRng(1), 1);
   const after = order(sack);
-  const moved = after.filter((id, i) => id !== before[i]).length;
-  assert.equal(moved, 2, 'one swap moves exactly two neighbours');
+  assert.equal(after.filter((id, i) => id !== before[i]).length, 2, 'one swap moves exactly two neighbours');
+  assert.deepEqual(after.slice(0, 3), before.slice(0, 3));
   assert.deepEqual(after.slice().sort(), before.slice().sort());
 
   const { sim } = world();
-  for (const id of ['pebbleback', 'slickBeetle', 'gnasherGrub', 'sparkMoth']) sim.pack(id);
-  const start = order(sim.sack).join();
-  sim.step(STEP, { jump: true });
-  assert.notEqual(order(sim.sack).join(), start, 'a jump jumbles the order');
-  assert.ok(sim.events.some((e) => e.type === 'sack' && e.kind === 'jumbled'));
-  sim.run(16, {});
-  assert.equal(order(sim.sack).join(), start, 'and it settles back by weight');
+  for (const id of ['sparkMoth', 'slickBeetle', 'gnasherGrub', 'sparkMoth', 'gnasherGrub', 'slickBeetle']) sim.pack(id);
+  hand(sim.db, sim.sack);
+  const start = order(sim.sack);
+  sim.run(1, { jump: true, sprint: true, forward: 1 });
+  assert.deepEqual(order(sim.sack), start, 'running and jumping leave the order alone');
   sim.applyHit(sim.player, { kind: 'melee', sourceId: null, damage: 5, attackerComp: null, statusIds: [], aspect: null, strength: 0, statusGain: 0, full: false }, null);
   sim.step(STEP, {});
-  assert.notEqual(order(sim.sack).join(), start, 'taking a hit shuffles the order');
+  assert.notDeepEqual(order(sim.sack), start, 'taking a hit shuffles the pile');
+  assert.deepEqual(order(sim.sack).slice(0, 3), start.slice(0, 3));
 });
 
-test('a jumble is a fresh order of the same creatures', () => {
-  const db = loadDb();
-  const sack = packed(db, ['sparkMoth', 'emberMite', 'gnasherGrub', 'slickBeetle', 'pebbleback', 'glowworm']);
-  const before = order(sack);
-  const seen = new Set();
-  for (let seed = 1; seed <= 20; seed++) { jumble(sack, createRng(seed)); seen.add(order(sack).slice(0, 3).join()); assert.deepEqual(order(sack).slice().sort(), before.slice().sort()); }
-  assert.ok(seen.size > 8, 'the top three change from jumble to jumble');
-});
-
-test('deploy: one throw sends out the top three, fanned out, with a short wait before the next', () => {
+test('a fed sack is calm: neighbours only turn on each other when the fuel is gone', () => {
   const { db, sim } = world();
-  for (const id of ['pebbleback', 'slickBeetle', 'gnasherGrub', 'sparkMoth', 'emberMite']) sim.pack(id);
-  assert.deepEqual(hand(db, sim.sack).map((it) => it.speciesId), ['emberMite', 'sparkMoth', 'gnasherGrub']);
-  const volley = sim.deploy(1);
-  assert.deepEqual(volley.map((a) => a.speciesId), ['emberMite', 'sparkMoth', 'gnasherGrub'], 'in sack order, no reach first');
-  assert.ok(volley.every((a) => a.state === 'thrown' && a.faction === 'player'));
-  assert.deepEqual(order(sim.sack), ['slickBeetle', 'pebbleback']);
-  // Fanned out: the three leave in different directions, the middle one straight along the aim.
-  const headings = volley.map((a) => Math.atan2(a.vel[0], a.vel[2]));
-  assert.ok(Math.abs(headings[1]) < 1e-9);
-  assert.ok(Math.abs(Math.abs(headings[0] - headings[2]) - 2 * db.tuning.sack.volleySpread) < 1e-6);
-  assert.deepEqual(sim.deploy(1), [], 'not again straight away');
-  sim.run(db.tuning.sack.deployCooldown + 0.05, {});
-  assert.equal(sim.deploy(1).length, 2, 'then the rest');
-  assert.deepEqual(sim.deploy(1), [], 'an empty sack throws nothing');
-  // They land apart from each other.
-  sim.run(3, {});
-  const landed = volley.map((a) => a.pos);
-  assert.ok(Math.hypot(landed[0][0] - landed[2][0], landed[0][2] - landed[2][2]) > 1);
-});
-
-test('deploy one: a number key throws just that creature from the top three', () => {
-  const { sim } = world();
-  for (const id of ['slickBeetle', 'gnasherGrub', 'sparkMoth', 'emberMite']) sim.pack(id);
-  const thrown = sim.deployOne(1);
-  assert.equal(thrown.speciesId, 'sparkMoth');
-  assert.deepEqual(order(sim.sack), ['emberMite', 'gnasherGrub', 'slickBeetle']);
-  sim.run(0.6, {});
-  assert.equal(sim.deployOne(3), null, 'the fourth is not up yet');
+  for (const id of ['slickBeetle', 'emberMite']) sim.pack(id);
+  sim.sack.fuel = 1;
+  sim.run(60, {});
+  assert.equal(eventsOf(sim, 'reaction').length, 0);
+  assert.ok(sim.sack.items.every((it) => it.agitation === 0));
+  sim.sack.fuel = 0;
+  sim.run(20, {});
+  assert.ok(sim.sack.items.some((it) => it.agitation > 0.5), 'hungry, they get restless');
+  assert.ok(db);
 });
 
 test('runtime state persists through the sack: a hurt creature is thrown hurt', () => {
   const { sim } = world();
   const item = sim.pack('pebbleback');
   item.rt.hp = 10;
-  const [thrown] = sim.deploy(0.5);
+  const thrown = sim.deployOne(0, 0.5);
   assert.equal(thrown.rt, item.rt);
   assert.ok(thrown.rt.hp <= 10);
 });
@@ -178,8 +245,7 @@ test('scooped creatures go into the sack, and a full sack refuses them', () => {
 
 test('agitation: neighbours whose statuses would react are a cause; others are not', () => {
   const db = loadDb();
-  const sack = packed(db, ['emberMite', 'slickBeetle', 'pebbleback', 'puddleSlug', 'sparkMoth']);
-  const [mite, beetle, pebble, slug, moth] = sack.items;
+  const [mite, beetle, pebble, slug, moth] = ['emberMite', 'slickBeetle', 'pebbleback', 'puddleSlug', 'sparkMoth'].map((id) => fresh(db, null, id));
   assert.equal(agitationCause(db, beetle, mite).effect.id, 'explosion');
   assert.equal(agitationCause(db, mite, beetle).effect.id, 'explosion');
   assert.equal(agitationCause(db, slug, moth).effect.id, 'shockChain');
@@ -190,7 +256,7 @@ test('agitation: neighbours whose statuses would react are a cause; others are n
 test('M5 acceptance: Ember Mites packed next to Slick Beetles eventually explode inside the sack', () => {
   const { db, sim } = world();
   for (const id of ['pebbleback', 'slickBeetle', 'emberMite', 'emberMite']) sim.pack(id);
-  // Lighter mites sit on top of the beetle: neighbours whichever way they settle.
+  sim.sack.fuel = 0; // hungry
   const beetle = sim.sack.items.find((it) => it.speciesId === 'slickBeetle');
   const pebble = sim.sack.items.find((it) => it.speciesId === 'pebbleback');
   sim.run(10, {});
@@ -212,9 +278,8 @@ test('M5 acceptance: Ember Mites packed next to Slick Beetles eventually explode
 
 test('a creature that is not next to its trigger stays calm', () => {
   const db = loadDb();
-  // Mite, a Pebbleback between, then the beetle. Weights keep this order (2.0 < 4.2 < 5.9 fails), so stop settling.
+  // Mite, a Pebbleback between, then the beetle.
   const sack = packed(db, ['emberMite', 'pebbleback', 'slickBeetle']);
-  sack.settleTimer = 1e9;
   const out = runSack(db, sack, 40);
   assert.equal(out.filter((o) => o.type === 'reaction').length, 0);
   assert.ok(sack.items.every((it) => it.agitation === 0 || it.speciesId === 'pebbleback'));
@@ -236,6 +301,7 @@ test('a predator next to smaller prey eats it and gains 5 x its intensity in ene
 test('a Fear creature next to anything makes its neighbour escape into the world', () => {
   const { sim } = world();
   for (const id of ['pebbleback', 'gloomwisp']) sim.pack(id);
+  sim.sack.fuel = 0; // hungry
   // Keep the Pebbleback from escaping on containment first.
   sim.sack.patches.push('chitin');
   sim.run(32, {});
@@ -315,7 +381,7 @@ test('containment: a creature stronger than the sack works its way out; the Chit
 test('eating: the player takes on the creature\'s nature for a while, and it does them no harm', () => {
   const { db, sim } = world();
   sim.pack('puddleSlug'); sim.pack('emberMite');
-  assert.equal(sim.eat().speciesId, 'emberMite', 'the top one is eaten, no reach first');
+  assert.equal(sim.eat().speciesId, 'emberMite', 'the first slot is eaten');
   assert.equal(sim.player.nature.name, 'Ember Mite');
   assert.equal(statusStrength(sim.player.rt, 'burning'), 1, 'Burning, as if it were the player\'s own');
   assert.ok(sim.player.rt.buffs.haste > 0, 'Haste from the Ember Mite');
@@ -323,7 +389,7 @@ test('eating: the player takes on the creature\'s nature for a while, and it doe
   sim.run(5, {});
   assert.equal(sim.player.rt.hp, hp, 'its own fire does not burn the player');
   // Eating another replaces the first nature.
-  assert.equal(sim.eat().speciesId, 'puddleSlug');
+  assert.equal(sim.eat(1).speciesId, 'puddleSlug');
   assert.equal(statusStrength(sim.player.rt, 'burning'), 0);
   assert.equal(statusStrength(sim.player.rt, 'wet'), 1);
   assert.equal(sim.sack.items.length, 0);
@@ -340,6 +406,9 @@ test('statuses carried by the player join reactions like anyone else\'s', () => 
   assert.equal(statusStrength(sim.player.rt, 'wet'), 1);
   const mite = decode(sim.db, sim.db.species.emberMite);
   sim.applyHit(sim.player, makeHit(sim.db, mite), null);
+  assert.ok(sim.events.some((e) => e.type === 'fuse' && e.id === 'steam'), 'it builds up first');
+  assert.ok(!sim.events.some((e) => e.type === 'reaction'));
+  sim.run(sim.db.tuning.combat.reactionFuse + 0.05, {});
   const steam = sim.events.find((e) => e.type === 'reaction' && e.id === 'steam');
   assert.ok(steam, 'a Burning hit on the Wet player makes Steam');
   assert.equal(statusStrength(sim.player.rt, 'wet'), 0, 'and uses up the Wet for a moment');

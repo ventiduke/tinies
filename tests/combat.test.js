@@ -194,11 +194,11 @@ test('resolveHit: a Spark Moth zapping a Puddler fires Shock chain, with cooldow
   const res = resolveHit(db, puddler, makeHit(db, card('sparkMoth')), never);
   assert.equal(res.reaction?.id, 'shockChain');
   assert.ok(res.reactionPoint.intensity >= 1.2);
-  assert.equal(statusStrength(puddler, 'wet'), 1, 'Shock chain removes nothing');
+  assert.equal(statusStrength(puddler, 'wet'), 0, 'the jolt uses up the Wet');
   const again = resolveHit(db, puddler, makeHit(db, card('sparkMoth')), never);
   assert.equal(again.reaction, null, 'reaction cooldown');
-  tickRuntime(db, puddler, db.tuning.combat.reactionCooldown + 0.01);
-  assert.equal(resolveHit(db, puddler, makeHit(db, card('sparkMoth')), never).reaction?.id, 'shockChain');
+  tickRuntime(db, puddler, db.tuning.combat.innateSuppressSeconds + 0.01);
+  assert.equal(resolveHit(db, puddler, makeHit(db, card('sparkMoth')), never).reaction?.id, 'shockChain', 'a Puddler is soon wet again');
 });
 
 test('resolveHit: Steam removes Burning and Wet; an innate Wet is suppressed, then returns', () => {

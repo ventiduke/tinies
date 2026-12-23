@@ -10,11 +10,11 @@ export const ARENA_SPAWNS = [
   ['bristleback', [-12, 0, -20]],
 ];
 
-/** Starting sack until the packing station arrives (M7). Listed top first. */
-export const DEFAULT_LOADOUT = ['sparkMoth', 'glowworm', 'emberMite', 'emberMite', 'puddleSlug', 'frostSnail', 'slickBeetle'];
+/** The sack for test runs. Listed top first: the first three are the hand. */
+export const DEFAULT_LOADOUT = ['puddleSlug', 'sparkMoth', 'emberMite', 'slickBeetle', 'puddleSlug', 'sparkMoth', 'emberMite'];
 
 export function packDefaultSack(sim) {
-  sim.sack.items.length = 0;
+  sim.clearSack();
   for (const id of DEFAULT_LOADOUT.slice().reverse()) sim.pack(id);
 }
 

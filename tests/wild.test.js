@@ -113,6 +113,7 @@ test('the net catches neutral creatures in reach, not enemies, and needs room in
   assert.equal(far.state, 'active');
   assert.equal(enemy.state, 'active');
   // A caught creature fights for the player once thrown.
+  sim.run(3, {}); // it climbs up into the hand first
   assert.equal(sim.deployOne(0, 0.5).faction, 'player');
   // No room: it stays in the world.
   while (sim.pack('pebbleback'));
@@ -147,8 +148,9 @@ test('M6 acceptance: Ember Mites are found only by bringing fire to the ash fiel
 test('the ash field\'s own Slick Beetles are drawn to a fire and explode, putting it out', () => {
   const { db, sim } = run('day');
   const ash = centre(db, 'ashField');
+  for (const a of sim.agents) if (a.speciesId === 'slickBeetle') a.pos = a.home = [ash[0] + 6, 0, ash[2]];
   sim.addZone({ statusId: 'burning', pos: ash, radius: 2, ttl: 30 });
-  sim.run(20, {});
+  sim.run(7, {});
   assert.ok(sim.events.some((e) => e.type === 'reaction' && e.id === 'explosion'));
   assert.ok(!sim.zones.some((z) => z.statusId === 'burning'), 'the explosion used the fire up');
   assert.equal(count(sim, 'emberMite'), 0);
@@ -295,6 +297,7 @@ test('M6 acceptance: a reaction witnessed three times reaches Observed and revea
     puddler.attackCd = 1e9;
     const seen = () => (journal.reactions.steam ? journal.reactions.steam.seen : 0);
     for (let tries = 0; tries < 20 && seen() === i; tries++) sim.applyHit(puddler, makeHit(db, mite), null); // hits can be dodged
+    sim.run(sim.db.tuning.combat.reactionFuse + 0.05, {});
     tiers.push(reactionTier(db, journal, 'steam'));
     puddler.state = 'dead';
     sim.run(2, {}); // let the reaction cooldown pass
@@ -313,12 +316,13 @@ test('reactions too far away to see are not recorded; ones inside the sack are',
   const { db, sim, journal } = run('day');
   sim.agents.length = 0;
   const far = sim.spawn('puddler', { faction: 'wild', pos: [0, 0, 20] });
-  const fired = () => sim.events.filter((e) => e.type === 'reaction').length;
+  const fired = () => sim.events.filter((e) => e.type === 'fuse').length;
   for (let tries = 0; tries < 20 && !fired(); tries++) sim.applyHit(far, makeHit(db, decode(db, db.species.emberMite)), null);
   assert.equal(fired(), 1);
   assert.equal(reactionTier(db, journal, 'steam'), 'unknown');
   for (const id of ['slickBeetle', 'emberMite']) sim.pack(id);
-  sim.run(31, {});
+  sim.sack.fuel = 0;
+  sim.run(32, {});
   assert.equal(reactionTier(db, journal, 'explosion'), 'glimpse');
   assert.deepEqual(journal.reactions.explosion.pairings, ['Ember Mite + Slick Beetle']);
 });
@@ -397,7 +401,8 @@ test('netting a dazed creature captures it at part health, and it then fights fo
   // Thrown, it is one of the player's creatures and goes for a hostile one.
   const foe = sim.spawn('bristleback', { faction: 'wild', pos: [sim.player.pos[0], 0, sim.player.pos[2] + 7] });
   sim.player.yaw = 0; sim.player.pitch = 0;
-  const [mine] = sim.deploy(0.6);
+  sim.run(4, { yaw: 0, pitch: 0 }); foe.pos = foe.home.slice();
+  const mine = sim.deployOne(0, 0.6);
   assert.equal(mine.faction, 'player');
   const hp = foe.rt.hp;
   sim.run(8, {});
