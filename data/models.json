@@ -1,0 +1,5 @@
+{
+  "creatures": {
+    "puddleSlug": { "file": "assets/models/puddleSlug.glb", "tint": 0.35 }
+  }
+}

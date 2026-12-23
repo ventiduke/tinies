@@ -5,7 +5,7 @@ grow tiny creatures at home, pack them into a sack, and fight in the wild by thr
 The aim is to prove the systems are fun in a browser, then hand the design to a Unity build.
 
 - **Play:** GitHub Pages serves `index.html` from `main`.
-- **Run locally:** `npm run serve`, then open http://localhost:8080 (any static file server works; there is no build step).
+- **Run locally:** `npm run serve`, then open http://localhost:8080 (there is no build step).
 - **Test:** `npm test` (Node 22 or later, no dependencies).
 - **Headless playtest:** `npm run playtest` runs a scripted player through 72 runs and prints what happened (reactions, payoffs, sack events, losses, the home economy). Add `key=value` to try a tuning change, for example `npm run playtest -- energy.ratePerSecond=1`.
 
@@ -30,15 +30,27 @@ day or by night, and walk back through the gate in the wild to come home. Progre
 in the browser; add `?fresh` to the URL to start over, or `?time=day` / `?time=night` to skip
 home and try the wild with a default sack.
 
+## Models and pictures
+
+Creatures are placeholder shapes until they have a model. `ASSETS.md` says how to add one, and
+`model.html?creature=puddleSlug` shows a model beside its placeholder.
+
+These switches in the address help to take the same picture before and after a change:
+`?hud=0` hides everything drawn over the game, `?freeze=300` plays 300 steps and holds still,
+`?cam=top`, `side` or `close` fixes the camera, and `?look=puddleSlug` says which species
+`close` looks at. For example `?time=day&seed=1&hud=0&freeze=300&cam=top`.
+
 ## Layout
 
 | Path | What it is |
 |------|------------|
 | `data/` | Species, innate traits, effects, materials, sack patches, the wild area and every tuning value, as JSON. |
 | `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal, home, the home yard, evolution and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
+| `assets/models/` | Finished models the game loads, listed in `data/models.json`. |
+| `art/` | Originals of models and pictures. |
 | `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
-| `tools/` | The headless playtest script. |
+| `tools/` | The headless playtest script and the local server. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |
-| `vendor/` | three.js, vendored so the page needs no network beyond this repo. |
+| `vendor/` | three.js and the add-ons the game uses, vendored so the page needs no network beyond this repo. |
 | `DECISIONS.md` | Choices made where the brief was silent, plus findings from building it. |
