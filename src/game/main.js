@@ -17,6 +17,7 @@ import { createJournalView } from '../ui/journalView.js';
 import { createHomeView } from '../ui/homeView.js';
 import { createEvolutionStation } from '../ui/evolutionView.js';
 import { createJournal } from '../core/journal.js';
+import { FUND_COLORS } from '../core/vec.js';
 import { createHome, cardOf, beginRun, finishRun, syncUnlocks, serialize, deserialize } from '../core/home.js';
 import { enterYard, refreshYard, nearby, pettable, pickUp, letOut, pet } from '../core/yard.js';
 
@@ -53,7 +54,7 @@ async function boot() {
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
   const view = createRenderer(canvas, db, sim, withCoded(models), { steady: test.freeze != null });
-  const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim, { portrait: view.portrait });
+  const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim, { portrait: view.pictures.creature });
   const carried = document.getElementById('carried');
 
   // 'home': the yard. 'run': out in the wild (or the debug test arena). 'carried': the scene after a fall.
@@ -70,6 +71,13 @@ async function boot() {
     station.close();
     setMode('home');
     homeView.welcome(summary, unlocked);
+  }
+  /** The walk home after a fall: the player on the backs of four small friends. */
+  function carriedScene() {
+    const row = carried.querySelector('.carried-scene'), card = cardOf(db, home, Object.keys(db.home.starter.creatures)[0]);
+    const picture = (url, cls) => { const i = document.createElement('img'); i.src = url || ''; i.alt = ''; i.className = cls; return i; };
+    const friend = view.pictures.creature(card.speciesId, FUND_COLORS[card.dominant]);
+    row.replaceChildren(picture(view.pictures.fallen(), 'you'), ...[0, 1, 2, 3].map(() => picture(friend, 'friend')));
   }
   /** Home changed (packing, planting, a new strain, a patch): save, and bring the yard in line. */
   function homeChanged() {
@@ -120,9 +128,9 @@ async function boot() {
     const ids = new Set([...Object.keys(home.storage.creatures), ...home.loadout, ...sim.sack.items.map((it) => it.variantId)]);
     return [...ids].map((id) => cardOf(db, home, id));
   };
-  const journalView = createJournalView(document.body, { db, journal, getOwned: owned });
+  const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: owned });
   const homeView = createHomeView(document.body, {
-    db, getHome: () => home, onChange: homeChanged, onGo: goOut,
+    db, pictures: view.pictures, getHome: () => home, getJournal: () => journal, onChange: homeChanged, onGo: goOut,
     onJournal: () => journalView.toggle(true),
     onEvolve: (plot) => station.open(plot),
     onReset: () => {
@@ -138,7 +146,7 @@ async function boot() {
   });
 
   const station = createEvolutionStation(document.body, {
-    db, seed, getHome: () => home, getJournal: () => journal,
+    db, pictures: view.pictures, seed, getHome: () => home, getJournal: () => journal,
     onChange: () => { homeChanged(); if (homeView.open) homeView.render(); },
   });
 
@@ -150,7 +158,7 @@ async function boot() {
   const tuning = createTuningEditor(debug.addTab('tuning', 'Tuning'), db, () => {
     lab.refresh();
     for (const sp of db.speciesList) sim.refreshSpecies(sp.id);
-  }, { onCount: (n) => { document.getElementById('debug-toggle').textContent = n ? `Debug (\`) · ${n} tuned` : 'Debug (`)'; } });
+  }, { onCount: (n) => { document.getElementById('debug-toggle').textContent = n ? `Debug, ${n} tuned` : 'Debug'; } });
   document.getElementById('debug-toggle').addEventListener('click', () => debug.toggle());
   document.getElementById('boot').remove();
 
@@ -167,6 +175,7 @@ async function boot() {
     if (e.outcome === 'return') { goHome(finishRun(db, home, sim, 'return')); return; }
     setMode('carried');
     carriedTimer = CARRIED_SECONDS;
+    carriedScene();
     carried.classList.remove('play'); void carried.offsetWidth; carried.classList.add('play');
     input.releaseLock();
   }

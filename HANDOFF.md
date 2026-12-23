@@ -662,6 +662,15 @@ a ring as they build up. **A card says which reaction it would set off on the ta
 once the player has observed that reaction**: knowledge turns into a tool. Warnings on the
 ground show where a move will hit. The world slows for a moment for a big reaction close by.
 
+**Menus** share one set of parts: a deep green panel, ivory cards with a picture of the creature
+on its own colour, and amber for the one main action. The **packing bench is the deck builder**:
+storage on the left, the deck in order on the right (the first hand apart from the rest), pockets
+for the kinds, weight, food, and the pairs whose reaction the player has already observed. Click
+to pack or take out, drag or use the arrow keys to change the order. A red edge marks neighbours
+who will not get along once the sack is hungry. The gate shows day and night as two pictures with
+the creatures met there. The evolution station is three steps with the forecast next to them. The
+journal is a book: reactions on the left page, field notes or the map on the right.
+
 **Prototype controls** (desktop; gamepad is not designed yet):
 
 | Input | In the wild | At home |

@@ -256,6 +256,8 @@ replace K2, K3, P1, P2 and P4, and the parts of T1 to T3 that depend on them.
 | B12 | **Rocks, trunks, walls and garden beds are solid.** They are round or square posts with a height, listed in the data (`world.json`, `home.json`), and the drawing takes its rocks and trunks from the same list. Low ones can be jumped on. Creatures turn along the surface; at home they may live in the beds. | The player went through everything. One list means what looks solid is solid. |
 | B13 | **A Bristleback that charges into something solid is dazed for 2 seconds.** Only a move with `crash` in its data does this. Shots stop at rocks, and a throw drops in front of them. | Rocks become something to fight with, not only something to walk around. |
 | B14 | **The camera comes closer when something solid is behind the player.** | Before, it went inside the house and would now go inside rocks. |
+| B15 | **New menus, built from one set of parts** (`src/ui/parts.js`, `styles/menus.css`): ivory cards on deep green, amber for the main action, pictures taken by the game itself, drawn icons instead of emoji. The journal is a book of pale pages. | The menus were dark lists of text. The cards in the hand and in the menus are now the same thing. |
+| B16 | **The bench shows the pairs that work together, but only those the player has observed.** | It rewards what the journal has learned and gives nothing away. |
 
 `node tools/duel.js` plays scripted fights: "spam" has a shuffled pack and throws whatever is
 ready, "plan" prepares a target first. With a fire pack against a mixed group, spam wins 87% in

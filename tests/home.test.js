@@ -254,3 +254,9 @@ test('a sack patch is sewn from what defeated creatures drop, and goes out on th
   beginRun(db, home, sim, 'day');
   assert.deepEqual(sim.sack.patches, ['chitin']);
 });
+
+test('at the bench the next creature goes under the ones already packed; one picked up goes on top', () => {
+  const db = loadDb(), home = createHome(db);
+  packCreature(db, home, 'emberMite', { under: true }); packCreature(db, home, 'puddleSlug', { under: true }); packCreature(db, home, 'sparkMoth');
+  assert.deepEqual(home.loadout, ['sparkMoth', 'emberMite', 'puddleSlug']);
+});

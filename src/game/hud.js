@@ -4,7 +4,8 @@
 import { activeStatuses } from '../core/combat.js';
 import { FUND_COLORS } from '../core/vec.js';
 import { cardElement } from '../ui/card.js';
-import { createHand, h, setText } from '../ui/hand.js';
+import { createHand } from '../ui/hand.js';
+import { h, setText } from '../ui/parts.js';
 import { icon, badge, hasIcon } from '../ui/icons.js';
 
 const DRIVE_LABEL = { attack: 'attacking', anchor: 'returning', attract: 'drawn', repel: 'fleeing', idle: '' };
@@ -157,7 +158,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
       // The full card (C) of whoever is looked at, or else of the chosen creature.
       if (!fullCard.classList.contains('off')) {
         const card = target?.card || sim.sack.hand[selected]?.card || sim.sack.items[0]?.card || null, fk = card ? `${card.name}:${card.hitStatuses.join()}:${card.intensity}` : '';
-        if (fk !== shownFull) { shownFull = fk; fullCard.replaceChildren(...(card ? [cardElement(db, card)] : [])); }
+        if (fk !== shownFull) { shownFull = fk; fullCard.replaceChildren(...(card ? [cardElement(db, card, { portrait })] : [])); }
       }
 
       // Tags. Names only for what is looked at or close: the rest show health and statuses.

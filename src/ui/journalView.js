@@ -1,19 +1,16 @@
-// The journal screen: reactions by tier, field notes, and the fogged latent map.
-// It never shows a raw number.
+// The journal: a book of pale pages. On the left the reactions, as far as the player has worked
+// them out; on the right the field notes, or the map of the unknown. It never shows a raw number.
 
 import { FUNDS, FUND_NAMES, FUND_COLORS } from '../core/vec.js';
 import { reactionEntry, revealedRegions, reactionTier } from '../core/journal.js';
-
-const h = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-};
+import { h, button, portraitOf, materialPicture, scroller, swap, baseCard } from './parts.js';
+import { icon } from './icons.js';
 
 const VERTS = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((v) => v.map((x) => x * 0.5));
 const EDGES = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
-const TIER_LABEL = { unknown: 'Unknown', glimpse: 'Glimpse', observed: 'Observed', understood: 'Understood' };
+const TIERS = ['glimpse', 'observed', 'understood'];
+const TIER_LABEL = { unknown: 'Not seen yet', glimpse: 'Glimpsed', observed: 'Observed', understood: 'Understood' };
+const NEXT = { glimpse: 'See it a few more times to work out what happened.', observed: 'See it happen between a different pair of creatures to understand the rule.' };
 const TIME = { any: 'by day or night', day: 'by day', night: 'at night' };
 const CONDITION = { nearFire: 'near fire', light: 'drawn to a light', enemyDied: 'where an enemy fell', edge: 'along the edge', dropped: 'left behind by a defeated creature' };
 
@@ -23,25 +20,17 @@ export function noteText(db, note) {
 }
 
 /**
- * @param ctx { db, journal, getOwned(): [card], onClose() }
+ * @param ctx { db, pictures, journal, getOwned(): [card], onClose() }
  */
 export function createJournalView(parent, ctx) {
-  const { db } = ctx;
-  const root = h('div', 'journal');
+  const { db, pictures } = ctx;
+  const root = h('div', 'over'), canvas = h('canvas', 'journal-map');
   root.id = 'journal';
   root.hidden = true;
-  const close = h('button', '', 'Close (J)');
-  close.addEventListener('click', () => api.toggle(false));
-  const head = h('div', 'journal-head');
-  head.append(h('h2', '', 'Journal'), close);
-  const reactions = h('div', 'journal-col'), notes = h('div', 'journal-col'), mapCol = h('div', 'journal-col');
-  const canvas = h('canvas', 'journal-map');
-  const legend = h('div', 'muted journal-legend');
-  mapCol.append(h('h3', '', 'Map of the unknown'), canvas, legend);
-  const body = h('div', 'journal-body');
-  body.append(reactions, notes, mapCol);
-  root.append(head, body);
   parent.append(root);
+  root.addEventListener('mousedown', (e) => { if (e.target === root) api.toggle(false); });
+  document.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !root.hidden) { e.stopImmediatePropagation(); api.toggle(false); } }, true);
+  let page = 'notes';
 
   const view = { yaw: 0.6, pitch: 0.35 };
   let drag = null;
@@ -68,81 +57,85 @@ export function createJournalView(parent, ctx) {
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     const w = canvas.clientWidth, hgt = canvas.clientHeight;
     if (!w || !hgt) return;
-    if (canvas.width !== w * dpr || canvas.height !== hgt * dpr) { canvas.width = w * dpr; canvas.height = hgt * dpr; }
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(hgt * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(hgt * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hgt);
     if (!drag) view.yaw += dt * 0.12;
-    const s = Math.min(w, hgt) * 0.52;
+    const s = Math.min(w, hgt) * 0.56;
     const P = (c) => project(c, w, hgt, s);
     const corners = FUNDS.map((_, i) => P([0, 1, 2, 3].map((j) => (i === j ? 1 : 0))));
 
     // Fog: the whole space starts as a dim, featureless solid.
-    g.fillStyle = 'rgba(120,130,150,0.10)';
+    g.fillStyle = 'rgba(150,185,190,0.09)';
     for (const tri of [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]]) {
       g.beginPath(); g.moveTo(corners[tri[0]].x, corners[tri[0]].y);
       g.lineTo(corners[tri[1]].x, corners[tri[1]].y); g.lineTo(corners[tri[2]].x, corners[tri[2]].y); g.closePath(); g.fill();
     }
-    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 1;
+    g.strokeStyle = 'rgba(247,241,227,0.35)'; g.lineWidth = 1.5;
     for (const [a, b] of EDGES) { g.beginPath(); g.moveTo(corners[a].x, corners[a].y); g.lineTo(corners[b].x, corners[b].y); g.stroke(); }
-    g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
-    FUNDS.forEach((f, i) => { g.fillStyle = FUND_COLORS[f]; g.fillText(FUND_NAMES[f], corners[i].x, corners[i].y - 8); });
+    g.font = `600 13px ${getComputedStyle(canvas).fontFamily}`; g.textAlign = 'center';
 
     // Revealed regions: reactions observed or better, and pockets found through evolution.
+    const names = [];
     for (const r of revealedRegions(db, ctx.journal)) {
       const c = P(r.anchor);
-      const rad = Math.max(8, r.radius * s * 1.6);
+      const rad = Math.max(10, r.radius * s * 1.6);
       const grad = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, rad);
       grad.addColorStop(0, r.color); grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.globalAlpha = r.tier === 'understood' ? 0.9 : 0.6;
       g.fillStyle = grad; g.beginPath(); g.arc(c.x, c.y, rad, 0, Math.PI * 2); g.fill();
       g.globalAlpha = 1;
-      g.fillStyle = '#fff'; g.fillText(r.name, c.x, c.y - rad - 3);
+      g.fillStyle = '#f7f1e3'; let y = c.y - rad - 3;
+      while (names.some((n) => Math.abs(n[0] - c.x) < 90 && Math.abs(n[1] - y) < 15)) y -= 16; // names never lie on top of each other
+      names.push([c.x, y]); g.fillText(r.name, c.x, y);
     }
     // Owned variants as dots.
     for (const card of ctx.getOwned()) {
       const c = P(card.composition);
-      g.fillStyle = FUND_COLORS[card.dominant]; g.strokeStyle = '#000';
-      g.beginPath(); g.arc(c.x, c.y, 4, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = FUND_COLORS[card.dominant]; g.strokeStyle = '#0d1a1f'; g.lineWidth = 2;
+      g.beginPath(); g.arc(c.x, c.y, 5.5, 0, Math.PI * 2); g.stroke(); g.fill();
     }
+    FUNDS.forEach((f, i) => { const c = corners[i]; g.fillStyle = FUND_COLORS[f]; g.beginPath(); g.arc(c.x, c.y, 4, 0, Math.PI * 2); g.fill(); g.fillText(FUND_NAMES[f], c.x, c.y + (c.y > hgt / 2 ? 20 : -11)); });
+  }
+
+  function reaction(r) {
+    const e = reactionEntry(db, ctx.journal, r.id), named = e.tier === 'observed' || e.tier === 'understood', level = TIERS.indexOf(e.tier);
+    const seal = h('span', 'seal', icon(named ? r.id : 'unknown'));
+    if (named) seal.style.setProperty('--c', db.effects[r.id].color);
+    const steps = h('span', 'steps', TIERS.map((_, i) => h('i', i <= level ? 'on' : '')), TIER_LABEL[e.tier]);
+    return h('article', `reaction ${e.tier}`, seal, h('div', '', h('header', '', h('b', '', e.tier === 'unknown' ? 'Unknown' : e.title), steps), e.tier === 'unknown' ? null : h('p', '', e.text), NEXT[e.tier] ? h('p', 'next', NEXT[e.tier]) : null));
+  }
+
+  function notes() {
+    const list = scroller('notes', 'notes');
+    const book = (title, entries, picture, nameOf) => {
+      const ids = Object.keys(entries);
+      list.append(h('h4', '', title));
+      if (!ids.length) list.append(h('p', 'empty', 'Nothing noted yet. Walk around and look.'));
+      for (const id of ids) list.append(h('div', 'note', picture(id), h('div', '', h('b', '', nameOf(id)), entries[id].map((n) => h('span', '', noteText(db, n))))));
+    };
+    book('Creatures', ctx.journal.species, (id) => portraitOf(pictures.creature, id, baseCard(db, id)), (id) => db.species[id].name);
+    book('Materials', ctx.journal.materials, (id) => materialPicture(pictures, id), (id) => db.materials[id].name);
+    return list;
   }
 
   function refresh() {
-    reactions.replaceChildren(h('h3', '', 'Reactions'));
-    for (const r of db.reactions) {
-      const e = reactionEntry(db, ctx.journal, r.id);
-      const row = h('div', `journal-entry tier-${e.tier}`);
-      const title = h('div', 'journal-title');
-      title.append(h('span', '', `${e.icon} ${e.title}`), h('span', 'journal-tier', TIER_LABEL[e.tier]));
-      row.append(title, h('div', 'journal-text', e.text));
-      if (e.tier === 'glimpse') row.append(h('div', 'muted journal-hint', 'See it a few more times to work out what happened.'));
-      if (e.tier === 'observed') row.append(h('div', 'muted journal-hint', 'See it happen between a different pair of creatures to understand the rule.'));
-      reactions.append(row);
-    }
-    notes.replaceChildren(h('h3', '', 'Field notes'));
-    const book = (title, entries, nameOf) => {
-      const ids = Object.keys(entries);
-      notes.append(h('h4', '', title));
-      if (!ids.length) { notes.append(h('div', 'muted', 'Nothing noted yet.')); return; }
-      for (const id of ids) {
-        const row = h('div', 'journal-entry');
-        row.append(h('div', 'journal-title', nameOf(id)));
-        for (const n of entries[id]) row.append(h('div', 'journal-text', noteText(db, n)));
-        notes.append(row);
-      }
-    };
-    book('Creatures', ctx.journal.species, (id) => db.species[id].name);
-    book('Materials', ctx.journal.materials, (id) => db.materials[id].name);
-    const seen = db.reactions.filter((r) => reactionTier(db, ctx.journal, r.id) !== 'unknown').length;
-    legend.textContent = seen
-      ? 'Bright regions are reactions you have observed. Dots are the creatures you own. Drag to turn.'
-      : 'Fogged. Regions appear as you observe reactions. Dots are the creatures you own. Drag to turn.';
+    const tabs = h('div', 'tabs', [['notes', 'Field notes'], ['map', 'Map of the unknown']].map(([id, name]) => button(name, () => { page = id; refresh(); }, `tab${page === id ? ' on' : ''}`, { page: id })));
+    const seen = db.reactions.some((r) => reactionTier(db, ctx.journal, r.id) !== 'unknown');
+    const right = page === 'notes' ? notes() : h('div', 'map-page', canvas, h('p', 'hint', `${seen ? 'Bright regions are reactions you have observed.' : 'Fogged. Regions appear as you observe reactions.'} Dots are the creatures you own. Drag to turn.`));
+    const shut = button([h('kbd', '', 'J'), 'Close'], () => api.toggle(false), 'quiet shut');
+    swap(root, h('section', 'book', shut,
+      h('div', 'leaf', h('h2', '', 'Journal'), scroller('reactions', 'reactions', db.reactions.map(reaction))),
+      h('div', 'leaf right', tabs, right)));
   }
 
   const api = {
     get open() { return !root.hidden; },
     toggle(on = root.hidden) { root.hidden = !on; if (on) refresh(); else ctx.onClose?.(); },
+    /** Turn to 'notes' or 'map'. */
+    turnTo(name) { page = name; if (!root.hidden) refresh(); },
     refresh,
-    tick(dt) { if (!root.hidden) drawMap(dt); },
+    tick(dt) { if (!root.hidden && page === 'map') drawMap(dt); },
   };
   return api;
 }

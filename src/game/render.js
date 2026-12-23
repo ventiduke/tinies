@@ -438,7 +438,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   }
 
   return {
-    portrait: createPortraits(renderer, db, bodiesOf),
+    pictures: createPortraits(renderer, db, bodiesOf, materials),
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },
     get simpler() { return quality?.level ?? 0; },
