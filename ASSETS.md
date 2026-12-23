@@ -12,6 +12,13 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | `assets/nature/plants.glb` | Blender script, no outside art: 50 plants | Ours | `art/blender/nature/plants.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/rocks.glb` | Blender script, no outside art: 38 rocks, ice, snow, sand | Ours | `art/blender/nature/rocks.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/ruins.glb` | Blender script, no outside art: 26 ruins | Ours | `art/blender/nature/ruins.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/homes.glb` | Blender script, no outside art: 17 homes | Ours | `art/blender/nature/homes.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/village.glb` | Blender script, no outside art: 34 things for a village | Ours | `art/blender/nature/village.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/relics.glb` | Blender script, no outside art: 15 works of an old time | Ours | `art/blender/nature/relics.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/lairs.glb` | Blender script, no outside art: 16 lairs and camps | Ours | `art/blender/nature/lairs.py`, `NATURE.md` | 2026-12-23 |
+| `assets/beasts/gentle.glb` | Blender script, no outside art: 16 gentle creatures, with joints | Ours | `art/blender/nature/gentle.py`, `CREATURES.md` | 2026-12-23 |
+| `assets/beasts/monsters.glb` | Blender script, no outside art: 14 monsters, with joints | Ours | `art/blender/nature/monsters.py`, `CREATURES.md` | 2026-12-23 |
+| `assets/beasts/machines.glb` | Blender script, no outside art: 8 old robots, with joints | Ours | `art/blender/nature/machines.py`, `CREATURES.md` | 2026-12-23 |
 | `assets/nature/land.glb` | Blender script, no outside art: 12 mountains and skylines | Ours | `art/blender/nature/land.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/sky.glb` | Blender script, no outside art: 10 moons and clouds | Ours | `art/blender/nature/sky.py`, `NATURE.md` | 2026-12-23 |
 
@@ -24,6 +31,7 @@ Not loaded by the game. Made with the Gemini API (`gemini-nano-banana-2.1`, paid
 | `art/look/target-home.jpg`, `target-day.jpg`, `target-night.jpg` | `art/gemini/targets.json` |
 | `art/reference/slickBeetle.jpg`, `art/look/other-creatures.jpg` | `art/gemini/creatures.json` |
 | `art/look/target-nature-night.jpg`, `art/look/target-nature-sheet.jpg` | `art/gemini/nature.json` |
+| `art/look/target-beasts-sheet.jpg`, `art/look/target-structures-sheet.jpg` | `art/gemini/bestiary.json` |
 
 ## Making a creature model
 

@@ -22,28 +22,61 @@ module = importlib.import_module(group)
 out = HERE / "out"
 out.mkdir(exist_ok=True)
 pieces, notes = [], []
+
+
+def add(name, piece, rays):
+    """The piece, and each of its parts as a shape beside it."""
+    still = piece.faces
+    piece.bake(rays=rays, ground=getattr(module, "GROUND", True))
+    pieces.append((name, piece))
+    for part, (faces, _) in piece.parts.items():
+        other = kit.Piece(name)
+        other.faces = faces
+        other.bake(rays=rays, ground=False)
+        pieces.append((f"{name}+{part}", other))
+    return len(still) + sum(len(f) for f, _ in piece.parts.values())
+
+
+def how(piece):
+    out = []
+    for part, (_, h) in piece.parts.items():
+        q = {"name": part}
+        if "spin" in h:
+            (x, y, z), speed = h["spin"]
+            a = h.get("at", (0, 0, 0))
+            q.update(axis=[x, z, -y], speed=speed, at=[round(a[0], 3), round(a[2], 3), round(-a[1], 3)])
+        if "glass" in h:
+            q["glass"] = h["glass"]
+        out.append(q)
+    return out
+
+
 for piece, make in module.PIECES:
     if only and piece.name not in only:
         continue
     kit.FAR = False
     piece.reset()
     make(piece)
+    if hasattr(piece, "joints"):
+        piece.paint_coat()
     lo, hi = piece.size()
-    piece.bake(ground=getattr(module, "GROUND", True))
-    note = {"id": piece.name, "group": group, "tags": piece.tags, "size": [round(hi[0] - lo[0], 2), round(hi[2], 2), round(hi[1] - lo[1], 2)], "triangles": len(piece.faces)}
+    total = add(piece.name, piece, 26)
+    note = {"id": piece.name, "group": group, "tags": piece.tags, "size": [round(hi[0] - lo[0], 2), round(hi[2], 2), round(hi[1] - lo[1], 2)], "triangles": total}
+    if piece.parts:
+        note["parts"] = how(piece)
     for key, value in (("leaves", piece.leaves), ("wind", piece.wind), ("leafy", piece.leafy), ("note", piece.note)):
         if value:
             note[key] = value
-    pieces.append((piece.name, piece))
+    if hasattr(piece, "joints"):
+        r = lambda v: round(v, 4)
+        note.update(plan=piece.plan, main=piece.main, how=piece.how, joints=[[n, [r(p.x), r(p.z), r(-p.y)], -1 if k is None else k] for n, p, k in piece.joints])
     if piece.wants_far:
         far = kit.Piece(piece.name)
         kit.FAR = True
         make(far)
         kit.FAR = False
-        if len(far.faces) < len(piece.faces) * 0.7:  # else it is not worth a second shape
-            far.bake(rays=16, ground=getattr(module, "GROUND", True))
-            note["far"] = len(far.faces)
-            pieces.append((piece.name + "_far", far))
+        if len(far.faces) + sum(len(f) for f, _ in far.parts.values()) < total * 0.7:  # else it is not worth a second shape
+            note["far"] = add(piece.name + "_far", far, 16)
     notes.append(note)
     print(f"  {piece.name}: {note['triangles']} triangles{', far ' + str(note['far']) if 'far' in note else ''}, {note['size']}")
 name = group if not only else "test"

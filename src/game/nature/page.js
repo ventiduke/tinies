@@ -17,7 +17,7 @@ import { SKIES } from './sky.js';
 import { WEATHERS } from './weather.js';
 
 const params = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), held = params.has('at') ? Number(params.get('at')) : null, only = params.get('only')?.split(',') || null;
-const TITLES = { trees: 'Trees', plants: 'Plants', rocks: 'Rocks, ice and sand', ruins: 'Ruins', land: 'Mountains', sky: 'Sky' };
+const TITLES = { trees: 'Trees', plants: 'Plants', rocks: 'Rocks, ice and sand', ruins: 'Ruins', homes: 'Homes', village: 'Village', relics: 'Relics', lairs: 'Lairs and camps', land: 'Mountains', sky: 'Sky' };
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping;
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 900), controls = new OrbitControls(camera, renderer.domElement);
@@ -105,12 +105,12 @@ renderer.domElement.addEventListener('pointerdown', (e) => down.set(e.clientX, e
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (state.place || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 5) return;
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
-  const hit = ray.intersectObjects(spots.map((s) => s.mesh))[0]; if (hit) card(hit.object.userData.id); else $('card').hidden = true;
+  const hit = ray.intersectObjects(spots.map((s) => s.mesh), false)[0]; if (hit) card(hit.object.userData.id); else $('card').hidden = true;
 });
 
 function menu() {
   const groups = Object.keys(TITLES);
-  $('tabs').replaceChildren(...groups.filter((g) => known.has(g)).map((g) => button(TITLES[g], !state.place && !state.only && g === state.group, () => { state.place = null; state.only = null; state.group = g; menu(); show(); })), el('hr'), ...Object.entries(PLACES).map(([id, p]) => button(p.title, id === state.place, () => { Object.assign(state, { place: id, time: '', weather: '', season: '' }); menu(); show(); })));
+  $('tabs').replaceChildren(...groups.filter((g) => known.has(g)).map((g) => button(TITLES[g], !state.place && !state.only && g === state.group, () => { state.place = null; state.only = null; state.group = g; menu(); show(); })), el('a', { href: 'creatures.html', textContent: 'Creatures' }), el('hr'), ...Object.entries(PLACES).map(([id, p]) => button(p.title, id === state.place, () => { Object.assign(state, { place: id, time: '', weather: '', season: '' }); menu(); show(); })));
   const slide = (name, key, most) => { const i = el('input', { type: 'range', min: 0, max: most, step: 0.05, value: state[key] }); i.addEventListener('input', () => { state[key] = Number(i.value); }); return el('label', {}, name, i); };
   const choice = (name, key, first, all) => { const s = el('select'); s.append(el('option', { value: '', textContent: first }), ...all.map((k) => el('option', { value: k, textContent: k[0].toUpperCase() + k.slice(1), selected: k === state[key] }))); s.addEventListener('change', () => { state[key] = s.value; show(true); }); return el('label', {}, name, s); };
   if (state.place) { $('controls').replaceChildren(choice('Time', 'time', 'As made', Object.keys(SKIES)), choice('Weather', 'weather', 'As made', Object.keys(WEATHERS)), choice('Season', 'season', 'As made', Object.keys(SEASONS))); return; }

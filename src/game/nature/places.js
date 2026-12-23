@@ -5,6 +5,8 @@
 //   place.update(camera, focus, time);    // every frame
 
 import * as THREE from 'three';
+import { loadBeasts, beastList } from '../beasts/library.js';
+import { wander } from '../beasts/wander.js';
 import { groundGrid, groundPatches } from '../scenery/ground.js';
 import { glows, shade, speck } from '../scenery/kit.js';
 import { loadNature, natureList } from './library.js';
@@ -26,7 +28,7 @@ export function settle(mesh, options = {}) {
 
 export { PLACES };
 
-export async function buildPlace(what, scene, renderer, { time = null, weather = null, season, seed = 1, nature = null } = {}) {
+export async function buildPlace(what, scene, renderer, { time = null, weather = null, season, seed = 1, nature = null, alive = true } = {}) {
   const recipe = typeof what === 'string' ? PLACES[what] : what, lib = nature || await loadNature(groupsOf(recipe, await natureList())), group = new THREE.Group(), W = recipe.water || {}, when = season === undefined ? recipe.season : season;
   const airName = weather || recipe.weather || 'clear', air = { ...WEATHERS[airName] }, clock = time || recipe.time, bright = !['night', 'dusk'].includes(clock);
   scene.add(group);
@@ -69,14 +71,29 @@ export async function buildPlace(what, scene, renderer, { time = null, weather =
     if (tiny && when) { const c = SEASONS[when].grass; for (const it of items) it.tint = `#${new THREE.Color(c[Math.floor(speck(it.at[0], it.at[2]) * c.length)]).lerp(base, when === recipe.season ? 0.5 : 0).getHexString()}`; }
     const options = { season: when, cast: cast && items.some((it) => it.cast !== false), ...(p.leaves === 'grass' ? { part: true } : {}) };
     if (near.length) group.add(lib.spread(id, near, options)); if (far.length) group.add(lib.spread(id, far, { ...options, far: true, cast: false }));
-    const glow = { glowcap1: '#4f9cff', glowcap2: '#e07aff', glowshroom1: '#5ce8e0', crystal1: '#8a78ff', crystal2: '#4ce0cc', crystal3: '#ffb04c', moonrock1: '#8fd8ff', crater1: '#8fd8ff', lamppost2: '#ffc46a' }[id];
-    if (glow) for (const it of near) { const s = it.size * (id.startsWith('glowcap') ? 1 : 0.55); lamps.push({ at: [it.at[0], 0.05, it.at[2]], size: 4.2 * s, color: glow, strength: night ? 0.3 : 0.06, flat: true }, { at: [it.at[0], p.size[1] * it.size * (id === 'lamppost2' ? 0.92 : 0.62), it.at[2]], size: 2.6 * s, color: glow, strength: night ? 0.26 : 0.08 }); }
+    const glow = { glowcap1: '#4f9cff', glowcap2: '#e07aff', glowshroom1: '#5ce8e0', crystal1: '#8a78ff', crystal2: '#4ce0cc', crystal3: '#ffb04c', moonrock1: '#8fd8ff', crater1: '#8fd8ff', lamppost2: '#ffc46a', lamp1: '#ffc46a', campfire1: '#ff9a4c', forge1: '#ff9a4c', shrine1: '#6fe8c8', obelisk1: '#7ff0e0', gatering1: '#7ff0e0', generator1: '#ffb04c', altar1: '#b98aff', crystalcave1: '#a78aff', eggs1: '#b8f08a', slimepit1: '#a8ec5c' }[id];
+    if (glow) for (const it of near) { const s = it.size * (id === 'campfire1' ? 2 : 1) * (id.startsWith('glowcap') ? 1 : 0.55); lamps.push({ at: [it.at[0], 0.05, it.at[2]], size: 4.2 * s, color: glow, strength: night ? 0.3 : 0.06, flat: true }, { at: [it.at[0], p.size[1] * it.size * (id === 'lamppost2' ? 0.92 : 0.62), it.at[2]], size: 2.6 * s, color: glow, strength: night ? 0.26 : 0.08 }); }
   }
   if (lamps.length) group.add(glows(lamps));
+
+  if (recipe.light) { const [x, y, z, color, power, reach] = recipe.light, fire = new THREE.PointLight(color, bright ? power * 0.3 : power, reach, 1.6); fire.position.set(x, y, z); group.add(fire); }
+
+  // ---- Who lives there: they walk around whatever stands in the way.
+  const lives = [];
+  if (alive && recipe.beasts) {
+    const all = await beastList(), kinds = new Map(all.map((p) => [p.id, p.group])), beasts = await loadBeasts([...new Set(recipe.beasts.map(([id]) => kinds.get(id)))]), blocks = [...spots].flatMap(([id, at]) => { const [w, h, d] = lib.info(id).size, r = Math.max(w, d) / 2; return h > 0.55 && r > 0.3 ? at.map((it) => [it.at[0], it.at[2], r * it.size * (r > 1 ? 0.85 : 0.7)]) : []; }), river = W.river && new THREE.CatmullRomCurve3(W.river[0].map(([x, z]) => new THREE.Vector3(x, 0, z))).getPoints(40);
+    const dry = (x, z) => !lakes.some(([lx, lz, r, , s = 1]) => Math.hypot((x - lx) / s, z - lz) < r * 1.1) && !(river && river.some((p) => Math.hypot(p.x - x, p.z - z) < W.river[1] * 0.75)) && !(W.sea != null && z < W.sea + 1.5);
+    recipe.beasts.forEach(([id, x, z, reach = 3, { wet: swims = false, sleep = false, size = 1, coat = null, high = 0 } = {}], i) => {
+      const beast = beasts.make(id, { size, coat }), room = Math.max(0.3, Math.max(beasts.info(id).size[0], beasts.info(id).size[2]) * size * 0.35), up = beasts.info(id).how.hover > 0.5;
+      if (swims) beast.motion.swim = 1;
+      group.add(beast.group); lives.push(wander(beast, { at: [x, 0, z], reach, sleep, seed: seed * 50 + i, free: (a, b) => up || (dry(a, b) !== swims && !blocks.some(([p, q, r]) => Math.hypot(p - a, q - b) < r + room)), height: (a, b) => height(a, b) + high }));
+    });
+  }
   if (extras.length) group.add(...extras);
+  let last = null;
   return {
-    group, sky, weather: sky2, water, nature: lib, recipe,
-    update(camera, focus, t) { sky.follow(camera, focus, t); sky2.update(camera, t, sky); stars.update(camera, t); stars.group.visible &&= sky.uniforms.stars.value > 0.5; bow?.update(camera, sky.toSun); },
-    dispose() { sky.dispose(); sky2.dispose(); water?.dispose(); group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); scene.remove(group); climate.snow.value = 0; },
+    group, sky, weather: sky2, water, nature: lib, recipe, lives,
+    update(camera, focus, t) { const dt = Math.min(0.1, Math.max(0, t - (last ?? t))); last = t; for (const l of lives) l.update(dt, t); sky.follow(camera, focus, t); sky2.update(camera, t, sky); stars.update(camera, t); stars.group.visible &&= sky.uniforms.stars.value > 0.5; bow?.update(camera, sky.toSun); },
+    dispose() { sky.dispose(); sky2.dispose(); water?.dispose(); for (const l of lives) l.beast.dispose(); group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); scene.remove(group); climate.snow.value = 0; },
   };
 }

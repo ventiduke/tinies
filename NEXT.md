@@ -71,6 +71,8 @@ It should feel alive while you stand still. The style stays (`LOOK.md`): chunky,
 **Most of the pieces exist:** `NATURE.md` has trees with leaf clusters, grass with gusts, birds and butterflies, weather,
 and another night sky with a broken moon and northern lights. The big wild around the middle uses
 its trees, plants and ruins since step 3. What is left is home and the hand-made middle, and checking that fights stay readable.
+Since then the shelf also has homes, a village, relics, lairs (`NATURE.md`) and 38 moving creatures, monsters and machines
+(`CREATURES.md`): things worth stopping for in the big wild. New species and their numbers are the designer's choice.
 
 - [x] 4a. Sky (B67, B68): drifting clouds with volume, warm light near the sun, better stars and moon, cloud shadows on the land
 - [ ] 4b. Trees: crowns of leaf clusters, branches that move, falling leaves
