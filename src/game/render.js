@@ -9,6 +9,7 @@ import { sizeMultiplier, isCloaked } from '../core/energy.js';
 import { createYardScene } from './yardScene.js';
 import { createAtmosphere } from './scenery/atmosphere.js';
 import { shared } from './scenery/kit.js';
+import { createPlayer, sackState } from './player.js';
 import { placeholderBody } from './creatureBody.js';
 import { flap } from './models.js';
 import { createMotion, follow } from './creatures/motion.js';
@@ -217,21 +218,10 @@ export function createRenderer(canvas, db, sim, models = null) {
   const sphere = new THREE.SphereGeometry(1, 14, 10);
   const ringGeo = new THREE.RingGeometry(1.0, 1.15, 28);
   const orbGeo = new THREE.SphereGeometry(0.09, 8, 6);
-  const noseGeo = new THREE.SphereGeometry(0.28, 8, 6);
   const discGeo = new THREE.CircleGeometry(1, 32);
-  const dark = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.6 });
 
   // ---- Player -----------------------------------------------------------------------------
-  const playerView = new THREE.Group();
-  const playerMat = new THREE.MeshStandardMaterial({ color: 0xe9dcc3, roughness: 0.8 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 10), playerMat);
-  torso.position.y = 0.85;
-  const sack = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 1 }));
-  sack.scale.set(0.34, 0.42, 0.3); sack.position.set(0, 0.95, -0.38);
-  const face = new THREE.Mesh(noseGeo, dark);
-  face.scale.setScalar(0.5); face.position.set(0, 1.35, 0.3);
-  playerView.add(torso, sack, face);
-  for (const m of [torso, sack]) m.castShadow = m.receiveShadow = true;
+  const traveller = createPlayer(), playerView = traveller.view;
   scene.add(playerView);
 
   const aimRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
@@ -406,6 +396,8 @@ export function createRenderer(canvas, db, sim, models = null) {
 
   /** Turn sim events into visual effects. */
   function onEvent(e) {
+    const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
+    if (act) traveller.act(act);
     if (e.type === 'reaction') {
       const eff = db.effects[e.id];
       const size = eff.params.blast ? eff.params.blast.radius : eff.params.chain ? 1.6 : 2;
@@ -444,7 +436,9 @@ export function createRenderer(canvas, db, sim, models = null) {
     playerView.visible = p.state === 'active';
     playerView.position.set(...p.pos);
     playerView.rotation.y = p.yaw;
-    playerMat.color.set(p.rt.frozenLock > 0 ? 0xc8f4ff : p.rt.stun > 0 ? 0xffffff : 0xe9dcc3);
+    traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
+    traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : 0x000000);
+    traveller.pose({ time, dt, vel: p.vel, up: p.pos[1], yaw: p.yaw, charge, hurt: p.rt.sinceDamage, ...sackState(db, sim) });
 
     // Over-the-shoulder camera looking exactly along the aim, so the reticle is the aim.
     const aim = sim.aimDirection();
