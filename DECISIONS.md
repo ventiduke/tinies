@@ -296,6 +296,21 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B35 | **The old save is read once and left alone.** One of each creature owned moves into the stables, with the journal. | Nobody loses what they had, and going back stays possible. |
 | B36 | **The old home, breeding and their tests stay in `src/core/`** (`home.js`, `evolution.js`, `tools/playtest.js`), without a screen. | The Unity handoff still describes them, until the designer decides. |
 
+### After the first playtest of trips
+
+| # | Decision | Why |
+|---|---|---|
+| B37 | **Level and health are one thing** (see `TRIP.md`). No friend comes back by itself, and none heals by waiting. | Playtest: a level 7 friend kept returning at level 7, so running away and coming back was free. |
+| B38 | **Food heals first, then counts towards a level.** A full heal costs about a third of a level. Friends are a third sturdier than before, because nothing is given back. | The designer's idea. One resource for both makes every morsel matter after a hard fight. |
+| B39 | **Out cold is not gone.** Food wakes a friend, at level 1. | Losing your only friend early would otherwise end the trip. |
+| B40 | **Creatures roam the yard; the stables are how many can live there.** Bought in six steps. Guests without room leave with the next trip, and any creature can be let go. | Playtest: they should not be stuck in a stall. It also gives stone dust and heartstones another use. |
+| B41 | **The sack starts with 8 places instead of 6**, 12 at most. | Playtest: a little too small. |
+| B42 | **A free camera at home and on trips.** The mouse swings it around the player, and the body turns to where it walks. A sweep hits the foe the body faces; bolts, throws and commands go where the camera looks. Holding Q brings the camera over the shoulder. | Playtest: the front of the character was never seen. The test modes keep the old camera. |
+| B43 | **"Get it" ends by itself** when it is quiet there for 3 seconds or the player is 24 m away. | Friends sent to an empty spot stayed there for good. |
+
+The numbers below are from before these changes. After them, with 6 to 12 trips each: two nests, home every time;
+all five, home 9 of 12 times by day and by night, usually with every friend back at level 1.
+
 `node tools/trip.js` plays scripted trips, 20 of each here. Turning back after two nests: home every time, in
 about 55 seconds. Going for all five: home 13 times by day and 8 by night, in about 100 to 270 seconds. A player who
 throws nothing and gives no commands is slower, brings home about half as much, and also falls now and then

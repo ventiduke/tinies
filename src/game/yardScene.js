@@ -126,6 +126,16 @@ export function createYardScene(db) {
   // An amber arrow over a place where there is something to do.
   const arrows = {}, A = createKit(304); A.lit(0.7, () => A.drum([[0, 0.01], [0.26, 0.17], [0.31, 0.01]], '#ffb01e', { sides: 4 }));
   for (const [kind, y] of [['bench', 2.7], ['stones', 3.5], ['hearth', 2.5]]) { const m = A.mesh(matt(), { cast: false }), [x, z] = station(kind).pos; m.position.set(x, y, z); m.userData.y = y; m.visible = false; arrows[kind] = m; group.add(m); }
+  { const m = A.mesh(matt(), { cast: false }); m.position.set(S.front - 0.5, 3.75, (S.z[0] + S.z[1]) / 2); m.userData.y = 3.75; m.visible = false; arrows.stables = m; group.add(m); }
+  // Each stall sleeps two. The ones that are not ready yet are boarded up.
+  let boarded = null, shownRooms = -1;
+  function boards(rooms) {
+    shownRooms = rooms; if (boarded) { group.remove(boarded); boarded.geometry.dispose(); boarded = null; }
+    const open = Math.ceil(rooms / 2), gap = (S.z[1] - S.z[0]) / (S.stalls - 1); if (open >= S.stalls) return;
+    const B = createKit(305);
+    for (let i = open; i < S.stalls; i++) for (let k = 0; k < 4; k++) { const z = S.z[0] + (i - 0.5) * gap, y = 0.55 + k * 0.46, tip = (speck(i, k, 9) - 0.5) * 0.3; B.beam([S.front - 0.09, y + tip, z + 0.04], [S.front - 0.09, y - tip, z + gap - 0.04], 0.1, k % 2 ? '#a9794c' : '#8f633d'); }
+    boarded = B.mesh(matt()); group.add(boarded);
+  }
   const box = new THREE.Box3(new THREE.Vector3(cot[0] - 3.4, 0, cot[1] - 2.8), new THREE.Vector3(cot[0] + 3.4, 5, cot[1] + 2.75)), ray = new THREE.Ray(), hit = new THREE.Vector3(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), q0 = new THREE.Quaternion();
 
   return {
@@ -133,6 +143,7 @@ export function createYardScene(db) {
     /** Where the shared lamps should shine while at home: [x, y, z, colour, strength, reach]. */
     lamps: [[fire[0], 1.1, fire[1], '#ff9a4a', 30, 15], [cot[0], 2.6, cot[1] + 3.2, '#ffc27a', 18, 12], [gx, 2.6, gz - 0.6, '#ffc27a', 16, 11], [evo[0], 1.8, evo[1], '#a070ff', 16, 9]],
     sync(sim, time, dt, camera, focus) {
+      if (sim.yard.rooms !== shownRooms) boards(sim.yard.rooms);
       for (const k in arrows) { const m = arrows[k]; m.visible = !!sim.yard.news?.[k]?.length; m.position.y = m.userData.y + 0.14 * Math.sin(time * 3); m.rotation.y = time * 1.4; }
       ray.origin.copy(camera.position); ray.direction.copy(focus).sub(camera.position); const far = ray.direction.length(); ray.direction.normalize();
       const at = box.containsPoint(camera.position) ? camera.position : ray.intersectBox(box, hit);

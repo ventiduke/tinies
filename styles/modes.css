@@ -108,3 +108,7 @@ body[data-rules=trip] #target-card, body[data-rules=trip] #charge { display: non
 .wake { display: none; position: relative; width: 320px; height: 30px; border-radius: 15px; overflow: hidden; place-items: center; background: rgba(13, 30, 35, .78); box-shadow: 0 0 0 2px var(--ink); } .wake.on { display: grid; } .wake i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); background: #58c8e8; } .wake span { position: relative; font-size: 15px; }
 .far .portrait { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2px #ff7a68; } .far.kind { color: #a8ffcc; } .far.kind .portrait { box-shadow: 0 0 0 2px #8ff0b8; } .far.home { color: #ffe2a0; }
 @media (max-width: 1100px) { .trip-low { gap: 16px; transform: scale(.82); transform-origin: 50% 100%; } }
+.trip-friend.weak .hp i { background: #ff7a62; } .trip-friend.weak .hp { animation: weak .7s ease-in-out infinite alternate; } @keyframes weak { to { box-shadow: 0 0 0 1.5px var(--ink), 0 0 10px 2px rgba(255, 110, 90, .8); } }
+.trip-friend.gone .ring { background: conic-gradient(#8ff0b8 calc(var(--k, 0) * 360deg), rgba(13, 30, 35, .8) 0); } .trip-friend.gone .level { background: #b9b2a4; } .trip-friend.gone .many { top: 30px; padding: 0 12px; line-height: 1.1; }
+.trip-friend.drop .level { animation: drop .7s ease-out; } @keyframes drop { 0% { transform: scale(2); background: #ff7a62; } 60% { transform: scale(.85); background: #ff7a62; } }
+body[data-mode=home] #reticle { display: none; }

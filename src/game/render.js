@@ -270,7 +270,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   function syncPlayerMarks(time, dt) {
     const p = sim.player, up = !p.onGround;
     if (p.state !== 'active') return;
-    [me.x, me.y, me.z] = p.pos; me.yaw = p.yaw; me.held = p.rt.frozenLock > 0;
+    [me.x, me.y, me.z] = p.pos; me.yaw = p.face ?? p.yaw; me.held = p.rt.frozenLock > 0;
     for (const q of activeStatuses(p.rt)) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, me, time);
     run += up ? 0 : Math.hypot(p.vel[0], p.vel[2]) * dt;
     if (run > 1.6) { run = 0; bursts.dust(p.pos, 2, 0.45); }
@@ -299,7 +299,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
 
   // ---- Effects ----------------------------------------------------------------------------
   const colorOf = (id) => { const a = sim.byId(id); return a?.card?.dominant ? FUND_COLORS[a.card.dominant] : '#f0dfb8'; };
-  const onBack = () => { const p = sim.player; return [p.pos[0] - Math.sin(p.yaw) * 0.6, p.pos[1] + 0.9, p.pos[2] - Math.cos(p.yaw) * 0.6]; };
+  const onBack = () => { const p = sim.player; return [p.pos[0] - Math.sin(p.face ?? p.yaw) * 0.6, p.pos[1] + 0.9, p.pos[2] - Math.cos(p.face ?? p.yaw) * 0.6]; };
   /** Turn sim events into visual effects. */
   function onEvent(e) {
     field?.onEvent(e, sim); trip?.onEvent(e, sim);
@@ -365,6 +365,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
 
   const NEAR = { height: 2.8, side: 1.3, back: 7.2 }; // high enough to see the ground a fight stands on. The test modes have their own (data/modes.json)
   let camDist = NEAR.back;
+  // The free camera of trips and home swings around the player, follows a little softly, and comes over the shoulder for a throw.
+  const boom = { height: NEAR.height, side: 0, back: NEAR.back, at: [0, 0, 0], world: null };
   /** How far one can go from a point before something solid is in the way. */
   function clearFor(from, dir, far) {
     for (let d = 0.2; d <= far; d += 0.2) if (inside(sim.solids, [from[0] + dir[0] * d, Math.max(0.3, from[1] + dir[1] * d), from[2] + dir[2] * d], 0.3)) return Math.max(0, d - 0.2);
@@ -382,20 +384,27 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const p = sim.player;
     playerView.visible = p.state === 'active';
     playerView.position.set(...p.pos);
-    playerView.rotation.y = p.yaw;
+    const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : 0x000000);
-    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: p.yaw, charge, hurt: p.rt.sinceDamage, ...sackState(db, sim) });
+    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, ...sackState(db, sim) });
     const F = sim.mode?.field, item = F && !sim.mode.line ? sim.mode.item || sim.mode.def.item : null; // the line needs both hands free
     staff.hold(item);
     if (item) staff.pose({ twirl: F.twirl, since: F.sinceAttack, kind: db.modes.item[item].kind, time });
 
-    // Over-the-shoulder camera looking exactly along the aim, so the reticle is the aim.
+    // The camera looks exactly along the aim, so the reticle is the aim. In the test modes the body looks that way too.
     const aim = sim.aimDirection();
     const rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw);
     // With a rock or a wall behind the player it comes closer at once, and drifts back out afterwards.
-    const eye = sim.eye || NEAR, shoulder = eye.side ? clearFor([p.pos[0], p.pos[1] + eye.height, p.pos[2]], [rx, 0, rz], eye.side) : 0;
-    const focus = [p.pos[0] + rx * shoulder, p.pos[1] + eye.height, p.pos[2] + rz * shoulder];
+    let eye = sim.eye || NEAR, stand = p.pos;
+    if (p.face != null) {
+      const world = sim.mode || sim.yard, snap = boom.world !== world || Math.hypot(p.pos[0] - boom.at[0], p.pos[2] - boom.at[2]) > 3, ease = snap ? 1 : 1 - Math.exp(-9 * dt); boom.world = world;
+      for (const k of ['height', 'side', 'back']) boom[k] += (eye[k] - boom[k]) * ease;
+      for (let i = 0; i < 3; i++) boom.at[i] += (p.pos[i] - boom.at[i]) * (snap ? 1 : 1 - Math.exp(-(i === 1 ? 7 : 16) * dt));
+      eye = boom; stand = boom.at;
+    } else boom.world = null;
+    const shoulder = eye.side > 0.01 ? clearFor([stand[0], stand[1] + eye.height, stand[2]], [rx, 0, rz], eye.side) : 0;
+    const focus = [stand[0] + rx * shoulder, stand[1] + eye.height, stand[2] + rz * shoulder];
     const room = clearFor(focus, [-aim[0], -aim[1], -aim[2]], eye.back);
     camDist = room < camDist ? room : camDist + (room - camDist) * (1 - Math.exp(-4 * dt));
     const dist = camDist;

@@ -239,3 +239,5 @@ body[data-mode=carried] #carried { display: grid; }
 @media (max-width: 720px) { .sheet-body.set-out, .sheet-body.two-wide, .result-cols, .about { grid-template-columns: 1fr; overflow-y: auto; } }
 .stores-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 16px; }
 body[data-mode=home] .nametag .marks { display: none; }
+.room-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; background: rgba(0, 0, 0, .22); } .room-row b { display: block; margin-bottom: 6px; }
+.tile.room { min-height: 96px; border: 2px dashed rgba(200, 225, 220, .22); background: none; box-shadow: none; } .tile.guest { outline: 2px dashed #ffb3a4; outline-offset: 2px; } .say.warn { background: #ffe0a0; }

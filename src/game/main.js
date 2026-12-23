@@ -33,7 +33,7 @@ const CARRIED_SECONDS = 4.5;
 
 function loadSave(db) {
   try {
-    const saved = C.loadCamp(localStorage.getItem(SAVE_KEY) || '');
+    const saved = C.loadCamp(localStorage.getItem(SAVE_KEY) || '', db);
     if (saved) return saved;
     const old = deserialize(localStorage.getItem(OLD_SAVE) || '');
     if (old) return { camp: C.campFromOldHome(db, old.home), journal: old.journal };
@@ -73,7 +73,7 @@ async function boot() {
   function goHome(summary = null) {
     persist();
     enterCamp(db, camp, sim);
-    input.state.yaw = sim.player.yaw; input.state.pitch = -0.24;
+    input.state.yaw = sim.player.yaw; input.state.pitch = db.trip.eye.pitch;
     campView.hide(); setMode('home');
     if (summary) { campView.result(summary); input.releaseLock(); } else campView.welcome();
   }
@@ -154,6 +154,7 @@ async function boot() {
     const it = m.bag.items[slot], can = it && db.trip.throwOf[it.id];
     if (pressed.has('KeyQ')) { if (can) aimed = true; else hud.toast(it ? 'That one goes home with you' : 'Nothing to throw', 1); }
     if (aimed && !input.down('KeyQ')) { aimed = false; if (can) m.act.toss(slot); }
+    m.act.aim(aimed);
     if (pressed.has('KeyX')) m.act.drop(slot);
   }
   let aimed = false;
@@ -262,6 +263,7 @@ async function boot() {
     const free = !debug.open && !journalView.open && !panelOpen();
     const testing = mode === 'run' && !!sim.mode, playing = mode === 'run' && free && !testing, atHome = mode === 'home' && free, fighting = testing && free && sim.mode.state === 'play';
     input.state.digitsThrow = !testing; input.state.rings = testing && !!sim.mode.field && !sim.mode.line;
+    const loose = !!sim.yard || !!sim.mode?.free; input.state.lowest = loose ? db.trip.eye.lowest : -0.6; input.state.highest = loose ? db.trip.eye.highest : 1;
     const out = sim.mode?.id === 'trip';
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
@@ -269,10 +271,10 @@ async function boot() {
     // At home: walk up to things and use them with E.
     let homeHint = '';
     if (atHome) {
-      const near = nearStation(db, sim), friend = pettable(db, sim), a = near?.animal != null ? C.animalOf(camp, near.animal) : null;
-      if (near) homeHint = a ? `E ${sim.agents.find((x) => x.yard.animal === a.id)?.card.name || 'Look'}` : `E ${near.station.name}${near.station.prompt ? `: ${near.station.prompt}` : ''}`;
-      if (friend) homeHint += `${homeHint ? ' · ' : ''}T pet ${friend.card.name}`;
-      if (pressed.has('KeyE') && near) { campView.show(near.station.kind, near.animal ?? null); input.releaseLock(); }
+      const near = nearStation(db, sim), friend = pettable(db, sim);
+      if (near) homeHint = near.animal != null ? `E ${friend.card.name}` : `E ${near.station.name}${near.station.prompt ? `: ${near.station.prompt}` : ''}`;
+      if (friend) homeHint += `${homeHint ? ' · ' : ''}T pet${near?.animal != null ? '' : ` ${friend.card.name}`}`;
+      if (pressed.has('KeyE') && near) { campView.show(near.station?.kind || 'stables', near.animal ?? null); input.releaseLock(); }
       if (pressed.has('KeyT')) pet(db, sim);
     }
     if (playing) {

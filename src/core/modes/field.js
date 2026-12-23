@@ -138,11 +138,11 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   }
 
   F.hurtUnit = (u, amount, from = null, fling = 0) => {
-    if (!live(u) || u.air) return;
+    if (!live(u) || u.air || u.safe > 0) return;
     amount *= 1 - (u.armor || 0);
     u.hp -= amount; u.hurt = 0.14;
     if (fling && !u.steady && from) { const l = d2(u.pos, from) || 1; u.vel[0] += ((u.pos[0] - from[0]) / l) * fling; u.vel[2] += ((u.pos[2] - from[2]) / l) * fling; }
-    if (u.hp > 0) return;
+    if (u.hp > 0 || F.onUnitDown?.(u)) return;
     u.dead = true; F.lost += 1;
     say('lost', { pos: mid(u), kind: u.kind, id: u.id });
     F.onUnitLost?.(u);
@@ -176,6 +176,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   };
   function takeHold(id) {
     const o = M.order[id], p = sim.player;
+    if (id === 'attack') sim.facePlayer(p.yaw);
     if (id === 'brave') { F.brave = o.seconds; for (const u of F.units) u.fear = 0; }
     else if (id === 'wind') F.wind = o.seconds;
     else {
@@ -190,13 +191,24 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     say('order', { order: id, pos: p.pos.slice(), at: F.mark ? F.mark.pos.slice() : F.spot });
   }
 
+  /** An attack is over: everyone goes back to following the player. */
+  F.release = () => { F.mark = null; F.spot = null; F.order = { id: 'free' }; for (const u of F.units) if (u.order.id === 'attack') u.order = F.order; };
+
   // ---- The player's own attack ----------------------------------------------------------------
 
+  /** Which way a sweep goes. Seen over the shoulder it is where the player looks. With the free camera it is the foe within reach that the player faces most, or simply ahead. */
+  function sweepYaw(it) {
+    const p = sim.player; if (p.face == null) return p.yaw;
+    let best = null, most = -Infinity;
+    for (const f of F.foes) { const dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.hypot(dx, dz); if (f.dead || d - f.radius > it.range + 0.6) continue; const s = Math.cos(Math.atan2(dx, dz) - p.face) * 1.2 - (d - f.radius) / it.range; if (s > most) { most = s; best = Math.atan2(dx, dz); } }
+    return best ?? p.face;
+  }
   F.playerAttack = (itemId) => {
     const it = M.item[itemId], p = sim.player;
     if (!it || F.attackCd > 0 || F.twirl || p.state !== 'active') return false;
     F.attackCd = it.every; F.sinceAttack = 0;
-    const aim = [Math.sin(p.yaw), 0, Math.cos(p.yaw)], hit = { from: p.pos, status: it.status || null, gain: it.gain || 0, knock: it.knock || 0, harvest: it.harvest || 1, who: it.name };
+    const yaw = it.kind === 'sweep' ? sweepYaw(it) : p.yaw, aim = [Math.sin(yaw), 0, Math.cos(yaw)], hit = { from: p.pos, status: it.status || null, gain: it.gain || 0, knock: it.knock || 0, harvest: it.harvest || 1, who: it.name };
+    sim.facePlayer(yaw);
     if (it.kind === 'sweep') {
       let n = 0;
       for (const f of F.foes) {
@@ -205,7 +217,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
         if (d - f.radius > it.range || (d > 0.6 && Math.acos(Math.max(-1, Math.min(1, (dx * aim[0] + dz * aim[2]) / d))) > it.arc)) continue;
         F.hurtFoe(f, it.damage, hit); n += 1;
       }
-      say('swing', { item: it.id, pos: p.pos.slice(), yaw: p.yaw, range: it.range, arc: it.arc, hits: n });
+      say('swing', { item: it.id, pos: p.pos.slice(), yaw, range: it.range, arc: it.arc, hits: n });
     } else {
       const to = F.sight && d2(F.sight.pos, p.pos) <= it.range ? F.sight : F.lookFor(0.22, it.range);
       const land = sim.throwLanding(0.8), end = to ? mid(to) : [p.pos[0] + aim[0] * Math.min(it.range, 12), 0.6, p.pos[2] + aim[2] * Math.min(it.range, 12)];
@@ -297,7 +309,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
         else if (order === 'attack' && F.spot) { const r = 0.4 * Math.sqrt(i); goal = [F.spot[0] + Math.sin(a) * r, 0, F.spot[2] + Math.cos(a) * r]; }
         else if (u.anchor && (u.anchor.left -= dt) > 0) { goal = u.anchor.pos; close = 1.2; }
         else if (u.flank) { // beside the player and a little ahead, where they can be seen
-          u.anchor = null; const b = p.yaw + (i % 2 ? 1 : -1) * (0.62 + 0.75 * ((i * 0.37) % 1)), r = T.trail * (0.62 + 0.5 * ((i * 0.618) % 1));
+          u.anchor = null; const b = (p.face ?? p.yaw) + (i % 2 ? 1 : -1) * (0.62 + 0.75 * ((i * 0.37) % 1)), r = T.trail * (0.62 + 0.5 * ((i * 0.618) % 1));
           goal = [p.pos[0] + Math.sin(b) * r, 0, p.pos[2] + Math.cos(b) * r]; close = 0.7; if (d2(u.pos, p.pos) > 6) speed *= 1.5;
         }
         else { u.anchor = null; const r = T.trail * (0.45 + 0.55 * ((i * 0.618) % 1)), b = p.yaw + Math.PI + (((i * 0.37) % 1) - 0.5) * 2.4; goal = [p.pos[0] + Math.sin(b) * r, 0, p.pos[2] + Math.cos(b) * r]; close = 0.7; if (d2(u.pos, p.pos) > 7) speed *= 1.35; }
@@ -436,8 +448,8 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     F.attackCd = Math.max(0, F.attackCd - dt); F.sinceAttack += dt; F.brave = Math.max(0, F.brave - dt); F.wind = Math.max(0, F.wind - dt);
     if (F.twirl) { F.twirl.t += dt; if (!F.twirl.done && F.twirl.t >= F.twirl.at) { F.twirl.done = true; takeHold(F.twirl.id); } if (F.twirl.t >= F.twirl.total) F.twirl = null; }
     F.sight = F.lookFor();
-    if (F.order.id === 'attack' && !F.mark && !F.spot) F.order = { id: 'free' };
-    if (F.mark && F.mark.dead) { F.mark = null; F.order = { id: 'free' }; for (const u of F.units) if (u.order.id === 'attack') u.order = F.order; }
+    if (F.order.id === 'attack' && !F.mark && !F.spot) F.release();
+    if (F.mark && F.mark.dead) F.release();
     const due = F.later; F.later = []; for (const l of due) { l.t -= dt; if (l.t <= 0) l.run(); else F.later.push(l); }
     if (units) F.units.forEach((u, i) => { if (!u.dead) stepUnit(u, i, dt); });
     const folk = everyone();

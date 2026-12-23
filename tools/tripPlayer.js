@@ -44,7 +44,7 @@ export function press(sim, mode, { style, nests }, m) {
   if (d < 12) { face(p, near.pos); mode.act.attack(); }
   if (d < (mode.item === 'oak' || mode.item === 'sickle' ? 1.6 : 6) && near.kind !== 'nest') return { forward: -1 };
   const slamMe = F.foes.find((f) => f.move?.kind === 'slam' && d2(f.pos, p.pos) < 4.2); if (slamMe) { face(p, slamMe.pos); return { forward: -1, sprint: true }; }
-  const morsel = nearest(F.morsels, p.pos); if (morsel && d2(morsel.pos, p.pos) < 9 && d > 4) { face(p, morsel.pos); return { forward: 1 }; }
+  const morsel = nearest(F.morsels, p.pos); if (morsel && d2(morsel.pos, p.pos) < (style === 'lead' && mode.friends.groups.some((g) => mode.friends.health(g) < 0.6) ? 26 : 9) && d > 4) { face(p, morsel.pos); return { forward: 1 }; }
   if (done || !target) { // home: the ring if it is open and nearer, or the gate
     const ring = [T.ring.at[0], 0, T.ring.at[1]], gate = db.world.gate;
     if (mode.ringOpen && d2(p.pos, ring) < d2(p.pos, gate)) { if (d2(p.pos, ring) < 1.5) { if (!mode.waking) mode.act.gather(); return {}; } face(p, ring); return { forward: 1, sprint: d > 5 }; }
@@ -52,7 +52,6 @@ export function press(sim, mode, { style, nests }, m) {
     face(p, gate); return { forward: 1, sprint: true };
   }
   if (d < 8 && near.kind !== 'nest') return {};
-  const hurt = mode.friends.groups.some((g) => g.back.length > mode.friends.bodies(g).length) && d > 9; if (hurt) return {};
   face(p, target.nest.pos); const far = d2(target.nest.pos, p.pos) - target.nest.radius;
   return { forward: far > (mode.item === 'oak' || mode.item === 'sickle' ? 2 : 8) ? 1 : 0 };
 }

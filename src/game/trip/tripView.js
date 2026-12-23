@@ -46,6 +46,10 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     } else if (e.what === 'knack') {
       bursts.hoop(p, e.radius, color, 0.34); bursts.status(e.status, [p[0], 0.5, p[2]]); landing(e.status, false, p, e.radius * 0.75); jolt(0.2 * close);
     } else if (e.what === 'tossed') { bursts.hoop(p, e.radius, color, 0.36); landing(e.status, e.smash, p, e.radius); jolt((e.smash ? 0.5 : 0.25) * close); }
+    else if (e.what === 'levelLost') { bursts.hoop(p, 1.3, '#ff8a7a', 0.36); bursts.spray(12, 'ember', [p[0], 0.6, p[2]], 2.2, 2.6, () => ({ from: 0.07, to: 0.01, life: 0.5 + rand() * 0.3, drag: 1.5, pull: 5, color: rand() > 0.5 ? '#ff8a7a' : '#ffd28a' }), 0.3); bursts.spray(5, 'smoke', [p[0], 0.4, p[2]], 1, 0.7, { from: 0.15, to: 0.5, life: 0.5, drag: 3, color: '#e8d8c8', fade: 0.6 }); jolt(0.25 * close); }
+    else if (e.what === 'outCold') { bursts.hoop(p, 2, '#ff8a7a', 0.5); bursts.spray(12, 'smoke', [p[0], 0.4, p[2]], 1.6, 1, { from: 0.2, to: 0.8, life: 0.8, drag: 3, color: '#b8a8a0', fade: 0.7 }); jolt(0.45 * close); }
+    else if (e.what === 'awake') { bursts.twinkle(p, '#a8ffcc'); bursts.hoop(p, 1.6, '#8ff0b8', 0.5); }
+    else if (e.what === 'ate') bursts.twinkle([p[0], e.size * 0.8, p[2]], '#8ff0b8');
     else if (e.what === 'jump') bursts.bolt(e.from, e.to, e.color, 0.8);
     else if (e.what === 'freed') { bursts.spray(18, 'crystal', p, 3, 3, () => ({ from: 0.1 + rand() * 0.12, to: 0.04, life: 0.8, pull: 11, spin: 9, floor: true, color: '#ffa0dc' })); bursts.twinkle(p, '#a8ffcc'); }
     else if (e.what === 'rescued') { bursts.twinkle(p, '#a8ffcc'); bursts.strong([p[0], 0.7, p[2]]); }

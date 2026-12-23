@@ -92,6 +92,7 @@ export function enterYard(db, home, sim) {
 /** One step of the yard: fence and walls for the player, ambling for the creatures. */
 export function stepYard(sim, dt) {
   const db = sim.db, Y = db.home.yard, T = db.tuning, p = sim.player;
+  sim.yard.wander?.(dt);
   const r = Math.hypot(p.pos[0], p.pos[2]), max = Y.radius - 0.7;
   if (r > max) { p.pos[0] *= max / r; p.pos[2] *= max / r; }
   for (const a of sim.agents) {

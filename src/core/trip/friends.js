@@ -1,6 +1,8 @@
-// The friends that come along on a trip. Each has a level that starts over every trip. Food is
-// shared out, and a level does what that creature does: one that grows gets bigger, one that splits
-// gets one more. An evolved form may take the other path, and has a knack of its own.
+// The friends that come along on a trip. Each has a level that starts over every trip, and the level
+// is also its health: one that grows shrinks a level when it is beaten down, one that splits loses a
+// body. Nothing comes back by itself. Food is shared out, heals first, and what is left over counts
+// towards the next level. With no level left to lose a friend is out cold until it has eaten enough.
+// An evolved form may take the other path, and has a knack of its own.
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
@@ -16,15 +18,17 @@ export function friendDef(db, species, form = null) {
 /** What one body of a friend is worth at a level. */
 export function bodyAt(db, def, level) {
   const L = db.trip.levels, n = level - 1, k = L[def.path], grow = def.path === 'grow';
-  return { max: def.hp * (1 + k.hp * n), damage: def.damage * (1 + k.damage * n), scale: def.scale * (grow ? 1 + k.size * n : 1), count: grow ? 1 : 1 + def.per * n, firm: grow && level >= L.firmAt };
+  return { max: def.hp * L.sturdy * (1 + k.hp * n), damage: def.damage * (1 + k.damage * n), scale: def.scale * (grow ? 1 + k.size * n : 1), count: grow ? 1 : 1 + def.per * n, firm: grow && level >= L.firmAt };
 }
+/** The level a number of bodies stands for. */
+export const levelOf = (def, bodies) => 1 + Math.ceil((bodies - 1) / def.per);
 export const foodFor = (db, level) => db.trip.levels.first + db.trip.levels.step * (level - 1);
 
 export function createFriends(sim, F, party, startLevel = 1) {
   const db = sim.db, T = db.trip, L = T.levels, M = db.modes;
-  const groups = party.map((a) => ({ animal: a.id, species: a.species, def: friendDef(db, a.species, a.form), level: startLevel, xp: 0, back: [], vigor: a.tired ? L.tired : 1, tired: !!a.tired }));
+  const groups = party.map((a) => ({ animal: a.id, species: a.species, def: friendDef(db, a.species, a.form), level: startLevel, best: startLevel, xp: 0, out: false, wake: 0, vigor: a.tired ? L.tired : 1, tired: !!a.tired }));
   const mine = (g) => F.units.filter((u) => u.group === g && !u.dead);
-  const beside = () => { const p = sim.player, a = p.yaw + sim.rng.range(0.5, 1.2) * (sim.rng.next() < 0.5 ? -1 : 1); return [p.pos[0] + Math.sin(a) * 2.6, 0, p.pos[2] + Math.cos(a) * 2.6]; };
+  const beside = () => { const p = sim.player, a = (p.face ?? p.yaw) + sim.rng.range(0.5, 1.2) * (sim.rng.next() < 0.5 ? -1 : 1); return [p.pos[0] + Math.sin(a) * 2.6, 0, p.pos[2] + Math.cos(a) * 2.6]; };
 
   function numbers(g) {
     const d = g.def, b = bodyAt(db, d, g.level), k = d.knack;
@@ -40,19 +44,39 @@ export function createFriends(sim, F, party, startLevel = 1) {
   for (const g of groups) for (let i = 0; i < bodyAt(db, g.def, g.level).count; i++) join(g, beside());
 
   function levelUp(g) {
-    g.level += 1;
+    g.level += 1; g.best = Math.max(g.best, g.level);
     const s = numbers(g), list = mine(g), lead = list[0];
-    for (const u of list) { const k = u.hp / u.max; Object.assign(u, s); u.hp = Math.min(s.max, s.max * (k + L.nova.heal)); }
+    for (const u of list) { const k = u.hp / u.max; Object.assign(u, s); u.hp = s.max * k; }
     const want = bodyAt(db, g.def, g.level).count, at = lead ? lead.pos : beside();
-    for (let i = list.length + g.back.length; i < want; i++) join(g, [at[0] + sim.rng.range(-0.7, 0.7), 0, at[2] + sim.rng.range(-0.7, 0.7)]);
+    for (let i = list.length; i < want; i++) join(g, [at[0] + sim.rng.range(-0.7, 0.7), 0, at[2] + sim.rng.range(-0.7, 0.7)]);
     // Growing up is a moment: it throws back whoever is close, and leaves its mark on them.
     const N = L.nova; for (const f of F.foes) if (!f.dead && d2(f.pos, at) - f.radius <= N.radius) F.hurtFoe(f, N.damage, { from: at, knock: N.knock, status: g.def.status, gain: 1, who: g.def.name });
     F.say('level', { pos: at.slice(), level: g.level, name: g.def.name, path: g.def.path, species: g.species, radius: N.radius, status: g.def.status });
   }
-  /** Food for everyone, shared. */
+  /** One level less: smaller and weaker, or a body fewer. What it had eaten towards the next is mostly gone. */
+  function levelDown(g, at, level) {
+    g.level = level; g.xp = Math.min(g.xp * L.keepFood, foodFor(db, level) * L.keepFood);
+    const s = numbers(g); for (const u of mine(g)) { const k = u.hp / u.max; Object.assign(u, s); u.hp = s.max * k; }
+    F.say('levelLost', { pos: at.slice(), level, name: g.def.name, species: g.species });
+  }
+  /** How much of its health a friend has at this level, 0 to 1. */
+  const health = (g) => { const list = mine(g); return list.length ? list.reduce((n, u) => n + u.hp / u.max, 0) / list.length : 0; };
+  /** Food for everyone, shared. Wounds take it first. */
   function feed(n) {
     const each = n * L.share[Math.min(groups.length, L.share.length) - 1];
-    for (const g of groups) { if (g.level >= L.most) { g.xp = 0; continue; } g.xp += each; while (g.level < L.most && g.xp >= foodFor(db, g.level)) { g.xp -= foodFor(db, g.level); levelUp(g); } }
+    for (const g of groups) {
+      let food = each;
+      if (g.out) { // out cold: it eats until it can stand again
+        if ((g.wake += food) < L.wake) continue;
+        food = g.wake - L.wake; g.out = false; g.wake = 0; g.level = 1; g.xp = 0;
+        const at = beside(); for (let i = 0; i < bodyAt(db, g.def, 1).count; i++) join(g, at, L.wakeShare); F.say('awake', { pos: at, name: g.def.name });
+      }
+      // The whole of its health costs as much as a part of a level (`healCost`).
+      const list = mine(g), full = foodFor(db, g.level) * L.healCost, need = (1 - health(g)) * full;
+      if (need > 0.001) { const k = Math.min(1, food / need); for (const u of list) { u.hp += (u.max - u.hp) * k; } F.say('ate', { pos: list[0].pos.slice(), size: list[0].size }); food -= need; }
+      if (food <= 0 || g.level >= L.most) { if (g.level >= L.most) g.xp = 0; continue; }
+      g.xp += food; while (g.level < L.most && g.xp >= foodFor(db, g.level)) { g.xp -= foodFor(db, g.level); levelUp(g); }
+    }
   }
 
   // ---- Knacks ---------------------------------------------------------------------------------
@@ -74,9 +98,16 @@ export function createFriends(sim, F, party, startLevel = 1) {
       }
     } else if (k.kind === 'trail' && u.knackIn <= 0) { u.knackIn = k.every; F.addPatch({ status, radius: k.radius, seconds: k.seconds, who: name }, f.pos); }
   }
+  /** One that grows is beaten down a level instead of falling, as long as it has one to lose. */
+  function onDown(u) {
+    const g = u.group; if (!g || g.def.path !== 'grow' || g.level < 2) return false;
+    u.hp = u.max * L.keepHealth; u.safe = L.safe; levelDown(g, u.pos, g.level - 1);
+    return true;
+  }
   function onLost(u) {
     const g = u.group; if (!g) return;
-    g.back.push(L.back * (g.def.path === 'split' ? 1 : 1.3));
+    const left = mine(g).length;
+    if (!left) { g.out = true; g.wake = 0; g.level = 1; g.xp = 0; F.say('outCold', { pos: u.pos.slice(), name: g.def.name, species: g.species }); } else if (levelOf(g.def, left) < g.level) levelDown(g, u.pos, levelOf(g.def, left));
     const k = g.def.knack;
     if (k?.kind === 'last') {
       F.say('knack', { kind: 'last', pos: u.pos.slice(), radius: k.radius, status: g.def.status });
@@ -84,17 +115,16 @@ export function createFriends(sim, F, party, startLevel = 1) {
       if (k.patch) F.addPatch({ status: g.def.status, radius: k.radius, seconds: k.patch, who: g.def.name }, u.pos);
     }
   }
-  F.onStrike = onStrike; F.onUnitLost = onLost;
+  F.onStrike = onStrike; F.onUnitLost = onLost; F.onUnitDown = onDown;
 
   return {
-    groups, feed, bodies: mine,
+    groups, feed, bodies: mine, health,
     step(dt) {
       for (const g of groups) {
-        g.back = g.back.map((t) => t - dt).filter((t) => { if (t > 0) return true; const at = beside(); join(g, at, L.backShare); F.say('back', { pos: at }); return false; });
         const k = g.def.knack;
         for (const u of mine(g)) {
           u.knackIn = Math.max(0, (u.knackIn || 0) - dt);
-          if (u.hurt <= 0 && !u.target) u.hp = Math.min(u.max, u.hp + u.max * L.mend * dt);
+          u.safe = Math.max(0, (u.safe || 0) - dt);
           if (k?.kind === 'mend' && u.knackIn <= 0) {
             const near = F.units.filter((o) => !o.dead && o.hp < o.max && d2(o.pos, u.pos) <= k.radius), p = sim.player, me = p.rt.hp < p.rt.maxHp && d2(p.pos, u.pos) <= k.radius;
             if (!near.length && !me) continue;
