@@ -60,14 +60,14 @@ export function grassTile([x0, z0, x1], step = 3) {
 const TREES = {
   sunlitClearing: ['birch2', 'oak1', 'birch1'], tallGrass: ['oak3', 'oak2', 'poplar1'], marsh: ['willow2', 'willow1', 'dead1'], ashField: ['burnt1', 'dead2', 'dead1'], shadedRocks: ['pine1', 'pine2', 'tallpine2'],
 };
-/** Woods come in kinds: [trees, colour of the leaves, ground, what grows below]. */
-const WOODS = [
-  { trees: ['pine1', 'pine2', 'tallpine1'], floor: '#64834a', low: ['fern2', 'sapling2', 'mushroom2'] },
-  { trees: ['oak2', 'oak1', 'oak3'], floor: '#6f8a46', low: ['fern1', 'fern2', 'foxglove1'] },
-  { trees: ['birch1', 'birch2', 'birch2'], floor: '#8a9f52', low: ['bluebell1', 'fern1', 'stump1'] },
-  { trees: ['maple1', 'maple2', 'maple2'], season: 'autumn', floor: '#a3924c', low: ['leafpile1', 'leafpile1', 'mushroom1'] },
-  { trees: ['blossom2', 'blossom1', 'blossom1'], season: 'spring', floor: '#93b058', low: ['flowerpatch1', 'daisy1', 'tulip1'] },
-];
+/** How each of the `woods` in data/lands.json looks, by id: its trees, ground, and what grows below. */
+const WOODS = {
+  pine: { trees: ['pine1', 'pine2', 'tallpine1'], floor: '#64834a', low: ['fern2', 'sapling2', 'mushroom2'] },
+  oak: { trees: ['oak2', 'oak1', 'oak3'], floor: '#6f8a46', low: ['fern1', 'fern2', 'foxglove1'] },
+  birch: { trees: ['birch1', 'birch2', 'birch2'], floor: '#8a9f52', low: ['bluebell1', 'fern1', 'stump1'] },
+  maple: { trees: ['maple1', 'maple2', 'maple2'], season: 'autumn', floor: '#a3924c', low: ['leafpile1', 'leafpile1', 'mushroom1'] },
+  blossom: { trees: ['blossom2', 'blossom1', 'blossom1'], season: 'spring', floor: '#93b058', low: ['flowerpatch1', 'daisy1', 'tulip1'] },
+};
 const DIM = { day: [1, 1, 1], night: [0.42, 0.6, 0.78] }; // the night takes the warm colours first
 const SWAY = 0.25, ROOM = 0.86; // the most any piece bends, in metres; and how large the library's trees stand here
 
@@ -119,7 +119,7 @@ export function createSquares(mats) {
     const spot = (from, to) => { const a = rand() * 6.283, r = Math.sqrt(from * from + rand() * (to * to - from * from)) * t.r; return [t.x + Math.sin(a) * r, t.z + Math.cos(a) * r]; };
     const G = groundPatches(), P = groundPatches(), W = groundPatches(), pools = [], cracks = [];
     for (let i = 0; i < 9; i++) { const r = rand.range(1.4, 4), [x, z] = anywhere(r * 1.2); G.blob(x, z, r, shade(GRASS, i % 2 ? 0.06 : -0.08), { sides: 11, wonk: 0.32 }); }
-    const kindOf = c.kind === 'woods' ? WOODS[mix(world.seed, c.i, c.j, 22) % WOODS.length] : null;
+    const kindOf = c.wood ? WOODS[c.wood.id] || WOODS.pine : null;
     if (kindOf) for (let i = 0; i < 16; i++) { const r = rand.range(3, 7), [x, z] = anywhere(r * 1.2); G.blob(x, z, r, shade(kindOf.floor, i % 2 ? 0.05 : -0.07), { sides: 12, wonk: 0.3 }); }
     if (c.mark) { P.blob(t.x, t.z, t.r * 0.72, '#8aa05c', { sides: 26, wonk: 0.16 }); for (let i = 0; i < 6; i++) { const [x, z] = spot(0.1, 0.8); P.blob(x, z, rand.range(0.8, 1.8), i % 2 ? shade(PATH, -0.12) : '#7f9855', { sides: 10, wonk: 0.32 }); } }
     if (c.gate) { P.blob(t.x, t.z, 6.4, '#93a566', { sides: 24, wonk: 0.18 }); P.blob(t.x, t.z, 3.9, shade(PATH, -0.12), { sides: 20, wonk: 0.14 }); for (let i = 0; i < 9; i++) { const a = i * 0.7; P.blob(t.x + Math.sin(a) * 2.6, t.z + Math.cos(a) * 2.6, rand.range(0.5, 0.8), '#a3a49c', { sides: 7, wonk: 0.2 }); } }

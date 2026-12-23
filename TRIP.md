@@ -51,6 +51,9 @@ the best nests are the farthest from the gate. The land goes on for ever (`data/
 from **the drone** (R): twelve seconds of flying ahead while you stand still, and foes do not wait. It also shows who a
 nest holds, so you can choose the walk that is worth it.
 
+**The map** (Tab) fills in where you walk and where the drone flies, and keeps it even if you fall. Put your flag on it to have
+a marker to walk to. At home it hangs in the map room.
+
 **Three ways out.** The gate, always open and a long walk. An old gate, if you find one and hold your ground while it wakes:
 from then on it is a way home and a place to start. Or the far ring, deep in the wild, once the hearth has
 woken it: twelve seconds of holding your ground, and everything nearby hears it.

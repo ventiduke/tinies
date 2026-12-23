@@ -99,6 +99,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     if (sim.wild.leftGate && far(gate) > 9) metres(point('gate', [gate[0], 4, gate[2]], () => h('div', 'far home', icon('home'), h('span')), true), gate, '', p);
     if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring, 'ring', p);
     for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span')), true), g.pos, 'gate', p);
+    const flag = mode.map.flag; if (flag) metres(point('flag', [flag[0], 4, flag[1]], () => h('div', 'far flag', icon('flag'), h('span')), true), [flag[0], 0, flag[1]], '', p);
     const near = drone.flying ? null : mode.near();
     if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
       const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];

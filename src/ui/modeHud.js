@@ -118,11 +118,14 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     }
     for (const [id, b] of bars) if (!seen.has(id)) { b.e.remove(); bars.delete(id); }
   }
+  const atEdge = []; let edgeOf = null;
   /** Arrows and words that point at places: nests far away, spots in the plan, what a foe will do. */
   function point(key, pos, make, far = false) {
     const w = innerWidth, ht = innerHeight; let at = view.project(pos), out = false;
-    if (far) { const p = sim.mode?.drone?.eyes() || sim.player, dx = pos[0] - p.pos[0], dz = pos[2] - p.pos[2], a = Math.atan2(dx, dz) - p.yaw, m = 70; if (!at || at.x < m || at.x > w - m || at.y < m) { out = true; const s = -Math.sin(a), c = Math.cos(a); at = { x: c > 0 ? Math.max(m, Math.min(w - m, w / 2 + s * w * 0.6)) : s > 0 ? w - m : m, y: c > 0 ? 96 : ht * 0.36 }; } }
+    if (far) { const p = sim.mode?.drone?.eyes() || sim.player, dx = pos[0] - p.pos[0], dz = pos[2] - p.pos[2], a = Math.atan2(dx, dz) - p.yaw, m = 70; if (!at || at.x < m || at.x > w - m || at.y < m) { out = true; const s = -Math.sin(a), c = Math.cos(a); at = { x: c > 0 ? Math.max(m, Math.min(w - m, w / 2 + s * w * 0.6)) : s > 0 ? w - m : m, y: c > 0 ? 96 : ht * 0.36 }; if (at.x < 260) at.y = Math.max(at.y, 150); } }
     if (!at) return;
+    if (edgeOf !== sim.frameMark) { edgeOf = sim.frameMark; atEdge.length = 0; }
+    if (out) { while (atEdge.some((o) => Math.abs(o.x - at.x) < 46 && Math.abs(o.y - at.y) < 60)) at.y += 62; atEdge.push(at); } // two behind the player stand under each other
     let e = points.get(key); if (!e) { e = { el: make(), seen: 0 }; marks.append(e.el); points.set(key, e); }
     e.seen = sim.frameMark; setClass(e.el, 'out', out); e.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
     return e.el;

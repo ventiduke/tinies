@@ -134,6 +134,7 @@ async function boot() {
     db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut,
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
+    getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onFlag: (at) => { camp.wild.flag = at; if (sim.mode?.map) sim.mode.map.flag = at; campChanged(); },
     onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
       camp = newCamp(db);
@@ -177,7 +178,7 @@ async function boot() {
   // ---- Home: what one stands next to, and carrying something small about
   function hintFor(near, friend) {
     if (near.land) return `E ${near.land.name}: clear it`;
-    if (near.lot) return near.lot.building ? `E ${db.buildings.building[near.lot.building.kind].name}` : 'E Free lot: build here';
+    if (near.lot) return near.lot.building ? `E ${db.buildings.building[near.lot.building.kind].name}${near.lot.building.kind === 'mapRoom' ? ': look at the map' : ''}` : 'E Free lot: build here';
     if (near.built) return `E ${near.built.def.name}: move it`;
     return near.animal != null ? `E ${friend.card.name}` : `E ${near.station.name}${near.station.prompt ? `: ${near.station.prompt}` : ''}`;
   }
@@ -299,6 +300,7 @@ async function boot() {
     const loose = !!sim.yard || !!sim.mode?.free; const look = sim.mode?.drone?.flying ? db.trip.drone : loose ? db.trip.eye : null; input.state.lowest = look ? look.lowest : -0.6; input.state.highest = look ? look.highest : 1;
     const out = sim.mode?.id === 'trip';
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
+    if (fighting && out && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
     if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }
     // At home: walk up to things and use them with E.
@@ -309,7 +311,7 @@ async function boot() {
       if (near) homeHint = hintFor(near, friend);
       if (friend) homeHint += `${homeHint ? ' · ' : ''}T pet${near?.animal != null ? '' : ` ${friend.card.name}`}`;
       if (pressed.has('KeyE') && near?.built) { carry(db, sim, near.built.kind, near.built.id); homeHint = ''; }
-      else if (pressed.has('KeyE') && near) { if (near.land || near.lot) campView.show(near.land ? 'land' : 'lot', (near.land || near.lot).id); else campView.show(near.station?.kind || 'stables', near.animal ?? null); input.releaseLock(); }
+      else if (pressed.has('KeyE') && near) { if (near.land || near.lot) campView.show(near.land ? 'land' : near.lot.building?.kind === 'mapRoom' ? 'map' : 'lot', (near.land || near.lot).id); else campView.show(near.station?.kind || 'stables', near.animal ?? null); input.releaseLock(); }
       if (pressed.has('KeyT')) pet(db, sim);
     }
     if (playing) {

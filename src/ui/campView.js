@@ -9,10 +9,11 @@ import { FUND_COLORS } from '../core/vec.js';
 import { h, button, materialPicture, sheet, swap, scroller, baseCard } from './parts.js';
 import { icon, badge } from './icons.js';
 import { landscape } from './landscape.js';
+import { createMapView } from './mapView.js';
 
 const PATH = { grow: ['grow', 'Grows bigger with every level'], split: ['multiply', 'One more of them with every level'] };
 
-/** @param ctx { db, pictures, getCamp(), getJournal(), onChange(), onGo(time), onJournal(), onReset(), onGiveUp(), onBuilt(at, size), onCarry(kind) } */
+/** @param ctx { db, pictures, getCamp(), getJournal(), onChange(), onGo(time), onJournal(), onReset(), onGiveUp(), onBuilt(at, size), onCarry(kind), getTrip(), getPlayer(), onFlag(at) } */
 export function createCampView(parent, ctx) {
   const { db, pictures } = ctx, T = db.trip;
   const root = h('div', 'over'), welcome = h('div', 'welcome');
@@ -22,7 +23,7 @@ export function createCampView(parent, ctx) {
   const camp = () => ctx.getCamp(), changed = () => { ctx.onChange(); render(); };
   const close = () => { if (root.hidden) return; root.hidden = true; current = null; ctx.onClose?.(); };
   root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
-  document.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !root.hidden) close(); });
+  document.addEventListener('keydown', (e) => { if (root.hidden) return; if (e.code === 'Escape') close(); else if (e.code === 'Tab' && current?.kind === 'map') { e.preventDefault(); e.stopPropagation(); close(); } });
 
   // ---- Pieces -----------------------------------------------------------------------------------
   /** A creature's picture, in the form it has. */
@@ -202,19 +203,23 @@ export function createCampView(parent, ctx) {
     const back = r.levels.map((l) => ({ a: C.animalOf(c, l.animal), level: l.level })).filter((x) => x.a);
     const s = h('section', 'sheet trip-result', h('header', 'sheet-head', h('h2', '', safe ? 'Home safe' : 'You fell'), h('p', '', safe ? (r.way === 'ring' ? 'The old ring brought you home.' : r.way === 'oldGate' ? 'The old gate is awake. You can start there from now on.' : 'Through the gate, with everything in the sack.') : 'The tiny ones carried you home. The sack is gone.')),
       h('div', 'result-cols', h('div', '', h('h4', '', safe ? 'You brought home' : 'Lost with the sack'), list.length ? h('div', 'tiles minis', list) : h('p', 'empty', 'Nothing this time.')),
-        h('div', '', h('h4', '', 'Your friends'), h('div', 'tiles minis', back.map(({ a, level }) => tile('mini', face(a.species, a.form), friendDef(db, a.species, a.form).name, null, h('span', 'tile-count', String(level))))), h('p', 'hint', `${m}:${sec} out there. ${r.nests} nest${r.nests === 1 ? '' : 's'} broken, ${r.reactions} reactions.`), Object.keys(r.grown || {}).length ? h('div', 'grown', h('h4', '', 'Grown at home'), h('div', 'cost-row', Object.entries(r.grown).map(([id, n]) => h('span', 'need have', materialPicture(pictures, id), `${n} × ${db.materials[id].name}`)))) : null)),
+        h('div', '', h('h4', '', 'Your friends'), h('div', 'tiles minis', back.map(({ a, level }) => tile('mini', face(a.species, a.form), friendDef(db, a.species, a.form).name, null, h('span', 'tile-count', String(level))))), h('p', 'hint', `${m}:${sec} out there. ${r.nests} nest${r.nests === 1 ? '' : 's'} broken, ${r.reactions} reactions.${r.places ? ` ${r.places} new place${r.places === 1 ? '' : 's'} on the map.` : ''}`), Object.keys(r.grown || {}).length ? h('div', 'grown', h('h4', '', 'Grown at home'), h('div', 'cost-row', Object.entries(r.grown).map(([id, n]) => h('span', 'need have', materialPicture(pictures, id), `${n} × ${db.materials[id].name}`)))) : null)),
       can.length ? h('div', 'todo', can.map(([kind, name, what]) => button([h('b', '', name), h('span', '', what)], () => { current = { kind, any: true }; spot = null; render(); }, '', { todo: kind }))) : null,
       h('div', 'row', button('To the yard', close, 'main', { done: '' })));
     return s;
   }
   function pause() {
-    const s = sheet('Out in the wild', 'The world waits.', close, 'small'), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1 to 5', 'commands. Or hold the right button'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['X', 'drop what is chosen, or let it out'], ['Shift', 'sprint'], ['J', 'journal']];
+    const s = sheet('Out in the wild', 'The world waits.', close, 'small'), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1 to 5', 'commands. Or hold the right button'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['X', 'drop what is chosen, or let it out'], ['Shift', 'sprint'], ['Tab', 'map'], ['J', 'journal']];
     const ask = erase ? h('div', 'row ask', h('span', '', 'Give up? The sack is lost, as in a fall.'), button('Give up', () => { erase = false; close(); ctx.onGiveUp(); }, 'danger'), button('Stay', () => { erase = false; render(); })) : h('div', 'row', button('Go on', close, 'main'), button('Give up', () => { erase = true; render(); }, 'quiet'));
     s.body.append(h('div', 'keys', keys.map(([k, what]) => h('div', '', h('kbd', '', k), what))), ask);
     return s.el;
   }
 
-  const PANELS = { land, lot, gate, stables, stones, bench, hearth, cottage, result, pause };
+  /** The map. In the map room there is also a way to change what stands on the lot. */
+  const paper = createMapView({ db, camp, trip: ctx.getTrip, player: ctx.getPlayer, onFlag: ctx.onFlag, onStart: (key) => { C.startAt(camp(), key); ctx.onChange(); }, note: () => render() });
+  const map = () => paper.panel(close, spot && !ctx.getTrip() ? h('div', 'map-foot', button('Change this lot', () => { current = { kind: 'lot' }; render(); }, 'quiet', { lot: '' })) : null);
+
+  const PANELS = { map, land, lot, gate, stables, stones, bench, hearth, cottage, result, pause };
   function render() {
     if (!current) return;
     const el = PANELS[current.kind]();
@@ -226,7 +231,7 @@ export function createCampView(parent, ctx) {
     get open() { return !root.hidden; },
     get kind() { return current?.kind ?? null; },
     /** Open a panel: gate, stables (with an animal), stones, bench, hearth, cottage, pause, or land and lot with where it is. */
-    show(kind, animal = null) { current = { kind }; if (kind === 'land' || kind === 'lot') spot = animal; else if (animal != null) picked = animal; erase = false; welcome.hidden = true; root.hidden = false; render(); },
+    show(kind, animal = null) { current = { kind }; if (kind === 'map') paper.fresh(); if (kind === 'land' || kind === 'lot' || kind === 'map') spot = animal; else if (animal != null) picked = animal; erase = false; welcome.hidden = true; root.hidden = false; render(); },
     hide: close, render,
     result(summary) { last = summary; this.show('result'); },
     /** The first thing a new player reads. */

@@ -11,6 +11,7 @@ import { createFriends } from './friends.js';
 import { createDrone } from './drone.js';
 import { createWorld } from './world.js';
 import { createWilds } from './wilds.js';
+import { createMap } from './map.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0], 0, at[1]];
 
@@ -19,7 +20,7 @@ export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) =>
 
 /**
  * `seed` is the land's, `gates` the keys of old gates that are awake, `from` the one to start at.
- * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null }
+ * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, flag: [x, z] or null }
  */
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, L = db.lands, night = kit.time === 'night';
@@ -64,6 +65,7 @@ export function startTrip(sim, kit) {
   }
   for (const at of T.morsels) food(flat(at));
   const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
+  const map = mode.map = createMap(db, world, kit.seen, kit.flag); map.look(p.pos); let glance = 0;
 
   const drone = mode.drone = createDrone(sim, mode);
   const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest);
@@ -168,7 +170,7 @@ export function startTrip(sim, kit) {
   function end(outcome, way = null) {
     if (mode.state !== 'play') return;
     drone.back('over'); mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
-    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out })), time: kit.time, woke: mode.woke, farthest: Math.round(mode.farthest) };
+    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out })), time: kit.time, woke: mode.woke, places: map.fresh, farthest: Math.round(mode.farthest) };
     sim.emit({ type: 'tripEnd', outcome });
   }
   mode.finish = (won) => end(won ? 'home' : 'fell');
@@ -185,6 +187,7 @@ export function startTrip(sim, kit) {
     mode.time += dt; mode.throwCd = Math.max(0, mode.throwCd - dt);
     sim.stepPlayer(dt, drone.flying ? {} : input);
     if (p.state !== 'active') { end('fell'); return; }
+    if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     wilds.step(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
