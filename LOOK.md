@@ -72,8 +72,8 @@ Judge a screenshot against these. Numbers are for the pictures from `tools/shots
 
 These are colours as seen on screen, after light. Materials are set to whatever gives them.
 Wood `#8A5A34`, dark timber `#5A3B26`, plaster `#F3E3C3`, roof `#B4492F`, stone `#8D8F9A`, path
-`#D9B98A`. Player: cream poncho `#F0DFB8`, teal scarf `#1F7A78`, boots `#7A4527`, sack `#96643F` with
-sage and oat patches.
+`#D9B98A`. Player, a robot (`art/reference/robot.jpg`): charcoal cloth `#535062`, pack `#625E70`, hot pink lining, stitches and
+bedroll `#F5418F`, purple patches `#8248D8`, gold fittings `#CF9845`, cream face `#F3E4C6`. The pink is what finds it at night.
 
 Colours with a meaning stay with that meaning: cyan and red rings, and the status colours in `data/effects.json`.
 
@@ -107,6 +107,8 @@ Colours with a meaning stay with that meaning: cyan and red rings, and the statu
 - **A hit shows within one frame:** flash, squash, a small push of the drawing only.
 - Weight shows: Pebbleback and Bristleback move slowly and land hard, moths and wisps drift.
 - Grass, reeds and flags sway from one shared wind.
+- The player balances on one ball: it leans into a start, tips back to brake, and the ball turns with the ground covered
+  (held back at a sprint, or it would seem to stand still). The cape is a small cloth moved by speed, wind and gravity.
 - The sack swings as the player runs, grows with its load, and bulges and wriggles when what is in it is upset.
 - Screen shake is small, only for big reactions near the player, and can be turned off.
 

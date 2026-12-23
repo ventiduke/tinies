@@ -43,6 +43,7 @@ export function createStaff(traveller) {
         if (kind === 'sweep') { up = -1.45; out = -1.1 + 1.9 * go; flat = 1.35; body.y += 0.75 - 1.5 * go; } else { up = -1.35 - 0.3 * bump(w); tilt = 0.75 * bump(w * 0.8 + 0.2); body.x += 0.12 * bump(w); }
       } else { up += Math.sin(time * 2.2) * 0.02; }
       arm.set(up, 0, out);
+      j.elbowR?.rotation.set(0, 0, 0); // the staff is held by the whole arm
       grip.rotation.set(0, 0, 0);
       // Undo the arm, then turn the staff in the player's own directions.
       grip.quaternion.setFromEuler(arm).invert();
