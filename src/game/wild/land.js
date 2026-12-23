@@ -204,7 +204,7 @@ export function createWildLand(db) {
       for (const t of things) if (t === things[0] || inTerrain(t.pos[0], t.pos[2], 2)) spots.push(t);
       const far = (t) => (t.pos[0] - camera.position.x) ** 2 + (t.pos[2] - camera.position.z) ** 2;
       if (spots.length > PARTS) spots.sort((a, b) => far(a) - far(b));
-      for (let i = 0; i < PARTS; i++) { const t = spots[i], v = shared.parts.value[i]; if (t) v.set(t.pos[0], t.pos[2], t.radius + 0.25, 1); else v.w = 0; }
+      for (let i = 0; i < PARTS; i++) { const t = spots[i], v = shared.parts.value[i]; if (t) v.set(t.pos[0], t.pos[2], t.radius * 1.5 + 0.25, 1); else v.w = 0; }
     },
   };
 }

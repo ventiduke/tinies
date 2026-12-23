@@ -52,7 +52,7 @@ async function boot() {
   const panelOpen = () => homeView.open || station.isOpen;
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
-  const view = createRenderer(canvas, db, sim, withCoded(models));
+  const view = createRenderer(canvas, db, sim, withCoded(models), { steady: test.freeze != null });
   const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim);
   const carried = document.getElementById('carried');
 
@@ -99,6 +99,7 @@ async function boot() {
 
   const game = {
     timeScale: 1, godMode: false, showDrives: true,
+    get shake() { return view.shake; }, set shake(on) { view.shake = on; },
     lookedAt: () => view.lookedAt(0.2),
     resetArena() { freeRun(sim.wild ? sim.wild.time : 'day', !sim.wild); },
     startRun(time) { freeRun(time); },

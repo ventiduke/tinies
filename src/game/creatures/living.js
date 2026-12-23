@@ -49,7 +49,7 @@ export function bendable(mat, speciesId, toBody) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 eye = vec3( abs( vBody.x ) - uEye.x, vBody.yz - uEye.yz );
         if ( uMore.z < 0.98 && dot( eye, eye ) < uEye.w * uEye.w && eye.y > uEye.w * ( 2.0 * uMore.z - 1.0 ) ) diffuseColor.rgb = uLid;`);
-    rimLight(s);
+    rimLight(s, mat);
   };
   mat.customProgramCacheKey = () => `living ${speciesId}`;
   return uniforms;

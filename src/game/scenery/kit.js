@@ -14,11 +14,14 @@ export const PARTS = 10;
  */
 export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, parts: { value: Array.from({ length: PARTS }, () => new THREE.Vector4()) }, rim: { value: new THREE.Color(0, 0, 0) } };
 
-/** Adds the pale edge that lifts living things off the ground, strongest at night. For use in onBeforeCompile. */
-export function rimLight(s) {
-  s.uniforms.uRim = shared.rim;
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
-    .replace('#include <opaque_fragment>', 'float edge = 1.0 - max( 0.0, dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight += uRim * edge * edge * ( 0.35 + 0.65 * max( 0.0, normal.y ) );\n#include <opaque_fragment>');
+/**
+ * Adds the pale edge that lifts living things off the ground, strongest at night. For use in onBeforeCompile.
+ * A `side` colour (`mat.userData.side.value`) adds to it, so friend and foe differ even in a crowd.
+ */
+export function rimLight(s, mat) {
+  s.uniforms.uRim = shared.rim; s.uniforms.uSide = mat.userData.side ||= { value: new THREE.Color(0, 0, 0) };
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim, uSide;')
+    .replace('#include <opaque_fragment>', 'float edge = 1.0 - max( 0.0, dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight += uRim * edge * edge * ( 0.35 + 0.65 * max( 0.0, normal.y ) ); outgoingLight = mix( outgoingLight, uSide, step( 0.001, dot( uSide, uSide ) ) * smoothstep( 0.35, 0.95, edge ) * 0.7 );\n#include <opaque_fragment>');
 }
 
 /** A repeatable stream of numbers from 0 to 1. */
@@ -73,7 +76,7 @@ export function matt({ sway = 0, clear = false, leafy = false, part = false, rim
         float hidden = 1.0 - smoothstep( 0.7, 1.5, length( off - sight * along ) );
         hidden = max( hidden * step( along, far - 0.7 ), 1.0 - smoothstep( 1.0, 2.6, length( off ) ) );
         if ( fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) < hidden * 0.92 ) discard;` : '#include <clipping_planes_fragment>');
-    if (rim) rimLight(s);
+    if (rim) rimLight(s, mat);
   };
   mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy} ${part} ${rim}`;
   return mat;

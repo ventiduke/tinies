@@ -52,7 +52,7 @@ export function feel(m, stride, every = 3.7) {
 /** A material with some shine, for shells and jelly. */
 export function glossy(roughness) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness, side: THREE.DoubleSide });
-  mat.onBeforeCompile = rimLight;
+  mat.onBeforeCompile = (s) => rimLight(s, mat);
   mat.customProgramCacheKey = () => 'glossy';
   return mat;
 }

@@ -15,7 +15,7 @@ const star = (a, b, n) => (i) => { const r = i % 2 ? a : b; return v(Math.sin((i
 const SHAPES = {
   flame: [220, (K) => K.skinRows([[v(0.12, 1, 0)], ring(0.58, 0.24, 6), ring(0.24, 0.38, 6, 0.5), ring(0, 0.2, 6)], lit())],
   drop: [160, (K) => K.skinRows([[v(0, 1, 0)], ring(0.45, 0.3, 6), ring(0.1, 0.42, 6, 0.5), [v(0, -0.25, 0)]], lit())],
-  spark: [120, (K) => { for (const [p, q] of [[[-0.12, 1], [0.16, 0.32]], [[0.16, 0.32], [-0.16, 0.1]], [[-0.16, 0.1], [0.1, -0.9]]]) K.facet([v(p[0] - 0.07, p[1], 0), v(q[0] - 0.09, q[1], 0), v(q[0] + 0.09, q[1], 0), v(p[0] + 0.07, p[1], 0)], '#ffffff'); }],
+  spark: [120, (K) => { for (const e of [0.055, 0]) for (const [p, q] of [[[-0.12, 1], [0.16, 0.32]], [[0.16, 0.32], [-0.16, 0.1]], [[-0.16, 0.1], [0.1, -0.9]]]) for (const side of e ? [0] : [-0.012, 0.012]) K.facet([v(p[0] - 0.07 - e, p[1] + e, side), v(q[0] - 0.09 - e, q[1] - e, side), v(q[0] + 0.09 + e, q[1] - e, side), v(p[0] + 0.07 + e, p[1] + e, side)], e ? '#8a4a10' : '#ffffff'); }],
   crystal: [220, (K) => K.skinRows([[v(0, 1, 0)], ring(0.68, 0.24, 5), ring(0, 0.18, 5)], (r, i) => shade('#ffffff', i % 2 ? -0.24 : -0.04))],
   ball: [320, (K) => K.ball(1, '#ffffff', { sides: 7, rows: 5, vary: 0.3 })],
   chunk: [160, (K) => K.rock([1, 0.8, 0.9], lit(-0.4), { sides: 5, rows: 3, wonk: 0.6 })],
@@ -27,7 +27,7 @@ const SHAPES = {
 const FADING = {
   puff: [260, (K) => K.ball(1, '#ffffff', { sides: 8, rows: 6, vary: 0.1 })],
   hoop: [80, (K) => flatRing(K, 32, round(0.9, 32), round(1, 32))],
-  jag: [60, (K) => flatRing(K, 28, star(0.78, 0.92, 28), star(0.86, 1.06, 28))],
+  jag: [60, (K) => flatRing(K, 28, star(0.72, 0.9, 28), star(0.86, 1.08, 28))],
   block: [24, (K) => { K.box([1, 1, 1], (r) => shade('#ffffff', [0, -0.12, -0.2, -0.08, 0.1, -0.2][r]), { wonk: 0.12, taper: 0.12 }); }],
   slick: [40, (K) => { const C = ['#b04fd0', '#3f8fe0', '#37c07a', '#d6c43c', '#d8663c']; for (let i = 0; i < 20; i++) { const a = round(0.84, 20), b = round(1, 20); K.facet([v(0, 0, 0), a(i), a(i + 1)], '#1f1a16'); K.facet([a(i), b(i), b(i + 1), a(i + 1)], C[Math.floor(i / 2) % 5]); } }],
 };

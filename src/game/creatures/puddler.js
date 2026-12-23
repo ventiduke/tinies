@@ -8,7 +8,7 @@ const root = K.joint('root'), body = K.joint('body', [0, 0.12, 0], root), throat
 
 // Low and wide, with the mouth almost as broad as the head.
 K.skinRows(rings([[0.74, 0.46, 0, 0], [0.68, 0.48, 0.34, 0.13], [0.45, 0.5, 0.5, 0.27], [0.1, 0.45, 0.6, 0.37], [-0.3, 0.38, 0.58, 0.34], [-0.62, 0.28, 0.38, 0.22], [-0.78, 0.22, 0, 0]], 12, 61, 0.06), (r, i) => {
-  const spot = speck(62, r, i) > 0.86; return shade(spot ? '#3fae9a' : JELLY, (speck(63, r, i) - 0.5) * 0.18 - (i > 4 && i < 9 ? 0.28 : 0));
+  const spot = r !== 1 && r !== 2 && speck(62, r, i) > 0.86; return shade(spot ? '#3fae9a' : JELLY, (speck(63, r, i) - 0.5) * 0.18 - (i > 4 && i < 9 ? 0.28 : 0));
 }, { bone: body });
 K.skinRows(rings([[0.7, 0.32, 0, 0], [0.64, 0.31, 0.31, 0.1], [0.42, 0.25, 0.46, 0.19], [0.0, 0.2, 0.5, 0.18], [-0.35, 0.16, 0.3, 0.1], [-0.45, 0.16, 0, 0]], 11, 64, 0.04), (r, i) => shade(BELLY, (speck(65, r, i) - 0.5) * 0.14 - (r > 2 ? 0.15 : 0)), { bone: throat });
 // A long downturned mouth.

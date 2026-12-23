@@ -10,36 +10,40 @@ export function createBursts() {
   const rand = seeded(5150), R = rand.range;
   let next = 0, nextBolt = 0;
   const fly = (shape, set) => { const p = parts[next]; next = (next + 1) % CAP; Object.assign(p, PLAIN, set); p.shape = shape; p.on = true; p.age = -p.wait; };
-  /** `n` pieces thrown outwards from a point. */
-  const spray = (n, shape, [x, y, z], out, up, set) => { for (let i = 0; i < n; i++) { const a = ((i + rand()) / n) * 6.283, s = out * R(0.5, 1.1), more = typeof set === 'function' ? set(i, a) : set; fly(shape, { x, y, z, vx: Math.sin(a) * s, vy: up * R(0.5, 1.2), vz: Math.cos(a) * s, rx: rand() * 6, ry: rand() * 6, ...more }); } };
+  /** `n` pieces thrown outwards from a point, starting `open` metres from it. */
+  const spray = (n, shape, [x, y, z], out, up, set, open = 0) => { for (let i = 0; i < n; i++) { const a = ((i + rand()) / n) * 6.283, s = out * R(0.5, 1.1), more = typeof set === 'function' ? set(i, a) : set; fly(shape, { x: x + Math.sin(a) * open, y, z: z + Math.cos(a) * open, vx: Math.sin(a) * s, vy: up * R(0.5, 1.2), vz: Math.cos(a) * s, rx: rand() * 6, ry: rand() * 6, ...more }); } };
   const bolt = (a, b, color, wide = 1) => { const q = bolts[nextBolt]; nextBolt = (nextBolt + 1) % bolts.length; for (let i = 0; i < 3; i++) { q.a[i] = a[i]; q.b[i] = b[i]; } q.on = true; q.age = 0; q.seed = Math.floor(rand() * 9000); q.wide = wide; q.color = color; };
   const hoop = (p, to, color, life = 0.45, shape = 'hoop') => fly(shape, { x: p[0], y: 0.09, z: p[2], from: 0.15, to, color, life, fade: 0.95 });
 
   /** Reactions, each with an outline of its own. `s` makes a small one, for inside the sack. */
   const reactions = {
     shockChain(p, s, reach, chain) {
-      for (const [a, b] of chain) { bolt(a, b, '#fff6a0', 1); bolt(a, b, '#ffe14a', 0.6); }
+      for (const [a, b] of chain) { bolt(a, b, '#fffbe0', 1.5); bolt(a, b, '#ffd21f', 1.1); }
       if (!chain.length) for (let i = 0; i < 3; i++) { const a = rand() * 6.283; bolt([p[0], p[1] + 2.2 * s, p[2]], [p[0] + Math.sin(a) * s, 0.05, p[2] + Math.cos(a) * s], '#fff6a0'); }
-      for (const at of [p, ...chain.map((c) => c[1])]) { fly('glow', { x: at[0], y: at[1], z: at[2], from: 2.1 * s, to: 0.5, color: '#ffe96a', life: 0.22 }); spray(7, 'spark', at, 3.4 * s, 2.4 * s, { from: 0.26 * s, to: 0.05, life: 0.34, color: '#fff3a0', spin: 9 }); }
+      for (const at of [p, ...chain.map((c) => c[1])]) { fly('glow', { x: at[0], y: at[1], z: at[2], from: 2.1 * s, to: 0.5, color: '#ffe96a', life: 0.22 }); spray(7, 'spark', at, 3.4 * s, 2.4 * s, { from: 0.42 * s, to: 0.08, life: 0.42, color: '#fff3a0', spin: 9 }); }
     },
+    // The middle stays open in every one, so the creature it happened to is not hidden.
     steam(p, s) {
-      spray(15, 'puff', [p[0], p[1] * 0.7, p[2]], 2.7 * s, 2.0 * s, (i) => ({ from: 0.2 * s, to: R(0.5, 0.95) * s, life: R(0.7, 1.15), drag: 2.6, color: i % 3 ? '#ffffff' : '#dfeaf2', fade: 0.6 }));
-      fly('glow', { x: p[0], y: p[1], z: p[2], from: 1.8 * s, to: 0.4, color: '#ffffff', life: 0.18, fade: 0.7 });
+      spray(14, 'puff', [p[0], 0.3 * s, p[2]], 3.4 * s, 2.3 * s, (i) => ({ from: 0.2 * s, to: R(0.34, 0.56) * s, life: R(0.6, 0.95), drag: 2.6, color: i % 3 ? '#ffffff' : '#d3e4f0', fade: 0.85 }), 0.65 * s);
+      spray(5, 'puff', [p[0], 0.8 * s, p[2]], 0.5 * s, 3.2 * s, { from: 0.14 * s, to: 0.36 * s, life: 0.8, drag: 1.6, color: '#ffffff', fade: 0.7 }, 0.35 * s);
+      fly('glow', { x: p[0], y: p[1], z: p[2], from: 1.8 * s, to: 0.4, color: '#ffffff', life: 0.16, fade: 0.6 });
     },
     explosion(p, s, reach) {
-      fly('glow', { x: p[0], y: p[1], z: p[2], from: reach * 1.5 * s, to: reach * 0.7, color: '#ffc070', life: 0.2 });
-      hoop(p, reach, '#ffd28a', 0.32);
-      spray(12, 'ball', p, 4.6 * s, 3.2 * s, (i) => ({ from: R(0.45, 0.75) * s, to: 0.02, life: R(0.28, 0.5), drag: 4, color: ['#fff0a0', '#ff9a2c', '#ff5a1c'][i % 3] }));
-      spray(13, 'chunk', p, 5.4 * s, 6.4 * s, (i) => ({ from: R(0.08, 0.18) * s, to: 0.05 * s, life: R(0.7, 1.05), pull: 15, spin: 9, floor: true, color: i % 2 ? '#5a4038' : '#8a5a3c' }));
-      spray(8, 'puff', p, 1.9 * s, 2.2 * s, () => ({ from: 0.35 * s, to: R(0.7, 1.0) * s, life: R(0.7, 1.0), wait: 0.1, drag: 2.2, color: '#6e5f5a', fade: 0.5 }));
+      fly('glow', { x: p[0], y: p[1], z: p[2], from: reach * 1.5 * s, to: reach * 0.7, color: '#ffc070', life: 0.24 });
+      hoop(p, reach, '#fff0b0', 0.36); hoop(p, reach * 0.8, '#ff8a2a', 0.42);
+      spray(16, 'flame', [p[0], 0.25 * s, p[2]], 5.2 * s, 2.6 * s, (i, a) => ({ from: R(0.7, 1.05) * s, to: 0.1, life: R(0.36, 0.56), drag: 3.4, rx: 1.1, ry: a, color: ['#fff0a0', '#ff9a2c', '#ff5a1c'][i % 3] }), 0.6 * s);
+      spray(16, 'chunk', p, 5.4 * s, 6.8 * s, (i) => ({ from: R(0.13, 0.27) * s, to: 0.08 * s, life: R(0.7, 1.05), pull: 15, spin: 9, floor: true, color: ['#3c2b28', '#8a5a3c', '#ffb04a'][i % 3] }), 0.3 * s);
+      spray(9, 'puff', [p[0], 0.4 * s, p[2]], 3.0 * s, 1.9 * s, () => ({ from: 0.25 * s, to: R(0.4, 0.6) * s, life: R(0.6, 0.9), wait: 0.14, drag: 2.4, color: '#7d6a62', fade: 0.55 }), 1.1 * s);
     },
     shatter(p, s) {
-      fly('glow', { x: p[0], y: p[1], z: p[2], from: 1.7 * s, to: 0.3, color: '#c8f4ff', life: 0.16 });
-      spray(18, 'crystal', p, 5.2 * s, 4.6 * s, (i) => ({ from: R(0.18, 0.46) * s, to: 0.1 * s, life: R(0.55, 0.9), pull: 14, spin: 11, floor: true, color: i % 2 ? '#e8fbff' : '#8fdcff' }));
-      hoop(p, 1.7 * s, '#d8f6ff', 0.26, 'jag');
+      fly('glow', { x: p[0], y: p[1], z: p[2], from: 2.0 * s, to: 0.4, color: '#c8f4ff', life: 0.2 });
+      spray(12, 'crystal', p, 3.4 * s, 1.4 * s, (i, a) => ({ from: R(0.6, 0.95) * s, to: 0.2 * s, life: R(0.4, 0.55), drag: 2.5, rx: 1.15, ry: a, color: i % 2 ? '#f2fdff' : '#7fd4ff' }), 0.35 * s); // long shards pointing outwards
+      spray(14, 'crystal', p, 4.8 * s, 5.4 * s, (i) => ({ from: R(0.26, 0.5) * s, to: 0.16 * s, life: R(0.6, 0.95), pull: 14, spin: 11, floor: true, color: i % 2 ? '#e8fbff' : '#8fdcff' }));
+      hoop(p, 1.9 * s, '#e4faff', 0.4, 'jag');
     },
     toxicCloud(p, s) {
-      spray(16, 'puff', [p[0], 0.25, p[2]], 2.9 * s, 0.35, (i) => ({ from: 0.25 * s, to: R(0.5, 0.85) * s, life: R(0.9, 1.3), drag: 2.0, color: i % 3 ? '#9be05a' : '#c8f088', fade: 0.7, tall: 0.6 }));
+      spray(15, 'puff', [p[0], 0.16, p[2]], 3.4 * s, 0.3, (i) => ({ from: 0.2 * s, to: R(0.36, 0.6) * s, life: R(0.9, 1.3), drag: 2.0, color: i % 3 ? '#8ed44a' : '#c8f088', fade: 0.7, tall: 0.55 }), 0.7 * s);
+      for (let i = 0; i < 3; i++) fly('hoop', { x: p[0], y: 0.09, z: p[2], from: 0.3, to: (1.1 + i * 0.4) * s, color: '#b6ec70', life: 0.7, wait: i * 0.09, fade: 0.7 });
     },
   };
 
@@ -72,9 +76,9 @@ export function createBursts() {
       }
       for (const q of bolts) {
         if (!q.on) continue;
-        q.age += dt; if (q.age > 0.36) { q.on = false; continue; }
+        q.age += dt; if (q.age > 0.5) { q.on = false; continue; }
         // The bolt takes a new crooked path several times while it lasts.
-        const beat = q.seed + Math.floor(q.age / 0.06) * 31, wide = 0.075 * q.wide * (1 - q.age / 0.4), n = 7, jag = (i, c) => (i === 0 || i === n ? 0 : (hash(beat, i, c) - 0.5) * 0.7);
+        const beat = q.seed + Math.floor(q.age / 0.06) * 31, wide = 0.075 * q.wide * (1 - q.age / 0.55), n = 7, jag = (i, c) => (i === 0 || i === n ? 0 : (hash(beat, i, c) - 0.5) * 0.7);
         let prev = q.a;
         for (let i = 1; i <= n; i++) {
           const k = i / n, at = [q.a[0] + (q.b[0] - q.a[0]) * k + jag(i, 1), q.a[1] + (q.b[1] - q.a[1]) * k + jag(i, 2) + Math.sin(k * 3.14) * 0.35, q.a[2] + (q.b[2] - q.a[2]) * k + jag(i, 3)];

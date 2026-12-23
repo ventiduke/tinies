@@ -17,16 +17,27 @@ import { flap } from './models.js';
 import { createMotion, follow } from './creatures/motion.js';
 import { createPieces } from './effects/pieces.js';
 import { createFloor, drawZone } from './effects/floor.js';
+import { createQuality, STEPS } from './quality.js';
 import { createBursts } from './effects/bursts.js';
 import { drawStatus } from './effects/statuses.js';
 
-export function createRenderer(canvas, db, sim, models = null) {
+/** How hard each big reaction shakes the view when it happens next to the player. */
+const SHAKE = { explosion: 1, shatter: 0.55, shockChain: 0.5 };
+const readFlag = (key, otherwise) => { try { const v = localStorage.getItem(key); return v == null ? otherwise : v === '1'; } catch { return otherwise; } };
+
+/** The edge light on each side's creatures out in the wild. */
+const SIDE_EDGE = { player: 0x2fb8e6, wild: 0xe0301c };
+
+export function createRenderer(canvas, db, sim, models = null, { steady = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
 
   const air = createAtmosphere(scene, renderer);
+  const simplify = ({ pixels, shadowEvery }) => { renderer.setPixelRatio(pixels < 1 ? pixels : Math.min(pixels, devicePixelRatio || 1)); air.shadowEvery = shadowEvery; };
+  simplify(STEPS[0]);
+  const quality = steady ? null : createQuality(simplify); // our own pictures always use the full setting
+
   // A fixed set of lamps, moved to where they are needed: adding or removing a light would make
   // the graphics driver prepare every material again.
   const lamps = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 12, 1.6); scene.add(l); return l; });
@@ -170,6 +181,7 @@ export function createRenderer(canvas, db, sim, models = null) {
       v.group.rotation.y = a.yaw;
       v.group.scale.setScalar(sizeMultiplier(a.rt));
       const cloaked = isCloaked(a.rt);
+      if (v.side !== a.faction || v.sideHome !== !!sim.yard) { v.side = a.faction; v.sideHome = !!sim.yard; for (const s of v.skins) (s.mat.userData.side ||= { value: new THREE.Color() }).value.set(sim.yard ? 0x000000 : SIDE_EDGE[a.faction] ?? 0x000000); }
       if (a.state === 'active' && !sim.yard) floor.side(a.faction, a.pos[0], a.pos[2], a.radius * 1.15, a.faction === 'player' ? 0 : time * 0.25);
       const alive = sim.unitsAlive(a);
       const moving = Math.hypot(a.vel[0], a.vel[2]) > 0.3;
@@ -228,7 +240,7 @@ export function createRenderer(canvas, db, sim, models = null) {
   function syncShots(time, dt) {
     for (const z of sim.zones) {
       const color = z.kind === 'mist' ? '#eef5fa' : db.effects[z.statusId].color;
-      floor.zone(z.pos[0], z.pos[2], z.radius, z.statusId === 'oiled' ? '#3a2f24' : color, z.id, Math.min(1, z.ttl / 1.5) * (z.kind === 'mist' ? 0.55 : 0.9), z.statusId === 'wet' ? 1 : 0);
+      floor.zone(z.pos[0], z.pos[2], z.radius, z.statusId === 'oiled' ? '#3a2f24' : color, z.id, Math.min(1, z.ttl / 1.5) * (z.kind === 'mist' ? 0.4 : 0.9), z.statusId === 'wet' ? 1 : 0);
       drawZone(D, z, color, time);
     }
     for (const p of sim.projectiles) {
@@ -252,6 +264,8 @@ export function createRenderer(canvas, db, sim, models = null) {
     if (act) traveller.act(act);
     if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
     if (e.type === 'reaction') {
+      const near = Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]);
+      jolt = Math.max(jolt, (SHAKE[e.id] || 0) * Math.max(0, 1 - near / 14));
       const P = db.effects[e.id].params;
       bursts.react(e.id, e.pos, { reach: P.blast ? P.blast.radius : 2, chain: e.chain });
     } else if (e.type === 'hit') {
@@ -290,7 +304,19 @@ export function createRenderer(canvas, db, sim, models = null) {
     return { x: (tmp.x * 0.5 + 0.5) * canvas.clientWidth, y: (-tmp.y * 0.5 + 0.5) * canvas.clientHeight };
   }
 
+  // Big reactions close by shake the view a little. It only moves the camera, never the aim.
+  let jolt = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let shakeOn = readFlag('tinies.shake', !still.matches);
+  function shake(dt, time) {
+    jolt = Math.max(0, jolt - dt * 2.4);
+    if (!shakeOn || jolt <= 0) return;
+    const k = jolt * jolt * 0.16;
+    camera.position.x += Math.sin(time * 61) * k; camera.position.y += Math.sin(time * 73 + 1) * k * 0.8; camera.position.z += Math.sin(time * 67 + 2) * k;
+  }
+
   function render(dt, { charge = null, fixed = null } = {}) {
+    quality?.frame(dt);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
       renderer.setSize(w, h, false);
@@ -312,6 +338,7 @@ export function createRenderer(canvas, db, sim, models = null) {
     const dist = 6.5;
     camera.position.set(focus[0] - aim[0] * dist, Math.max(0.3, focus[1] - aim[1] * dist), focus[2] - aim[2] * dist);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
+    shake(dt, time);
     if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
 
     D.begin(); floor.begin();
@@ -349,5 +376,10 @@ export function createRenderer(canvas, db, sim, models = null) {
     return best;
   }
 
-  return { render, onEvent, project, lookedAt, camera, scene, info: renderer.info };
+  return {
+    get shake() { return shakeOn; },
+    set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },
+    get simpler() { return quality?.level ?? 0; },
+    render, onEvent, project, lookedAt, camera, scene, renderer, info: renderer.info,
+  };
 }

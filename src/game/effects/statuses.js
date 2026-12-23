@@ -39,7 +39,7 @@ const LOOKS = {
     const n = count(k, 2, 6);
     for (let i = 0; i < n; i++) {
       const beat = Math.floor(t * 9 + i * 0.37), q = speck(beat, i, 1); if (q < 0.25) continue;
-      const [x, z, a] = at(i + beat * 5, 0.85), s = (0.17 + 0.16 * speck(beat, i, 2)) * (0.8 + 0.5 * k);
+      const [x, z, a] = at(i + beat * 5, 0.85), s = (0.26 + 0.18 * speck(beat, i, 2)) * (0.8 + 0.5 * k);
       D.draw('spark', x, b.y + b.h * (0.25 + 0.75 * speck(beat, i, 4)), z, s, i % 2 ? '#fff7b0' : '#ffe14a', [0, a, q * 6]);
     }
     D.glow(b.x, b.y + b.h * 0.6, b.z, b.r + 0.4, '#ffe14a', (0.1 + 0.14 * k) * (0.6 + 0.4 * speck(Math.floor(t * 12), b.seed)));
@@ -54,21 +54,21 @@ const LOOKS = {
   },
   oiled(D, k, b, t, at) {
     const n = count(k, 2, 7);
-    for (let i = 0; i < n; i++) { const f = fract(t * 0.42 + i * 0.41), [x, z] = at(i, 0.86); D.draw('drop', x, b.y + b.h * 0.6 * (1 - f * f * f), z, [0.075, 0.14 + 0.08 * (1 - f), 0.075], '#2b231a'); }
-    D.draw('slick', b.x, 0.045, b.z, b.r * (0.95 + 0.4 * k) + 0.12, '#ffffff', [0, b.seed + t * 0.1, 0], 0.85);
+    for (let i = 0; i < n; i++) { const f = fract(t * 0.42 + i * 0.41), [x, z] = at(i, 0.86); D.draw('drop', x, b.y + b.h * 0.6 * (1 - f * f * f), z, [0.12, 0.22 + 0.12 * (1 - f), 0.12], '#2b231a'); }
+    D.draw('slick', b.x, 0.045, b.z, b.r * (1.15 + 0.5 * k) + 0.2, '#ffffff', [0, b.seed + t * 0.1, 0], 0.85);
   },
   sticky(D, k, b, t, at) {
     const n = count(k, 2, 7);
     for (let i = 0; i < n; i++) {
       const [x, z] = at(i, 0.78), y = b.y + b.h * (0.25 + 0.5 * speck(i, 8)), s = b.f * 0.3 * (0.7 + 0.5 * speck(i, 9));
       D.draw('ball', x, y, z, [s, s * (0.85 + 0.1 * Math.sin(t * 2 + i)), s], i % 2 ? '#f0b62c' : '#d6941c');
-      if (i % 2 === 0) { const [fx, fz] = at(i, 1.3); D.line([x, y, z], [fx, 0.03, fz], 0.035, '#e3a526'); D.draw('ball', fx, 0.03, fz, [0.1, 0.04, 0.1], '#d6941c'); }
+      if (i % 2 === 0) { const [fx, fz] = at(i, 1.3); const mx = x + (fx - x) * 0.62, mz = z + (fz - z) * 0.62, my = y * 0.3; D.line([x, y, z], [mx, my, mz], 0.055, '#e3a526'); D.line([mx, my, mz], [fx, 0.02, fz], 0.075, '#d6941c'); D.draw('ball', mx, my, mz, 0.045, '#e3a526'); D.draw('ball', fx, 0.015, fz, [0.13, 0.05, 0.13], '#c98618'); }
     }
   },
   toxic(D, k, b, t, at) {
     const n = count(k, 2, 8);
     for (let i = 0; i < n; i++) {
-      const q = t * 0.6 + i * 0.29, f = fract(q), [x, z] = at(i + Math.floor(q) * 3, 0.6), s = (0.07 + 0.08 * speck(i, Math.floor(q))) * (0.5 + f), y = b.y + b.h * 0.6 + f * 0.8;
+      const q = t * 0.6 + i * 0.29, f = fract(q), [x, z] = at(i + Math.floor(q) * 3, 0.6), s = (0.07 + 0.08 * speck(i, Math.floor(q))) * (0.5 + f), y = b.y + b.h * 0.6 + f * 0.45;
       if (f < 0.9) { D.draw('puff', x + Math.sin(t * 2 + i) * 0.06, y, z, s, '#9be04f', null, 0.85); D.draw('ball', x + s * 0.35, y + s * 0.4, z + s * 0.3, s * 0.24, '#f0ffd0'); } else D.draw('jag', x, y, z, s * 1.4, '#c9f58a', [1.2, 0, 0], (1 - f) * 9);
     }
   },
@@ -82,6 +82,6 @@ const LOOKS = {
     for (let i = 0; i < 2; i++) { const f = fract(t * 0.5 + i / 2); D.draw('ball', b.x + Math.sin(f * 7 + i * 3) * b.r * 0.7, b.y + b.h + f * 0.6, b.z + Math.cos(f * 7 + i * 3) * b.r * 0.7, 0.06 * (1 - f), '#ffb0e6'); }
   },
   fear(D, k, b, t) {
-    for (let i = 0; i < 3; i++) { const f = fract(t * 0.9 + i / 3); D.draw('jag', b.x, 0.07 + b.y * 0.2, b.z, (b.r + 0.1) + f * (0.8 + 0.8 * k), '#8a66ff', [0, i, 0], (1 - f) * 0.95); }
+    for (let i = 0; i < 3; i++) { const f = fract(t * 0.9 + i / 3); D.draw('jag', b.x, 0.07 + b.y * 0.2, b.z, (b.r + 0.1) + f * (0.8 + 0.8 * k), '#6a32f0', [0, i, 0], Math.min(1, (1 - f) * 1.6)); }
   },
 };
