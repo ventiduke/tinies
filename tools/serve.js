@@ -16,7 +16,7 @@ const TYPES = {
   '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
 };
 
-createServer(async (req, res) => {
+async function answer(req, res) {
   const send = (status, body, type = 'text/plain; charset=utf-8') => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -25,4 +25,18 @@ createServer(async (req, res) => {
     if (!file.startsWith(root + sep)) return send(403, 'Outside the game folder');
     send(200, await readFile(file), TYPES[extname(file).toLowerCase()] || 'application/octet-stream');
   } catch { send(404, 'Not found'); }
-}).listen(port, 'localhost', () => console.log(`Tinies: http://localhost:${port}  (Ctrl+C to stop)`));
+}
+
+// "localhost" can mean either of these addresses, and browsers differ in which they try.
+let open = 0, failed = 0;
+for (const host of ['127.0.0.1', '::1']) {
+  createServer(answer)
+    .on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(`Port ${port} is already in use. Close the other program, or try: node tools/serve.js ${port + 1}`);
+        process.exit(1);
+      }
+      if (++failed === 2) { console.error(`Could not start: ${err.message}`); process.exit(1); }
+    })
+    .listen(port, host, () => { if (!open++) console.log(`Tinies: http://localhost:${port}  (Ctrl+C to stop)`); });
+}
