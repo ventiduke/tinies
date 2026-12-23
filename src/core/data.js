@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -24,6 +24,7 @@ export function createDb(raw) {
     terrains: byId((raw.world && raw.world.terrains) || []),
     home: raw.home || { starter: { creatures: {}, plots: [] }, plotTypes: [], unlocks: [] },
     plotTypes: byId((raw.home && raw.home.plotTypes) || []),
+    modes: modesOf(raw.modes),
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
@@ -33,6 +34,14 @@ export function createDb(raw) {
   db.enemySpecies = raw.species.filter((s) => s.faction === 'wild');
   validate(db);
   return db;
+}
+
+/** The test modes: small units, foes, orders and one entry for each way to fight (data/modes.json). */
+function modesOf(raw) {
+  if (!raw) return null;
+  const out = { ...raw };
+  for (const [key, plural] of [['kind', 'kinds'], ['foe', 'foes'], ['order', 'orders'], ['item', 'items'], ['friend', 'friends'], ['mode', 'list']]) out[key] = byId(raw[plural]);
+  return out;
 }
 
 /** What each shape of signature move needs in the data (see moves.js). */
@@ -71,6 +80,14 @@ export function validate(db) {
   for (const r of db.world.materials) {
     if (!db.materials[r.material]) problems.push(`material node: unknown material ${r.material}`);
     if (!db.terrains[r.terrain]) problems.push(`material node: unknown terrain ${r.terrain}`);
+  }
+  if (db.modes) {
+    const M = db.modes, stuff = [...M.map.finds.map((f) => f.id), ...M.mode.swarm.recipes.flatMap((r) => r.needs)];
+    for (const id of stuff) if (!db.materials[id]) problems.push(`modes: unknown material ${id}`);
+    for (const f of M.friends) if (!db.species[f.id] || !M.kind[f.like]) problems.push(`modes: friend ${f.id} is not known`);
+    for (const r of M.reactions) if (!db.effects[r.id]) problems.push(`modes: unknown reaction ${r.id}`);
+    for (const k of M.kinds) if (k.status && !db.effects[k.status]) problems.push(`modes: ${k.id} has an unknown status`);
+    for (const m of M.list) for (const wave of m.waves || []) for (const id of Array.isArray(wave) ? wave : Object.keys(wave)) if (!(Array.isArray(wave) ? db.species[id] : M.foe[id])) problems.push(`modes: ${m.id} has an unknown foe ${id}`);
   }
   for (const r of db.reactions) {
     if (!r.journal) problems.push(`reaction ${r.id}: no journal text`);

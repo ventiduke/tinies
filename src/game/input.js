@@ -4,12 +4,15 @@
 export function createInput(canvas, { isUiOpen }) {
   const keys = new Set();
   const state = {
-    yaw: 0, pitch: -0.16, locked: false,
+    yaw: 0, pitch: -0.24, locked: false,
     throwHeld: false, throwStart: 0, throwSlot: null, // the slot of the hand, or null for the chosen one
     throwReleased: null, // { held (seconds), slot }, set on release
     wheel: 0, // steps turned since the game last looked
     attackHeld: false, // right mouse button
     pressed: new Set(), // one-shot key presses, cleared by the game each frame
+    digitsThrow: true,  // off in the test modes where the digits are commands
+    rings: false,       // on where holding the right button opens the ring of commands
+    ring: null, ringDone: null, // how far the mouse has moved in it, and the same once it is let go
   };
   const SENS = 0.0025, PITCH_MIN = -0.6, PITCH_MAX = 1.0;
   const now = () => performance.now() / 1000;
@@ -28,7 +31,7 @@ export function createInput(canvas, { isUiOpen }) {
     keys.add(e.code);
     if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
     if (e.code === 'KeyF') startThrow();
-    if (digit(e.code) != null) startThrow(digit(e.code));
+    if (digit(e.code) != null && state.digitsThrow) startThrow(digit(e.code));
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', (e) => {
@@ -43,16 +46,17 @@ export function createInput(canvas, { isUiOpen }) {
     if (isUiOpen()) return;
     if (!state.locked) { canvas.requestPointerLock?.(); return; }
     if (e.button === 0) startThrow();
-    if (e.button === 2) state.attackHeld = true;
+    if (e.button === 2) { if (state.rings) state.ring = { x: 0, y: 0 }; else state.attackHeld = true; }
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  addEventListener('mouseup', (e) => { if (e.button === 0) endThrow(); if (e.button === 2) state.attackHeld = false; });
+  addEventListener('mouseup', (e) => { if (e.button === 0) endThrow(); if (e.button === 2) { state.attackHeld = false; if (state.ring) { state.ringDone = state.ring; state.ring = null; } } });
   document.addEventListener('pointerlockchange', () => {
     state.locked = document.pointerLockElement === canvas;
-    if (!state.locked) { state.throwHeld = false; state.attackHeld = false; }
+    if (!state.locked) { state.throwHeld = false; state.attackHeld = false; state.ring = null; }
   });
   document.addEventListener('mousemove', (e) => {
     if (!state.locked) return;
+    if (state.ring) { state.ring.x += e.movementX; state.ring.y += e.movementY; const l = Math.hypot(state.ring.x, state.ring.y); if (l > 90) { state.ring.x *= 90 / l; state.ring.y *= 90 / l; } return; }
     state.yaw -= e.movementX * SENS;
     state.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, state.pitch - e.movementY * SENS));
   });
@@ -76,6 +80,9 @@ export function createInput(canvas, { isUiOpen }) {
     attacking() { return state.attackHeld || keys.has('KeyV'); },
     /** The throw being held: { held (seconds), slot }, or null. */
     aiming() { return state.throwHeld ? { held: now() - state.throwStart, slot: state.throwSlot } : null; },
+    /** Is the main button (or F) down? */
+    holding() { return state.throwHeld; },
+    takeRing() { const r = state.ringDone; state.ringDone = null; return r; },
     takeWheel() { const n = state.wheel; state.wheel = 0; return n; },
     takeThrow() { const t = state.throwReleased; state.throwReleased = null; return t; },
     takePressed() { const p = state.pressed; state.pressed = new Set(); return p; },

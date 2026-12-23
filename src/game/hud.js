@@ -49,11 +49,12 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
   const tags = new Map(), floaters = [];
   let helpShown = null, helpOff = readFlag('tinies.help'), showDrives = false, shownFoe = '', shownFull = '', toastTimer = 0;
 
-  function floater(pos, text, color, big = false, mark = null) {
+  const named = {}; // when each reaction was last named: a chain of them says it once
+  function floater(pos, text, color, big = false, mark = null, more = {}) {
     const el = h('div', `floater${big ? ' big' : ''}`, ...(mark ? [icon(mark)] : []), text);
     el.style.color = color;
     tagLayer.append(el);
-    floaters.push({ el, pos: pos.slice(), age: 0, ttl: big ? 1.7 : 0.9 });
+    floaters.push({ el, pos: pos.slice(), age: 0, ttl: big ? 1.7 : 0.9, ...more });
   }
   const over = (pos, up) => [pos[0], pos[1] + up, pos[2]];
   const nameOf = (id) => db.effects[id].name;
@@ -67,17 +68,20 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
     /** Turn sim events into words. */
     onEvent(e) {
       if (e.type === 'hit') {
-        if (e.evaded) floater(e.pos, 'miss', '#c3cbd8');
-        else if (e.damage + e.absorbed >= 0.5) floater(e.pos, `${Math.round(e.damage + e.absorbed)}`, db.reactions.some((r) => r.name === e.label) ? '#ffc04d' : e.absorbed > e.damage ? '#c3cbd8' : e.mult >= 1.1 ? '#ffe98a' : '#ffffff', e.damage >= 25);
-      } else if (e.type === 'reaction') floater(over(e.pos, 0.9), nameOf(e.id), db.effects[e.id].color, true, e.id);
-      else if (e.type === 'move' && e.phase === 'go') { const a = sim.byId(e.id); if (a?.faction === 'player') floater(over(e.pos, 1.1), e.name, '#bfefff'); }
+        if (!e.evaded && e.damage + e.absorbed >= 0.5) {
+          // One number for each target. Blows close together add up in it, instead of piling up on the creature.
+          const more = e.damage + e.absorbed, last = floaters.find((f) => f.sum != null && f.id === e.targetId && f.age < 0.7);
+          const mine = sim.byId?.(e.targetId)?.faction === 'player'; if (mine && more < 6) return;
+          if (last) { last.sum += more; last.age = Math.min(last.age, 0.1); setText(last.el, String(Math.round(last.sum))); last.el.classList.toggle('big', last.sum >= 25); if (db.reactions.some((r) => r.name === e.label)) last.el.style.color = '#ffc04d'; }
+          else floater(over(e.pos, 0.2), `${Math.round(more)}`, db.reactions.some((r) => r.name === e.label) ? '#ffc04d' : mine ? '#ff9a86' : e.absorbed > e.damage ? '#c3cbd8' : e.mult >= 1.1 ? '#ffe98a' : '#ffffff', more >= 25, null, { id: e.targetId, sum: more, aside: 46 });
+        }
+      } else if (e.type === 'reaction') { if (sim.time - (named[e.id] ?? -9) > 1.2) floater(over(e.pos, 2.1), nameOf(e.id), db.effects[e.id].color, true, e.id); named[e.id] = sim.time; named.any = sim.time; }
       else if (e.type === 'move' && e.phase === 'broken') floater(over(e.pos, 1), 'interrupted', '#c3cbd8');
-      else if (e.type === 'crash') { if (e.dazed) floater(over(e.pos, 1.2), 'Dazed by the crash', '#ffffff', true, 'stun'); }
+      else if (e.type === 'crash') { if (e.dazed) floater(over(e.pos, 1.2), 'Dazed', '#ffffff', false, 'stun'); }
       else if (e.type === 'whiff') floater(over(e.pos, 0.5), 'miss', '#c3cbd8');
       else if (e.type === 'status' && e.froze) floater(e.pos, 'Frozen solid', '#c8f4ff', true, 'frozen');
-      else if (e.type === 'payoff') floater(over(e.pos, 0.6), nameOf(e.id), '#ffe98a', true, e.id);
+      else if (e.type === 'payoff') { if (!(sim.time - named.any < 0.6)) floater(over(e.pos, 0.6), nameOf(e.id), '#ffe98a', false, e.id); }
       else if (e.type === 'recall') { if (e.count) api.toast('You whistle. They come running.', 1.2); }
-      else if (e.type === 'scoop') { if (e.self) floater(over(e.pos, 0.8), `${e.name} is back`, '#bfefff'); }
       else if (e.type === 'sack') {
         if (e.kind === 'reaction') api.toast(`${nameOf(e.id)} in the sack!${e.lost.length ? ` Lost ${e.lost.join(', ')}.` : ''}`, 2.4);
         else if (e.kind === 'escape') api.toast(e.reason === 'fear' ? `${e.name} fled the sack, scared of ${e.from}` : e.reason === 'no room' ? `No room: a new ${e.name} tumbled out` : `${e.name} forced its way out of the sack`, 2.2);
@@ -184,7 +188,8 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         t.el.classList.toggle('whole', a.rt.hp >= a.rt.maxHp - 0.01);
         t.hp.style.width = `${(a.rt.hp / a.rt.maxHp) * 100}%`;
         t.sh.style.width = a.rt.maxShield > 0 ? `${Math.min(100, (a.rt.shield / a.rt.maxHp) * 100)}%` : '0';
-        t.marks.update(a.rt);
+        if (a.faction !== 'player' && a !== target) t.marks.update(a.rt); // the one looked at has them in the bar at the top
+        t.marks.el.hidden = a.faction === 'player' || a === target;
         setText(t.drive, showDrives ? DRIVE_LABEL[a.drive] || '' : '');
       }
       for (const [id, t] of tags) if (!seen.has(id)) { t.el.remove(); tags.delete(id); }
@@ -197,7 +202,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         const at = view.project([f.pos[0], f.pos[1] + 1.1 * (1 - (1 - f.age / f.ttl) ** 2), f.pos[2]]);
         f.el.style.display = at ? '' : 'none';
         if (!at) continue;
-        f.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%) scale(${(1 + 0.5 * Math.max(0, 1 - f.age / 0.12)).toFixed(2)})`;
+        f.el.style.transform = `translate(${(at.x + (f.aside || 0)).toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%) scale(${(1 + 0.5 * Math.max(0, 1 - f.age / 0.12)).toFixed(2)})`;
         f.el.style.opacity = String(Math.min(1, (1 - f.age / f.ttl) * 2.2));
       }
     },

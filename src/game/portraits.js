@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { createMotion } from './creatures/motion.js';
 import { seeded } from './scenery/kit.js';
 import { createPlayer } from './player.js';
+import { matt } from './scenery/kit.js';
+import { shapeOf, itemShape } from './modes/shapes.js';
 
 const SIZE = 224;
 
@@ -81,6 +83,9 @@ export function createPortraits(renderer, db, bodiesOf, materials) {
   return {
     creature: (speciesId, color) => kept(`${speciesId} ${color}`, () => creature(speciesId, color)),
     material: (id) => kept(`material ${id}`, () => shoot(single(materials.make(id), 0.5), 0.5)),
+    /** A small unit or a foe of the test modes, and what the player can carry there. */
+    shape: (id) => kept(`shape ${id}`, () => shoot(single(new THREE.Mesh(shapeOf(id), matt()), 0.42), 0.2, 1.2)),
+    item: (id) => kept(`item ${id}`, () => { const m = new THREE.Mesh(itemShape(id), matt()), g = new THREE.Group(); m.rotation.set(0, 0.7, -0.6); m.position.y = -0.2; g.add(m); return shoot(g, 0.1, 0.82); }),
     /** The player lying flat, for the walk home after a fall. */
     fallen: () => kept('player', () => { const { view, pose } = createPlayer(), g = single(view); pose({ time: 0, dt: 0.016, vel: [0, 0, 0], up: 0, yaw: 0, charge: null, load: 0, upset: 0, hurt: 9 }); view.traverse((o) => { if (o.isBone && o.name === 'sack') o.scale.setScalar(0.001); }); view.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ'); return shoot(g, 0.12, 1.65); }),
   };

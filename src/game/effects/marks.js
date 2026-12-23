@@ -33,8 +33,8 @@ export function createMarks(scene) {
         } else if ( kind < 2.5 ) { // water: what lies beneath, the sky on top, rings running over it
           vec2 n = bend( vW * 0.16 + uTime * 0.015, 0.02 ) * 0.9 + bend( vW * 0.37 - uTime * 0.02, 0.02 ) * 0.5;
           for ( int i = 0; i < 3; i ++ ) { float f = fract( uTime * 0.55 + float( i ) * 0.37 + seed * 0.1 ), b = floor( uTime * 0.55 + float( i ) * 0.37 + seed * 0.1 ); vec2 o = vP - 0.6 * vec2( sin( b * 7.3 + float( i ) * 2.0 ), cos( b * 5.1 + float( i ) * 4.0 ) ); float l = length( o ) * vR, w = l - f * 0.9; n += o / max( l, 0.01 ) * vR * sin( w * 34.0 ) * exp( -w * w * 90.0 ) * ( 1.0 - f ) * 0.4; }
-          vec3 N = normalize( vec3( n.x, 0.55, n.y ) ), R = reflect( -V, N ); float mirror = 0.16 + 0.75 * pow( 1.0 - max( 0.0, dot( N, V ) ), 3.0 ), shine = max( 0.0, dot( R, uSun ) );
-          c = mix( vC * vec3( 0.34, 0.62, 0.78 ) * ( uDim * 0.5 + 0.5 ), sky( R ), mirror ); c += uSunC * smoothstep( 0.965, 0.99, shine ) * 0.8; c = mix( c, uSunC, line * 0.55 ); a = inside_ * 0.8;
+          n *= 1.0 / ( 1.0 + 26.0 * px * vR ); vec3 N = normalize( vec3( n.x, 0.9, n.y ) ), R = reflect( -V, N ); float mirror = 0.16 + 0.75 * pow( 1.0 - max( 0.0, dot( N, V ) ), 3.0 ), shine = max( 0.0, dot( R, uSun ) );
+          c = mix( mix( vC * vec3( 0.34, 0.62, 0.78 ), vec3( 0.16, 0.36, 0.4 ), 0.62 ) * ( uDim * 0.5 + 0.5 ), sky( R ), min( 0.9, mirror + 0.12 ) ); c += uSunC * smoothstep( 0.965, 0.99, shine ) * 0.8; c = mix( c, uSunC, line * 0.55 ); a = inside_ * ( 0.58 + 0.24 * smoothstep( 0.0, 0.7, in_ ) );
         } else if ( kind < 3.5 || kind > 12.5 ) { // ice: cracks, trapped air, frost creeping from the edge
           float melt = kind > 4.0 ? smoothstep( 1.0, 0.3, r + ( fine.a - 0.35 ) * 0.7 + age * 0.3 ) : inside_, crack = 1.0 - smoothstep( 0.0, 0.05, big.a ), hair = 1.0 - smoothstep( 0.0, 0.05, fine.a );
           vec2 n = bend( vW * 0.3, 0.02 ) * 0.5; vec3 N = normalize( vec3( n.x, 1.0, n.y ) ), R = reflect( -V, N ); float shine = max( 0.0, dot( R, uSun ) );

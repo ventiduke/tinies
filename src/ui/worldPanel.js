@@ -126,7 +126,7 @@ export function createWorldPanel(container, ctx) {
   return {
     onEvent(e) {
       let line = null;
-      if (e.type === 'reaction') line = `REACTION ${e.name} on ${e.targetName} (hit ${e.hitIds.length}, intensity ${e.intensity.toFixed(2)})`;
+      if (e.type === 'reaction' && e.hitIds) line = `REACTION ${e.name} on ${e.targetName} (hit ${e.hitIds.length}, intensity ${e.intensity.toFixed(2)})`;
       else if (e.type === 'death') line = `${e.name} died`;
       else if (e.type === 'hit' && (e.damage + (e.absorbed || 0)) >= 0.5) line = `${e.sourceName || 'world'} -> ${e.targetName}: ${(e.damage + e.absorbed).toFixed(1)}${e.label ? ` (${e.label})` : ` x${e.mult.toFixed(2)}`}`;
       else if (e.type === 'hit' && e.evaded) line = `${e.targetName} evaded ${e.sourceName}`;

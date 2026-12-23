@@ -12,6 +12,7 @@ export function createBursts() {
   const marks = Array.from({ length: 40 }, () => ({ on: false, kind: 'ring', x: 0, z: 0, from: 0, to: 1, color: '#fff', life: 1, age: 0, strength: 1, seed: 0 }));
   const lights = Array.from({ length: 6 }, () => ({ at: [0, 0, 0], color: '#fff', power: 0, life: 1, age: 9 }));
   const rand = seeded(5150), R = rand.range;
+  const eye = { x: 0, z: 0 };
   let next = 0, nextBolt = 0, nextMark = 0, nextLight = 0;
   const fly = (shape, set) => { const p = parts[next]; next = (next + 1) % CAP; Object.assign(p, PLAIN, set); p.shape = shape; p.on = true; p.age = -p.wait; p.seed = rand() * 50; };
   /** `n` pieces thrown outwards from a point, starting `open` metres from it. */
@@ -34,14 +35,21 @@ export function createBursts() {
         for (let i = 0; i < 3; i++) { const a = rand() * 6.283, l = R(0.7, 1.3) * s; bolt([at[0], at[1], at[2]], [at[0] + Math.sin(a) * l, 0.04, at[2] + Math.cos(a) * l], '#ffd84a', 0.6, wait); }
         mark('scorch', at, { from: 0.55 * s, to: 0.6 * s, life: 2.2, strength: 0.7, wait });
       }
-      flare(p, '#ffe9a0', 34 * s, 0.35);
+      // The charge runs out through the ground, and thin arcs keep crawling for a moment after the strike.
+      mark('charged', p, { from: reach * 0.7, to: reach, life: 0.75, color: '#ffd84a', strength: 1 }); hoop(p, reach * 1.05, '#fff2b8', 0.24);
+      for (let i = 0; i < 7; i++) { const a = rand() * 6.283, b = a + R(-0.6, 0.6), r = reach * R(0.25, 0.6); bolt([p[0] + Math.sin(a) * r, R(0.05, 0.5), p[2] + Math.cos(a) * r], [p[0] + Math.sin(b) * reach, 0.05, p[2] + Math.cos(b) * reach], '#ffd84a', 0.55, 0.06 + i * 0.05); }
+      spray(7, 'smoke', [p[0], 0.2, p[2]], 1.1 * s, 1.6 * s, () => ({ from: 0.12 * s, to: R(0.4, 0.65) * s, life: R(0.8, 1.3), wait: R(0.1, 0.3), drag: 2, color: '#b8b2a6', fade: 0.4 }), 0.3 * s);
+      flare(p, '#ffe9a0', 60 * s, 0.45);
     },
     // The middle stays open in every one, so the creature it happened to is not hidden.
     steam(p, s) {
       spray(18, 'smoke', [p[0], 0.35 * s, p[2]], 3.2 * s, 1.5 * s, () => ({ from: 0.3 * s, to: R(0.75, 1.15) * s, life: R(0.8, 1.35), drag: 2.4, spin: R(-0.5, 0.5), color: '#ffffff', fade: 0.62 }), 0.85 * s);
       spray(9, 'smoke', [p[0], 0.7 * s, p[2]], 0.7 * s, 3.4 * s, () => ({ from: 0.2 * s, to: R(0.55, 0.9) * s, life: R(0.9, 1.4), drag: 1.5, spin: R(-0.6, 0.6), color: '#ffffff', fade: 0.55 }), 0.4 * s);
       spray(16, 'jet', [p[0], 0.4 * s, p[2]], 3.8 * s, 3.6 * s, () => ({ from: R(0.018, 0.035), to: 0.01, life: R(0.35, 0.6), pull: 12, color: '#cfe8fa', tail: 0.04 }), 0.4 * s);
-      mark('ring', p, { from: 0.3, to: 2.2 * s, color: '#ffffff', life: 0.38, strength: 0.7 });
+      for (let i = 0; i < 12; i++) fly('smoke', { x: p[0] + R(-0.25, 0.25) * s, y: 0.3 * s, z: p[2] + R(-0.25, 0.25) * s, vx: R(-0.7, 0.7) * s, vy: R(5, 9.5) * s, vz: R(-0.7, 0.7) * s, from: 0.16 * s, to: R(0.6, 1.05) * s, life: R(0.7, 1.25), wait: i * 0.02, drag: 2.6, spin: R(-0.9, 0.9), color: '#ffffff', fade: 0.8 });
+      spray(22, 'drop', [p[0], 0.4 * s, p[2]], 4.4 * s, 5 * s, () => ({ from: R(0.03, 0.06), to: 0.02, life: R(0.5, 0.8), pull: 13, color: '#a8dcff' }), 0.3 * s);
+      mark('wet', p, { from: 1.1 * s, to: 1.5 * s, life: 2.4, color: '#3aa0ff', strength: 0.8 });
+      flash([p[0], 0.7 * s, p[2]], 1.0 * s, '#ffffff', 0.12); hoop(p, 2.4 * s, '#ffffff', 0.32); flare(p, '#e8f4ff', 26 * s, 0.35);
     },
     explosion(p, s, reach) {
       flash([p[0], p[1] + 0.2, p[2]], reach * 1.05 * s, '#ffd08a', 0.15); flare(p, '#ff9a48', 60 * s, 0.6);
@@ -52,7 +60,9 @@ export function createBursts() {
       spray(12, 'smoke', [p[0], 1.3 * s, p[2]], 1.6 * s, 2.6 * s, () => ({ from: 0.4 * s, to: R(0.9, 1.3) * s, life: R(1.6, 2.5), wait: R(0.2, 0.4), drag: 2.2, spin: R(-0.4, 0.4), color: '#6a5f59', fade: 0.4 }), 0.6 * s);
       sparks(34, [p[0], 0.4 * s, p[2]], 8 * s, 6.5 * s, '#ffa63a', { drag: 1.6 });
       spray(18, 'chunk', p, 5.2 * s, 6.8 * s, (i) => ({ from: R(0.05, 0.13) * s, to: 0.04 * s, life: R(0.8, 1.3), pull: 15, spin: 9, floor: true, cool: i % 2 ? 1.6 : 6, color: '#5a4a40' }), 0.3 * s);
-      mark('scorch', p, { from: reach * 0.8 * s, to: reach * 0.85 * s, life: 4.5 });
+      spray(22, 'smoke', [p[0], 0.12, p[2]], 9 * s, 0.25, () => ({ from: 0.2 * s, to: R(0.6, 0.95) * s, life: R(0.55, 0.95), drag: 3.6, spin: R(-0.6, 0.6), color: '#cdb797', fade: 0.6, tall: 0.6 }), 0.9 * s);
+      spray(20, 'ember', [p[0], 0.8 * s, p[2]], 2.6 * s, 4.8 * s, () => ({ from: R(0.03, 0.07) * s, to: 0.01, life: R(1.0, 2.0), drag: 1.5, pull: -0.4, color: '#ff9a3a' }), 0.4 * s);
+      mark('scorch', p, { from: reach * 0.8 * s, to: reach * 0.85 * s, life: 7 });
     },
     shatter(p, s) {
       flash(p, 1.2 * s, '#dff6ff', 0.13); flare(p, '#bfeaff', 18 * s, 0.25);
@@ -60,7 +70,7 @@ export function createBursts() {
       spray(26, 'crystal', p, 4.8 * s, 5.4 * s, () => ({ from: R(0.18, 0.5) * s, to: 0.14 * s, life: R(0.7, 1.15), pull: 14, spin: 11, floor: true, color: '#d4f2ff' }));
       sparks(20, p, 5.5 * s, 4 * s, '#dff6ff', { from: 0.014, tail: 0.03, life: 0.45 });
       spray(10, 'smoke', [p[0], 0.15, p[2]], 2.6 * s, 0.3, () => ({ from: 0.2 * s, to: R(0.5, 0.75) * s, life: R(0.7, 1.1), drag: 2.6, color: '#e2f5ff', fade: 0.32 }), 0.9 * s);
-      mark('rime', p, { from: 0.6 * s, to: 1.9 * s, life: 3.2 }); hoop(p, 2.1 * s, '#e4faff', 0.28);
+      mark('rime', p, { from: 0.6 * s, to: 2.3 * s, life: 5 }); for (let i = 0; i < 9; i++) { const a = i * 0.698 + rand() * 0.4, r = R(0.7, 1.7) * s; fly('crystal', { x: p[0] + Math.sin(a) * r, y: -0.05, z: p[2] + Math.cos(a) * r, from: 0.05, to: R(0.45, 0.85) * s, life: R(1.0, 1.6), wait: r * 0.06, rx: 0.35, ry: a, color: '#c4ecff' }); } hoop(p, 2.1 * s, '#e4faff', 0.28);
     },
     toxicCloud(p, s) {
       spray(20, 'smoke', [p[0], 0.25, p[2]], 3.3 * s, 0.35, () => ({ from: 0.3 * s, to: R(0.8, 1.2) * s, life: R(1.2, 1.9), drag: 2.0, spin: R(-0.4, 0.4), color: '#a9bd36', fade: 0.7, tall: 0.75 }), 0.7 * s);
@@ -84,7 +94,8 @@ export function createBursts() {
   };
   return {
     fly, spray, bolt, hoop,
-    react(id, pos, { scale = 1, reach = 2, chain = [] } = {}) { (reactions[id] || reactions.steam)(pos, scale, reach, chain); },
+    /** Further away it is drawn a little larger, so it reads as well at the end of a throw as close by. */
+    react(id, pos, { scale = 1, reach = 2, chain = [] } = {}) { const far = Math.hypot(pos[0] - eye.x, pos[2] - eye.z); (reactions[id] || reactions.steam)(pos, scale * (1 + 0.35 * Math.max(0, Math.min(1, (far - 7) / 9))), reach, chain); },
     status(id, p) { taken[id]?.(p); },
     hit(p, color, hard) {
       const n = 5 + Math.min(9, Math.round(hard / 2)); flash(p, 0.3 + Math.min(0.5, hard * 0.028), '#fff2d8', 0.1);
@@ -106,6 +117,7 @@ export function createBursts() {
     strong(p) { flash(p, 1.2, '#ffe9a0', 0.16); hoop(p, 1.5, '#ffe98a', 0.3); sparks(20, p, 5, 3.6, '#ffe08a'); flare(p, '#ffe9a0', 20, 0.25); },
 
     draw(D, floor, dt) {
+      eye.x = D.eye.x; eye.z = D.eye.z;
       for (const p of parts) {
         if (!p.on) continue;
         p.age += dt; if (p.age >= p.life) { p.on = false; continue; }

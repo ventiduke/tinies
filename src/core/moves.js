@@ -24,9 +24,9 @@ export function createMoves(sim, api) {
 
   /** Damage and status of one touch of a move. Each target gets a hit of its own. */
   function strike(a, b, def, kind) {
-    const hit = makeHit(sim.db, a.card, { kind, damageScale: def.power * unitsFraction(a), sourceId: a.id, full: !!def.full });
+    const hit = makeHit(sim.db, a.card, { kind, damageScale: def.power * unitsFraction(a) * (a.warm || 1), sourceId: a.id, full: !!def.full });
     hit.label = def.name;
-    hit.statusGain = sim.db.tuning.combat.moveStatusGain;
+    hit.statusGain = sim.db.tuning.combat.moveStatusGain * (a.warm || 1);
     if (a.move.charged === undefined) { empowerHit(sim.db, a.rt, hit); a.move.charged = !!hit.charged; } // a full bar goes into the first touch
     const res = applyHit(b, hit, a);
     if (!res || res.evaded) return;
@@ -45,7 +45,7 @@ export function createMoves(sim, api) {
   }
   function end(a) {
     a.moveCd = a.card.move.cooldown;
-    a.move = null; a.vel = [0, 0, 0]; a.driveTimer = 0;
+    a.move = null; a.vel = [0, 0, 0]; a.driveTimer = 0; a.warm = 1; // only the entrance is warm
     a.attackCd = Math.max(a.attackCd, 0.35);
   }
 

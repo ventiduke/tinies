@@ -1,0 +1,129 @@
+{
+  "kinds": [
+    { "id": "ember", "name": "Ember", "does": "Runs in and burns", "color": "#ff8a2e", "status": "burning", "gain": 0.22,
+      "attack": "touch", "hp": 6, "damage": 2.2, "rate": 1.5, "range": 0.45, "speed": 5.4, "size": 0.42, "seconds": 2.8, "group": 5 },
+    { "id": "drop", "name": "Drop", "does": "Lobs water from behind", "color": "#4fb4f2", "status": "wet", "gain": 0.36,
+      "attack": "lob", "hp": 6, "damage": 1.5, "rate": 0.9, "range": 5.5, "speed": 4.4, "size": 0.42, "seconds": 3.2, "group": 5 },
+    { "id": "stone", "name": "Stone", "does": "Slow, tough, hits hard", "color": "#b9a78c", "status": null, "gain": 0, "smash": true,
+      "attack": "touch", "hp": 22, "damage": 4, "rate": 0.7, "range": 0.5, "speed": 3.8, "size": 0.5, "seconds": 5.2, "group": 3, "steady": true },
+    { "id": "spark", "name": "Spark", "does": "Floats and zaps", "color": "#ffd83a", "status": "charged", "gain": 0.3,
+      "attack": "zap", "hp": 5, "damage": 2.4, "rate": 0.8, "range": 6, "speed": 5.6, "size": 0.42, "hover": 0.75, "seconds": 3.6, "group": 4 },
+    { "id": "thorn", "name": "Thorn", "does": "Poisons, and pricks whoever bites it", "color": "#8fcf4a", "status": "toxic", "gain": 0.26,
+      "attack": "touch", "hp": 10, "damage": 1.8, "rate": 1.2, "range": 0.45, "speed": 4.6, "size": 0.44, "prick": 2, "seconds": 3.6, "group": 4 },
+    { "id": "flake", "name": "Flake", "does": "Drifts and chills", "color": "#bfeaff", "status": "frozen", "gain": 0.3,
+      "attack": "lob", "hp": 5, "damage": 1.4, "rate": 0.9, "range": 4.6, "speed": 4.6, "size": 0.44, "hover": 0.6, "seconds": 3.6, "group": 4 }
+  ],
+
+  "foes": [
+    { "id": "shard", "name": "Shard", "hp": 12, "damage": 2.4, "rate": 0.9, "range": 0.5, "speed": 3.9, "size": 0.5, "radius": 0.24, "sees": 13, "drops": 1 },
+    { "id": "spitter", "name": "Spitter", "hp": 46, "damage": 5, "speed": 2.6, "size": 1.15, "radius": 0.42, "sees": 17, "keeps": 8.5, "drops": 3,
+      "move": { "kind": "lob", "windup": 0.8, "flight": 0.95, "cooldown": 3.4, "range": 13, "radius": 1.5 } },
+    { "id": "brute", "name": "Brute", "hp": 260, "damage": 16, "speed": 2.3, "size": 2.0, "radius": 0.85, "sees": 15, "drops": 8, "heavy": true,
+      "move": { "kind": "slam", "windup": 1.2, "cooldown": 3.6, "range": 2.6, "radius": 3.2, "fling": 7 } },
+    { "id": "howler", "name": "Howler", "hp": 110, "damage": 3, "speed": 2.4, "size": 1.5, "radius": 0.55, "sees": 17, "keeps": 6, "drops": 6,
+      "move": { "kind": "howl", "windup": 1.6, "cooldown": 9, "range": 9, "radius": 9, "fear": 4.5, "breaks": 26 } },
+    { "id": "nest", "name": "Nest", "hp": 1500, "damage": 0, "speed": 0, "size": 2.6, "radius": 1.25, "sees": 17, "drops": 12, "heavy": true, "still": true,
+      "broods": { "kind": "shard", "every": 2.6, "near": 10 } }
+  ],
+
+  "reactions": [
+    { "id": "shockChain", "on": "wet", "by": "charged", "damage": 16, "reach": 4.2, "stun": 0.8 },
+    { "id": "steam", "on": "wet", "by": "burning", "damage": 16, "radius": 1.6 },
+    { "id": "steam", "on": "burning", "by": "wet", "damage": 16, "radius": 1.6 },
+    { "id": "explosion", "on": "toxic", "by": "burning", "damage": 20, "radius": 2.6, "knock": 6 },
+    { "id": "explosion", "on": "burning", "by": "toxic", "damage": 20, "radius": 2.6, "knock": 6 },
+    { "id": "shatter", "on": "frozen", "by": "smash", "damage": 34, "radius": 0 }
+  ],
+
+  "eye": { "height": 3.0, "side": 1.3, "back": 7.4, "pitch": -0.27, "near": 2.5, "far": 17 },
+  "field": {
+    "ripe": 0.55, "reactionRest": 1.6, "statusSeconds": 5, "burnPerSecond": 2.4, "toxicPerSecond": 1.8, "chillSlow": 0.5,
+    "accel": 26, "separation": 0.8, "spreadGap": 1.7, "shotSpeed": 13, "zapSpeed": 30,
+    "seesFree": 7.5, "seesSpread": 5.5, "seesGather": 1.6, "trail": 4.2, "stayAtLanding": 9, "leash": 26,
+    "morselReach": 2.6, "morselSeconds": 22, "impactRadius": 1.1, "impactScale": 1.6
+  },
+
+  "orders": [
+    { "id": "gather", "key": "1", "name": "To me", "does": "Close in around you", "color": "#ffe28a", "cooldown": 0.8 },
+    { "id": "spread", "key": "2", "name": "Spread out", "does": "Keep apart", "color": "#9fe0ff", "cooldown": 0.8 },
+    { "id": "attack", "key": "3", "name": "Get it", "does": "Everyone on what you look at, and harder", "color": "#ff7a5c", "cooldown": 0.8, "power": 1.6 },
+    { "id": "brave", "key": "4", "name": "No fear", "does": "Nothing scares them, and they hit harder", "color": "#d9a6ff", "cooldown": 15, "seconds": 7, "power": 1.3 },
+    { "id": "wind", "key": "5", "name": "Breath of wind", "does": "Everything they do is faster", "color": "#a8f0c8", "cooldown": 17, "seconds": 5, "speed": 1.6, "haste": 1.8 }
+  ],
+  "twirl": 0.34,
+
+  "items": [
+    { "id": "oak", "name": "Oak staff", "does": "A wide sweep that throws them back", "color": "#c48a4e", "kind": "sweep", "damage": 6, "every": 0.75, "range": 2.9, "arc": 1.25, "knock": 7 },
+    { "id": "rod", "name": "Storm rod", "does": "One long, sharp bolt", "color": "#ffd83a", "kind": "bolt", "damage": 13, "every": 0.95, "range": 22, "status": "charged", "gain": 0.7 },
+    { "id": "horn", "name": "Tide horn", "does": "A splash that mends your friend and drenches foes", "color": "#4fb4f2", "kind": "splash", "damage": 5, "every": 1.15, "range": 14, "radius": 2.1, "status": "wet", "gain": 0.8, "heal": 6 },
+    { "id": "sickle", "name": "Harvest sickle", "does": "Quick short cuts. Twice the food from what it fells", "color": "#d9e2e8", "kind": "sweep", "damage": 5, "every": 0.36, "range": 2.1, "arc": 0.9, "knock": 1.5, "harvest": 2 }
+  ],
+
+  "friends": [
+    { "id": "emberMite", "like": "ember", "hp": 60, "damage": 9, "rate": 1.3, "range": 0.8, "speed": 5.6, "radius": 0.45, "gain": 0.4 },
+    { "id": "puddleSlug", "like": "drop", "hp": 80, "damage": 8, "rate": 0.9, "range": 6, "speed": 4.4, "radius": 0.42, "gain": 0.6, "splash": 1.1 },
+    { "id": "sparkMoth", "like": "spark", "hp": 50, "damage": 11, "rate": 0.9, "range": 7, "speed": 6.2, "radius": 0.3, "gain": 0.6 },
+    { "id": "frostSnail", "like": "flake", "hp": 115, "damage": 9, "rate": 0.8, "range": 0.9, "speed": 4, "radius": 0.45, "gain": 0.6, "attack": "touch", "splash": 0.9 },
+    { "id": "pebbleback", "like": "stone", "hp": 150, "damage": 15, "rate": 0.6, "range": 1, "speed": 4, "radius": 0.7, "gain": 0, "splash": 1.2 }
+  ],
+
+  "list": [
+    { "id": "card", "name": "One card", "faces": ["puddleSlug"], "aims": 1, "line": "One creature is drawn at a time. Hold it and it warms up. Or draw again.",
+      "teaches": ["Holding a creature makes its entrance stronger", "Redraw swaps it for the next one, but the warmth is lost", "Two can be out. A third calls the first one home"],
+      "picks": [{ "from": "creatures", "title": "Your pack", "sub": "Four kinds, two of each", "count": 4, "start": ["puddleSlug", "sparkMoth", "emberMite", "slickBeetle"] }],
+      "place": { "center": [0, 9], "radius": 21, "start": [0, -4], "yaw": 0 },
+      "copies": 2, "out": 2, "draw": 1.5, "redraw": 3.5, "warmSeconds": 3.5, "warmFrom": 0.5, "warmTo": 2.6, "rest": 4,
+      "waves": [["puddler"], ["nibblerSwarm", "puddler"], ["bristleback"], ["bristleback", "puddler", "puddler"]] },
+
+    { "id": "swarm", "name": "Swarm", "faces": ["ember", "drop", "stone"], "aims": 1, "line": "The sack keeps making small ones. You lead them with a staff.",
+      "teaches": ["Throw them out in groups, and command them with the staff", "Food makes the sack work faster. Choose who it favours", "Two things found in the wild can fit together into a new kind"],
+      "picks": [{ "from": "kinds", "title": "Your sack starts with", "sub": "Two of these. The others are out there", "count": 2, "only": ["ember", "drop", "stone"], "start": ["ember", "drop"] }],
+      "place": { "start": [0, -44], "yaw": 0 },
+      "item": "oak", "supply": 28, "pockets": 4, "startReady": 5, "readyMax": 10, "favour": 2, "others": 0.7, "morselWork": 0.7, "throwEvery": 0.45,
+      "recipes": [
+        { "kind": "spark", "needs": ["glowResin", "marshWater"] },
+        { "kind": "thorn", "needs": ["bitterroot", "stoneDust"] },
+        { "kind": "flake", "needs": ["shadeMoss", "marshWater"] }
+      ] },
+
+    { "id": "friend", "name": "One friend", "faces": ["pebbleback"], "line": "One creature, and what you carry. Feed it, then choose: bigger, or one more.",
+      "teaches": ["Your own attack matters: it depends on what you carry", "Food fills the bar. Then your friend grows, or splits in two", "A big one stands firm. Many can be in more places"],
+      "picks": [
+        { "from": "friends", "title": "Your friend", "count": 1, "start": ["emberMite"] },
+        { "from": "items", "title": "You carry", "count": 1, "start": ["horn"] }
+      ],
+      "place": { "start": [0, -44], "yaw": 0 },
+      "nests": 1.7, "bar": 8, "barStep": 3, "steps": 7, "grow": { "hp": 0.55, "damage": 0.55, "size": 0.2 }, "firmAt": 2, "back": 6, "findFood": 5, "mend": 0.03 },
+
+    { "id": "line", "name": "The line", "eye": { "height": 2.2, "side": 0, "back": 9.2, "pitch": -0.68, "near": 2.5, "far": 17 }, "faces": ["spark", "thorn", "flake"], "line": "They follow you in a line. Walk a loop around a foe and close it.",
+      "teaches": ["Close a loop, and everyone in it strikes what is inside, front to back", "The same kind in a row hits harder", "Do not let them bite through the line"],
+      "picks": [{ "from": "kinds", "title": "The first in line", "sub": "Three kinds, three of each, in this order", "count": 3, "start": ["drop", "drop", "spark"], "repeat": true }],
+      "place": { "center": [0, 9], "radius": 21, "start": [0, -2], "yaw": 0 },
+      "copies": 3, "gap": 0.62, "close": 0.75, "minArea": 2.2, "rest": 0.9, "hold": 1.1, "strike": 3.4, "run": 0.3, "beat": 0.1, "lunge": 0.4, "lungeRange": 9, "lungeScale": 3, "strays": 4, "most": 30, "stray": 14, "pause": 5,
+      "waves": [
+        { "shard": 5 }, { "shard": 8, "spitter": 1 }, { "shard": 6, "brute": 1 }, { "shard": 9, "spitter": 2 }, { "shard": 8, "brute": 2 }
+      ] },
+
+    { "id": "rounds", "name": "Stop and go", "faces": ["frostSnail"], "aims": 1, "line": "Time stands still while you plan. Then watch it play out.",
+      "teaches": ["Every foe shows what it will do next", "Spend three breaths each round. They land in the order you place them", "What sticks to a foe is still there next round"],
+      "picks": [{ "from": "creatures", "title": "Your pack", "sub": "Four kinds, two of each", "count": 4, "start": ["puddleSlug", "sparkMoth", "emberMite", "slickBeetle"] }],
+      "place": { "center": [0, 9], "radius": 21, "start": [0, 0], "yaw": 0 },
+      "copies": 2, "hand": 4, "breath": 3, "heavy": 2.9, "walk": 5, "act": 6.5, "beat": 1.15, "first": 0.35, "foeAt": 1.6, "foeGap": 1.1, "air": 0.62, "range": 17, "mend": 0.4, "tired": 2, "revive": 0.7, "foeHealth": 0.5, "guard": 0.72,
+      "waves": [["puddler"], ["puddler", "puddler"], ["bristleback", "puddler"], ["bristleback", "nibblerSwarm"]] }
+  ],
+
+  "map": {
+    "nests": [
+      { "at": [2, -14], "guards": { "shard": 6, "spitter": 1 }, "scale": 0.7 },
+      { "at": [27, 8], "guards": { "shard": 9, "spitter": 2, "brute": 2 }, "scale": 1 },
+      { "at": [-20, 37], "guards": { "shard": 10, "spitter": 3, "howler": 2, "brute": 2 }, "scale": 1.25 }
+    ],
+    "finds": [
+      { "id": "glowResin", "at": [-9, -26] }, { "id": "stoneDust", "at": [11, -30] }, { "id": "marshWater", "at": [16, -4] },
+      { "id": "bitterroot", "at": [-15, -8] }, { "id": "marshWater", "at": [33, -2] }, { "id": "shadeMoss", "at": [15, 30] },
+      { "id": "stoneDust", "at": [10, 14] }, { "id": "glowResin", "at": [-6, 24] }, { "id": "bitterroot", "at": [-30, 25] }
+    ],
+    "morsels": [[-3, -36], [4, -34], [0, -29], [-6, -31], [8, -24], [-12, -18], [14, -14], [20, -8], [6, 2], [-8, 4], [12, 8], [0, 14], [-10, 16], [8, 22], [-14, 24], [2, 30]],
+    "raid": { "first": 55, "every": 48, "shards": 6, "more": 3, "from": 20 }
+  }
+}

@@ -50,7 +50,7 @@ test('rng: roughly uniform, and state can be saved and restored', () => {
 
 test('sim core has no engine, DOM or renderer references', () => {
   const dir = `${ROOT}src/core/`;
-  for (const f of readdirSync(dir)) {
+  for (const f of readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js'))) {
     const src = readFileSync(dir + f, 'utf8');
     assert.ok(!/\b(document|window|navigator|requestAnimationFrame)\b|from ['"].*(three|\/game\/|\/ui\/)/.test(src),
       `${f} must stay engine-free`);

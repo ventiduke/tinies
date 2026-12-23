@@ -30,7 +30,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     contactTimer: 0, pending: [],
     sack: null, pendingShuffles: 0,
     solids: [], // what nobody can walk through, set by the place
-    journal, wild: null, yard: null, lantern: null, netCd: 0, listeners: [],
+    journal, wild: null, yard: null, mode: null, eye: null, lantern: null, netCd: 0, listeners: [],
   };
 
   const newSack = () => Object.assign(createSack(), { fuel: T.sack.fuelStart });
@@ -50,7 +50,8 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   sim.player = makePlayer();
 
   // A strain is looked up by its variant id; a species' base strain has the species id.
-  const variantFor = (species, variantId) => (variantId && variants[variantId]) || (variants[species.id] ||= baseVariant(species));
+  // The list of strains belongs to the save. A test mode may use kinds that are not in it, and does not add them.
+  const variantFor = (species, variantId) => (variantId && variants[variantId]) || (sim.mode ? baseVariant(species) : (variants[species.id] ||= baseVariant(species)));
   const bodyRadius = (card) => (card.body.swarmSize > 1 ? card.stats.size * (0.8 + 0.9 * Math.sqrt(card.body.swarmSize)) : card.stats.size);
 
   /** Add a creature or enemy to the world. `faction` defaults to the species' own. */
@@ -126,7 +127,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
 
   /** The journal records reactions the player was close enough to see. */
   function witness(effectId, a, b, pos) {
-    if (!sim.journal) return;
+    if (!sim.journal || sim.mode) return; // the test modes leave the save alone
     if (pos && d2(pos, sim.player.pos) > T.journal.witnessRange) return;
     const res = witnessReaction(db, sim.journal, effectId, a, b);
     if (res.changed) emit({ type: 'journal', kind: 'reaction', id: effectId, tier: res.tier });
@@ -446,10 +447,24 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
       pos: [p.pos[0] + aim[0] * 0.6, p.pos[1] + 1.4, p.pos[2] + aim[2] * 0.6],
     });
     if (from.isCopy) a.isCopy = true;
-    a.vel = dir.map((x) => x * speed);
-    a.throwCharge = c;
+    a.vel = sim.eye ? tossSpeed(a.pos, sim.throwLanding(), 0) : dir.map((x) => x * speed);
+    a.throwCharge = c * (from.warm || 1);
+    a.warm = from.warm || 1;
     a.out = 0;
     emit({ type: 'throw', id: a.id, speciesId });
+    return a;
+  };
+
+  /** The speed that carries something from `from` to a spot in `seconds` (0: as long as suits the distance). */
+  const tossSpeed = (from, at, seconds) => { const s = seconds || 0.42 + 0.02 * d2(from, at); return [(at[0] - from[0]) / s, -from[1] / s + 0.5 * T.player.gravity * s, (at[2] - from[2]) / s]; };
+  /** Toss a creature so that it lands on a spot after `seconds` in the air. */
+  sim.tossTo = (item, at, seconds) => {
+    const p = sim.player, from = [p.pos[0], p.pos[1] + 1.4, p.pos[2]];
+    if (p.state !== 'active') return null;
+    const a = sim.spawn(item.speciesId, { faction: 'player', state: 'thrown', card: item.card, rt: item.rt, variantId: item.variantId, pos: from });
+    a.vel = tossSpeed(from, at, seconds);
+    a.throwCharge = 1; a.out = 0;
+    emit({ type: 'throw', id: a.id, speciesId: item.speciesId });
     return a;
   };
 
@@ -457,6 +472,11 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   sim.throwLanding = (charge = 1) => {
     const p = sim.player, P = T.player, C = T.combat;
     const aim = sim.aimDirection();
+    if (sim.eye) { // seen from higher up, a throw goes to the spot under the reticle
+      const E = sim.eye, d = Math.min(E.far, aim[1] < -0.01 ? (E.height * Math.cos(p.pitch)) / -aim[1] : E.far), s = E.side;
+      const v = [Math.sin(p.yaw) * d - Math.cos(p.yaw) * s, Math.cos(p.yaw) * d + Math.sin(p.yaw) * s], k = Math.max(1, E.near / Math.hypot(...v));
+      const q = [p.pos[0] + v[0] * k, 0, p.pos[2] + v[1] * k]; keepOut(sim.solids, q, 0.4); q[1] = 0; return q;
+    }
     let dir = [aim[0], aim[1] + P.throwLift, aim[2]];
     const l = Math.hypot(...dir);
     dir = dir.map((x) => x / l);
@@ -911,6 +931,11 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
 
   const moves = createMoves(sim, { emit, hostile, targetable, alive, center, applyHit, unitsFraction, knock });
 
+  sim.beginMove = (a, at) => moves.begin(a, at);
+  /** For the test modes, whose foes are not creatures with a card. */
+  sim.hurtPlayer = (amount) => flatDamage(sim.player, amount, null, null);
+  sim.knockPlayer = (from, speed) => knock(sim.player, from, speed);
+
   function stepAgent(a, dt) {
     if (a.state === 'thrown') { stepThrown(a, dt); return; }
     if (a.state !== 'active') return;
@@ -1022,7 +1047,14 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
       sim.pendingShuffles = 0;
       return;
     }
+    if (sim.mode) { sim.mode.step(dt, input); return; } // a test mode has its own rules (modes/)
     stepPlayer(dt, input);
+    sim.stepWorld(dt);
+    if (sim.wild) stepWild(sim, dt);
+  };
+  sim.stepPlayer = stepPlayer;
+  /** Everything but the player and the life of the wild. */
+  sim.stepWorld = (dt) => {
     stepPending();
     for (const a of sim.agents.slice()) stepAgent(a, dt);
     stepProjectiles(dt);
@@ -1031,7 +1063,6 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     separate();
     stepSackInWorld(dt);
     sim.netCd = Math.max(0, sim.netCd - dt);
-    if (sim.wild) stepWild(sim, dt);
     sim.agents = sim.agents.filter((a) => a.state === 'active' || a.state === 'thrown');
   };
 
