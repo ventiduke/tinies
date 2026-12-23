@@ -52,6 +52,13 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
 
   // Defeated hostile creatures lie where they fell, with stars circling while they can still be
   // netted, and what they drop floats over them.
+  /** Takes a creature's body out for good. Its shapes are shared, but its materials and joints are its own. */
+  function release(group, skins) {
+    scene.remove(group);
+    for (const s of skins) s.mat.dispose();
+    group.traverse((o) => o.skeleton?.dispose());
+  }
+
   const huskViews = new Map();
   function buildHusk(hk) {
     const species = db.species[hk.speciesId], n = species.body.swarmSize, g = new THREE.Group(), color = FUND_COLORS[dominant(species.composition)];
@@ -83,7 +90,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       if (hk.dazed > 0) for (let i = 0; i < 5; i++) { const a = time * 2.6 + (i / 5) * 6.283; D.draw('star', hk.pos[0] + Math.sin(a) * v.r, v.top + 0.35 + Math.sin(time * 4 + i) * 0.05, hk.pos[2] + Math.cos(a) * v.r, 0.2 * Math.min(1, hk.dazed / 3), i % 2 ? '#ffffff' : '#ffe45c', [0, a, 0]); }
       if (v.gem) { v.gem.visible = hk.count > 0; v.gem.position.y = v.top + 0.75 + Math.sin(time * 2 + hk.id) * 0.06; v.gem.rotation.y = time * 1.2; }
     }
-    for (const [id, v] of huskViews) if (!seen.has(id)) { scene.remove(v.g); for (const s of v.skins) s.mat.dispose(); huskViews.delete(id); }
+    for (const [id, v] of huskViews) if (!seen.has(id)) { release(v.g, v.skins); huskViews.delete(id); }
   }
 
   // Home: a fenced yard in late-afternoon light.
@@ -158,8 +165,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
 
   function dropAgent(id) {
     const v = views.get(id);
-    scene.remove(v.group);
-    for (const s of v.skins) s.mat.dispose();
+    release(v.group, v.skins);
     views.delete(id);
   }
 
