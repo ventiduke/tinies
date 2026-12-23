@@ -1,0 +1,161 @@
+// The building kit for scenery: one matt material with a colour per facet, a few chunky shapes,
+// and instanced copies. Everything uses seeded numbers, so a place always looks the same.
+
+import * as THREE from 'three';
+import { createSculpture, shade, speck } from '../sculpt.js';
+
+export { shade, speck };
+
+/** Values every scenery material reads: the time for the wind, and the player, who must stay in sight. */
+export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() } };
+
+/** A repeatable stream of numbers from 0 to 1. */
+export function seeded(seed) {
+  let s = seed;
+  const next = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  next.range = (a, b) => a + next() * (b - a);
+  next.pick = (list) => list[Math.floor(next() * list.length)];
+  return next;
+}
+
+/**
+ * The matt material. `sway` is how far the wind moves a point one metre up. With `clear`, whatever
+ * stands between the camera and the player turns see-through there. `leafy` lights both sides of a leaf alike.
+ */
+export function matt({ sway = 0, clear = false, leafy = false, ...options } = {}) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...(leafy ? { side: THREE.DoubleSide } : {}), ...options });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uTime = shared.time; s.uniforms.uFocus = shared.focus;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt; uniform float uTime;')
+      .replace('#include <project_vertex>', `
+        vGlow = glow;
+        vec4 mvPosition = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          mvPosition = instanceMatrix * mvPosition;
+        #endif
+        mvPosition = modelMatrix * mvPosition;
+        ${sway ? `float high = max( 0.0, mvPosition.y ); float gust = sin( uTime * 1.3 + mvPosition.x * 0.35 + mvPosition.z * 0.22 ) + 0.5 * sin( uTime * 3.1 + mvPosition.x * 1.7 + mvPosition.z );
+        mvPosition.xz += vec2( 1.0, 0.45 ) * gust * ${sway.toFixed(4)} * high * min( high, 2.0 );` : ''}
+        vAt = mvPosition.xyz;
+        mvPosition = viewMatrix * mvPosition;
+        gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vAt; uniform vec3 uFocus;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;')
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${leafy ? '\nnormal = normalize( vNormal );' : ''}`)
+      .replace('#include <clipping_planes_fragment>', clear ? `#include <clipping_planes_fragment>
+        vec3 sight = uFocus - cameraPosition; float far = length( sight ); sight /= far;
+        vec3 off = vAt - cameraPosition; float along = dot( off, sight );
+        float hidden = 1.0 - smoothstep( 0.7, 1.5, length( off - sight * along ) );
+        hidden = max( hidden * step( along, far - 0.7 ), 1.0 - smoothstep( 1.0, 2.6, length( off ) ) );
+        if ( fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) < hidden * 0.92 ) discard;` : '#include <clipping_planes_fragment>');
+  };
+  mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy}`;
+  return mat;
+}
+
+/** A sculpture with the shapes buildings are made of. Boxes and posts stand on their own `at`. */
+export function createKit(seed = 1) {
+  const S = createSculpture();
+  let n = seed * 100;
+  const tint = (paint, k = 0.1) => { n += 1; const at = n; return typeof paint === 'function' ? paint : (r, i) => shade(paint, (speck(at, r, i) - 0.5) * k); };
+  const placed = ({ at = [0, 0, 0], turn = [0, 0, 0] }) => S.place(at, turn);
+
+  /** A box `[wide, high, deep]`. `taper` narrows the top, `wonk` moves the corners so it looks made by hand. */
+  function box([w, h, d], paint, { taper = 0, wonk = 0.02, vary = 0.1, ...where } = {}) {
+    const col = tint(paint, vary), id = n, m = placed(where), P = [];
+    for (let i = 0; i < 8; i++) {
+      const top = i > 3, k = top ? 1 - taper : 1, sx = i % 4 === 0 || i % 4 === 3 ? -1 : 1, sz = i % 4 < 2 ? 1 : -1;
+      const j = (a) => (speck(id, i, a) - 0.5) * wonk;
+      P.push(new THREE.Vector3(sx * w * 0.5 * k + j(1), (top ? h : 0) + j(2), sz * d * 0.5 * k + j(3)));
+    }
+    const faces = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]];
+    faces.forEach((f, i) => { const c = col(i, 0); if (c != null) S.facet(f.map((k) => P[k]), c, 0, m); });
+  }
+
+  /** A round post or drum: `rings` is a list of [height, radius]. The top is closed. */
+  function drum(rings, paint, { sides = 8, wonk = 0, vary = 0.1, spin = 0, ...where } = {}) {
+    const col = tint(paint, vary), id = n;
+    const rows = rings.map(([y, r], k) => Array.from({ length: sides }, (_, i) => {
+      const a = ((i + spin) / sides) * Math.PI * 2, q = r * (1 + (speck(id, k, i) - 0.5) * wonk);
+      return new THREE.Vector3(Math.sin(a) * q, y + (speck(id, i, k + 9) - 0.5) * wonk * r * 0.5, Math.cos(a) * q);
+    }));
+    rows.reverse(); // from the top down, so the facets face outwards
+    const top = rings[rings.length - 1];
+    S.skinRows(top[1] > 0.001 ? [[new THREE.Vector3(0, top[0], 0)], ...rows] : [[new THREE.Vector3(0, top[0], 0)], ...rows.slice(1)], col, { place: placed(where) });
+  }
+
+  /** A boulder: a ball with its points pushed about, cut off flat at the ground. */
+  function rock(size, paint, { sides = 7, rows = 5, wonk = 0.34, vary = 0.16, sink = 0.25, ...where } = {}) {
+    const col = tint(paint, vary), id = n, [w, h, d] = Array.isArray(size) ? size : [size, size * 0.8, size], list = [];
+    for (let r = 0; r <= rows; r++) {
+      const t = (r / rows) * Math.PI;
+      const point = (i) => {
+        const a = ((i + (r % 2) * 0.5) / sides) * Math.PI * 2, q = 1 + (speck(id, r, i) - 0.5) * wonk;
+        return new THREE.Vector3(Math.sin(a) * Math.sin(t) * w * q, Math.max(0, h * (1 - sink) + Math.cos(t) * h * (1 + (speck(id, i, r) - 0.5) * wonk)), Math.cos(a) * Math.sin(t) * d * q);
+      };
+      list.push(r === 0 || r === rows ? [new THREE.Vector3(0, Math.max(0, h * (1 - sink) + Math.cos(t) * h), 0)] : Array.from({ length: sides }, (_, i) => point(i)));
+    }
+    S.skinRows(list, col, { place: placed(where) });
+  }
+
+  /** A length of wood or rope between two points. */
+  const beam = (a, b, width, paint, { sides = 4, vary = 0.12, end = width } = {}) => S.tube([a, b], [width, end], tint(paint, vary), { sides });
+  const ball = (size, paint, { vary = 0.1, ...rest } = {}) => S.ball(Array.isArray(size) ? size : [size, size, size], tint(paint, vary), { ...rest, place: placed(rest) });
+
+  /** The finished shape as a mesh. */
+  function mesh(material, { cast = true, receive = true } = {}) {
+    const out = new THREE.Mesh(S.geometry(), material);
+    out.castShadow = cast; out.receiveShadow = receive;
+    return out;
+  }
+  return { ...S, box, drum, rock, beam, ball, mesh };
+}
+
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), A = new THREE.Vector3(), B = new THREE.Vector3();
+
+/** Many copies of one shape in one draw call. Each item: { at, turn, lean, size, tint }. */
+export function scatter(geometry, material, items, { cast = false, receive = true } = {}) {
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, items.length));
+  mesh.count = items.length;
+  items.forEach((it, i) => {
+    const s = it.size ?? 1;
+    M.compose(A.set(...it.at), Q.setFromEuler(E.set(it.lean ?? 0, it.turn ?? 0, 0, 'YXZ')), Array.isArray(s) ? B.set(...s) : B.setScalar(s));
+    mesh.setMatrixAt(i, M);
+    if (it.tint) mesh.setColorAt(i, new THREE.Color(it.tint));
+  });
+  mesh.castShadow = cast; mesh.receiveShadow = receive;
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+/**
+ * Soft round glows that face the camera, all in one draw call. Items: { at, size, color, strength,
+ * flicker }. `flat` lays one on the ground, like a pool of light.
+ */
+export function glows(items) {
+  const quad = new THREE.PlaneGeometry(2, 2), geo = new THREE.InstancedBufferGeometry();
+  geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
+  const at = [], color = [], more = [], c = new THREE.Color();
+  items.forEach((it, i) => { at.push(...it.at, it.size); c.set(it.color); color.push(c.r, c.g, c.b, it.strength ?? 0.6); more.push(it.flicker ?? 0, i * 1.7, it.flat ? 1 : 0); });
+  geo.setAttribute('iAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4));
+  geo.setAttribute('iColor', new THREE.InstancedBufferAttribute(new Float32Array(color), 4));
+  geo.setAttribute('iMore', new THREE.InstancedBufferAttribute(new Float32Array(more), 3));
+  geo.instanceCount = items.length;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: shared.time, uStrength: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec4 iAt; attribute vec4 iColor; attribute vec3 iMore; uniform float uTime; varying vec2 vUv2; varying vec4 vCol;
+      void main() {
+        vUv2 = position.xy; vCol = iColor;
+        vCol.a *= 1.0 - iMore.x * ( 0.5 + 0.5 * sin( uTime * 9.0 + iMore.y ) * sin( uTime * 5.3 + iMore.y * 2.0 ) );
+        vec4 p = iMore.z > 0.5 ? modelViewMatrix * vec4( iAt.xyz + vec3( position.x, 0.0, -position.y ) * iAt.w, 1.0 ) : modelViewMatrix * vec4( iAt.xyz, 1.0 ) + vec4( position.xy * iAt.w, 0.0, 0.0 );
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `varying vec2 vUv2; varying vec4 vCol; uniform float uStrength;
+      void main() { float d = max( 0.0, 1.0 - length( vUv2 ) ); gl_FragColor = vec4( vCol.rgb * vCol.a * uStrength * d * d, 1.0 ); }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false; mesh.renderOrder = 5;
+  return mesh;
+}
