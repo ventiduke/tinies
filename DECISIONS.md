@@ -316,6 +316,7 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B49 | **The camera swings behind after 2 seconds of walking another way** (`src/game/follow.js`). The run stays straight while it turns. Moving the mouse, aiming or fighting stops it, and standing still leaves it alone. | The designer's idea. Without the straight run, holding S would lead in circles. |
 
 | B50 | **The balance and page checks are in the repo** (`tools/balance.js`, `tools/page.js`), and GitHub runs the page check on every pull request. | Cloud sessions can work on the game now (`CLOUD.md`), and only have what is in the repo. The page check found the camera starting 46 m away when the page loads slowly. |
+| B51 | **Cloud sessions may change the look and release it,** with before-and-after pictures in the pull request. | The designer: "we're prototyping, so merging to main and the live game is fine. We can always revert." |
 
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.

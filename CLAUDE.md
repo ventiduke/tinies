@@ -14,7 +14,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 - `npm run serve`: http://localhost:8080
 - `node tools/shots.js OUTDIR [only=home,day,night,fight,effects,player,creatures]`: the fixed
   pictures, always from the same places. `node tools/shots.js OUTDIR perf`: frame time and draw
-  calls. These and `page.js` need `playwright-core` outside the repo: `tools/browser.js` says how.
+  calls; `cost` counts draw calls and triangles without a graphics card; `against=DIR` makes before-and-after sheets. These and `page.js` need `playwright-core` outside the repo: `tools/browser.js` says how.
 - `python tools/art/gemini.py ...`: pictures from the Gemini API, with a cost limit.
 
 ## Where things are
