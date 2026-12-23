@@ -1,0 +1,60 @@
+# Tinies
+
+A browser game about growing tiny creatures, packing them in a sack and throwing them at hostile
+ones. Three.js 0.188 from `vendor/`, plain ES modules, no build step, no npm packages. GitHub Pages
+serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release**. The repo is public.
+
+## Commands
+
+- `npm test`: Node 22+, about 2 seconds. Must pass before a merge.
+- `npm run serve`: http://localhost:8080
+- `node tools/shots.js OUTDIR [only=home,day,night,fight,effects,player,creatures]`: the fixed
+  pictures, always from the same places. `node tools/shots.js OUTDIR perf`: frame time and draw
+  calls. Both need `SHOTS_MODULES` set to a `node_modules` folder outside the repo with `playwright-core`.
+- `python tools/art/gemini.py ...`: pictures from the Gemini API, with a cost limit.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/core/` | The rules. No Three.js, no page. A test enforces it |
+| `data/*.json` | Every gameplay number, position and size |
+| `src/game/render.js` | The wild, player, creatures, effects |
+| `src/game/yardScene.js` | Home |
+| `src/game/models.js` | Loads the models listed in `data/models.json` |
+| `src/ui/`, `src/game/hud.js` | HUD, cards, menus |
+| `art/` | Originals. `art/look/` has the target pictures and the "before" set |
+
+Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
+`HANDOFF.md` for the design, and `DECISIONS.md` for why things are as they are.
+
+## Rules
+
+- **Visual work is drawing only.** Do not change `src/core/` or gameplay data for it. Art fits the
+  sizes, positions and hit areas in the data. Suggest gameplay changes, do not make them.
+- **The game must stay readable** by day and at night: friend from foe, each status, the five
+  terrains, and where a throw will land.
+- **Reactions are discoveries.** Never explain one on screen.
+- Scenery uses seeded randomness, never `Math.random()`, so a view always gives the same picture.
+- A model or texture that fails to load falls back to something simple. Never a blank screen.
+- Keep keys and private work out of the repo. `GEMINI_API_KEY` is never printed, logged or saved.
+- Do not spend Tripo credits, or pass the limits in `tools/art/gemini.py`, without asking.
+
+## Facts that save time
+
+- The ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
+- The camera is 6.5 m behind the player, so the **sack on the player's back** is on screen all the time.
+- At home the player starts with the camera nearly against the cottage's front wall.
+- `render.js` reads `sim` every frame and gets events through `onEvent`. An effect that needs
+  a new event does not get one: work it out from the state.
+- Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
+  post-processing passes, so check before copying an example.
+- `globalThis.tinies` and `globalThis.__game` are there for checks and the console.
+
+## Working here
+
+- Small pull requests, one topic each. Merge when the tests pass, then look at the live page.
+- Look at visual changes at home, by day and at night before calling them done.
+- Give the plain link. Addresses with `cam`, `look` or `freeze` are for our own pictures.
+- New choices go in `DECISIONS.md`, new assets in `ASSETS.md`.
+- Explain things in plain, short words, with pictures.

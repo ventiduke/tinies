@@ -1,0 +1,17 @@
+{
+  "shared": "STYLE, the same as the creatures in the first image: a cozy, chunky, low-poly 3D game model with large clean flat facets, clear flat colours with no texture and no pattern noise, big shiny dark faceted eyes with one small highlight, a small friendly face. Simple enough to build from a few thousand triangles or fewer. Soft even studio light, plain light grey background, a faint soft shadow under it. No text, no labels, no scenery.",
+  "jobs": [
+    {
+      "name": "slickBeetle",
+      "aspect": "1:1",
+      "images": ["art/look/references-now.jpg"],
+      "prompt": "Design one new creature for the same game as the creatures in the image: the Slick Beetle. A sturdy round beetle seen from the front at a three-quarter angle, facing left, whole body in frame. A tall, smooth, domed shell in dark bottle green with a clear centre line, where a few facets shift to teal, violet and gold like oil on water, and a thin gold rim along the shell's lower edge. A round honey-bronze head with two big dark eyes, a small smile, two short thick antennae with round tips, and one short blunt horn on the forehead. Six short thick honey-bronze legs. It is a defender: low, wide and solid, about as wide as it is long."
+    },
+    {
+      "name": "others",
+      "aspect": "16:9",
+      "images": ["art/look/references-now.jpg", "art/gemini/raw/day-1.png"],
+      "prompt": "A sheet of seven new creatures for the same game as the creatures in the first image, spaced well apart in two rows on one plain light grey floor, each seen from the front at a three-quarter angle, each a very different shape so it can be told apart by its outline alone.\nTop row, friendly: 1. Glowworm: a plump cream-coloured worm popping up out of a small mound of earth, with a big softly glowing amber bulb on top of its head. 2. Gnasher Grub: a short fat leaf-green grub with ring-shaped body folds and an oversized jaw with two blunt teeth, cheeky rather than scary. 3. Pebbleback: a heavy tortoise-like animal made of warm grey stone slabs, with a little moss on top and a sleepy kind face. 4. Gloomwisp: a floating deep-indigo wisp like a little ghost with a hood, small ragged wing-fins and big pale lilac eyes.\nBottom row, hostile, with angrier faces: 5. Bristleback: a big rust-brown hedgehog-like bruiser with rows of thick pointed plates on its back and heavy brows. 6. Puddler: a glossy dark-teal toad-like jelly blob with a wide grumpy mouth, sitting low and wide. 7. Nibbler: a small round spiky magenta-purple critter that is mostly mouth, with big white teeth. The hostile ones in the second image show the idea."
+    }
+  ]
+}

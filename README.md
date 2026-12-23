@@ -40,6 +40,9 @@ These switches in the address help to take the same picture before and after a c
 `?cam=top`, `side` or `close` fixes the camera, and `?look=puddleSlug` says which species
 `close` looks at. For example `?time=day&seed=1&hud=0&freeze=300&cam=top`.
 
+`tools/shots.js` takes a whole set of such pictures and measures speed. `LOOK.md` says what the game
+should look like.
+
 ## Layout
 
 | Path | What it is |
@@ -48,7 +51,7 @@ These switches in the address help to take the same picture before and after a c
 | `src/core/` | The sim core: decoder, combat, statuses, reactions, drives, energy, the sack, the wild area, the journal, home, the home yard, evolution and the world simulation. No DOM or renderer references, so it runs under Node and ports directly. |
 | `assets/models/` | Finished models the game loads, listed in `data/models.json`. |
 | `art/` | Originals of models and pictures. |
-| `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. |
+| `src/game/` | three.js rendering, input and the game loop. Thin adapters over the core. `creatures/` holds creatures modelled in code. |
 | `src/ui/` | Creature cards, the debug panel and the latent-space viewer. |
 | `tools/` | The headless playtest script and the local server. |
 | `tests/` | Unit tests for the core, including the acceptance checks for each milestone. |

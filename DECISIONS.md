@@ -211,6 +211,19 @@ brief** (and the decisions noted), at the designer's direction.
 | G4 | **Models are compressed with Meshopt and WebP only.** | One small decoder, no build step. |
 | G5 | **A model's wings flap in code.** Any part whose name starts with `wing` turns around its own origin; models play no animation clips. | A flyer with still wings looks broken, and one line of movement needs no skeleton. |
 
+## The look
+
+The guide is `LOOK.md`. The plan and its stages are in `art/look/plan.md`.
+
+| # | Decision | Why |
+|---|----------|-----|
+| L1 | **Target pictures come first.** One each for home, day and night, made with Gemini from fixed "before" screenshots and the four finished creatures. | Something to judge every screenshot against. |
+| L2 | **`tools/shots.js` takes the same pictures every time,** and measures frame cost with the processor at full speed and at a quarter of it. `playwright-core` stays outside the repo. | A fair before and after. One fast computer says little about others. |
+| L3 | **Gemini goes through `tools/art/gemini.py`,** which counts pictures and cost in `art/gemini/ledger.json` and stops at the limit: 40 pictures, $2, 3 tries each. | The limit holds in every session. |
+| L4 | **A creature modelled in code is one mesh with rigid joints** (`src/game/sculpt.js`): each corner follows one joint. | One draw call however many parts move, and facets stay flat. |
+| L5 | **Movement is worked out from the game's state** (`src/game/creatures/motion.js`): feet follow distance covered, and an attack's furthest point is the moment the rules say it lands. | Feet do not slide, hits look true, and the rules need no new events. |
+| L6 | **The coded Slick Beetle is a trial,** shown only with `?try=slickBeetle` and on the model page until the designer decides. | It is there to choose how the other seven are made. |
+
 ## Findings
 
 **F1. The type cycle is mild for blended creatures.** Pure fundamentals hit each other for
