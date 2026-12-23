@@ -89,6 +89,8 @@ export async function loadNature(wanted = null) {
       if (!shapes.has(key)) { const mesh = files.get(p.group).get(key); shapes.set(key, mesh ? unpack(mesh) : part ? new THREE.BufferGeometry() : standIn(p)); }
       return shapes.get(key);
     },
+    /** Has a shape been asked for before? The first time takes a moment. */
+    unpacked: (id, far = false) => shapes.has(far && look(id).far ? `${id}_far` : id),
     /** The material that suits a piece. Options go to natureMaterial. */
     material: (id, options = {}) => { const p = look(id); return natureMaterial({ wind: p.wind || 0, leafy: !!p.leafy, rim: p.leaves !== 'grass', ...options }); },
     /** One piece as a mesh of its own. Parts that turn or are made of glass hang on it as children. */

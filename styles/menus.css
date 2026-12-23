@@ -251,3 +251,5 @@ body[data-mode=home] .nametag .marks { display: none; }
 .lovers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #ff8fb0; } .lovers > .icon { width: 16px; height: 16px; } .lovers > .portrait { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 0 0 1.5px #0b181c; } .portrait.who { display: grid; place-items: center; color: var(--mist); background: #35565f; }
 .lovers.big { color: var(--ivory); gap: 10px; margin-bottom: 12px; } .loved { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 10px; font: 600 14px var(--display); background: var(--well); opacity: .6; } .loved.has { opacity: 1; box-shadow: 0 0 0 2px #ff8fb0; } .loved .portrait { width: 44px; height: 44px; border-radius: 8px; } .loved:not(.has) .portrait img { filter: saturate(.2); }
 .picks { flex-wrap: wrap; } .picks .on { box-shadow: 0 0 0 3px var(--amber); } .grown { margin-top: 14px; }
+/* Where a trip starts, once an old gate has been woken. */
+.start-gates { display: flex; flex-wrap: wrap; gap: 8px; max-height: 172px; overflow-y: auto; } .start-gates .wear { width: 124px; } .start-gates .icon { width: 26px; height: 26px; }

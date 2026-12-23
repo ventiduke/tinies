@@ -237,9 +237,9 @@ The guide is `LOOK.md`. The plan and its stages are in `art/look/plan.md`.
 | L18 | **Scenery comes from a library** (`NATURE.md`): shapes from Blender scripts, colour in the corners, no textures. | Many sessions can draw on the same pieces, in one style. A script can be changed and run again, and 171 pieces are 2.4 MB. |
 | L19 | **Snow, rain, wind, night and season are done by one material,** not by extra models. | One pine is a pine in every season and weather. |
 | L20 | **The library's moon is broken, with an arc of pieces beside it.** The game still has the whole one (B67). | It would make this sky its own. Never explain it on screen. |
+| L21 | **The library stays out of the game until the designer says so.** The designer said so for the big wild (B71). Home and the hand-made middle are as they were. | Trips and home look as they did, and the first load is no bigger. |
 | L22 | **One file moves every library creature,** by the names of its joints (`beasts/pose.js`), instead of animations for each. | A new creature needs shapes only. It walks, strikes and sleeps at once, and its strike lands when the rules say so. |
 | L23 | **Monsters look dangerous, never gory.** Heavier, darker, spiky, with brows or glowing eyes. Gentle ones have big dark eyes. | You can tell them apart before any ring is drawn, and the world stays friendly. |
-| L21 | **The library stays out of the game until the designer says so.** | Trips and home look as they did, and the first load is no bigger. |
 
 ## Combat as a deck (playtest round 2)
 
@@ -341,6 +341,11 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B66 | **Creatures walk to what they love and use it:** in the pond, on top of the rock (one at a time), rolling in the sand. A heart shows when they get there. Friends waiting at the gate go too, a little less often. | With one creature at home, the yard would otherwise look unused. |
 | B67 | **The sky moves:** clouds of heaped lumps at three heights, each at its own pace, bright at the edge near the sun. A sun disc, a moon with dark seas, a band of small stars, and now and then a falling star. | From the plan, 4a: it should feel alive while you stand still. All clouds are still one draw call. |
 | B68 | **Cloud shadows are wide and soft, strongest by day** (`shade` in `scenery/atmosphere.js`). | They must never look like a mark on the ground or hide a foe at night. |
+| B69 | **The hand-made land is the middle of an endless one.** Around it, a seed lays out squares of 60 m: a land, a landmark, woods or an old gate in each. | A first trip is as clear as before. Every place is made by hand and only put down by rules, so none is empty or broken. |
+| B70 | **The land stays the same for a save. Nests, finds and foes are new on every trip,** and a square far behind sleeps just as it was left. | One can learn a world and still be surprised. However wide it is, only the squares close by cost anything. |
+| B71 | **The big wild is drawn with the nature library.** Each land has its own trees, and there are five kinds of woods: pine, oak, birch, red maple, blossom. It loads after the rest of the game. | They are places to remember: "left at the red wood". The game starts as fast as before. |
+| B72 | **Old gates sleep, about one for every 360 m.** Waking one takes as long as the ring, calls foes, and brings you home. From then on it is a way home and a place to start. | Going far is worth it even without a nest, and the far wild comes within reach. |
+| B73 | **Farther from any gate is harder and pays more,** in three steps (`tiers` in `data/lands.json`): from 120 m, and from 185 m. All gates count, also those that sleep. | Scripted trips for two nests come home nearly always from close by, mostly from farther out, and about half the time from the far wild. |
 
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.

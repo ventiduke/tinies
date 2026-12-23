@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves,land] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves,land,wild] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -106,6 +106,22 @@ async function drone() {
   await key(p, 'KeyR'); say('then it has to charge', await p.evaluate(() => !tinies.sim.mode.drone.flying && tinies.sim.mode.drone.wait > 0)); await shot(p, 'drone-back'); await p.context().close();
 }
 
+/** Out of the middle into the squares, waking an old gate there, and starting at it the next time. */
+async function wild() {
+  const p = await open('?fresh&seed=1'); await p.evaluate(async () => { const { game, view } = tinies; await view.wildReady; game.startTrip('day'); game.godMode = true; tinies.sim.mode.raidIn = 1e9; });
+  const go = (x, z, yaw = Math.PI) => p.evaluate(([x, z, yaw]) => { const { sim, input } = tinies; sim.player.pos = [x, 0, z]; sim.player.yaw = input.state.yaw = yaw; }, [x, z, yaw]);
+  say('the land goes on past the middle', await p.evaluate(() => tinies.sim.mode.world.seed === tinies.camp.wild.seed));
+  await go(0, 52, 0); await p.keyboard.down('KeyW'); await until(p, 'walking out of the middle', () => tinies.sim.player.pos[2] > 62); await p.keyboard.up('KeyW'); await frames(p, 6); await shot(p, 'wild-out');
+  const gate = await p.evaluate(() => tinies.sim.mode.world.nearestGate(270, -30, (g) => !g.first).gate); await go(gate.at[0], gate.at[1] + 14);
+  await until(p, 'an old gate gets a marker once it is seen', () => tinies.sim.mode.wilds.gates.some((g) => g.known) && !!document.querySelector('.far.thing')); await shot(p, 'wild-gate');
+  await go(gate.at[0], gate.at[1] + 1); await until(p, 'it can be woken', () => /Wake the gate/.test(document.body.innerText)); await p.evaluate(() => { tinies.sim.mode.field.foes.length = 0; }); await key(p, 'KeyE');
+  await until(p, 'E wakes it', () => !!tinies.sim.mode.waking?.gate); await frames(p, 8); await shot(p, 'wild-waking');
+  await p.evaluate(() => { tinies.sim.mode.waking.t = tinies.db.trip.ring.seconds - 0.1; }); await until(p, 'and it brings the player home', (k) => tinies.mode === 'home' && tinies.campView.kind === 'result' && tinies.camp.wild.gates[0] === k, gate.key); await key(p, 'Escape');
+  await p.evaluate(() => tinies.campView.show('gate')); await p.click(`[data-start="${gate.key}"]`); await shot(p, 'wild-start'); await p.click('#go-night');
+  await until(p, 'the next trip starts there', (at) => { const q = tinies.sim.player.pos; return tinies.sim.mode?.id === 'trip' && Math.hypot(q[0] - at[0], q[2] - at[1]) < 12; }, gate.at); await frames(p, 8); await shot(p, 'wild-gate-night');
+  await p.context().close();
+}
+
 async function area() {
   const p = await open('?fresh'), was = await p.evaluate(() => localStorage['tinies.trip.v1']);
   const pick = async (id) => { await p.evaluate(() => { tinies.debug.show('modes'); tinies.debug.setOpen(true); }); await p.click(`[data-area=${id}]`); };
@@ -122,7 +138,7 @@ async function saves() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, camera, saves, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, camera, saves, wild, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

@@ -30,6 +30,7 @@ life.update(dt, time);                                              // every fra
 - Real sizes in metres, front towards +Z. `beasts.find('forest', 'big')` gives ids by tag.
 - **Coats** (`coats.js`): `snow` `night` `ember` `moss` `sand` `sky` `rose` `gold` `stone` `plum` `teal` `rust`, or any colour. Eyes, bellies and claws stay. A coat costs no extra model.
 - To move one yourself, change `fox.motion` and call `fox.pose()`. `motion` is the one from `creatures/motion.js`: `pace`, `walked`, `turning`, `untilHit`, `lead`, `sinceHit`, `sinceHurt`. Steps follow the metres in `walked`, so feet do not slide. `sleep`, `cheer` and `fly` go from 0 to 1, and birds have `swim`.
+- Each is its own draw call, so keep those far away out of the scene. To let one walk only where it may, give `wander` a `free(x, z)`, and a `height(x, z)` on hills.
 - In a ready-made place: `beasts: [['fox', x, z, reach, { sleep, coat, size, high, wet }]]` in a recipe (`nature/recipes.js`).
 
 ## Put one in the game

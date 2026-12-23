@@ -2,10 +2,11 @@
 // It shows how long a trip takes, what comes home, how often one goes wrong, and whether throwing
 // and leading well is worth it.
 //
-//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both] [from=0] [built=1]
+//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both] [from=0] [built=1] [reach=near|middle|far]
 //
 // `from` is the first game, so that a long check can be split over several processes.
 // `built` starts with every kind of building at home, to see how much they help.
+// `reach` is how far from the gate it goes for nests: `near` is the hand-made land around the first gate.
 // `nests` is how many it breaks before it turns for home. More is greedier.
 
 import { loadDb } from '../tests/helpers.js';
@@ -17,9 +18,9 @@ import { press } from './tripPlayer.js';
 
 const STEP = 1 / 60;
 
-export function playTrip(db, camp, { seed = 1, style = 'lead', nests = 2, time = 'day', journal = createJournal(), limit = 700 } = {}) {
+export function playTrip(db, camp, { seed = 1, style = 'lead', nests = 2, time = 'day', journal = createJournal(), limit = 700, reach = 'near' } = {}) {
   const sim = createSim(db, { seed, journal }), mode = C.beginTrip(db, camp, sim, { time }), m = {};
-  while (mode.state === 'play' && sim.time < limit) { const k = press(sim, mode, { style, nests }, m); sim.step(STEP, { ...k, yaw: sim.player.yaw, pitch: sim.player.pitch }); sim.drainEvents(); }
+  while (mode.state === 'play' && sim.time < limit) { const k = press(sim, mode, { style, nests, reach }, m); sim.step(STEP, { ...k, yaw: sim.player.yaw, pitch: sim.player.pitch }); sim.drainEvents(); }
   if (mode.state === 'play') { mode.finish(false); mode.result.late = true; }
   mode.result.hp = Math.round(sim.player.rt.hp); mode.result.stage = mode.stage; mode.result.lost = mode.field.lost;
   return C.endTrip(db, camp, sim);
@@ -45,10 +46,10 @@ if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
   for (const style of arg.style ? [arg.style] : ['lead', 'lazy']) {
     const rows = Array.from({ length: trips }, () => []);
     for (let g = Number(arg.from) || 0, end = g + games; g < end; g++) {
-      const db = loadDb(), camp = C.createCamp(db), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(camp, arg.staff); }
+      const db = loadDb(), camp = C.createCamp(db, g + 1), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(camp, arg.staff); }
       if (arg.built) haveEverything(db, camp);
       for (let t = 0; t < trips; t++) {
-        const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });
+        const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, reach: arg.reach, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });
         r.news = spend(db, camp); r.party = camp.party.length; rows[t].push(r);
         if (arg.log) console.log(`  ${style} g${g} t${t + 1} ${time} ${r.outcome}${r.late ? ' (late)' : ''} ${Math.round(r.seconds)}s nests ${r.nests} hp ${r.hp} stage ${r.stage} levels ${r.levels.map((l) => l.level)} lost ${r.lost} react ${r.reactions} bag ${JSON.stringify(r.bag.things)} ${r.bag.creatures} | ${r.news.join(', ')}`);
       }

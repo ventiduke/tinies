@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -26,6 +26,7 @@ export function createDb(raw) {
     plotTypes: byId((raw.home && raw.home.plotTypes) || []),
     modes: modesOf(raw.modes),
     trip: tripOf(raw.trip),
+    lands: raw.lands || null,
     buildings: raw.buildings ? { ...raw.buildings, land_: byId(raw.buildings.lands), building: byId(raw.buildings.buildings) } : null,
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
@@ -110,6 +111,13 @@ export function validate(db) {
     for (const id of T.drone.first) if (!T.sites.some((s) => s.id === id)) problems.push(`trip: the first trip knows an unknown site ${id}`);
     if (!(T.drone.fuzzy < T.drone.range)) problems.push('trip: the picture of the drone must break up before the end of its reach');
     for (const s of T.sites) { if (!db.terrains[s.id]) problems.push(`trip: unknown site ${s.id}`); for (const id of [...(s.day || []), ...(s.night || [])]) if (!T.friend[id]) problems.push(`trip: ${s.id} holds unknown ${id}`); }
+  }
+  if (db.lands) {
+    const L = db.lands;
+    for (const m of L.marks) { for (const id of Object.keys(m.guards)) if (!db.modes.foe[id]) problems.push(`lands: ${m.id} has an unknown guard ${id}`); if (m.radius * 2 >= L.cell) problems.push(`lands: ${m.id} is wider than a square`); }
+    for (const id of L.finds.woodsOf) if (!db.materials[id]) problems.push(`lands: unknown find ${id}`);
+    if (L.tiers.some((t, i) => i && !(t.from > L.tiers[i - 1].from && t.tough >= L.tiers[i - 1].tough))) problems.push('lands: farther must be harder');
+    if ((db.tuning.world.arenaHalfSize / L.cell) % 1) problems.push('lands: the middle must be a whole number of squares');
   }
   if (db.buildings) {
     const B = db.buildings, sorts = new Set(B.sorts.map((s) => s.id));

@@ -154,7 +154,9 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
       for (const f of F.foes) foe(f, t);
       for (const q of F.strays) { const blink = q.left < 4 && Math.sin(t * 12) > 0.3 ? 0.4 : 1; C.setRGB(0.62 * blink, 0.68 * blink, 0.74 * blink); put(q.kind, q.pos[0], (defs.kind[q.kind].hover || 0) * 0.5 + Math.abs(Math.sin(t * 3 + q.seed)) * 0.09, q.pos[2], q.yaw + Math.sin(t + q.seed) * 0.6, 0, 0, defs.kind[q.kind].size, defs.kind[q.kind].size, C); floor.mark('ring', q.pos[0], q.pos[2], 0.46 + 0.05 * Math.sin(t * 4 + q.seed), defs.kind[q.kind].color, { strength: 0.75 * blink }); }
       for (const m of F.morsels) { const b = Math.sin(t * 3 + m.seed), blink = m.left < 4 && Math.sin(t * 14) > 0.4 ? 0.3 : 1; put('morsel', m.pos[0], 0.12 + 0.05 * b, m.pos[2], t * 1.6 + m.seed, 0, 0, 0.2, 0.26 * blink + 0.01); D.glow(m.pos[0], 0.24, m.pos[2], 0.26, '#ffcf5a', 0.34 * blink); }
+      for (const [f, v] of finds) if (!F.finds.includes(f)) { group.remove(v); finds.delete(f); } // its square of the wild sleeps
       for (const f of F.finds) {
+        if (f.far) { const v = finds.get(f); if (v) v.visible = false; continue; }
         let v = finds.get(f); const dear = f.id === 'heartstone';
         if (!v && !f.taken) { v = materials.make(f.id); v.scale.setScalar(1.7); finds.set(f, v); group.add(v); }
         if (!v) continue;

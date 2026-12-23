@@ -21,7 +21,7 @@ export function createDrone(sim, mode) {
   const health = () => sim.player.rt.hp + (sim.player.rt.shield || 0);
 
   // What a trip starts with: on the very first one the way to the nearest nest, later only what the map room marks.
-  for (const s of mode.sites) s.known = !!mode.kit.first && R.first.includes(s.id);
+  for (const s of mode.sites) s.known = !!mode.kit.first && R.first.includes(s.id); // a nest met later starts out unknown
   const near = (s) => d2(s.nest.pos, sim.player.pos); for (const s of mode.sites.slice().sort((a, b) => near(a) - near(b)).slice(0, mode.kit.marks || 0)) s.known = true;
 
   /** Where the player sees from. */
@@ -47,9 +47,10 @@ export function createDrone(sim, mode) {
   /** Everything that can be tagged, as { what, of, at, size, tagged }. */
   function things() {
     const list = [];
-    for (const s of mode.sites) if (!s.nest.dead) list.push({ what: 'nest', of: s, at: [s.nest.pos[0], s.nest.size * 0.6, s.nest.pos[2]], size: s.nest.radius, tagged: s.known });
+    for (const s of mode.sites) if (!s.nest.dead && mode.wilds.awake(s)) list.push({ what: 'nest', of: s, at: [s.nest.pos[0], s.nest.size * 0.6, s.nest.pos[2]], size: s.nest.radius, tagged: s.known });
     for (const f of F.foes) if (!f.dead && f.kind !== 'nest' && f.size >= 1) list.push({ what: 'foe', of: f, at: [f.pos[0], f.size * 0.5, f.pos[2]], size: f.radius, tagged: !!f.tagged });
     for (const f of F.finds) if (!f.taken) list.push({ what: 'find', of: f, at: [f.pos[0], 0.4, f.pos[2]], size: 0.5, tagged: !!f.tagged });
+    for (const g of mode.wilds.gates) if (!g.awake) list.push({ what: 'gate', of: g, at: [g.pos[0], 1.8, g.pos[2]], size: 1.8, tagged: g.known });
     if (mode.ringOpen) list.push({ what: 'ring', of: T.ring, at: ring, size: T.ring.radius * 0.6, tagged: drone.ringKnown });
     return list;
   }
@@ -67,7 +68,7 @@ export function createDrone(sim, mode) {
   };
   drone.tag = () => {
     const t = drone.look(); if (!t || t.tagged) return null;
-    if (t.what === 'nest') t.of.known = true; else if (t.what === 'ring') drone.ringKnown = true; else t.of.tagged = true;
+    if (t.what === 'nest') t.of.known = true; else if (t.what === 'gate') t.of.known = true; else if (t.what === 'ring') drone.ringKnown = true; else t.of.tagged = true;
     F.say('tagged', { kind: t.what, pos: [t.at[0], 0, t.at[2]], radius: t.size + 0.6, species: t.what === 'nest' ? t.of.captive?.speciesId ?? null : null, foe: t.what === 'foe' ? t.of.kind : null, id: t.what === 'find' ? t.of.id : null });
     return t;
   };
@@ -77,6 +78,7 @@ export function createDrone(sim, mode) {
     const p = sim.player, W = R.onFoot, eye = [p.pos[0], p.pos[1] + 1.8, p.pos[2]];
     const sees = (at) => { const dx = at[0] - p.pos[0], dz = at[2] - p.pos[2], d = Math.hypot(dx, dz); return d < W.near || (d < W.far && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d > W.ahead && inSight(sim.solids, eye, at)); };
     for (const s of mode.sites) if (!s.known && sees([s.nest.pos[0], s.nest.size, s.nest.pos[2]])) s.known = true;
+    for (const g of mode.wilds.gates) if (!g.known && sees([g.pos[0], 2, g.pos[2]])) { g.known = true; F.say('oldGate', { pos: g.pos }); }
     if (mode.ringOpen && !drone.ringKnown && sees(ring)) drone.ringKnown = true;
   }
 
@@ -94,10 +96,9 @@ export function createDrone(sim, mode) {
     for (let i = 0; i < 3; i++) { drone.vel[i] += ((want[i] / l) * R.speed - drone.vel[i]) * k; drone.pos[i] += drone.vel[i] * dt; }
     drone.pos[1] = clamp(drone.pos[1], R.height[0], R.height[1]);
     keepOut(sim.solids, drone.pos, 0.5, { vel: drone.vel });
-    // The end of its reach, and of the land.
-    const p = sim.player.pos, d = d2(drone.pos, p), half = sim.db.tuning.world.arenaHalfSize;
+    // The end of its reach.
+    const p = sim.player.pos, d = d2(drone.pos, p);
     if (d > R.range) for (const i of [0, 2]) drone.pos[i] = p[i] + ((drone.pos[i] - p[i]) / d) * R.range;
-    for (const i of [0, 2]) drone.pos[i] = clamp(drone.pos[i], -half, half);
   };
   return drone;
 }

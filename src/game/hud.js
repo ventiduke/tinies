@@ -120,7 +120,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
       if (helpMode !== helpShown) { helpShown = helpMode; help.replaceChildren(...(helpOff ? [h('div', '', h('kbd', '', 'H'), 'keys')] : HELP[helpMode].map(([k, what]) => h('div', '', h('kbd', '', k), what)))); }
 
       // Where the player is, and what is in reach.
-      const terrain = sim.wild ? sim.terrainAt(p.pos) : null, where = atHome ? 'Home' : sim.wild ? (terrain ? terrain.name : 'Open ground') : '';
+      const terrain = sim.wild ? sim.terrainAt(p.pos) : null, where = atHome ? 'Home' : sim.wild ? (sim.mode?.world ? sim.mode.world.nameAt(p.pos) || 'Open ground' : terrain ? terrain.name : 'Open ground') : '';
       if (place.dataset.where !== where) { place.dataset.where = where; place.replaceChildren(...(where ? [icon(atHome ? 'home' : sim.wild.time === 'night' ? 'moon' : 'sun'), where] : [])); }
       let hint = atHome && !uiOpen ? homeHint : '';
       if (sim.wild && !uiOpen) {
@@ -128,7 +128,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         const node = sim.wild.nodes.find((n) => !n.taken && dist(n.pos) <= T.gatherRange), husks = sim.wild.husks.filter((x) => !x.taken);
         const dazed = husks.find((x) => x.dazed > 0 && dist(x.pos) - x.radius <= T.netRange), drop = husks.find((x) => x.count > 0 && dist(x.pos) <= T.gatherRange);
         const wildOne = sim.agents.find((a) => a.faction === 'neutral' && a.state === 'active' && dist(a.pos) - a.radius <= T.netRange);
-        const nearGate = sim.wild.leftGate && !sim.wild.ended && dist(db.world.gate) <= 12;
+        const nearGate = sim.wild.leftGate && !sim.wild.ended && dist(sim.mode?.wilds?.home() || db.world.gate) <= 12;
         hint = [dazed ? `R net the dazed ${dazed.name} to keep it (${Math.ceil(dazed.dazed)}s)` : '', drop ? `E take ${drop.count} ${db.materials[drop.materialId].name}${dazed === drop ? ' instead' : ''}` : '',
           node ? `E gather ${db.materials[node.materialId].name}` : '', wildOne ? `R net ${wildOne.card.name}` : '', nearGate ? 'Walk through the gate to go home' : ''].filter(Boolean).join(' · ');
       }

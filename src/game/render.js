@@ -106,7 +106,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   yard.group.visible = false;
   scene.add(yard.group);
 
-  let shownTime = null, aimed = null;
+  let shownTime = null, aimed = null, shownWorld = null;
+  const setLamps = (list) => lamps.forEach((l, i) => { const at = list[i]; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
   function syncWorld(time, dt) {
     const tod = sim.yard ? 'home' : sim.wild ? sim.wild.time : 'day';
     if (tod !== shownTime) {
@@ -116,10 +117,13 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       yard.group.visible = atHome;
       air.set(tod);
       setLight(tod, air.toSun);
-      lamps.forEach((l, i) => { const at = atHome ? yard.lamps[i] : wild.lamps[tod][i]; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
+      setLamps(atHome ? yard.lamps : wild.lamps[tod]);
       if (!atHome) wild.set(tod);
     }
+    const world = sim.yard ? null : sim.mode?.world ?? null, eyes = sim.mode?.drone?.eyes?.() || sim.player;
     if (!sim.yard) {
+      if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(sim.player.pos, eyes.pos, dt, steady, sim.mode?.wilds?.gates);
+      const list = wild.lampsAt(sim.player.pos, tod, dt); if (list) setLamps(list);
       lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
       if (sim.lantern) { lamps[0].position.set(sim.lantern.pos[0], 0.9, sim.lantern.pos[2]); lamps[0].color.set(things.lanternColor); lamps[0].distance = 16; }
       // Tall grass gives way around whoever and whatever is in it.
@@ -475,6 +479,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   }
 
   return {
+    /** The plants of the big wild have come in. */
+    wildReady: wild.squares.ready,
     pictures: createPortraits(renderer, db, bodiesOf, materials, wearForm), staff,
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },
