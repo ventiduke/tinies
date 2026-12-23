@@ -7,8 +7,8 @@ import { seeded, shared } from './kit.js';
 
 export const MOODS = {
   home: {
-    top: '#8FB2DA', middle: '#D9C2B4', haze: '#FEC58F', hill: '#77A2A5', glow: '#FFDDA0', glowSize: 0.9,
-    cloud: '#FFF0DC', cloudShade: '#C9A7A6', from: [-38, 19, 13], sun: '#FFBE7A', sunPower: 3.3, up: '#C9CDEB', down: '#8A6B4A', fill: 1.5, near: 30, far: 125, stars: 0,
+    top: '#7FB0E6', middle: '#F0D2B2', haze: '#FFC088', hill: '#77A2A5', glow: '#FFDDA0', glowSize: 0.9,
+    cloud: '#FFF0DC', cloudShade: '#C9A7A6', from: [-38, 19, 13], sun: '#FFC07C', sunPower: 4.3, up: '#BFD0F2', down: '#6E6A50', fill: 1.12, near: 30, far: 125, stars: 0,
   },
   day: {
     top: '#6FBDF8', middle: '#A9DBFB', haze: '#F4F3DF', hill: '#A2CCE5', glow: '#FFFFFF', glowSize: 0.35,
@@ -60,7 +60,7 @@ export function createAtmosphere(scene, renderer) {
   const hills = new THREE.Mesh(H.geometry(), plain(u,
     'attribute vec3 color; varying vec3 vC; varying vec3 vN; varying float vY; void main() { vC = color; vN = normal; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     `varying vec3 vC; varying vec3 vN; varying float vY; uniform vec3 haze, hill, sunAt;
-     void main() { float lit = 0.5 + 0.5 * dot( normalize( vN ), sunAt ); vec3 c = hill * ( 0.86 + 0.2 * lit + 0.05 * vC.g ); c = mix( c, haze, vC.r + 0.35 * ( 1.0 - smoothstep( 0.0, 12.0, vY ) ) ); gl_FragColor = vec4( min( c, 1.0 ), 1.0 ); }`,
+     void main() { float lit = 0.5 + 0.5 * dot( normalize( vN ), sunAt ); vec3 c = hill * ( 0.86 + 0.2 * lit + 0.05 * vC.g ); c = mix( c, haze, vC.r + 0.85 * ( 1.0 - smoothstep( -1.0, 11.0, vY ) ) ); gl_FragColor = vec4( min( c, 1.0 ), 1.0 ); }`,
     { side: THREE.DoubleSide, depthTest: false }));
   hills.renderOrder = -28;
 
@@ -70,12 +70,12 @@ export function createAtmosphere(scene, renderer) {
     const a = (i / 15) * Math.PI * 2 + rand.range(-0.15, 0.15), r = rand.range(150, 190), y = rand.range(44, 104), size = rand.range(5, 10.5), n = 3 + Math.floor(rand() * 3);
     C.within(new THREE.Matrix4().makeRotationY(a).multiply(C.place([0, y, r])), () => {
       for (let k = 0; k < n; k++) {
-        const x = (k - (n - 1) / 2) * size * 0.95, s = size * (1 - Math.abs(k - (n - 1) / 2) / n) * rand.range(0.8, 1.15), id = i * 9 + k;
+        const x = (k - (n - 1) / 2) * size * 0.82, s = size * (k === Math.floor(n * 0.4) ? 1.25 : 0.72 - 0.13 * Math.abs(k - n * 0.4)) * rand.range(0.85, 1.1), id = i * 9 + k;
         const rows = [1, 0.74, 0.12, -0.2].map((t, row) => (row === 0 ? [new THREE.Vector3(x, s * 1.12, 0)] : Array.from({ length: 8 }, (_, q) => {
           const b = (q / 8) * Math.PI * 2, w = [0, 0.66, 1.05, 0.8][row] * s * (0.88 + 0.24 * speck(id, row, q));
-          return new THREE.Vector3(x + Math.sin(b) * w * 1.05, t * s * 1.15, Math.cos(b) * w * 0.7);
+          return new THREE.Vector3(x + Math.sin(b) * w * 1.05, (t < 0.2 ? t * size * 0.8 : t * s * 1.15), Math.cos(b) * w * 0.7);
         })));
-        C.skinRows([...rows, [new THREE.Vector3(x, -s * 0.26, 0)]], () => '#ffffff');
+        C.skinRows([...rows, [new THREE.Vector3(x, -size * 0.17, 0)]], () => '#ffffff');
       }
     });
   }

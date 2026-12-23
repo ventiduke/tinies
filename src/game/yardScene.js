@@ -9,8 +9,8 @@ import { buildCottage } from './yard/cottage.js';
 import { addGate, addFence, addBench, addStation, addFirePit, addLights, createFlames } from './yard/furniture.js';
 import { createGarden } from './yard/garden.js';
 
-const GRASS = '#93a75c', LUSH = '#adb566', PATH = '#d9b283', MUD = '#8a6b45', WATER = '#5fb3cf';
-const LEAVES = ['#6f8f3a', '#7d9a3c', '#5f8540', '#8aa242', '#54793f'], PETALS = ['#ffe27a', '#ff9fb8', '#ffffff', '#c9a6ff', '#ffb25e'];
+const GRASS = '#93a75c', LUSH = '#a6b062', PATH = '#c9b08e', MUD = '#8a6b45', WATER = '#5fb3cf';
+const LEAVES = ['#6f8f3a', '#7d9a3c', '#5f8540', '#8aa242', '#54793f'], PETALS = ['#f2dd98', '#eab4bf', '#f6f1e6', '#c9b6e2', '#eec795'];
 
 export function createYardScene(db) {
   const Y = db.home.yard, R = Y.radius, group = new THREE.Group(), rand = seeded(4242);
@@ -28,13 +28,14 @@ export function createYardScene(db) {
   const P = groundPatches();
   for (let i = 0; i < 9; i++) { const a = rand() * 6.28, r = 5 + rand() * 11; P.blob(Math.cos(a) * r, Math.sin(a) * r, 1.3 + rand() * 1.9, shade(GRASS, i % 2 ? 0.07 : -0.09), { sides: 11, wonk: 0.3 }); }
   P.blob(mx, mz, Y.meadow.radius + 0.8, LUSH, { sides: 30, wonk: 0.09 });
-  P.path([[0, cot[1] + 2.3], [0.15, -5], [0, fire[1]]], 1.9, PATH); P.path([[0, fire[1]], [-0.1, 8], [0, gate[1] + 0.6], [0.5, gate[1] + 6], [2.5, gate[1] + 13], [2, gate[1] + 26]], 1.9, PATH);
+  P.path([[0, cot[1] + 2.3], [0.15, -5], [0, fire[1]]], 1.75, PATH); P.path([[0, fire[1]], [-0.1, 8], [0, gate[1] + 0.6], [0.5, gate[1] + 6], [2.5, gate[1] + 13], [2, gate[1] + 24]], 1.75, PATH); P.path([[2, gate[1] + 24], [0.5, gate[1] + 36], [-4, gate[1] + 52]], 1.75, shade(PATH, -0.05));
   P.path([[0.5, 2], [Y.plots[2][0] - 1.8, 2]], 1.3, PATH);
   P.path([[0, bench[1]], [bench[0] + 0.8, bench[1]]], 1.3, PATH);
   P.path([[0, evo[1] + 0.4], [-5, evo[1] - 0.2], [evo[0] + 1.3, evo[1]]], 1.3, PATH);
   P.blob(fire[0], fire[1], 1.95, shade(PATH, -0.1), { sides: 16, wonk: 0.12 }); P.blob(fire[0], fire[1], 1.05, '#6b4b38', { sides: 12 });
   P.blob(bench[0], bench[1], 1.75, PATH, { sides: 13, wonk: 0.16 }); P.blob(evo[0], evo[1], 2.55, '#a3957f', { sides: 15, wonk: 0.12 });
   P.blob(pond[0], pond[1], 2.0, MUD, { sides: 16, wonk: 0.12 }); P.blob(pond[0], pond[1], 1.66, WATER, { sides: 16, wonk: 0.1, vary: 0.14 });
+  for (let i = 0; i < 26; i++) { const z = cot[1] + 3 + i * 1.08, x = (speck(i, 21) - 0.5) * 1.2; if (Math.abs(z - fire[1]) > 2.4) P.blob(x, z, 0.16 + speck(i, 22) * 0.14, shade(PATH, i % 2 ? 0.16 : -0.16), { sides: 6, wonk: 0.3, stretch: 1.3 }); }
   group.add(P.mesh());
 
   // ---- Structures -------------------------------------------------------------------------------
@@ -45,13 +46,13 @@ export function createYardScene(db) {
   K.within(K.place([evo[0], 0, evo[1]]), () => addStation(K));
   K.within(K.place([fire[0], 0, fire[1]]), () => addFirePit(K));
   for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.283; K.rock([0.2 + speck(i, 1) * 0.14, 0.14 + speck(i, 2) * 0.09, 0.2], '#a39d92', { at: [pond[0] + Math.sin(a) * 1.92, 0, pond[1] + Math.cos(a) * 1.92], turn: [0, a * 2, 0], sides: 6, rows: 4 }); }
-  const bulbs = [];
+  const bulbs = [], W = createKit(303); // the wires are too thin to throw a clean shadow
   for (const s of [-1, 1]) {
-    const post = [s * 7.5, 2.75, cot[1] + 9.5];
+    const post = [s * 7.9, 2.75, cot[1] + 5.4];
     K.box([0.17, 2.95, 0.17], '#5b3a26', { at: [post[0], 0, post[2]], taper: 0.15 });
-    bulbs.push(...addLights(K, [s * 2.7, 2.6, cot[1] + 2.35], post, 11, 0.55));
+    bulbs.push(...addLights(W, [s * 2.7, 2.6, cot[1] + 2.35], post, 11, 0.55));
   }
-  group.add(K.mesh(solid));
+  group.add(K.mesh(solid), W.mesh(solid, { cast: false }));
 
   const house = buildCottage();
   house.group.position.set(cot[0], 0, cot[1]);
@@ -64,15 +65,20 @@ export function createYardScene(db) {
   const free = (x, z, room = 0) => !(Math.abs(x) < 1.25 + room && z > cot[1]) && !near(x, z, cot, 3.6 + room) && !near(x, z, fire, 3 + room) && !near(x, z, bench, 2.2 + room) && !near(x, z, evo, 2.5 + room) && !near(x, z, pond, 2.1 + room)
     && !Y.plots.some((p) => Math.abs(x - p[0]) < 1.9 + room && Math.abs(z - p[1]) < 1.9 + room) && !(Math.abs(z - 2) < 0.9 && x > 0 && x < 6) && !(Math.abs(z - bench[1]) < 0.9 && x < 0 && x > bench[0]) && !(Math.abs(z - evo[1]) < 1.0 && x < 0 && x > evo[0]);
   const tufts = [], sprigs = [], flowers = [], clovers = [];
-  while (tufts.length < 150) {
+  for (let i = 0; i < 600 && tufts.length < 150; i++) {
     // Thickest along the fence, where nobody walks.
     const a = rand() * 6.283, r = rand() < 0.6 ? R - 0.4 - rand() * 2.2 : Math.sqrt(rand()) * R, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (free(x, z, 0.2) && !near(x, z, Y.meadow.center, Y.meadow.radius)) tufts.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.75, 1.35), tint: rand.pick(['#96b04f', '#86a248', '#a9ba5a', '#789a47']) });
   }
   for (let i = 0; i < 220; i++) { const a = rand() * 6.283, r = R + 0.8 + rand() * 22, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) > 1.6 || z < 0) tufts.push({ at: [x, rise(x, z) - 0.03, z], turn: rand() * 6.28, size: rand.range(0.9, 1.7), tint: rand.pick(['#93a953', '#86a04f', '#9bae58']) }); }
-  while (sprigs.length < 210) { const a = rand() * 6.283, r = Math.sqrt(rand()) * R, x = Math.cos(a) * r, z = Math.sin(a) * r; if (free(x, z)) sprigs.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.7, 1.3), tint: rand.pick(['#9bb253', '#8ca64c', '#aebc5e']) }); }
-  while (clovers.length < 60) { const a = rand() * 6.283, r = Math.sqrt(rand()) * (Y.meadow.radius + 0.4), x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r; if (free(x, z)) clovers.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.8, 1.25), tint: rand.pick(PETALS) }); }
-  while (flowers.length < 60) { const k = flowers.length % 12, a = Math.floor(flowers.length / 6) * 0.62 + 0.2, r = R - 1.6 - speck(Math.floor(flowers.length / 6)) * 6, x = Math.cos(a) * r + (rand() - 0.5) * 1.7, z = Math.sin(a) * r + (rand() - 0.5) * 1.7; flowers.push(free(x, z) ? { at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.85, 1.3), tint: PETALS[Math.floor(k / 6) + Math.floor(rand() * 2) * 2] } : { at: [x * 1.12, -5, z], size: 0.01 }); }
+  for (let i = 0; i < 900 && sprigs.length < 210; i++) { const a = rand() * 6.283, r = Math.sqrt(rand()) * R, x = Math.cos(a) * r, z = Math.sin(a) * r; if (free(x, z)) sprigs.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.7, 1.3), tint: rand.pick(['#9bb253', '#8ca64c', '#aebc5e']) }); }
+  for (let i = 0; i < 88; i++) {
+    // In small groups around the edge of the meadow, so the creatures have the middle.
+    const k = Math.floor(i / 4), a = k * 0.286 + (rand() - 0.5) * 0.2, r = Y.meadow.radius + 0.5 - speck(k, 8) * 1.6 + (rand() - 0.5) * 1.1, x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r; if (free(x, z)) clovers.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.5, 0.75), tint: rand.pick(PETALS) }); }
+  for (let i = 0; i < 72; i++) {
+    const k = Math.floor(i / 6), a = k * 0.62 + 0.2, r = R - 1.6 - speck(k) * 6, x = Math.cos(a) * r + (rand() - 0.5) * 1.7, z = Math.sin(a) * r + (rand() - 0.5) * 1.7;
+    if (free(x, z)) flowers.push({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(0.85, 1.3), tint: PETALS[(k + 2 * Math.floor(rand() * 2)) % PETALS.length] });
+  }
   const blade = matt({ sway: 0.07, leafy: true });
   group.add(scatter(plant.tuftShape(), blade, tufts), scatter(plant.sprigShape(), blade, sprigs), scatter(plant.cloverShape(), blade, clovers), scatter(plant.flowerShape(), blade, flowers));
   const reeds = [], pads = [];
@@ -95,7 +101,7 @@ export function createYardScene(db) {
   const flames = createFlames();
   flames.mesh.position.set(fire[0], 0.1, fire[1]);
   const O = createKit(301);
-  O.lit(0.75, () => O.ball(0.46, '#b48cff', { sides: 10, rows: 7, vary: 0.3 }));
+  O.lit(1.1, () => O.ball(0.46, '#c49cff', { sides: 10, rows: 7, vary: 0.45 }));
   const orb = O.mesh(matt(), { cast: false, receive: false });
   const M = createKit(302); M.lit(1, () => M.rock([1, 1, 1], '#cfa8ff', { sides: 5, rows: 3, sink: 0 }));
   const motes = new THREE.InstancedMesh(M.mesh(matt()).geometry, matt(), 22); motes.frustumCulled = false;
@@ -103,7 +109,7 @@ export function createYardScene(db) {
   const gx = Math.cos(gateAngle) * R, gz = Math.sin(gateAngle) * R;
   group.add(glows([
     { at: [fire[0], 0.62, fire[1]], size: 1.9, color: '#ff9a45', strength: 0.5, flicker: 0.3 }, { at: [fire[0], 0.03, fire[1]], size: 4.4, color: '#ff8a3a', strength: 0.4, flicker: 0.25, flat: true },
-    { at: [evo[0], 1.7, evo[1]], size: 1.7, color: '#a070ff', strength: 0.62 }, { at: [evo[0], 0.03, evo[1]], size: 3.6, color: '#8a5cff', strength: 0.3, flat: true },
+    { at: [evo[0], 1.72, evo[1]], size: 2.3, color: '#a14dff', strength: 0.85 }, { at: [evo[0], 1.72, evo[1]], size: 0.75, color: '#ffd9ff', strength: 0.9 }, { at: [evo[0], 0.03, evo[1]], size: 3.6, color: '#8a5cff', strength: 0.3, flat: true },
     ...[-1, 1].flatMap((s) => [{ at: [gx + s * 1.55, 2.75, gz], size: 0.75, color: '#ffc070', strength: 0.5 }]), { at: [gx, 0.03, gz], size: 3.4, color: '#ffb060', strength: 0.24, flat: true },
     { at: [bench[0] - 0.78, 2.05, bench[1] - 0.42], size: 0.8, color: '#ffc070', strength: 0.55 }, { at: [bench[0], 0.03, bench[1]], size: 2.4, color: '#ffb060', strength: 0.22, flat: true },
     ...house.lights.map(([x, y, z, size, strength]) => ({ at: [cot[0] + x, y, cot[1] + z], size, color: '#ffc070', strength })), { at: [cot[0], 0.03, cot[1] + 3.4], size: 3.6, color: '#ffb060', strength: 0.3, flat: true },

@@ -71,7 +71,7 @@ export function addSack(K, [x, y, z], s) {
 
 /** The breeding station: stone steps, three leaning stones and a bowl for the light that floats above. */
 export function addStation(K) {
-  const slab = '#8d86a3', edge = '#aca3c4', deep = '#756d8c';
+  const slab = '#7b7490', edge = '#9a92b0', deep = '#645d78';
   K.drum([[0, 1.5], [0.26, 1.46]], deep, { sides: 8, wonk: 0.04, vary: 0.16, spin: 0.5 });
   K.drum([[0.26, 1.18], [0.56, 1.12]], slab, { sides: 8, wonk: 0.05, vary: 0.16 });
   K.drum([[0.56, 0.56], [0.8, 0.44], [0.98, 0.62]], edge, { sides: 8, vary: 0.14 });
@@ -95,8 +95,7 @@ export function addFirePit(K) {
   K.lit(1.2, () => { for (let i = 0; i < 7; i++) K.rock([0.1, 0.07, 0.1], '#ff7a2c', { at: [Math.cos(i * 0.9) * 0.24, 0.02, Math.sin(i * 0.9) * 0.24], sides: 5, rows: 3 }); });
   for (const [n, a] of [0.9, 2.5, 4.2, 5.5].entries()) {
     const x = Math.cos(a) * 2.3, z = Math.sin(a) * 2.3, dx = -Math.sin(a) * 0.88, dz = Math.cos(a) * 0.88;
-    K.tube([[x - dx, 0.27, z - dz], [x, 0.29, z], [x + dx, 0.27, z + dz]], [0.27, 0.29, 0.26], (r, i) => (r === 0 || r === 3 ? shade(i % 2 ? '#d9a566' : '#c98f52', -0.02) : shade('#7d4c2c', speck(n, r, i) * 0.16 - 0.06)), { sides: 9 });
-    for (const s of [-0.55, 0.55]) K.rock([0.14, 0.1, 0.2], STONE, { at: [x + dx * s, 0, z + dz * s], turn: [0, a, 0], sides: 5, rows: 3 });
+    K.tube([[x - dx, 0.22, z - dz], [x, 0.24, z], [x + dx, 0.22, z + dz]], [0.27, 0.29, 0.26], (r, i) => (r === 0 || r === 3 ? shade(i % 2 ? '#d9a566' : '#c98f52', -0.02) : shade('#7d4c2c', speck(n, r, i) * 0.16 - 0.06)), { sides: 9 });
   }
 }
 
