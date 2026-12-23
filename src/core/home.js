@@ -78,10 +78,10 @@ export function whyNotPack(db, home, variantId) {
 }
 
 /** Move one member from storage into the sack, on top. Returns false if none is stored or it may not go in. */
-export function packCreature(db, home, variantId) {
+export function packCreature(db, home, variantId, { under = false } = {}) {
   if (whyNotPack(db, home, variantId)) return false;
   takeCreature(home, variantId);
-  home.loadout.unshift(variantId);
+  home.loadout[under ? 'push' : 'unshift'](variantId);
   return true;
 }
 export function unpackCreature(home, index) {

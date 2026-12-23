@@ -149,7 +149,7 @@ kbd.off { opacity: .45; }
 body[data-mode=carried] #hud, body[data-mode=carried] .tags { display: none; }
 body[data-mode=home] .life, body[data-mode=home] #charge, body[data-mode=home] .nametag .hp, body[data-mode=home] .combo { display: none; }
 body[data-mode=home] .fuel { visibility: hidden; }
-body[data-mode=home] .hcard > kbd { display: none; }
+body[data-mode=home] .hcard > kbd, #hand.at-home.bare { display: none; }
 body[data-mode=home] #hand { transform: translateX(-50%) scale(.82); transform-origin: 50% 100%; }
 @media (max-width: 1000px) { #help { display: none; } #status-line { bottom: 148px; width: 150px; } #hand { transform: translateX(-50%) scale(.8); transform-origin: 50% 100%; } }
 @media (prefers-reduced-motion: reduce) { .hcard, .hcard-body, .life .icon { animation: none !important; transition: none; } }

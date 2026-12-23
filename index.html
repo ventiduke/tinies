@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tinies prototype</title>
+<title>Tinies</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="styles/hud.css">
+<link rel="stylesheet" href="styles/menus.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -14,8 +15,8 @@
 <canvas id="game"></canvas>
 <div class="tags" id="tags"></div>
 <div id="hud"></div>
-<button id="debug-toggle" title="Toggle the debug panel">Debug (`)</button>
-<div id="carried"><div class="carried-scene"><span>🐜</span><span>🐜</span><span class="you">🧍</span><span>🐜</span><span>🐜</span></div><p>You fell. The sack is lost where it dropped.<br>The tiny ones carry you home.</p></div>
+<button id="debug-toggle" title="Tools for trying things out (the ` key)">Debug</button>
+<div id="carried"><div class="carried-scene"></div><h2>You fell</h2><p>The sack is lost where it dropped. The tiny ones carry you home.</p></div>
 <div id="boot">Loading…</div>
 <script type="module" src="src/game/main.js"></script>
 </body>

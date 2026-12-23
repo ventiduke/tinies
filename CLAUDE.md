@@ -26,7 +26,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/creatures/`, `player.js` | Bodies made in code, and how everything moves |
 | `src/game/effects/` | Statuses, reactions, rings, areas |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
-| `src/ui/`, `src/game/hud.js` | HUD, cards, menus. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
+| `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 

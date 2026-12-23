@@ -6,14 +6,8 @@ import { activeStatuses, reactionCheck, makeHit } from '../core/combat.js';
 import { reactionTier } from '../core/journal.js';
 import { capacity, totalWeight, hand, pile, fuelMax, kindLimit, kindsIn, bestFuel } from '../core/sack.js';
 import { icon, badge } from './icons.js';
+import { h, setText, portraitOf } from './parts.js';
 
-export const h = (tag, cls, ...kids) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  e.append(...kids);
-  return e;
-};
-export const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const setClass = (el, name, on) => { if (el.classList.contains(name) !== !!on) el.classList.toggle(name, !!on); };
 const setVar = (el, name, value) => { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); };
 
@@ -28,14 +22,6 @@ export function causeText(db, cause) {
   if (cause.kind === 'reaction') return `Something is building up with ${other}`;
   if (cause.kind === 'eat') return `Eyeing ${other}`;
   return `Scared of ${other}`;
-}
-
-/** A creature's picture on its own colour. `portrait(speciesId, color)` gives the address. */
-export function portraitOf(portrait, speciesId, card) {
-  const color = FUND_COLORS[card.dominant], url = portrait(speciesId, color), box = h('span', 'portrait');
-  box.style.setProperty('--dom', color);
-  if (url) { const img = h('img'); img.src = url; img.alt = ''; img.draggable = false; box.append(img); }
-  return box;
 }
 
 /** Which reaction a throw of `card` would set off on `target` now, if the player has worked that one out. */
@@ -92,7 +78,7 @@ export function createHand(db, sim, portrait) {
     /** `selected` is the slot F throws; `target` is the creature being looked at. */
     update({ selected = 0, target = null, quiet = false } = {}) {
       const sack = sim.sack, inHand = hand(db, sack), below = pile(sack), atHome = !!sim.yard;
-      setClass(root, 'at-home', atHome);
+      setClass(root, 'at-home', atHome); setClass(root, 'bare', !sack.items.length);
       setClass(root, 'waiting', sack.deployCd > 0);
       const foe = target && target.faction !== 'player' && !quiet ? target : null;
 

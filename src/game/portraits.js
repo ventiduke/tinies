@@ -1,14 +1,15 @@
-// Pictures of creatures for the cards, taken with the game's own renderer from the same bodies
+// Pictures of creatures and materials for the cards and menus, taken with the game's own renderer from the same bodies
 // that walk around in it. One is made the first time it is asked for, and kept.
 
 import * as THREE from 'three';
 import { createMotion } from './creatures/motion.js';
 import { seeded } from './scenery/kit.js';
+import { createPlayer } from './player.js';
 
 const SIZE = 224;
 
 /** `bodiesOf(speciesId, locomotion, size, count, color)` builds the bodies, as for the world. */
-export function createPortraits(renderer, db, bodiesOf) {
+export function createPortraits(renderer, db, bodiesOf, materials) {
   const made = new Map(), box = new THREE.Box3(), mid = new THREE.Vector3(), span = new THREE.Vector3();
   let studio = null;
 
@@ -23,8 +24,8 @@ export function createPortraits(renderer, db, bodiesOf) {
     return { scene, camera, target, canvas, pixels: new Uint8Array(SIZE * SIZE * 4) };
   }
 
-  function take(speciesId, color) {
-    const { scene, camera, target, canvas, pixels } = studio ||= setUp();
+  /** A creature on its own, or three of a swarm. */
+  function creature(speciesId, color) {
     const { body } = db.species[speciesId], swarm = body.swarmSize > 1, rand = seeded(31).range;
     const { bodies, skins } = bodiesOf(speciesId, body.locomotion, body.size, swarm ? 3 : 1, color);
     const group = new THREE.Group(), still = { ...createMotion(1.2), time: 1.2 };
@@ -34,11 +35,20 @@ export function createPortraits(renderer, db, bodiesOf) {
       b.rotation.y = 0.55 + (swarm ? rand(-0.3, 0.3) : 0);
       group.add(b);
     });
+    const url = shoot(group);
+    for (const s of skins) s.mat.dispose();
+    group.traverse((o) => o.skeleton?.dispose());
+    return url;
+  }
+
+  /** Photograph anything that fits in a group, from the front and a little above. */
+  function shoot(group, lift = 0.26, room = 1) {
+    const { scene, camera, target, canvas, pixels } = studio ||= setUp();
     scene.add(group);
     group.updateMatrixWorld(true);
     box.setFromObject(group); box.getCenter(mid); box.getSize(span);
-    const far = (Math.max(span.y, Math.hypot(span.x, span.z) * 0.66) * 0.5) / Math.tan((camera.fov / 360) * Math.PI);
-    camera.position.set(mid.x, mid.y + far * 0.26, mid.z + far); camera.lookAt(mid);
+    const far = room * (Math.max(span.y, Math.hypot(span.x, span.z) * 0.66) * 0.5) / Math.tan((camera.fov / 360) * Math.PI);
+    camera.position.set(mid.x, mid.y + far * lift, mid.z + far); camera.lookAt(mid);
     const before = { target: renderer.getRenderTarget(), shadows: renderer.shadowMap.enabled, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
     renderer.shadowMap.enabled = false;
     renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); renderer.clear();
@@ -46,8 +56,6 @@ export function createPortraits(renderer, db, bodiesOf) {
     renderer.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, pixels);
     renderer.setRenderTarget(before.target); renderer.setClearColor(before.color, before.alpha); renderer.shadowMap.enabled = before.shadows;
     scene.remove(group);
-    for (const s of skins) s.mat.dispose();
-    group.traverse((o) => o.skeleton?.dispose());
 
     // A render target holds light as it is, upside down. Turn it over and encode it for the screen.
     const g = canvas.getContext('2d'), image = g.createImageData(SIZE, SIZE);
@@ -61,13 +69,19 @@ export function createPortraits(renderer, db, bodiesOf) {
   }
 
   /** The address of a picture, or null if one cannot be made. */
-  return (speciesId, color) => {
-    const key = `${speciesId} ${color}`;
+  function kept(key, take) {
     if (!made.has(key)) {
       let url = null;
-      try { url = take(speciesId, color); } catch (err) { console.warn(`No picture of ${speciesId}: ${err.message}`); }
+      try { url = take(); } catch (err) { console.warn(`No picture of ${key}: ${err.message}`); }
       made.set(key, url);
     }
     return made.get(key);
+  }
+  const single = (object, turn = 0) => { const g = new THREE.Group(); object.rotation.y = turn; g.add(object); return g; };
+  return {
+    creature: (speciesId, color) => kept(`${speciesId} ${color}`, () => creature(speciesId, color)),
+    material: (id) => kept(`material ${id}`, () => shoot(single(materials.make(id), 0.5), 0.5)),
+    /** The player lying flat, for the walk home after a fall. */
+    fallen: () => kept('player', () => { const { view, pose } = createPlayer(), g = single(view); pose({ time: 0, dt: 0.016, vel: [0, 0, 0], up: 0, yaw: 0, charge: null, load: 0, upset: 0, hurt: 9 }); view.traverse((o) => { if (o.isBone && o.name === 'sack') o.scale.setScalar(0.001); }); view.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ'); return shoot(g, 0.12, 1.65); }),
   };
 }
