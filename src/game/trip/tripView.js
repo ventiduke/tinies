@@ -27,16 +27,24 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     D.glow(x, 0.8, z, b.radius * 1.5, '#4fd2ff', 0.6 * thin); floor.mark('ring', x, z, b.radius, '#4fd2ff', { strength: thin }); return true;
   }
 
+  /** Light that rises from the ground where the way home is, faster and faster while it wakes (`wake`, 0 to 1). */
+  function stir(x, z, reach, k, t) {
+    const wake = Math.min(1, k);
+    floor.mark('ring', x, z, reach, '#8fe8ff', { strength: 0.35 + 0.5 * wake }); D.glow(x, 0.6, z, 2.2 + 2 * wake, '#8fe8ff', 0.12 + 0.5 * wake);
+    const n = Math.round(6 + 26 * wake); for (let i = 0; i < n; i++) { const f = (t * (0.25 + wake * 0.9) + i / n) % 1, a = i * 2.4 + t * (0.6 + wake * 3), r = reach * (0.85 - 0.6 * f * wake); D.sprite('ember', x + Math.sin(a) * r, 0.1 + f * (1.6 + 3 * wake), z + Math.cos(a) * r, 0.06, 0.06, '#c8f6ff', { fade: Math.sin(f * 3.14) }); }
+    if (wake > 0) D.shine(x, 1.4, z, '#8fe8ff', 30 * wake);
+  }
+
   const show = { sync(sim, t) {
     const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; if (!mode) { beams.length = 0; return; }
     for (let i = beams.length - 1; i >= 0; i--) if (!beam(beams[i], t)) beams.splice(i, 1);
-    const wake = mode.waking ? mode.waking.t / T.ring.seconds : 0, open = mode.ringOpen;
+    const w = mode.waking, wake = w && !w.gate ? w.t / T.ring.seconds : 0, open = mode.ringOpen, me = mode.drone.eyes().pos;
     glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;
     if (open) {
-      floor.mark('ring', rx, rz, T.ring.radius, '#8fe8ff', { strength: 0.35 + 0.5 * wake }); D.glow(rx, 0.6, rz, 2.2 + 2 * wake, '#8fe8ff', 0.12 + 0.5 * wake);
-      const n = Math.round(6 + 26 * wake); for (let i = 0; i < n; i++) { const f = (t * (0.25 + wake * 0.9) + i / n) % 1, a = i * 2.4 + t * (0.6 + wake * 3), r = T.ring.radius * (0.85 - 0.6 * f * wake); D.sprite('ember', rx + Math.sin(a) * r, 0.1 + f * (1.6 + 3 * wake), rz + Math.cos(a) * r, 0.06, 0.06, '#c8f6ff', { fade: Math.sin(f * 3.14) }); }
-      if (wake > 0) D.shine(rx, 1.4, rz, '#8fe8ff', 30 * wake);
+      stir(rx, rz, T.ring.radius, wake, t);
     }
+    // Old gates: a light under those that are awake, and the same stir as in the ring while one wakes.
+    for (const g of mode.wilds.gates) { if (Math.hypot(g.pos[0] - me[0], g.pos[2] - me[2]) > 90) continue; const k = w?.gate === g ? w.t / T.ring.seconds : 0; if (k || g.awake) stir(g.pos[0], g.pos[2], db.lands.gates.reach, k, t); }
     for (const s of mode.sites) {
       const c = s.captive; if (!c || c.captive === 'taken') continue;
       const [x, y, z] = c.pos, r = Math.max(0.62, c.radius * 1.55), eyes = mode.drone.eyes().pos, near = Math.hypot(x - eyes[0], z - eyes[2]);
@@ -64,7 +72,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     else if (e.what === 'jump') bursts.bolt(e.from, e.to, e.color, 0.8);
     else if (e.what === 'freed') { bursts.spray(18, 'crystal', p, 3, 3, () => ({ from: 0.1 + rand() * 0.12, to: 0.04, life: 0.8, pull: 11, spin: 9, floor: true, color: '#ffa0dc' })); bursts.twinkle(p, '#a8ffcc'); }
     else if (e.what === 'rescued') { bursts.twinkle(p, '#a8ffcc'); bursts.strong([p[0], 0.7, p[2]]); }
-    else if (e.what === 'waking') { bursts.hoop(p, T.ring.radius, '#8fe8ff', 0.6); jolt(0.3); }
+    else if (e.what === 'waking') { bursts.hoop(p, e.gate ? db.lands.gates.reach : T.ring.radius, '#8fe8ff', 0.6); jolt(0.3); }
   } };
 
   /** A find going off, or a friend's knack: what it is made of flies out over the whole area it reaches. */

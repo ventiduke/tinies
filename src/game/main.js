@@ -41,8 +41,11 @@ function loadSave(db) {
     const old = deserialize(localStorage.getItem(OLD_SAVE) || '');
     if (old) return { camp: C.campFromOldHome(db, old.home), journal: old.journal };
   } catch { /* storage unavailable: play without saving */ }
-  return { camp: C.createCamp(db), journal: createJournal() };
+  return { camp: newCamp(db), journal: createJournal() };
 }
+
+/** A new save gets a wild of its own. `?seed=` picks one, for checks and pictures. */
+const newCamp = (db) => C.createCamp(db, Number(new URLSearchParams(location.search).get('seed')) || 1 + Math.floor(Math.random() * 2 ** 31));
 
 async function boot() {
   const [db, models] = await Promise.all([loadDb(), loadModels()]);
@@ -133,7 +136,7 @@ async function boot() {
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
     onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
-      camp = C.createCamp(db);
+      camp = newCamp(db);
       for (const k of Object.keys(journal)) delete journal[k];
       Object.assign(journal, createJournal());
       goHome();
@@ -387,6 +390,7 @@ async function boot() {
     get draws() { return view.info.render.calls; },
     get triangles() { return view.info.render.triangles; },
   };
+  if (params.has('trip')) await view.wildReady; // straight into the wild: wait for its plants
   requestAnimationFrame(frame);
 
   // For poking at from the console.

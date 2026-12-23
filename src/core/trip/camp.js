@@ -6,15 +6,18 @@
 //            `guest: true` has no stall yet: it lives in the holding pen and can go on one trip (then `spent`).
 //   stables: how many stalls were added. One stall, one kind.
 //   party:   the ids that come along, as many as the staff can lead
+//   wild:    { seed, gates: keys of old gates that were woken, from: the one trips start at, or null for the first }
 //   lands, buildings: what was cleared and built around the yard (homeland.js)
 
 import { startTrip } from './trip.js';
+import { mix } from './world.js';
 import * as H from './homeland.js';
 
 export const CAMP_VERSION = 1;
 
-export function createCamp(db) {
-  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [] };
+/** `seed` is the wild's: the land stays the same for a save (world.js). */
+export function createCamp(db, seed = 1) {
+  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], wild: { seed, gates: [], from: null } };
   for (const species of S.friends) unlock(db, camp, species);
   camp.party = [camp.animals[0].id];
   return camp;
@@ -138,7 +141,7 @@ export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { time, party: camp.party.map((id) => ({ ...animalOf(camp, id), love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
+  return startTrip(sim, { seed: camp.wild.seed, gates: camp.wild.gates, from: camp.wild.from, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
 }
 
 /** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */
@@ -151,6 +154,7 @@ export function endTrip(db, camp, sim) {
     if (got > a.best) { const before = a.best; a.best = got; if (formsOf(db, a.species).some((f) => f.level > before && f.level <= got)) summary.news.push(a.id); }
   }
   camp.party = camp.party.filter((id) => canGo(animalOf(camp, id))); if (!camp.party.length) camp.party = [camp.animals.find(canGo).id];
+  for (const key of r.woke || []) if (!camp.wild.gates.includes(key)) camp.wild.gates.push(key);
   if (safe) {
     for (const [id, n] of Object.entries(r.bag.things)) store(camp, id, n);
     for (const species of r.bag.creatures) { // one of a kind that is known already goes its own way, and leaves something
@@ -162,6 +166,13 @@ export function endTrip(db, camp, sim) {
   leaveTrip(sim);
   return summary;
 }
+/** Start the next trips at an old gate that is awake, or at the first one (null). */
+/** The gates a trip can start at, the closest first: { key, metres from the first one, way: which side of it }. The first has no key. */
+export function startGates(db, camp) {
+  const S = db.lands.cell, g = db.world.gate, ways = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'];
+  return [{ key: null, metres: 0, way: null }, ...camp.wild.gates.map((key) => { const [i, j] = key.split(',').map(Number), x = (i + 0.5) * S - g[0], z = (j + 0.5) * S - g[2]; return { key, metres: Math.hypot(x, z), way: ways[(Math.round(Math.atan2(x, z) / (Math.PI / 4)) + 8) % 8] }; }).sort((a, b) => a.metres - b.metres)];
+}
+export function startAt(camp, key = null) { if (key && !camp.wild.gates.includes(key)) return false; camp.wild.from = key; return true; }
 /** Leave without an ending (going home from the menu counts as walking out with nothing). */
 export function leaveTrip(sim) {
   sim.mode = null; sim.eye = null; sim.wild = null; sim.lantern = null; sim.droppedSack = null;
@@ -171,7 +182,7 @@ export function leaveTrip(sim) {
 // ---- Saving ------------------------------------------------------------------------------------------------
 export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSION, camp, journal });
 export function loadCamp(text, db = null) {
-  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); return { camp: d.camp, journal: d.journal }; } catch { return null; }
+  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null }; return { camp: d.camp, journal: d.journal }; } catch { return null; }
 }
 /** Saves from when home held a stock of creatures: one of each kind stays, with every form any of them had. The others are paid for. */
 function oneOfEach(db, camp) {

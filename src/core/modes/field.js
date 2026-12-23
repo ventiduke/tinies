@@ -351,6 +351,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   }
 
   function stepFoe(f, dt, folk) {
+    if (f.far) return; // a long way off on a trip (trip/wilds.js): it waits
     f.hurt = Math.max(0, f.hurt - dt); f.lunge = Math.max(0, f.lunge - dt); f.rest = Math.max(0, f.rest - dt); f.held = Math.max(0, f.held - dt);
     let burn = 0;
     for (const id in f.status) { const s = f.status[id]; s.t -= dt; if (id === 'burning') burn += T.burnPerSecond * s.k; if (id === 'toxic') burn += T.toxicPerSecond * s.k; if (s.t <= 0 && (s.k -= dt * 0.8) <= 0) delete f.status[id]; }
@@ -391,7 +392,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
 
   /** Nobody stands inside anybody else. Spread out, our own keep much further apart. */
   function separate(dt) {
-    const wide = F.order.id === 'spread', all = [...F.units.filter((u) => !u.air && !u.held), ...F.foes], n = all.length;
+    const wide = F.order.id === 'spread', all = [...F.units.filter((u) => !u.air && !u.held), ...F.foes.filter((f) => !f.far)], n = all.length;
     for (let i = 0; i < n; i++) {
       const a = all[i];
       for (let j = i + 1; j < n; j++) {

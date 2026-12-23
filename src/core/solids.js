@@ -21,6 +21,27 @@ export function wayOut(s, x, z) {
   return { nx: nx * c + nz * n, nz: -nx * n + nz * c, gap };
 }
 
+/**
+ * The same list, looked up by place: a step checks the few things close by and not all of them. `listFor` gives
+ * everything that could touch a box ([x0, z0] to [x1, z1]). Good for bodies up to `margin` in size.
+ */
+export function solidGrid(listFor, { size = 6, margin = 3 } = {}) {
+  const squares = new Map(), NONE = [];
+  return {
+    length: 1, // there may always be something
+    near(x, z) {
+      const i = Math.floor(x / size), j = Math.floor(z / size), k = i * 65536 + j; let list = squares.get(k);
+      if (!list) {
+        const mx = (i + 0.5) * size, mz = (j + 0.5) * size, reach = (size / 2) * Math.SQRT2 + margin;
+        list = listFor(mx - reach - margin, mz - reach - margin, mx + reach + margin, mz + reach + margin).filter((s) => wayOut(s, mx, mz).gap < reach);
+        if (!list.length) list = NONE; squares.set(k, list);
+      }
+      return list;
+    },
+  };
+}
+const close = (solids, pos) => (solids.near ? solids.near(pos[0], pos[2]) : solids);
+
 const STEP = 0.06; // this close to the top counts as standing on it
 const stops = (s, pos, bed) => (bed || !s.bed) && pos[1] < s.top - STEP;
 
@@ -33,7 +54,7 @@ export function keepOut(solids, pos, radius, { vel = null, around = false, bed =
   let hit = null;
   for (let pass = 0; pass < 2; pass++) {
     let moved = false;
-    for (const s of solids) {
+    for (const s of close(solids, pos)) {
       if (!stops(s, pos, bed)) continue;
       const { nx, nz, gap } = wayOut(s, pos[0], pos[2]);
       if (gap >= radius) continue;
@@ -55,12 +76,12 @@ export function keepOut(solids, pos, radius, { vel = null, around = false, bed =
 /** How high the ground is under a point for someone whose feet were at `from`: the top of what they are above. */
 export function floorUnder(solids, pos, from = pos[1]) {
   let y = 0;
-  for (const s of solids) if (s.top > y && from >= s.top - STEP && wayOut(s, pos[0], pos[2]).gap < 0) y = s.top;
+  for (const s of close(solids, pos)) if (s.top > y && from >= s.top - STEP && wayOut(s, pos[0], pos[2]).gap < 0) y = s.top;
   return y;
 }
 
 /** What a point is inside of, or null. */
 export function inside(solids, pos, room = 0) {
-  for (const s of solids) if (pos[1] < s.top && wayOut(s, pos[0], pos[2]).gap < room) return s;
+  for (const s of close(solids, pos)) if (pos[1] < s.top && wayOut(s, pos[0], pos[2]).gap < room) return s;
   return null;
 }

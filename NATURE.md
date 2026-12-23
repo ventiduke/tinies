@@ -1,8 +1,8 @@
 # The nature library
 
 171 pieces of scenery and everything in the air around them: trees, plants, rocks, ruins, mountains, skies,
-weather, water, and twelve ready-made places. It is a shelf to take things from. **The game itself does not use
-it yet**, so nothing here can break a trip.
+weather, water, and twelve ready-made places. It is a shelf to take things from. **The big wild
+uses it** (`src/game/wild/squares.js`): trees, plants, rocks and ruins. Home and the middle of the wild do not yet.
 
 **Look first:** https://ventiduke.github.io/tinies/nature.html (or `npm run serve` and `/nature.html`).
 Click a piece to see its size, its cost and the line of code that places it.

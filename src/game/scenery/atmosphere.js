@@ -207,8 +207,10 @@ export function createAtmosphere(scene, renderer) {
       if (every > 1 && frame++ % every === 0) renderer.shadowMap.needsUpdate = true;
       dome.position.copy(camera.position); stars.position.copy(camera.position);
       moon.position.set(dir.x, dir.y * 0.55, dir.z).normalize().multiplyScalar(230).add(camera.position); moon.rotation.y = Math.atan2(-dir.x, -dir.z);
-      hills.position.set(camera.position.x * 0.6, 0, camera.position.z * 0.6);
-      clouds.position.set(camera.position.x * 0.8, 0, camera.position.z * 0.8);
+      // The hills stay behind a little as the player walks, but nobody ever gets there.
+      const out = Math.hypot(camera.position.x, camera.position.z), lag = 45 * Math.tanh(out / 110) / Math.max(out, 0.001);
+      hills.position.set(camera.position.x * (1 - lag), 0, camera.position.z * (1 - lag));
+      clouds.position.set(camera.position.x * (1 - lag / 2), 0, camera.position.z * (1 - lag / 2));
       // Move in whole shadow pixels, or every edge would crawl as the player walks.
       const step = (SHADOW_SPAN * 2) / 2048;
       spot.copy(focus).applyQuaternion(turn);

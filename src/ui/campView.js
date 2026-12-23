@@ -58,8 +58,13 @@ export function createCampView(parent, ctx) {
     const known = c.party.map((id) => C.animalOf(c, id)).filter((a) => a?.forms.length);
     s.body.append(h('div', 'side', h('h4', '', `Who comes along: ${c.party.length} of ${most}`), who, known.length ? h('div', 'go-as', known.map((a) => wearing(a))) : null),
       h('div', 'side', h('h4', '', 'You carry'), staffs, h('h4', '', `In the sack: ${used} of ${slots}`), bag, h('h4', '', 'From the stores, to throw'), things.childNodes.length ? things : h('p', 'empty', 'Nothing to throw yet. What you find out there can be thrown, or brought home.')),
-      h('div', 'side ways-up', way('day', 'By day'), way('night', 'By night')));
+      h('div', 'side ways-up', startGates(c), way('day', 'By day'), way('night', 'By night')));
     return s.el;
+  }
+  /** Which gate to step out of, once an old one has been woken. */
+  function startGates(c) {
+    const list = C.startGates(db, c); if (list.length < 2) return null;
+    return h('div', 'start-at', h('h4', '', 'Start at'), h('div', 'start-gates', list.map((g) => { const b = h('button', `wear ${(c.wild.from || null) === g.key ? 'on' : ''}`, icon(g.key ? 'gate' : 'home'), h('span', '', g.key ? `Old gate, ${Math.round(g.metres / 10) * 10} m ${g.way}` : 'The gate at home')); b.type = 'button'; b.dataset.start = g.key || 'first'; b.addEventListener('click', () => { C.startAt(c, g.key); changed(); }); return b; })));
   }
 
   // ---- Stables and stones ---------------------------------------------------------------------------
@@ -195,7 +200,7 @@ export function createCampView(parent, ctx) {
     if (todo.land.includes('clear')) can.push(['land', 'The land around', 'There is enough to clear a piece']);
     if (todo.land.some((x) => x !== 'clear')) can.push(['lot', 'A free lot', `There is enough for a ${B.building[todo.land.find((x) => x !== 'clear')].name.toLowerCase()}`]);
     const back = r.levels.map((l) => ({ a: C.animalOf(c, l.animal), level: l.level })).filter((x) => x.a);
-    const s = h('section', 'sheet trip-result', h('header', 'sheet-head', h('h2', '', safe ? 'Home safe' : 'You fell'), h('p', '', safe ? (r.way === 'ring' ? 'The old ring brought you home.' : 'Through the gate, with everything in the sack.') : 'The tiny ones carried you home. The sack is gone.')),
+    const s = h('section', 'sheet trip-result', h('header', 'sheet-head', h('h2', '', safe ? 'Home safe' : 'You fell'), h('p', '', safe ? (r.way === 'ring' ? 'The old ring brought you home.' : r.way === 'oldGate' ? 'The old gate is awake. You can start there from now on.' : 'Through the gate, with everything in the sack.') : 'The tiny ones carried you home. The sack is gone.')),
       h('div', 'result-cols', h('div', '', h('h4', '', safe ? 'You brought home' : 'Lost with the sack'), list.length ? h('div', 'tiles minis', list) : h('p', 'empty', 'Nothing this time.')),
         h('div', '', h('h4', '', 'Your friends'), h('div', 'tiles minis', back.map(({ a, level }) => tile('mini', face(a.species, a.form), friendDef(db, a.species, a.form).name, null, h('span', 'tile-count', String(level))))), h('p', 'hint', `${m}:${sec} out there. ${r.nests} nest${r.nests === 1 ? '' : 's'} broken, ${r.reactions} reactions.`), Object.keys(r.grown || {}).length ? h('div', 'grown', h('h4', '', 'Grown at home'), h('div', 'cost-row', Object.entries(r.grown).map(([id, n]) => h('span', 'need have', materialPicture(pictures, id), `${n} × ${db.materials[id].name}`)))) : null)),
       can.length ? h('div', 'todo', can.map(([kind, name, what]) => button([h('b', '', name), h('span', '', what)], () => { current = { kind, any: true }; spot = null; render(); }, '', { todo: kind }))) : null,

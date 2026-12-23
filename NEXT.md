@@ -7,7 +7,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 |---|---|---|---|
 | ~~1~~ | Drone: fly ahead and tag things. **Done**, try it with R | Small | Cloud |
 | ~~2~~ | A home you build yourself. **Done**, try it at the signs along the fence | Medium | Cloud |
-| **3** | A big, open wild | Large | Cloud, speed checked by the designer |
+| **3** | A big, open wild. **Walk on past the edge, and wake an old gate.** The map is left | Large | Cloud, speed checked by the designer |
 | **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
 | **6** | Evolution as discovery | Design first | The options are in `EVOLUTION.md`, the designer picks |
@@ -50,16 +50,17 @@ A new building needs an entry in `data/buildings.json` and a drawing in `buildin
 
 ## 3. A big, open wild
 
-Today: one fixed square of 120 metres, five places, one gate. It should feel endless.
+It was one fixed square of 120 metres, five places, one gate. It should feel endless.
 
 - **From a seed, out of good pieces:** lands are spread by rules, nests and landmarks are made by hand and placed by rules.
 - **Farther is harder:** distance from the nearest gate sets the foes and the finds. Time still raises the danger.
 - **Several gates:** old ones are found and woken. Then they are ways home and places to start. The far ring already works like this.
 
-- [ ] 3a. The rules, without pictures: `src/core/trip/world.js`. Same seed, same world. Look up solids by square: today every step checks them all
-- [ ] 3b. Draw it in squares around the player, without a jolt. 140 of 200 draw calls are used now, so far squares must be simpler
-- [ ] 3c. Difficulty by distance, with near, middle and far in `tools/balance.js`
-- [ ] 3d. More gates, choosing one at home, a map, and the map room
+- [x] 3a. The rules, without pictures: `src/core/trip/world.js` and `wilds.js`, numbers in `data/lands.json`. Same seed, same world. Solids are looked up by square
+- [x] 3b. Draw it in squares around the player, without a jolt: `src/game/wild/squares.js`, out of the nature library (B69 to B73 in `DECISIONS.md`)
+- [x] 3c. Difficulty by distance, with near, middle and far in `tools/balance.js`
+- [x] 3d, first half. Old gates to find and wake, and choosing one at home
+- [ ] 3d, second half. A map that fills in, and the map room showing it. `world.js` knows what lies in each square, and `camp.wild` is saved: add the squares that were seen
 
 *Done when* you can walk two minutes in any direction and keep finding something worth stopping for.
 
@@ -68,8 +69,8 @@ Today: one fixed square of 120 metres, five places, one gate. It should feel end
 It should feel alive while you stand still. The style stays (`LOOK.md`): chunky, faceted, clear colours.
 
 **Most of the pieces exist:** `NATURE.md` has trees with leaf clusters, grass with gusts, birds and butterflies, weather,
-and another night sky with a broken moon and northern lights. What is left is putting them in home and the wild, and
-checking that fights stay readable.
+and another night sky with a broken moon and northern lights. The big wild around the middle uses
+its trees, plants and ruins since step 3. What is left is home and the hand-made middle, and checking that fights stay readable.
 
 - [x] 4a. Sky (B67, B68): drifting clouds with volume, warm light near the sun, better stars and moon, cloud shadows on the land
 - [ ] 4b. Trees: crowns of leaf clusters, branches that move, falling leaves

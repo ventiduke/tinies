@@ -1,0 +1,76 @@
+// What lives in the big wild on this trip: nests, guards, things to find, food. The land is always the
+// same for a save (world.js); this changes with every trip. A square fills when the player comes near
+// and goes to sleep when they are far away again, just as they left it. So however wide the world is,
+// only the squares around the player cost anything.
+
+import { createRng } from '../rng.js';
+import { keepOut } from '../solids.js';
+import { mix } from './world.js';
+
+const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+
+/** `make` puts things into the trip: { site, find, food, guard }. `luck` is this trip's own chance. */
+export function createWilds(sim, mode, world, luck, make) {
+  const db = sim.db, L = db.lands, T = db.trip, F = mode.field, time = mode.kit.time, squares = new Map();
+  const wilds = { squares, gates: [], timer: 0 };
+  const known = (key) => (world.first.key === key || (mode.kit.gates || []).includes(key));
+
+  function fill(c) {
+    const r = createRng(mix(luck, c.i, c.j, 11)), tier = world.tierAt(...c.at), [x, z] = c.at;
+    const near = (room) => { const a = r.range(0, 6.283), q = c.radius * Math.sqrt(r.next()) * room; return [x + Math.sin(a) * q, 0, z + Math.cos(a) * q]; };
+    const guards = (list, id, at, tough = 1) => { for (const [kind, n] of Object.entries(list)) for (let k = 0; k < n; k++) { const a = r.range(0, 6.283), q = r.range(2.4, 6.5); make.guard(kind, [at[0] + Math.sin(a) * q, 0, at[1] + Math.cos(a) * q], tough, tier, id); } };
+    if (c.gate) wilds.gates.push({ key: c.key, at: c.gate.at, pos: [x, 0, z], awake: known(c.key), known: known(c.key), tier });
+    else if (c.land) {
+      const like = T.sites.find((s) => s.id === c.land.id);
+      if (like && r.chance(L.nest)) make.site(like, c, r, tier);
+      const rules = db.world.materials.filter((m) => m.terrain === c.land.id && (!m.time || m.time === 'any' || m.time === time)), ids = rules.length ? rules.map((m) => m.material) : T.early.ids;
+      for (let k = L.finds.land + tier.more; k > 0; k--) make.find(r.pick(ids), near(0.92));
+    } else if (c.mark) { // something always waits at a landmark, and farther out it is worth more
+      const at = placed(c, c.mark.cache); guards(c.mark.guards, null, at);
+      if (tier.cache) make.find('heartstone', [at[0], 0, at[1]], tier.cache); else make.find(r.pick(T.early.ids), [at[0], 0, at[1]], T.findCount + 1);
+      for (let k = L.finds.mark + tier.more; k > 0; k--) make.find(r.pick(T.early.ids), near(0.9));
+    } else for (let k = L.finds.woods + tier.more; k > 0; k--) make.find(r.pick(L.finds.woodsOf), [r.range(c.box[0] + 4, c.box[2] - 4), 0, r.range(c.box[1] + 4, c.box[3] - 4)]);
+    for (let k = r.int(...L.food); k > 0; k--) make.food([r.range(c.box[0] + 2, c.box[2] - 2), 0, r.range(c.box[1] + 2, c.box[3] - 2)]);
+  }
+  const placed = (c, [px, pz]) => { const k = Math.cos(c.turn), n = Math.sin(c.turn), m = c.flip ? -1 : 1; return [c.at[0] + px * m * k + pz * n, c.at[1] - px * m * n + pz * k]; };
+
+  /** Which square something belongs to. A freshly hatched one belongs to its nest's. */
+  const nestSquare = (id) => { const s = mode.sites.find((q) => q.nest.id === id); return s ? s.square : null; };
+  const keyAt = (pos) => { const c = world.cell(...world.square(pos[0], pos[2])); return c.middle ? 'middle' : c.key; };
+  wilds.keyAt = keyAt;
+
+  /** The middle was filled by hand already; the others fill or wake up. */
+  wilds.look = () => {
+    const p = sim.player.pos;
+    for (const c of world.around(p[0], p[2], L.awake)) {
+      const key = c.middle ? 'middle' : c.key, s = squares.get(key);
+      if (s?.awake || world.away(c, p[0], p[2]) > L.awake) continue;
+      if (!s) { squares.set(key, { cell: c, awake: true, foes: [], finds: [], food: [] }); if (!c.middle) fill(c); continue; }
+      s.awake = true; F.foes.push(...s.foes); F.finds.push(...s.finds); F.morsels.push(...s.food); s.foes = []; s.finds = []; s.food = [];
+    }
+    let slept = false;
+    for (const s of squares.values()) if (s.awake && world.away(s.cell, p[0], p[2]) > L.asleep) { s.awake = false; slept = true; }
+    // A foe rests with its square, unless it is still after somebody close by. Whoever came hunting and was left behind gives up.
+    F.foes = F.foes.filter((f) => {
+      const d = d2(f.pos, p); f.far = d > L.awake * 0.6 && !f.hunt;
+      if (d < L.awake) return true;
+      const key = f.square ??= f.nest ? nestSquare(f.nest) : null; if (!key) return d < L.asleep;
+      const s = squares.get(key); if (!s || s.awake) return true;
+      f.hunt = false; f.target = null; s.foes.push(f); return false;
+    });
+    if (!slept) return;
+    const rest = (list, into) => list.filter((o) => { const s = squares.get(keyAt(o.pos)); if (!s || s.awake) return true; if (!o.taken) s[into].push(o); return false; });
+    F.finds = rest(F.finds, 'finds'); F.morsels = rest(F.morsels, 'food');
+  };
+  wilds.step = (dt) => { if ((wilds.timer -= dt) <= 0) { wilds.timer = 0.5; wilds.look(); } };
+  /** Is the square a site belongs to awake? */
+  wilds.awake = (site) => squares.get(site.square)?.awake !== false;
+  /** The gate that brings the player home from here: the closest one that is awake. */
+  wilds.home = () => {
+    const p = sim.player.pos; let best = [world.first.at[0], 0, world.first.at[1]], d = d2(best, p);
+    for (const key of [...(mode.kit.gates || []), ...wilds.gates.filter((g) => g.awake).map((g) => g.key)]) { const [i, j] = key.split(',').map(Number), at = [(i + 0.5) * L.cell, 0, (j + 0.5) * L.cell], q = d2(at, p); if (q < d) { d = q; best = at; } }
+    return best;
+  };
+  wilds.settle = (pos, room) => keepOut(sim.solids, pos, room);
+  return wilds;
+}
