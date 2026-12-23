@@ -5,9 +5,9 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | File in the game | Made with | Plan or licence | Prompt or link | Date |
 |---|---|---|---|---|
 | `assets/models/puddleSlug.glb` | Picture: Gemini. Shape: Tripo. Colours and clean-up: Blender | Tripo paid membership | `art/puddleSlug.md`, `art/blender/puddleSlug.py` | 2026-12-22 |
-| `assets/models/emberMite.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo, through the connected Studio account | `art/batch-1.md`, `art/blender/emberMite.py` | 2026-12-22 |
-| `assets/models/sparkMoth.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo, through the connected Studio account | `art/batch-1.md`, `art/blender/sparkMoth.py` | 2026-12-22 |
-| `assets/models/frostSnail.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo, through the connected Studio account | `art/batch-1.md`, `art/blender/frostSnail.py` | 2026-12-22 |
+| `assets/models/emberMite.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/emberMite.py` | 2026-12-22 |
+| `assets/models/sparkMoth.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/sparkMoth.py` | 2026-12-22 |
+| `assets/models/frostSnail.glb` | Picture: Gemini. Shape: Tripo Smart Mesh P1. Colours and clean-up: Blender | Tripo paid membership | `art/batch-1.md`, `art/blender/frostSnail.py` | 2026-12-22 |
 
 ## Making a creature model
 
