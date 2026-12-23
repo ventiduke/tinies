@@ -117,6 +117,8 @@ export function createAtmosphere(scene, renderer) {
     /** On slower computers the shadows are drawn again only every few frames. */
     set shadowEvery(n) { every = n; renderer.shadowMap.autoUpdate = n === 1; },
     sun, fill,
+    /** Which way the sun or the moon is. */
+    toSun: dir,
     get mood() { return mood; },
     set(name) {
       mood = MOODS[name];

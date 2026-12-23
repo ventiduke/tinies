@@ -110,27 +110,41 @@ Colours with a meaning stay with that meaning: cyan and red rings, and the statu
 
 ## Effects
 
+**The world is low-poly and flat; the effects are not.** Fire, water, ice and light look like the real
+thing, clear and crisp, so whatever is happening stands out from the scenery. No outlines, no flat
+coloured shapes, no cartoon stars or puffs.
+
+- One noise picture and one set of light colours (`effects/air.js`) feed every effect, so smoke has a
+  lit side and a shaded side, and water, ice, honey and oil reflect the sky they are under.
+- Fire and lightning light up the ground and creatures around them, a lot at night and a little by day.
+- Hard edges, small pieces, thin lines. Detail comes from many small sparks and drops, not from big shapes.
+- Smoke-like pieces fade out where they meet the ground.
+
 Statuses sit **on** the creature. Each has its own shape and movement, so it can be told apart without
 colour. More strength means more or larger pieces.
 
 | Status | Looks like |
 |---|---|
-| Burning | Chunky flame tongues on the back |
-| Wet | Drops falling off, a darker shiny body |
-| Charged | Short jagged sparks that jump around |
-| Frozen | Ice crystals growing on the body, then a clear block when frozen solid |
-| Oiled | Dark drips and a rainbow-edged slick underneath |
-| Sticky | Amber blobs and strands to the ground |
-| Toxic | Green bubbles that rise and pop |
+| Burning | Flames licking up from the back, embers, a little dark smoke |
+| Wet | Beads that run down, fall and splash, a puddle that mirrors the sky, a darker shiny body |
+| Charged | Thin white-hot arcs jumping over the body and into the ground |
+| Frozen | Clear ice shards on the body, frost creeping over the ground, then a block of ice when frozen solid |
+| Oiled | Black glossy drips and a slick with a thin film of colour |
+| Sticky | Glossy honey with strands to the ground |
+| Toxic | Thin-skinned bubbles that rise and pop in green vapour |
 | Glowing | A soft halo and slow motes |
-| Lure | Pink rings closing inwards |
-| Fear | Violet jagged rings going outwards |
+| Lure | Fine pink rings closing inwards, motes spiralling in |
+| Fear | Dark violet tongues and wisps reaching outwards |
 
-Reactions are bigger, one-off events, each with its own outline: a branching bolt, a white puff cloud,
-a round blast with flying chunks, a burst of ice shards, a low rolling haze. They are never named or
-explained in the scene.
+Reactions are bigger, one-off events, each with its own outline: a forked bolt, billowing steam with an
+open middle, a fireball that cools into smoke over scorched ground, a burst of ice shards, a low rolling
+haze. They are never named or explained in the scene.
 
-Particles are pooled and instanced: no new objects during play.
+Areas have real surfaces: charred ground with glowing cracks, water, cracked ice, oil, honey, scum,
+crawling arcs. A thin line marks the true edge where the surface alone does not.
+
+Particles are pooled and instanced: no new objects during play. All camera-facing pieces are one draw
+call, all ground marks another.
 
 ## Budgets
 
@@ -139,9 +153,9 @@ Measured with `node tools/shots.js OUTDIR perf` at 1920×1080 on Intel Arc integ
 
 | | Before | After | Limit |
 |---|---|---|---|
-| Frame, home / day / night / fight | 4.9 / 2.9 / 2.9 / 3.6 ms | 7.1 / 6.6 / 7.0 / 9.8 ms | 8 ms |
-| Slow frame, same order | 9.8 / 7.3 / 7.9 / 10.2 ms | 15.6 / 10.9 / 11.4 / 14.8 ms | 14 ms |
-| Draw calls, same order | 240 / 338 / 339 / 476 | 140 / 137 / 144 / 274 | 200 |
+| Frame, home / day / night / fight | 4.9 / 2.9 / 2.9 / 3.6 ms | 7.2 / 6.3 / 7.1 / 11.3 ms | 8 ms |
+| Slow frame, same order | 9.8 / 7.3 / 7.9 / 10.2 ms | 15.2 / 11.2 / 10.9 / 16.6 ms | 14 ms |
+| Draw calls, same order | 240 / 338 / 339 / 476 | 141 / 137 / 145 / 296 | 200 |
 | First load | 3.0 MB, uncompressed | 3.1 MB, 0.8 MB sent | 8 MB |
 
 The "fight" here has 24 extra creatures at once, more than a real one. It is over the limits, but still under

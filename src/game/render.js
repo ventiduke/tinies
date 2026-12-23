@@ -17,7 +17,9 @@ import { placeholderBody } from './creatureBody.js';
 import { flap } from './models.js';
 import { createMotion, follow } from './creatures/motion.js';
 import { createPieces } from './effects/pieces.js';
-import { createFloor, drawZone } from './effects/floor.js';
+import { createFloor } from './effects/floor.js';
+import { drawZone } from './effects/zones.js';
+import { setLight, turnLight } from './effects/air.js';
 import { createQuality, STEPS } from './quality.js';
 import { createBursts } from './effects/bursts.js';
 import { drawStatus } from './effects/statuses.js';
@@ -89,7 +91,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       let v = huskViews.get(hk.id);
       if (!v) huskViews.set(hk.id, v = buildHusk(hk));
       // The stars shrink away through the last three seconds.
-      if (hk.dazed > 0) for (let i = 0; i < 5; i++) { const a = time * 2.6 + (i / 5) * 6.283; D.draw('star', hk.pos[0] + Math.sin(a) * v.r, v.top + 0.35 + Math.sin(time * 4 + i) * 0.05, hk.pos[2] + Math.cos(a) * v.r, 0.2 * Math.min(1, hk.dazed / 3), i % 2 ? '#ffffff' : '#ffe45c', [0, a, 0]); }
+      if (hk.dazed > 0) for (let i = 0; i < 5; i++) { const a = time * 2.6 + (i / 5) * 6.283, size = 0.2 * Math.min(1, hk.dazed / 3), y = v.top + 0.35 + Math.sin(time * 4 + i) * 0.05; D.sprite('flash', hk.pos[0] + Math.sin(a) * v.r, y, hk.pos[2] + Math.cos(a) * v.r, size, size, '#ffe45c', { pull: 0.2 }); D.sprite('ember', hk.pos[0] + Math.sin(a) * v.r, y, hk.pos[2] + Math.cos(a) * v.r, size * 0.4, size * 0.4, '#ffe45c', { pull: 0.2 }); }
       if (v.gem) { v.gem.visible = hk.count > 0; v.gem.position.y = v.top + 0.75 + Math.sin(time * 2 + hk.id) * 0.06; v.gem.rotation.y = time * 1.2; }
     }
     for (const [id, v] of huskViews) if (!seen.has(id)) { release(v.g, v.skins); huskViews.delete(id); }
@@ -109,7 +111,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       wildGroup.visible = !atHome;
       yard.group.visible = atHome;
       air.set(tod);
-      D.air.set({ home: '#ffe6cc', day: '#ffffff', night: '#8fa9cf' }[tod]);
+      setLight(tod, air.toSun);
       lamps.forEach((l, i) => { const at = atHome ? yard.lamps[i] : wild.lamps[tod][i]; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
       if (!atHome) wild.set(tod);
     }
@@ -212,12 +214,12 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
         s.mat.opacity = cloaked ? 0.3 : s.opacity;
         if (s.color) {
           s.mat.color.copy(s.color);
-          if (wet) s.mat.color.lerp(DAMP, 0.4); if (frozen) s.mat.color.lerp(ICE, 0.8); else if (flash) s.mat.color.lerp(FLASH, 0.6);
+          if (wet) s.mat.color.lerp(DAMP, 0.4); if (frozen) s.mat.color.lerp(ICE, 0.8); else if (flash) s.mat.color.lerp(FLASH, struck ? 0.5 : 0.25);
         }
         // A model's texture can be dark enough to hide the tint, so it glows a little as well.
         if (s.emissive) {
           s.mat.emissive.copy(s.emissive);
-          if (frozen) s.mat.emissive.lerp(ICE, 0.35); else if (flash) s.mat.emissive.lerp(FLASH, struck ? 0.7 : 0.35);
+          if (frozen) s.mat.emissive.lerp(ICE, 0.35); else if (flash) s.mat.emissive.lerp(FLASH, struck ? 0.42 : 0.14);
         }
       }
       // Statuses sit on the body. One it is born with shows quietly.
@@ -225,7 +227,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const b = v.body, grown = v.group.scale.x, cos = Math.cos(a.yaw), sin = Math.sin(a.yaw);
       b.x = v.group.position.x; b.y = v.group.position.y; b.z = v.group.position.z; b.yaw = a.yaw; b.held = frozen; b.spots.length = 0;
       for (let i = 0; i < Math.min(alive, b.all.length); i++) { const [x, z] = b.all[i], w = b.turned[i]; w[0] = (x * cos + z * sin) * grown; w[1] = (-x * sin + z * cos) * grown; b.spots.push(w); }
-      if (b.spots.length) for (const q of st) drawStatus(D, q.id, q.innate ? 0.05 : q.strength, b, time);
+      if (b.spots.length) for (const q of st) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, b, time);
     }
     for (const id of [...views.keys()]) if (!seen.has(id)) dropAgent(id);
   }
@@ -249,7 +251,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const f = fuses[i], k = (time - f.at) / f.seconds;
       if (k >= 1 || k < 0) { fuses.splice(i, 1); continue; }
       const t = sim.byId(f.targetId) || (f.targetId === sim.player.id ? sim.player : null), pos = t?.pos ? [t.pos[0], t.pos[1] + (t.radius || 0.5), t.pos[2]] : f.pos;
-      bursts.fuse(D, pos, k, (t?.radius || 0.5) + 0.35, f.color, f.power);
+      bursts.fuse(D, floor, pos, k, (t?.radius || 0.5) + 0.35, f.color, f.power);
     }
   }
   const kindOf = (m) => (m ? m.def.kind : null);
@@ -261,7 +263,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const p = sim.player, up = !p.onGround;
     if (p.state !== 'active') return;
     [me.x, me.y, me.z] = p.pos; me.yaw = p.yaw; me.held = p.rt.frozenLock > 0;
-    for (const q of activeStatuses(p.rt)) drawStatus(D, q.id, q.innate ? 0.05 : q.strength, me, time);
+    for (const q of activeStatuses(p.rt)) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, me, time);
     run += up ? 0 : Math.hypot(p.vel[0], p.vel[2]) * dt;
     if (run > 1.6) { run = 0; bursts.dust(p.pos, 2, 0.45); }
     if (wasUp && !up) bursts.dust(p.pos, 7, 0.75);
@@ -272,18 +274,17 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const paths = new Map(); // where each shot was, for its tail
   function syncShots(time, dt) {
     for (const z of sim.zones) {
-      const color = z.kind === 'mist' ? '#eef5fa' : db.effects[z.statusId].color;
-      floor.zone(z.pos[0], z.pos[2], z.radius, z.statusId === 'oiled' ? '#3a2f24' : color, z.id, Math.min(1, z.ttl / 1.5) * (z.kind === 'mist' ? 0.4 : 0.9), z.statusId === 'wet' ? 1 : 0);
-      drawZone(D, z, color, time);
+      drawZone(D, floor, z, z.kind === 'mist' ? '#eef5fa' : db.effects[z.statusId].color, time);
     }
     for (const p of sim.projectiles) {
       let was = paths.get(p.id);
       if (!was) paths.set(p.id, was = { from: p.pos.slice(), dir: [0, 0, 0], seen: 0 });
       if (dt > 0) for (let i = 0; i < 3; i++) { was.dir[i] = (p.pos[i] - was.from[i]) || was.dir[i]; was.from[i] = p.pos[i]; }
       was.seen = time;
-      const l = Math.hypot(...was.dir) || 1, pale = 0.15 * Math.sin(time * 30 + p.id);
-      D.draw('ball', p.pos[0], p.pos[1], p.pos[2], 0.15 + pale * 0.1, '#fffdf0'); D.glow(p.pos[0], p.pos[1], p.pos[2], 0.55, p.color, 0.8);
-      for (let i = 1; i < 5; i++) D.draw('ball', p.pos[0] - (was.dir[0] / l) * i * 0.17, p.pos[1] - (was.dir[1] / l) * i * 0.17, p.pos[2] - (was.dir[2] / l) * i * 0.17, 0.15 - i * 0.027, p.color);
+      const l = Math.hypot(...was.dir) || 1, back = (d) => [p.pos[0] - (was.dir[0] / l) * d, p.pos[1] - (was.dir[1] / l) * d, p.pos[2] - (was.dir[2] / l) * d];
+      D.streak('spark', back(1.1), p.pos, 0.13, p.color); D.sprite('ember', p.pos[0], p.pos[1], p.pos[2], 0.2, 0.2, p.color); D.glow(p.pos[0], p.pos[1], p.pos[2], 0.5, p.color, 0.45);
+      for (let i = 0; i < 4; i++) { const f = (time * 2.4 + i / 4 + p.id * 0.3) % 1, at = back(0.2 + f * 1.1); D.sprite('ember', at[0] + Math.sin(i * 9 + p.id) * 0.1 * f, at[1] - 0.12 * f * f, at[2] + Math.cos(i * 7) * 0.1 * f, 0.04 * (1 - f), 0.04 * (1 - f), p.color); }
+      D.shine(p.pos[0], p.pos[1] + 0.3, p.pos[2], p.color, 4);
     }
     for (const [id, was] of paths) if (was.seen !== time) paths.delete(id);
   }
@@ -297,7 +298,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     if (act) traveller.act(act);
     if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
     if (e.type === 'fuse') fuses.push({ at: sim.time, seconds: e.seconds, pos: e.pos, targetId: e.targetId, color: db.effects[e.id].color, power: e.power ?? 1 });
-    else if (e.type === 'crash') { bursts.dust(e.pos, 14, 1 + e.radius); if (e.dazed) bursts.spray(9, 'chunk', [e.pos[0], 0.5, e.pos[2]], 3, 3.4, { from: 0.16, to: 0.04, life: 0.7, pull: 11, spin: 8, floor: true, color: '#8790a0' }); }
+    else if (e.type === 'crash') { bursts.dust(e.pos, 14, 1 + e.radius); if (e.dazed) bursts.spray(12, 'chunk', [e.pos[0], 0.5, e.pos[2]], 3, 3.4, { from: 0.1, to: 0.04, life: 0.7, pull: 11, spin: 8, floor: true, color: '#8790a0' }); }
     else if (e.type === 'move') {
       if (e.phase === 'go' && e.radius) { bursts.hoop(e.pos, e.radius, e.statusId ? db.effects[e.statusId].color : '#ffffff', 0.4); if (e.kind !== 'hop') bursts.dust(e.pos, 9, e.radius * 0.5); }
       if (e.phase === 'go' && e.kind === 'dash') bursts.dust(e.pos, 10, 1);
@@ -313,7 +314,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       if (v) { v.flash = 0.09; if (from?.pos) { const dx = e.pos[0] - from.pos[0], dz = e.pos[2] - from.pos[2], l = Math.hypot(dx, dz) || 1; v.push[0] += (dx / l) * 0.16; v.push[1] += (dz / l) * 0.16; } }
     } else if (e.type === 'status') {
       if (e.pos) bursts.status(e.id, e.pos);
-      if (e.froze && e.pos) bursts.hoop(e.pos, 1.2, '#d8f6ff', 0.3, 'jag');
+      if (e.froze && e.pos) bursts.hoop(e.pos, 1.2, '#d8f6ff', 0.3);
     } else if (e.type === 'net') {
       bursts.net(e.caught ? e.pos : [sim.player.pos[0] + Math.sin(sim.player.yaw) * 1.6, 0, sim.player.pos[2] + Math.cos(sim.player.yaw) * 1.6], 0.8, e.caught);
     } else if (e.type === 'gather') bursts.twinkle(e.pos, '#ffe98a');
@@ -325,8 +326,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const color = a.card.hitStatus ? db.effects[a.card.hitStatus].color : '#ffffff';
       bursts.hoop(e.pos, a.card.stats.range, color, 0.42); bursts.hoop(e.pos, a.card.stats.range * 0.7, color, 0.34);
     } else if ((e.type === 'payoff' || e.type === 'chargedAttack') && e.pos) {
-      bursts.hoop(e.pos, 1.4, '#ffe98a', 0.4, 'jag'); bursts.spray(9, 'star', e.pos, 2.4, 3, { from: 0.16, to: 0.02, life: 0.5, pull: 5, spin: 5, color: '#fff0a0' });
-    } else if (e.type === 'eat' && e.pos) bursts.spray(5, 'chunk', e.pos, 1.4, 2.2, { from: 0.08, to: 0.02, life: 0.4, pull: 9, spin: 8, color: '#d8c0a0' });
+      bursts.strong(e.pos);
+    } else if (e.type === 'eat' && e.pos) bursts.spray(5, 'chunk', e.pos, 1.4, 2.2, { from: 0.04, to: 0.015, life: 0.4, pull: 9, spin: 8, color: '#d8c0a0' });
     else if (e.type === 'sack' && e.kind === 'reaction' && e.id) bursts.react(e.id, onBack(), { scale: 0.4, reach: 0.9 });
     else if (e.type === 'playerDown') bursts.dust(sim.player.pos, 12, 1.4);
     else if (e.type === 'playerRespawn') bursts.twinkle(sim.player.pos, '#fff0c0');
@@ -392,7 +393,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     shake(dt, time);
     if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
 
-    D.begin(); floor.begin();
+    D.begin(); floor.begin(); D.eye.copy(camera.position);
     const land = sim.throwLanding(charge ?? 1);
     aimed = charge != null ? land : null;
     const far = Math.hypot(land[0] - camera.position.x, land[2] - camera.position.z);
@@ -400,7 +401,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     if (aimed && !sim.yard && p.state === 'active') {
       // A marker hangs over the spot, because from behind the player the ring itself is seen almost edge-on.
       const s = Math.max(0.6, far / 15), y = s * 1.7 + Math.sin(time * 7) * 0.1 * s;
-      D.draw('crystal', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], '#ffe24a', [Math.PI, time * 2, 0]);
+      D.draw('marker', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], '#ffe24a', [Math.PI, time * 2, 0]);
       D.glow(land[0], y - s * 0.4, land[2], s * 0.9, '#ffd24a', 0.35);
       // How far the chosen creature's entrance will reach.
       if (throwing?.move?.radius) floor.circle(land[0], land[2], throwing.move.radius, 0, '#ffe24a', 0.9);
@@ -416,8 +417,9 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     syncPlayerMarks(time, dt);
     syncWarnings(time);
     syncShots(time, dt);
-    bursts.draw(D, dt);
-    D.end(); floor.end();
+    bursts.draw(D, floor, dt);
+    camera.updateMatrixWorld(); turnLight(camera);
+    D.end(camera, dt); floor.end();
     renderer.render(scene, camera);
   }
 

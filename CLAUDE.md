@@ -24,7 +24,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/wild/` | The wild: land, materials, lantern |
 | `src/game/scenery/` | Kit, light, ground and plants for both places |
 | `src/game/creatures/`, `player.js` | Bodies made in code, and how everything moves |
-| `src/game/effects/` | Statuses, reactions, rings, areas |
+| `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |

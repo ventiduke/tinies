@@ -1,102 +1,84 @@
-// The small shapes every effect is made of. Each shape is one draw call. Nothing is kept between
-// frames: whoever wants a flame or a drop asks for it again each frame, so nothing is created in play.
+// The pieces every effect is made of. Solid ones (ice, honey, oil, rubble) are here: each shape is one
+// draw call and reflects the sky. The flat ones that face the camera are in sprites.js. Nothing is kept
+// between frames: whoever wants a flame or a drop asks for it again each frame.
 
 import * as THREE from 'three';
-import { createKit, shade, speck } from '../scenery/kit.js';
+import { createKit, shade } from '../scenery/kit.js';
+import { BLEND, GLSL, lampPower, light } from './air.js';
+import { createSprites } from './sprites.js';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const ring = (y, r, n, turn = 0) => Array.from({ length: n }, (_, i) => v(Math.sin(((i + turn) / n) * 6.283) * r, y, Math.cos(((i + turn) / n) * 6.283) * r));
-/** Light baked into the facets, because these shapes shine by themselves. */
-const lit = (low = -0.3) => (r, i) => shade('#ffffff', low * (0.35 + 0.65 * speck(r, i, 7)) - 0.04 * r);
-const flatRing = (K, n, inner, outer) => { for (let i = 0; i < n; i++) K.facet([inner(i), outer(i), outer(i + 1), inner(i + 1)], '#ffffff'); };
-const round = (r, n) => (i) => v(Math.sin((i / n) * 6.283) * r, 0, Math.cos((i / n) * 6.283) * r);
-const star = (a, b, n) => (i) => { const r = i % 2 ? a : b; return v(Math.sin((i / n) * 6.283) * r, 0, Math.cos((i / n) * 6.283) * r); };
+const kit = (seed, make) => { const K = createKit(seed); make(K); return K.geometry(); };
+const smooth = (geo, move) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...move(p.getX(i), p.getY(i), p.getZ(i))); geo.computeVertexNormals(); return geo; };
 
 const SHAPES = {
-  flame: [220, (K) => K.skinRows([[v(0.12, 1, 0)], ring(0.58, 0.24, 6), ring(0.24, 0.38, 6, 0.5), ring(0, 0.2, 6)], lit())],
-  drop: [160, (K) => K.skinRows([[v(0, 1, 0)], ring(0.45, 0.3, 6), ring(0.1, 0.42, 6, 0.5), [v(0, -0.25, 0)]], lit())],
-  spark: [120, (K) => { for (const e of [0.055, 0]) for (const [p, q] of [[[-0.12, 1], [0.16, 0.32]], [[0.16, 0.32], [-0.16, 0.1]], [[-0.16, 0.1], [0.1, -0.9]]]) for (const side of e ? [0] : [-0.012, 0.012]) K.facet([v(p[0] - 0.07 - e, p[1] + e, side), v(q[0] - 0.09 - e, q[1] - e, side), v(q[0] + 0.09 + e, q[1] - e, side), v(p[0] + 0.07 + e, p[1] + e, side)], e ? '#8a4a10' : '#ffffff'); }],
-  crystal: [220, (K) => K.skinRows([[v(0, 1, 0)], ring(0.68, 0.24, 5), ring(0, 0.18, 5)], (r, i) => shade('#ffffff', i % 2 ? -0.24 : -0.04))],
-  ball: [320, (K) => K.ball(1, '#ffffff', { sides: 7, rows: 5, vary: 0.3 })],
-  chunk: [160, (K) => K.rock([1, 0.8, 0.9], lit(-0.4), { sides: 5, rows: 3, wonk: 0.6 })],
-  beam: [260, (K) => K.box([1, 1, 1], '#ffffff', { at: [0, -0.5, 0.5], wonk: 0, vary: 0.2 })],
-  star: [80, (K) => { for (const s of [1, -1]) for (let i = 0; i < 10; i++) { const p = (k) => { const r = k % 2 ? 0.42 : 1; return v(Math.sin((k / 10) * 6.283) * r, Math.cos((k / 10) * 6.283) * r, 0); }; const f = [v(0, 0, s * 0.3), p(i), p(i + 1)]; K.facet(s > 0 ? f.reverse() : f, shade('#ffffff', i % 2 ? -0.16 : 0)); } }],
-  net: [4, (K) => { for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283, at = (t) => [Math.sin(a) * Math.sin(t), Math.cos(t) * 0.75, Math.cos(a) * Math.sin(t)]; K.tube([at(0), at(0.55), at(1.1), at(1.6)], [0.014, 0.018, 0.018, 0.022], '#ffffff', { sides: 3 }); } for (const t of [0.55, 1.1, 1.6]) { const p = Array.from({ length: 11 }, (_, i) => [Math.sin((i / 10) * 6.283) * Math.sin(t), Math.cos(t) * 0.75, Math.cos((i / 10) * 6.283) * Math.sin(t)]); K.tube(p, p.map(() => (t > 1.5 ? 0.03 : 0.016)), '#ffffff', { sides: 3 }); } }],
+  // A shard: six uneven sides and a slanted point.
+  crystal: ['ice', 260, () => kit(801, (K) => K.skinRows([[v(0.05, 1, 0.02)], ring(0.74, 0.17, 6).map((p, i) => p.setY(p.y + 0.09 * Math.sin(i * 2.1))), ring(0.1, 0.2, 6), ring(0, 0.15, 6)], () => '#ffffff'))],
+  block: ['ice', 24, () => kit(802, (K) => K.rock([1, 1, 1], () => '#ffffff', { sides: 7, rows: 4, wonk: 0.16 }))],
+  blob: ['goo', 200, () => new THREE.SphereGeometry(1, 14, 10)],
+  drip: ['oil', 120, () => smooth(new THREE.SphereGeometry(1, 10, 10), (x, y, z) => { const k = y > 0 ? (1 - y) ** 0.8 : 1; return [x * k * 0.55, y > 0 ? y * 1.6 : y * 0.6, z * k * 0.55]; })],
+  chunk: ['rubble', 200, () => kit(803, (K) => K.rock([1, 0.8, 0.9], () => '#ffffff', { sides: 5, rows: 3, wonk: 0.6 }))],
+  net: ['cord', 4, () => kit(804, (K) => { for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283, at = (t) => [Math.sin(a) * Math.sin(t), Math.cos(t) * 0.75, Math.cos(a) * Math.sin(t)]; K.tube([at(0), at(0.55), at(1.1), at(1.6)], [0.012, 0.014, 0.014, 0.018], '#ffffff', { sides: 4 }); } for (const t of [0.3, 0.55, 0.82, 1.1, 1.36, 1.6]) { const p = Array.from({ length: 11 }, (_, i) => [Math.sin((i / 10) * 6.283) * Math.sin(t), Math.cos(t) * 0.75, Math.cos((i / 10) * 6.283) * Math.sin(t)]); K.tube(p, p.map(() => (t > 1.5 ? 0.024 : 0.011)), '#ffffff', { sides: 4 }); } })],
+  marker: ['plain', 4, () => kit(805, (K) => K.skinRows([[v(0, 1, 0)], ring(0.68, 0.24, 5), ring(0, 0.18, 5)], (r, i) => shade('#ffffff', i % 2 ? -0.24 : -0.04)))],
 };
-// These fade, so they carry a strength each and are drawn after everything solid.
-const FADING = {
-  puff: [260, (K) => K.ball(1, '#ffffff', { sides: 8, rows: 6, vary: 0.1 })],
-  hoop: [80, (K) => flatRing(K, 32, round(0.9, 32), round(1, 32))],
-  jag: [60, (K) => flatRing(K, 28, star(0.72, 0.9, 28), star(0.86, 1.08, 28))],
-  block: [24, (K) => { K.box([1, 1, 1], (r) => shade('#ffffff', [0, -0.12, -0.2, -0.08, 0.1, -0.2][r]), { wonk: 0.12, taper: 0.12 }); }],
-  slick: [40, (K) => { const C = ['#b04fd0', '#3f8fe0', '#37c07a', '#d6c43c', '#d8663c']; for (let i = 0; i < 20; i++) { const a = round(0.84, 20), b = round(1, 20); K.facet([v(0, 0, 0), a(i), a(i + 1)], '#1f1a16'); K.facet([a(i), b(i), b(i + 1), a(i + 1)], C[Math.floor(i / 2) % 5]); } }],
+// How each stuff takes the light. `c` is the colour, `a` how much it covers.
+const STUFF = {
+  ice: `float veins = texture2D( uNoise, vO.xy * 0.45 + vO.z * 0.3 ).a, frost = texture2D( uNoise, vO.zy * 0.6 ).r;
+    vec3 through = mix( sky( refract( -V, N, 0.76 ) ), vec3( 0.55, 0.82, 1.0 ), 0.55 ); c = vC * mix( uDim * 0.6 + 0.42, uSunC, 0.25 + 0.7 * max( 0.0, dot( N, uSun ) ) ) * ( 0.5 + 0.6 * through );
+    c += vC * 0.4 * ( 1.0 - smoothstep( 0.0, 0.09, veins ) ) + 0.12 * frost; c = mix( c, mix( sky( R ), uTop, 0.35 ) + 0.12, 0.15 + 0.5 * rim ); c += vC * 0.3 * smoothstep( 0.35, 0.9, rim ); c += uSunC * pow( shine, 40.0 ) * 1.3; a = 0.84 + 0.16 * rim + pow( shine, 40.0 );`,
+  goo: `float deep = max( 0.0, dot( N, V ) ); c = mix( vC * vec3( 1.25, 1.1, 0.75 ), vC * vec3( 0.72, 0.5, 0.3 ), deep * deep ) * mix( uDim + 0.12, uSunC, 0.5 + 0.5 * dot( N, uSun ) );
+    c += vC * 0.35 * pow( max( 0.0, dot( V, -uSun ) ), 2.0 ); c = mix( c, sky( R ), 0.1 + 0.45 * rim ); c += uSunC * smoothstep( 0.93, 0.975, shine ); a = 0.86 + 0.14 * rim;`,
+  oil: `vec3 film = 0.5 + 0.5 * cos( 6.283 * ( rim * 1.7 + vO.y * 0.3 + vec3( 0.0, 0.33, 0.67 ) ) ); c = vC * 0.6 * uSunC + film * ( 0.1 + 0.5 * rim ) * uSunC; c = mix( c, sky( R ), 0.12 + 0.4 * rim ); c += uSunC * smoothstep( 0.9, 0.97, shine ); a = 0.96;`,
+  rubble: `float n = texture2D( uNoise, vO.xy * 0.4 + vO.z ).g; c = vC * ( 0.75 + 0.5 * n ) * mix( uDim * 0.8, uSunC, max( 0.0, dot( N, uSun ) ) ); c = max( c, hot( clamp( ( 1.0 - vFade ) * ( 0.55 + 0.7 * n ), 0.0, 1.0 ) ) ); a = 1.0;`,
+  cord: 'c = vC * mix( uDim, uSunC, 0.5 + 0.5 * dot( N, uSun ) ); a = 1.0;',
+  plain: 'c = vC * ( 0.86 + 0.14 * N.y ); a = 1.0;',
 };
 
 export function createPieces(scene) {
-  const all = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = v(0, 0, 0), S = v(1, 1, 1), C = new THREE.Color(), A = v(0, 0, 0);
-  let seed = 800;
-  const add = (name, cap, make, fades) => {
-    const K = createKit(seed++); make(K);
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, ...(fades ? { transparent: true, depthWrite: false } : {}) });
-    const geo = K.geometry(), mesh = new THREE.InstancedMesh(geo, mat, cap);
+  const all = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = v(0, 0, 0), S = v(1, 1, 1), C = new THREE.Color();
+  for (const [name, [stuff, cap, make]] of Object.entries(SHAPES)) {
+    const geo = make(), clear = stuff === 'ice' || stuff === 'goo' || stuff === 'oil', keeps = stuff === 'rubble' || stuff === 'cord' || stuff === 'plain';
+    const fade = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); geo.setAttribute('fade', fade);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({
+      uniforms: light, ...(clear ? { ...BLEND, side: THREE.FrontSide } : { side: THREE.DoubleSide }),
+      vertexShader: 'attribute float fade; varying vec3 vN, vW, vO, vC; varying float vFade; void main() { mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4( position, 1.0 ); vO = position; vC = instanceColor; vFade = fade; vW = w.xyz; mat3 k = mat3( m ); vN = k * ( normal / vec3( dot( k[ 0 ], k[ 0 ] ), dot( k[ 1 ], k[ 1 ] ), dot( k[ 2 ], k[ 2 ] ) ) ); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vN, vW, vO, vC; varying float vFade; ${GLSL}
+        void main() {
+          vec3 N = normalize( vN ), V = normalize( cameraPosition - vW ); if ( dot( N, V ) < 0.0 ) N = -N;
+          vec3 R = reflect( -V, N ), c; float a, rim = pow( 1.0 - max( 0.0, dot( N, V ) ), 2.5 ), shine = max( 0.0, dot( R, uSun ) );
+          ${STUFF[stuff]}
+          ${keeps ? 'gl_FragColor = vec4( c, 1.0 );' : 'a = min( a, 1.0 ) * vFade; gl_FragColor = vec4( c * a, a );'}
+        }`,
+    }), cap);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-    let fade = null;
-    if (fades) {
-      fade = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); geo.setAttribute('fade', fade);
-      mat.onBeforeCompile = (s) => {
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;').replace('#include <opaque_fragment>', 'diffuseColor.a *= vFade;\n#include <opaque_fragment>');
-      };
-      mat.customProgramCacheKey = () => 'fading piece';
-      mesh.renderOrder = 4;
-    }
-    if (!fades) mesh.renderOrder = 1; // with the creatures, after the rings
-    mesh.count = 0; mesh.frustumCulled = false; mesh.visible = false;
-    scene.add(mesh);
+    mesh.renderOrder = keeps ? 1 : 4; mesh.count = 0; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
     all[name] = { mesh, cap, fade, n: 0 };
-  };
-  for (const [name, [cap, make]] of Object.entries(SHAPES)) add(name, cap, make, false);
-  for (const [name, [cap, make]] of Object.entries(FADING)) add(name, cap, make, true);
-
-  // Soft light, facing the camera.
-  const quad = new THREE.PlaneGeometry(2, 2), glowCap = 200, gm = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vP; varying vec3 vC; void main() { vP = position.xy; vC = instanceColor; vec4 p = modelViewMatrix * vec4( instanceMatrix[ 3 ].xyz, 1.0 ); p.xy += position.xy * instanceMatrix[ 0 ].x; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'varying vec2 vP; varying vec3 vC; void main() { float d = max( 0.0, 1.0 - length( vP ) ); gl_FragColor = vec4( vC * d * d, 1.0 ); }',
-  }), glowCap);
-  gm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(glowCap * 3), 3);
-  gm.count = 0; gm.frustumCulled = false; gm.renderOrder = 5; scene.add(gm);
-  all.glow = { mesh: gm, cap: glowCap, fade: null, n: 0 };
-
-  const put = (name, color, fade) => {
-    const s = all[name]; if (s.n >= s.cap) return;
-    s.mesh.setMatrixAt(s.n, M); C.set(color); if (name === 'puff') C.multiply(air); s.mesh.setColorAt(s.n, C); if (s.fade) s.fade.array[s.n] = fade;
-    s.n += 1;
-  };
-  const air = new THREE.Color('#ffffff');
+  }
+  const flat = createSprites(scene);
+  // Fire and lightning light up what is around them. The strongest one of the frame gets the lamp.
+  const lamp = new THREE.PointLight(0xffffff, 0, 9, 1.5); scene.add(lamp);
+  let best = 0, bright = 0;
   return {
-    /** The light clouds and dust take: they are the only pieces that do not shine by themselves. */
-    air,
-    begin() { for (const k in all) all[k].n = 0; },
-    /** One piece at (x, y, z). `size` is a number or [x, y, z]; `turn` is [x, y, z] in radians. */
+    begin() { for (const k in all) all[k].n = 0; flat.begin(); best = 0; },
+    /** Where the camera is. */
+    eye: new THREE.Vector3(),
+    /** One solid piece. `size` is a number or [x, y, z]; `turn` is [x, y, z] in radians. `fade` is how clear it is, or for rubble how cold. */
     draw(name, x, y, z, size, color, turn = null, fade = 1) {
+      const s = all[name]; if (s.n >= s.cap) return;
       if (typeof size === 'number') S.setScalar(size); else S.set(size[0], size[1], size[2]);
       if (turn) Q.setFromEuler(E.set(turn[0], turn[1], turn[2], 'YXZ')); else Q.identity();
-      M.compose(P.set(x, y, z), Q, S); put(name, color, fade);
+      s.mesh.setMatrixAt(s.n, M.compose(P.set(x, y, z), Q, S)); s.mesh.setColorAt(s.n, C.set(color).convertLinearToSRGB()); s.fade.array[s.n] = fade; s.n += 1;
     },
+    sprite: flat.sprite, streak: flat.streak,
     /** Light of a colour at a strength. */
-    glow(x, y, z, size, color, strength = 1) {
-      const s = all.glow; if (s.n >= s.cap) return;
-      M.makeScale(size, size, size).setPosition(x, y, z); s.mesh.setMatrixAt(s.n, M); s.mesh.setColorAt(s.n, C.set(color).multiplyScalar(strength)); s.n += 1;
-    },
-    /** A stick from `a` to `b`. */
-    line(a, b, width, color) {
-      P.set(a[0], a[1], a[2]); A.set(b[0], b[1], b[2]).sub(P); const l = A.length(); if (l < 1e-4) return;
-      Q.setFromUnitVectors(v0, A.multiplyScalar(1 / l)); M.compose(P, Q, S.set(width, width, l)); put('beam', color, 1);
-    },
-    end() {
-      for (const k in all) { const s = all[k]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (!s.n) continue; s.mesh.instanceMatrix.needsUpdate = true; s.mesh.instanceColor.needsUpdate = true; if (s.fade) s.fade.needsUpdate = true; }
+    glow(x, y, z, size, color, strength = 1) { flat.sprite('glow', x, y, z, size, size, color, { fade: strength }); },
+    /** Lights the ground and whoever is near. */
+    shine(x, y, z, color, power) { if (power <= best) return; best = power; lamp.position.set(x, y, z); lamp.color.set(color); },
+    end(camera, dt = 0.016) {
+      for (const k in all) { const s = all[k]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (!s.n) continue; s.mesh.instanceMatrix.needsUpdate = s.mesh.instanceColor.needsUpdate = s.fade.needsUpdate = true; }
+      flat.end(camera);
+      bright = best > bright ? best : bright + (best - bright) * (1 - Math.exp(-14 * dt)); lamp.intensity = bright * lampPower();
     },
   };
 }
-const v0 = v(0, 0, 1);
