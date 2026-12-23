@@ -138,7 +138,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (mode !== shown) {
         shown = mode; document.body.dataset.rules = mode ? mode.id : ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
         for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
-        if (mode) { parts.update = LAYOUT[mode.id](); keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
+        if (mode) { parts.update = LAYOUT[mode.id](); parts.tagged = parts.update.tagged; keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
       }
       if (!mode) { overFoes(null); return; }
       sim.frameMark = (sim.frameMark || 0) + 1;
@@ -160,6 +160,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     /** Words for the things that happen. */
     onEvent(e) {
       if (e.type !== 'field') return;
+      if (e.what === 'tagged') { parts.tagged?.(e); return; }
       const say = (text, s = 1.8) => hud.toast(text, s);
       if (sim.mode?.id === 'trip' && (tripWords(e, db, say) || e.what === 'found')) return;
       if (e.what === 'newKind') say(`Two things fit together. The sack makes a new kind: ${M.kind[e.kind].name}`, 3.6);

@@ -18,8 +18,18 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const glowMat = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, toneMapped: false });
   const signs = new THREE.Mesh(G.geometry(), glowMat); group.add(K.mesh(matt()), signs);
 
+  // ---- What the drone has just tagged: a beam of light over it, which shoots up and thins out -----
+  const beams = [], BEAM = 1.5;
+  function beam(b, t) {
+    b.from ??= t; const k = (t - b.from) / BEAM, [x, , z] = b.pos; if (k >= 1 || k < 0) return false;
+    const up = 13 * Math.min(1, k * 6), thin = (1 - k) ** 1.5, w = Math.min(0.5, 0.2 + b.radius * 0.12);
+    D.streak('spark', [x, 0, z], [x, up, z], w * (0.25 + thin), '#4fd2ff', thin); D.streak('spark', [x, 0, z], [x, up, z], w * 0.4 * thin, '#ffffff', thin);
+    D.glow(x, 0.8, z, b.radius * 1.5, '#4fd2ff', 0.6 * thin); floor.mark('ring', x, z, b.radius, '#4fd2ff', { strength: thin }); return true;
+  }
+
   const show = { sync(sim, t) {
-    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; if (!mode) return;
+    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; if (!mode) { beams.length = 0; return; }
+    for (let i = beams.length - 1; i >= 0; i--) if (!beam(beams[i], t)) beams.splice(i, 1);
     const wake = mode.waking ? mode.waking.t / T.ring.seconds : 0, open = mode.ringOpen;
     glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;
     if (open) {
@@ -40,7 +50,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   onEvent(e, sim) {
     if (e.type !== 'field' || sim.mode?.id !== 'trip') return;
     const p = e.pos, color = e.status ? db.effects[e.status].color : '#d8c8a8', me = sim.player.pos, close = p ? Math.max(0, 1 - Math.hypot(p[0] - me[0], p[2] - me[2]) / 18) : 0;
-    if (e.what === 'tagged') { bursts.hoop(p, e.radius, '#4fd2ff', 0.5); bursts.hoop(p, e.radius * 0.6, '#d8f6ff', 0.38); }
+    if (e.what === 'tagged') { beams.push({ pos: p, radius: e.radius, from: null }); bursts.hoop(p, e.radius * 1.7, '#4fd2ff', 0.75); bursts.hoop(p, e.radius, '#d8f6ff', 0.5); bursts.spray(16, 'ember', [p[0], 0.3, p[2]], e.radius, 4.5, () => ({ from: 0.06 + rand() * 0.07, to: 0.015, life: 0.7 + rand() * 0.6, drag: 1.2, color: '#8fe8ff' }), e.radius * 0.5); }
     else if (e.what === 'level') {
       bursts.hoop(p, e.radius, '#fff0b0', 0.42); bursts.hoop(p, e.radius * 0.6, color, 0.5); bursts.strong([p[0], 0.7, p[2]]); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
       bursts.spray(26, 'ember', [p[0], 0.2, p[2]], 1.6, 5.5, () => ({ from: 0.05 + rand() * 0.07, to: 0.01, life: 0.7 + rand() * 0.6, drag: 1.6, pull: 1, color: rand() > 0.5 ? '#ffe28a' : color }), 0.5); jolt(0.25 * close);
