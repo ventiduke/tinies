@@ -12,6 +12,7 @@ import json
 import math
 import struct
 import zlib
+from contextlib import contextmanager
 from random import Random
 
 import bmesh
@@ -70,9 +71,26 @@ class Piece:
     def reset(self):
         self.r = Random(zlib.crc32(self.name.encode()))
         self.faces = []  # corners, colour, glow, bends, paint, soft
+        self.parts = {}  # what turns or is made of glass: name -> (faces, how)
 
     def u(self, a=0.0, b=1.0):
         return self.r.uniform(a, b)
+
+    @contextmanager
+    def moved(self, x=0, y=0, z=0, turn=(0, 0, 0), size=1):
+        """Whatever is made inside is moved, turned and scaled as one."""
+        first, M = len(self.faces), at(x, y, z, turn, size)
+        yield
+        self.faces[first:] = [([M @ p for p in f[0]], *f[1:]) for f in self.faces[first:]]
+
+    @contextmanager
+    def part(self, name, **how):
+        """A piece of its own: `spin=(axis, turns a minute), at=pivot` turns by itself, `glass=0.3` can be looked through."""
+        first = len(self.faces)
+        yield
+        have = self.parts.setdefault(name, ([], how))[0]
+        have += self.faces[first:]
+        del self.faces[first:]
 
     # ---- adding ------------------------------------------------------------------------------------
 
@@ -387,7 +405,8 @@ class Piece:
             pts += f[0]
         lo = V([min(p[i] for p in pts) for i in range(3)])
         hi = V([max(p[i] for p in pts) for i in range(3)])
-        reach = max(0.25, (hi - lo).length * 0.22)
+        reach = max(0.06, (hi - lo).length * 0.22)
+        fine = 2 if reach > 0.25 else 3
         if ground:
             g, w = len(pts), 60
             pts += [V((-w, -w, -0.002)), V((w, -w, -0.002)), V((w, w, -0.002)), V((-w, w, -0.002))]
@@ -411,7 +430,7 @@ class Piece:
             mid, turn, out = (q[0] + q[1] + q[2]) / 3, nrm.to_track_quat("Z", "Y").to_matrix(), []
             for p in q:
                 p = p.lerp(mid, 0.22) + nrm * 0.004
-                key = (round(p.x, 2), round(p.y, 2), round(p.z, 2), round(nrm.x, 1), round(nrm.y, 1), round(nrm.z, 1))
+                key = (round(p.x, fine), round(p.y, fine), round(p.z, fine), round(nrm.x, 1), round(nrm.y, 1), round(nrm.z, 1))
                 if key not in seen:
                     hit = 0.0
                     for d in dirs:
@@ -423,7 +442,7 @@ class Piece:
             self.light.append(tuple(out))
 
     def size(self):
-        pts = [p for f in self.faces for p in f[0]]
+        pts = [p for f in self.faces + [g for faces, _ in self.parts.values() for g in faces] for p in f[0]]
         lo, hi = [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
         return lo, hi
 

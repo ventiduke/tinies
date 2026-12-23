@@ -4,13 +4,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe3e0; col
 #labels span { position: absolute; transform: translate(-50%, 0); white-space: nowrap; font-size: 13px; color: #33424c; background: #ffffffb8; padding: 1px 7px; border-radius: 9px; }
 #tabs { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
 button { font: inherit; color: #14202a; background: #fffffff0; border: 1px solid #b9c4c6; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+#tabs a { color: #1f4a4d; background: #ffffffb8; border: 1px dashed #6d8088; border-radius: 8px; padding: 6px 12px; text-decoration: none; }
+#tabs a:hover { background: #fff; }
 button:hover { background: #fff; border-color: #6d8088; }
 button[aria-pressed="true"] { background: #1f4a4d; border-color: #1f4a4d; color: #fff; }
-button:focus-visible, input:focus-visible { outline: 3px solid #e2932c; outline-offset: 2px; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #e2932c; outline-offset: 2px; }
 #tabs hr { width: 100%; height: 0; margin: 0; border: 0; }
 #controls { position: fixed; left: 12px; bottom: 12px; display: grid; gap: 8px; background: #fffffff0; border-radius: 10px; padding: 12px 14px; max-width: min(440px, calc(100vw - 52px)); }
 #controls div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #controls button { padding: 4px 10px; }
+.coat { width: 30px; height: 30px; padding: 0 !important; border-radius: 50%; }
+button.coat[aria-pressed="true"] { outline: 3px solid #1f4a4d; outline-offset: 2px; }
 #controls label { display: grid; grid-template-columns: 66px 1fr; gap: 10px; align-items: center; min-width: 220px; }
 select { font: inherit; color: #14202a; background: #fff; border: 1px solid #b9c4c6; border-radius: 8px; padding: 5px 8px; }
 select:focus-visible { outline: 3px solid #e2932c; outline-offset: 2px; }

@@ -5,5 +5,7 @@
   {"name": "slickBeetle", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-22", "dollars": 0.0415},
   {"name": "others", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-22", "dollars": 0.0486},
   {"name": "nature-night", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-23", "dollars": 0.0416},
-  {"name": "nature-sheet", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-23", "dollars": 0.0444}
+  {"name": "nature-sheet", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-23", "dollars": 0.0444},
+  {"name": "beasts-sheet", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-23", "dollars": 0.0442},
+  {"name": "structures-sheet", "try": 1, "images": 1, "model": "gemini-nano-banana-2.1", "size": "1K", "date": "2026-12-23", "dollars": 0.0444}
 ]

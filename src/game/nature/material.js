@@ -32,23 +32,40 @@ export const WIND = /* glsl */`
     return a * a + 0.3 * ( 0.5 + 0.5 * sin( uTime * 2.6 - along * 0.63 + across * 0.31 ) );
   }`;
 
-const made = new Map();
+const made = new Map(), vec = (v) => `vec3( ${v.map((x) => x.toFixed(4)).join(', ')} )`;
+const spinning = ({ axis, speed }) => `${vec(axis)}, ${((speed * Math.PI * 2) / 60).toFixed(4)}`;
+/** Turns a point around an axis, `rate` radians a second. For sails, wheels and rings. */
+const SPIN = 'vec3 turned( vec3 p, vec3 axis, float rate ) { float a = uTime * rate, c = cos( a ), s = sin( a ); return p * c + cross( axis, p ) * s + axis * dot( axis, p ) * ( 1.0 - c ); }';
+const depths = new Map();
+/** What draws the shadow of a part that turns, so the shadow turns too. */
+export function spinShadow(spin) {
+  const turn = spinning(spin), key = `spin shadow ${turn} ${vec(spin.at)}`;
+  if (!depths.has(key)) {
+    const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    mat.onBeforeCompile = (s) => { s.uniforms.uTime = shared.time; s.vertexShader = s.vertexShader.replace('void main() {', `uniform float uTime;\n${SPIN}\nvoid main() {`).replace('#include <begin_vertex>', `vec3 transformed = turned( position - ${vec(spin.at)}, ${turn} ) + ${vec(spin.at)};`); };
+    mat.customProgramCacheKey = () => key; depths.set(key, mat);
+  }
+  return depths.get(key);
+}
 
 /**
  * One shared material for each set of options. `wind` is how many metres the loosest parts move in a breeze.
  * `leafy` lights both sides of thin leaves. `clear` turns see-through between the camera and the player,
- * `part` lets grass give way around creatures (see kit.js). With `own`, you get one of your own.
+ * `part` lets grass give way around creatures (see kit.js). `spin` = { axis, speed, at } turns it all the time,
+ * `glass` from 0 to 1 is how solid a see-through part is. With `own`, you get one of your own.
  */
-export function natureMaterial({ wind = 0, leafy = false, clear = false, part = false, own = false, rim = false, ...options } = {}) {
-  const key = `nature ${wind} ${leafy} ${clear} ${part} ${rim}`;
+export function natureMaterial({ wind = 0, leafy = false, clear = false, part = false, own = false, rim = false, spin = null, glass = 0, ...options } = {}) {
+  const turn = spin && spinning(spin), key = `nature ${wind} ${leafy} ${clear} ${part} ${rim} ${glass} ${turn} ${spin?.at}`;
   if (!own && !Object.keys(options).length && made.has(key)) return made.get(key);
-  const mat = matt({ clear, part, leafy, rim, ...options }), base = mat.onBeforeCompile;
+  const mat = matt({ clear, part, leafy, rim, ...(glass ? { transparent: true, opacity: glass, depthWrite: false } : {}), ...options }), base = mat.onBeforeCompile;
   mat.onBeforeCompile = (s) => {
     base(s);
     Object.assign(s.uniforms, { uSnow: climate.snow, uWet: climate.wet, uWind: climate.wind, uWindTo: climate.windTo, uSnowColor: climate.snowColor, uCool: climate.cool });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec4 fx; varying vec4 vFx;`)
-      .replace('void main() {', `${WIND}\nvoid main() {`)
+      .replace('void main() {', `${WIND}\n${turn ? SPIN : ''}\nvoid main() {`)
+      .replace('#include <beginnormal_vertex>', turn ? `vec3 objectNormal = turned( normal, ${turn} );` : '#include <beginnormal_vertex>')
+      .replace('#include <begin_vertex>', turn ? `vec3 transformed = turned( position - ${vec(spin.at)}, ${turn} ) + ${vec(spin.at)};` : '#include <begin_vertex>')
       .replace('vGlow = glow;', 'vGlow = fx.x; vFx = fx;')
       // A copy's colour goes on the leaves only. Pure white means: keep your own.
       .replace('#include <color_vertex>', `vColor = vec4( color, 1.0 );
