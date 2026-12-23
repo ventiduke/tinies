@@ -3,13 +3,17 @@
 //   npm run serve                                         (in another terminal)
 //   node tools/shots.js OUTDIR [url=...] [only=home,day]  pictures, and a sheet per group
 //   add try=slickBeetle to use a creature that is still being tried out
+//   add against=DIR to get before-and-after sheets too, DIR being the OUTDIR of an earlier run
 //   node tools/shots.js OUTDIR perf                       draw calls and frame time instead
+//   node tools/shots.js OUTDIR cost                       draw calls and triangles only: the same
+//                                                         on every computer, also without a graphics card
 //
-// Groups: home, day, night, fight, effects, player, creatures.
+// Groups: home, day, night, fight, effects, player, creatures, forms (each friend, plain and with
+// both of its evolutions).
 // It needs `playwright-core` and a Chrome or Edge: see browser.js. Without a graphics card the pictures
 // are right but slow to make, and `perf` says nothing about a real computer.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { launch, soft } from './browser.js';
 
@@ -33,6 +37,7 @@ const add = (group, name, query, setup) => { if (!only || only.includes(group)) 
 add('home', 'gate', '', at(0, -4, 0, 16));
 add('home', 'cottage', '', at(0, 8, 0, -12, -0.02));
 add('home', 'stables', '', at(3.5, 0, 11, 2.4));
+add('home', 'pen', '', at(3, 4.6, 6.6, 10, -0.2));
 add('home', 'meadow', '', at(0, 6, -8, 2));
 add('home', 'station', '', at(-5, -1, -12, -5.5));
 add('home', 'above', '', { camera: [[0, 34, -26], [0, 0, 1]] });
@@ -50,6 +55,8 @@ for (const time of ['day', 'night']) {
 }
 for (const [view, cam] of Object.entries({ front: [0.9, 1.5, 3], side: [3.1, 1.3, 0.2], back: [-0.9, 1.6, -3] })) add('player', view, '', { ...at(0, 5, 0, 16), around: cam });
 for (const light of ['home', 'day', 'night']) for (const id of SPECIES) add('creatures', `${light}-${id}`, light === 'home' ? '' : `&time=${light}`, { portrait: id });
+
+for (const time of ['day', 'night']) for (const { id } of JSON.parse(readFileSync(new URL('../data/trip.json', import.meta.url))).friends) add('forms', `${time}-${id}`, `&time=${time}`, { forms: id });
 
 /** Runs in the page. The game is frozen, so nothing moves unless it is moved here. */
 function prepare({ setup, reactions }) {
@@ -73,6 +80,12 @@ function prepare({ setup, reactions }) {
     const [x, z] = sim.yard ? [3, 12] : [0, -40];
     const a = put(setup.portrait, x, z, 0.5), r = Math.max(a.radius, 0.22), y = a.pos[1] + a.card.stats.size * 0.6;
     look([[x + r * 0.6, y + r * 1.3, z + r * 4.2], [x, y, z]]);
+  }
+  if (setup.forms) {
+    clear(); if (sim.wild) sim.wild.nodes.length = 0; stand([0, -58], 0);
+    const all = [null, ...db.trip.forms.filter((f) => f.of === setup.forms).map((f) => f.id)].map((form) => Object.assign(put(setup.forms, 0, -38, Math.PI + 0.45), { form }));
+    const gap = Math.max(0.8, all[0].radius * 2.9); all.forEach((a, i) => { a.pos[0] = (1 - i) * gap; });
+    look([[0, gap * 0.95 + all[0].pos[1], -38 - gap * 2.6], [0, gap * 0.25 + all[0].pos[1], -38]]);
   }
   if (setup.line) {
     clear(); stand([0, -58], 0);
@@ -120,14 +133,23 @@ async function open(browser, query, size) {
   return { context, page, bad };
 }
 
-if (rest.includes('perf')) {
+const SCENES = [['home', '?fresh&seed=1&hud=0'], ['day', '?fresh&seed=1&hud=0&time=day'], ['night', '?fresh&seed=1&hud=0&time=night'], ['fight', '?fresh&seed=1&hud=0&time=day'], ['trip', '?fresh&seed=1&hud=0&trip=night']];
+if (rest.includes('cost')) {
+  // Turns once around in 24 steps and keeps the most expensive view.
+  const browser = await launch(), rows = await Promise.all(SCENES.filter(([name]) => name !== 'fight').map(async ([name, query]) => {
+    const { page, bad } = await open(browser, `${query}&freeze=120`, { viewport: { width: 640, height: 360 } });
+    const most = await page.evaluate(() => { let draws = 0, triangles = 0; for (let i = 0; i < 24; i++) { tinies.sim.player.yaw = (i / 24) * Math.PI * 2; tinies.view.render(0, {}); draws = Math.max(draws, tinies.view.info.render.calls); triangles = Math.max(triangles, tinies.view.info.render.triangles); } return { draws, triangles }; });
+    return { name, ...most, limit: 200, errors: bad.length };
+  }));
+  await browser.close(); console.table(rows); writeFileSync(join(out, 'cost.json'), JSON.stringify(rows, null, 2));
+  if (rows.some((r) => r.draws > r.limit || r.errors)) process.exitCode = 1;
+} else if (rest.includes('perf')) {
   // Frame rate limits off, so the number is what a frame costs and not the screen's refresh rate.
   // `ms` waits for the graphics chip to finish each frame. `ms4x` does the same with the processor
   // slowed to a quarter, as a stand-in for an older laptop.
   const browser = await launch(['--disable-frame-rate-limit', '--disable-gpu-vsync']);
   const results = [];
-  const scenes = [['home', '?fresh&seed=1&hud=0'], ['day', '?fresh&seed=1&hud=0&time=day'], ['night', '?fresh&seed=1&hud=0&time=night'], ['fight', '?fresh&seed=1&hud=0&time=day'], ['trip', '?fresh&seed=1&hud=0&trip=night']];
-  for (const [name, query] of scenes) { // one at a time, or they would slow each other down
+  for (const [name, query] of SCENES) { // one at a time, or they would slow each other down
     const { context, page, bad } = await open(browser, query, { viewport: { width: 1920, height: 1080 } });
     const cdp = await context.newCDPSession(page);
     await page.evaluate((fight) => {
@@ -189,6 +211,14 @@ if (rest.includes('perf')) {
     await page.setViewportSize({ width: cols * (w + 8) + 8, height: 400 });
     await page.setContent(`<body style="margin:8px;background:#222;color:#eee;font:14px sans-serif;display:grid;grid-template-columns:repeat(${cols},${w}px);gap:8px">${list.map((s) => `<div><img style="width:100%;display:block" src="data:image/jpeg;base64,${readFileSync(s.file).toString('base64')}">${s.name}</div>`).join('')}</body>`);
     await page.screenshot({ path: join(out, `sheet-${group}.jpg`), type: 'jpeg', quality: 84, fullPage: true });
+  }
+  // Before on the left, after on the right.
+  if (opt.against) for (const group of new Set(shots.map((s) => s.group))) {
+    const img = (f) => `<img style="width:100%;display:block" src="data:image/jpeg;base64,${readFileSync(f).toString('base64')}">`;
+    const pairs = shots.filter((s) => s.group === group && s.file).map((s) => [s, join(resolve(opt.against), `${s.group}-${s.name}.jpg`)]).filter(([, f]) => existsSync(f)); if (!pairs.length) continue;
+    await page.setViewportSize({ width: 1300, height: 400 });
+    await page.setContent(`<body style="margin:8px;background:#222;color:#eee;font:14px sans-serif;display:grid;grid-template-columns:1fr 1fr;gap:8px">${pairs.map(([s, f]) => `<div>${img(f)}${s.name}, before</div><div>${img(s.file)}${s.name}, after</div>`).join('')}</body>`);
+    await page.screenshot({ path: join(out, `compare-${group}.jpg`), type: 'jpeg', quality: 82, fullPage: true });
   }
   await browser.close();
 }
