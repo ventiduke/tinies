@@ -7,5 +7,6 @@
   { "id": "shadeMoss", "name": "Shade moss", "like": null, "composition": [0.85, 0, 0.05, 0.10], "weight": 0.3, "foundIn": "shaded rocks" },
   { "id": "bristlePlate", "name": "Bristle plate", "like": null, "composition": [0.10, 0.15, 0.70, 0.05], "weight": 0.6, "foundIn": "defeated Bristlebacks" },
   { "id": "puddlerJelly", "name": "Puddler jelly", "like": "wet", "composition": [0.45, 0, 0.40, 0.15], "weight": 0.4, "foundIn": "defeated Puddlers" },
-  { "id": "nibblerTeeth", "name": "Nibbler teeth", "like": null, "composition": [0.30, 0.25, 0.10, 0.35], "weight": 0.3, "foundIn": "defeated Nibbler swarms" }
+  { "id": "nibblerTeeth", "name": "Nibbler teeth", "like": null, "composition": [0.30, 0.25, 0.10, 0.35], "weight": 0.3, "foundIn": "defeated Nibbler swarms" },
+  { "id": "heartstone", "name": "Heartstone", "like": null, "composition": [0.20, 0.35, 0.40, 0.05], "weight": 1.0, "foundIn": "broken nests" }
 ]
