@@ -16,7 +16,8 @@ Aspect ratio 1:1.
 ```
 
 Make it again if the body is curled, an eye stalk is thin or hidden, or there is water around it.
-The colours are pale on purpose: the game adds the colour of the creature's type.
+The colours were pale on purpose, to take on the colour of the creature's type. That looked unpainted in
+the game, so later creatures get their own clear colours in the prompt.
 
 ## 2. Tripo model
 
@@ -29,7 +30,8 @@ The colours are pale on purpose: the game adds the colour of the creature's type
 
 ## 3. What was done with it
 
-The Tripo export (4,595 triangles) came without a texture, so `art/blender/puddleSlug.py` adds the
-colours of the picture to the mesh. It also simplifies the mouth, which held most of the triangles.
+The Tripo export (4,595 triangles) came without a texture, so `art/blender/puddleSlug.py` paints
+the mesh. It is wet blue rather than the cream of the picture. The script also simplifies
+the mouth, which held most of the triangles.
 The result is `art/blender/puddleSlug.glb` (1,247 triangles, 1.15 m long), and the small copy the
 game loads is `assets/models/puddleSlug.glb`.
