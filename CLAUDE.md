@@ -44,7 +44,8 @@ Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a m
 
 - The ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
 - The camera is 6.5 m behind the player, so the **sack on the player's back** is on screen all the time.
-- At home the player starts with the camera nearly against the cottage's front wall.
+- At home the player starts with the camera just in front of the cottage. Walk back to the door and the
+  camera is inside the house.
 - `render.js` reads `sim` every frame and gets events through `onEvent`. An effect that needs
   a new event does not get one: work it out from the state.
 - Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
