@@ -486,6 +486,8 @@ Player start 0, −50; gate 0, −57. A terrain is an energy source for any crea
 0.8 similar to it, at full rate inside it. Creatures outside are drawn toward it; creatures
 inside are content. Enemies are tougher on home ground by this rule alone.
 
+**Solid things.** `solids` in `world.json` (and in `home.json`) lists everything nobody can walk through: a place, a radius or two half sizes with a turn, and a height. A body is pushed out along the shortest way and loses its speed into the surface; creatures are also turned along it, which is all the pathfinding there is. Anything lower than the feet can be stood on. Shots stop at solids, a throw drops in front of them, and a charge with `crash` in its data leaves the creature dazed.
+
 ### 10.2 Day and night
 
 Chosen at the home gate and fixed for the run. It changes which spawn rules and material

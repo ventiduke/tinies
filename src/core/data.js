@@ -20,7 +20,7 @@ export function createDb(raw) {
     materialList: raw.materials || [],
     patches: byId(raw.patches || []),
     patchList: raw.patches || [],
-    world: raw.world || { start: [0, 0, 0], gate: [0, 0, 0], terrains: [], spawns: [], materials: [] },
+    world: { solids: [], ...(raw.world || { start: [0, 0, 0], gate: [0, 0, 0], terrains: [], spawns: [], materials: [] }) },
     terrains: byId((raw.world && raw.world.terrains) || []),
     home: raw.home || { starter: { creatures: {}, plots: [] }, plotTypes: [], unlocks: [] },
     plotTypes: byId((raw.home && raw.home.plotTypes) || []),

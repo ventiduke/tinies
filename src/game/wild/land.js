@@ -1,5 +1,5 @@
 // The wild: grass out to a ring of trees, the five terrains, and the gate home. Places and sizes
-// come from data/world.json. Nothing here blocks anyone, so the middle of each terrain stays low.
+// come from data/world.json, and so do the rocks and trunks nobody can walk through (`solids`).
 
 import * as THREE from 'three';
 import { createKit, matt, scatter, glows, seeded, shade, speck, shared, PARTS } from '../scenery/kit.js';
@@ -84,25 +84,22 @@ export function createWildLand(db) {
       return new THREE.Vector3(Math.sin(a) * Math.sin(t) * w * k, Math.cos(t) * h * k, Math.cos(a) * Math.sin(t) * w * 0.86 * k);
     }))), (r, i) => shade('#ffffff', -0.2 * speck(id, r, i, 5)), {}));
   };
+  const solids = (kind) => W.solids.filter((s) => s.kind === kind);
   // Tall ones stand at the back, away from the paths; the front edge has a gap to walk in by.
-  [[-1.25, 0.98, 1.9, 1.7], [-0.86, 1.0, 2.5, 2.7], [-0.4, 1.06, 3.1, 3.7], [0.08, 1.02, 2.7, 3.1], [0.5, 1.07, 3.2, 4.2], [0.95, 1.0, 2.4, 2.4], [1.35, 0.97, 1.8, 1.6], [2.0, 0.93, 1.3, 1.0], [-1.95, 0.93, 1.4, 1.1]].forEach(([a, k, w, h], i) => boulder(rocks.x + Math.sin(outward + a) * rocks.r * k, rocks.z + Math.cos(outward + a) * rocks.r * k, w, h, i + 1));
-  // Some lean against each other or sit on top.
-  [[-0.62, 1.05, 1.5, 1.3, 1.9], [0.29, 1.08, 1.9, 1.5, 2.5], [0.72, 1.0, 1.2, 1.0, 0], [-0.18, 0.88, 1.1, 0.9, 0], [0.62, 0.9, 0.9, 0.7, 0], [-1.05, 0.87, 0.9, 0.8, 0]].forEach(([a, k, w, h, y], i) => boulder(rocks.x + Math.sin(outward + a) * rocks.r * k, rocks.z + Math.cos(outward + a) * rocks.r * k, w, h, i + 40, y));
-  for (let i = 0; i < 9; i++) { const [x, z] = spot(rocks, 0.3, 0.92), s = rand.range(0.35, 0.7); boulder(x, z, s, s * 0.7, i + 20); }
+  for (const { at, size, id, y } of solids('boulder')) boulder(at[0], at[1], size[0], size[1], id, y);
 
   const ash = T.ashField;
-  for (let i = 0; i < 15; i++) {
-    const a = (i / 15) * 6.283 + rand() * 0.3, k = i % 3 === 2 ? rand.range(0.35, 0.6) : rand.range(0.78, 1.0), h = k > 0.7 ? rand.range(1.1, 3.4) : rand.range(0.4, 0.8), x = ash.x + Math.sin(a) * ash.r * k, z = ash.z + Math.cos(a) * ash.r * k, lean = [rand.range(-0.14, 0.14), rand() * 6, rand.range(-0.14, 0.14)];
+  for (const { at: [x, z], size: [w, h], lean, id: i } of solids('trunk')) {
     K.within(K.place([x, 0, z], lean), () => {
-      const w = 0.2 + h * 0.045, burnt = (r, j) => shade(r > 1 && (j + r) % 4 === 0 ? '#6d5145' : '#4c403c', (speck(i, r, j) - 0.5) * 0.25);
+      const burnt = (r, j) => shade(r > 1 && (j + r) % 4 === 0 ? '#6d5145' : '#4c403c', (speck(i, r, j) - 0.5) * 0.25);
       K.drum([[0, w * 1.7], [0.22, w * 1.1], [h * 0.6, w * 0.85], [h, w * 0.6]], burnt, { sides: 6, wonk: 0.2 });
       K.drum([[h, w * 0.58], [h + 0.32, 0.01]], burnt, { sides: 3, spin: i }); // a splintered top
       if (h > 1.6) for (const s of [1, -1]) K.tube([[0, h * (s > 0 ? 0.62 : 0.78), 0], [s * 0.45, h * 0.86, 0.1 * s], [s * 0.62, h * 1.08, 0.05]], [w * 0.42, w * 0.3, 0.015], burnt, { sides: 4 });
       if (i % 2) K.lit(1, () => K.box([0.05, 0.32, 0.03], '#ff7a34', { at: [0, 0.1, w * 1.28], turn: [-0.35, 0, 0.2] }));
     });
   }
-  // Stones here and there on the open grass, small enough to step over.
-  for (let i = 0; i < 40; i++) { const x = rand.range(-57, 57), z = rand.range(-57, 57); if (inTerrain(x, z, 1) || Math.abs(x) < 3) continue; const s = rand.range(0.16, 0.42); for (let k = 0; k < 1 + (i % 3); k++) K.rock([s * (1 - k * 0.25), s * 0.7, s * 0.85], '#8b8f96', { at: [x + k * s * 1.7, 0, z + k * 0.2], turn: [0, i + k, 0], sides: 6, rows: 4 }); }
+  // Stones here and there on the open grass. The biggest can be bumped into, and jumped on.
+  for (const { at: [x, z], size: [s], id: i } of solids('stone')) for (let k = 0; k < 1 + (i % 3); k++) K.rock([s * (1 - k * 0.25), s * 0.7, s * 0.85], '#8b8f96', { at: [x + k * s * 1.7, 0, z + k * 0.2], turn: [0, i + k, 0], sides: 6, rows: 4 });
   group.add(K.mesh(mats.solid), R.mesh(mats.stone), Mo.mesh(mats.moss, { cast: false }));
 
   // ---- Plants -------------------------------------------------------------------------------------

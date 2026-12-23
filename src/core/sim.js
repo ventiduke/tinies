@@ -14,6 +14,7 @@ import { createMoves } from './moves.js';
 import { startRun, stepWild, gather, feedSources, sourceSimilarity, terrainAt } from './wild.js';
 import { stepYard } from './yard.js';
 import { witnessReaction } from './journal.js';
+import { keepOut, floorUnder, inside, wayOut } from './solids.js';
 import { createRng } from './rng.js';
 
 export const FIXED_DT = 1 / 60;
@@ -28,6 +29,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     player: null, agents: [], zones: [], projectiles: [], events: [],
     contactTimer: 0, pending: [],
     sack: null, pendingShuffles: 0,
+    solids: [], // what nobody can walk through, set by the place
     journal, wild: null, yard: null, lantern: null, netCd: 0, listeners: [],
   };
 
@@ -415,8 +417,11 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     p.vel[2] += (mz * speed - p.vel[2]) * k;
     if (input.jump && p.onGround && sm > 0) { p.vel[1] = P.jumpSpeed; p.onGround = false; }
     p.vel[1] -= P.gravity * dt;
+    const from = p.pos[1];
     for (let i = 0; i < 3; i++) p.pos[i] += p.vel[i] * dt;
-    if (p.pos[1] <= 0) { p.pos[1] = 0; p.vel[1] = 0; p.onGround = true; }
+    const floor = floorUnder(sim.solids, p.pos, from);
+    if (p.pos[1] <= floor) { p.pos[1] = floor; p.vel[1] = 0; p.onGround = true; } else if (p.pos[1] > floor + 0.1) p.onGround = false;
+    keepOut(sim.solids, p.pos, p.radius, { vel: p.vel, bed: true });
     clampToArena(p);
   }
 
@@ -459,7 +464,11 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     const speed = P.throwSpeedMin + (P.throwSpeedMax - P.throwSpeedMin) * ((c - C.throwChargeMin) / (C.throwChargeMax - C.throwChargeMin));
     const vy = dir[1] * speed, y0 = p.pos[1] + 1.4;
     const t = (vy + Math.sqrt(vy * vy + 2 * P.gravity * y0)) / P.gravity;
-    return [p.pos[0] + aim[0] * 0.6 + dir[0] * speed * t, 0, p.pos[2] + aim[2] * 0.6 + dir[2] * speed * t];
+    const at = (s) => [p.pos[0] + aim[0] * 0.6 + dir[0] * speed * s, y0 + vy * s - 0.5 * P.gravity * s * s, p.pos[2] + aim[2] * 0.6 + dir[2] * speed * s];
+    // Something solid in the way: it drops down in front of it.
+    for (let s = 0; sim.solids.length && s < t; s += 0.03) { const q = at(s); if (inside(sim.solids, q, 0.2)) { q[1] = 0; keepOut(sim.solids, q, 0.4); return q; } }
+    const end = at(t);
+    return [end[0], 0, end[2]];
   };
 
   /** The kinds that are out of the sack but still belong to it: their pocket stays theirs. */
@@ -854,12 +863,20 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     const targetY = card.body.locomotion === 'fly' ? T.world.flyHeight : 0;
     a.pos[1] += (targetY - a.pos[1]) * Math.min(1, 6 * dt);
     if (Math.hypot(a.vel[0], a.vel[2]) > 0.3 && !(a.drive === 'attack' && t)) a.yaw = Math.atan2(a.vel[0], a.vel[2]);
+    keepOut(sim.solids, a.pos, a.radius, { vel: a.vel, around: true });
     clampToArena(a);
   }
 
   function stepThrown(a, dt) {
     a.vel[1] -= T.player.gravity * dt;
+    const from = a.pos[1];
     for (let i = 0; i < 3; i++) a.pos[i] += a.vel[i] * dt;
+    // Against a rock it drops down; on top of one it rolls off.
+    const under = floorUnder(sim.solids, a.pos, from);
+    if (under > 0 && a.pos[1] <= under) {
+      const s = inside(sim.solids, [a.pos[0], under - 0.01, a.pos[2]]), out = s ? wayOut(s, a.pos[0], a.pos[2]) : { nx: 1, nz: 0 };
+      a.pos[1] = under; a.vel = [out.nx * 5, 0, out.nz * 5];
+    } else if (keepOut(sim.solids, a.pos, a.radius)) a.vel[0] = a.vel[2] = 0;
     const land = (at = null) => {
       a.state = 'active'; a.vel = [0, 0, 0]; a.driveTimer = 0; a.home = a.pos.slice();
       if (a.pos[1] < 0) a.pos[1] = 0;
@@ -907,7 +924,12 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     a.driveTimer -= dt;
     a.moveCd = Math.max(0, a.moveCd - dt);
     if (a.out != null && !a.homing && !a.move && ((a.out += dt) > T.sack.outSeconds || a.rt.hp < a.rt.maxHp * T.sack.hurtHome)) { a.homing = true; a.homeTime = 0; emit({ type: 'tired', id: a.id, hurt: a.rt.hp < a.rt.maxHp * T.sack.hurtHome, name: a.card.name, pos: center(a) }); }
-    if (a.move) { moves.step(a, dt); clampToArena(a); return; }
+    if (a.move) {
+      moves.step(a, dt); clampToArena(a);
+      const hit = keepOut(sim.solids, a.pos, a.radius), m = a.move;
+      if (hit && m?.phase === 'go' && m.def.kind === 'dash' && hit.nx * m.dir[0] + hit.nz * m.dir[2] < -0.5) moves.crash(a);
+      return;
+    }
     if (a.driveTimer <= 0) { a.driveTimer += T.drives.tick; think(a); }
     if (a.windup) { if (a.homing) a.windup = null; else stepWindup(a, dt); }
     if (!a.homing) { const at = moves.wants(a); if (at) { moves.begin(a, at); return; } }
@@ -944,7 +966,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
         if (hitBody) { applyHit(hitBody, p.hit, src); p.dead = true; continue; }
         for (let i = 0; i < 3; i++) p.pos[i] += p.dir[i] * stepLen;
         p.left -= stepLen;
-        if (p.left <= 1e-6 || p.pos[1] <= 0) p.dead = true;
+        if (p.left <= 1e-6 || p.pos[1] <= 0 || inside(sim.solids, p.pos)) p.dead = true;
         continue;
       }
       const t = sim.byId(p.targetId);
@@ -957,6 +979,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
         p.dead = true;
       } else {
         p.pos[0] += (dx / d) * stepLen; p.pos[1] += (dy / d) * stepLen; p.pos[2] += (dz / d) * stepLen;
+        if (inside(sim.solids, p.pos)) p.dead = true;
       }
     }
     sim.projectiles = sim.projectiles.filter((p) => !p.dead);

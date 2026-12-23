@@ -34,7 +34,7 @@ test('the yard layout fits inside its fence, with room for every plot the home c
   for (const s of Y.stations) assert.ok(Math.hypot(...s.pos) - s.radius < Y.radius, `${s.id} can be reached`);
   assert.deepEqual(Y.stations.map((s) => s.kind).sort(), ['cottage', 'evolution', 'gate', 'packing']);
   // Nothing stands on anything else, and the player does not start inside a wall.
-  const things = [...Y.stations.map((s) => ({ pos: s.pos, r: s.solid || s.radius })), ...Y.plots.map((pos) => ({ pos, r: Y.plotRadius }))];
+  const things = [...Y.stations.map((s) => ({ pos: s.pos, r: s.radius })), ...Y.plots.map((pos) => ({ pos, r: Y.plotRadius }))];
   for (const a of things) for (const b of things) {
     if (a !== b) assert.ok(Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]) >= a.r + b.r, 'no overlap');
   }
@@ -79,9 +79,9 @@ test('the fence and the cottage walls hold the player in', () => {
   const { sim, Y } = setup();
   sim.run(12, { forward: 1, yaw: Math.PI / 2, pitch: 0, sprint: true });
   assert.ok(Math.hypot(sim.player.pos[0], sim.player.pos[2]) <= Y.radius - 0.69);
-  const cottage = Y.stations.find((s) => s.kind === 'cottage');
+  const cottage = Y.stations.find((s) => s.kind === 'cottage'), wall = Y.solids.find((s) => s.what === 'cottage');
   walkTo(sim, stationPos(cottage), 0.3, 12);
-  assert.ok(d2(sim.player.pos, stationPos(cottage)) >= cottage.solid, 'stopped at the wall');
+  assert.ok(sim.player.pos[2] >= wall.at[1] + wall.half[1], 'stopped at the wall');
 });
 
 test('walking up to a station or a plot is how it is used', () => {

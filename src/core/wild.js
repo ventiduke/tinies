@@ -1,6 +1,7 @@
 // The wild area: terrain zones that carry vectors, spawn rules, and material nodes.
 // Everything here is read from data/world.json; no species or terrain is named in code.
 
+import { keepOut } from './solids.js';
 import { cosine } from './vec.js';
 import { statusStrength } from './combat.js';
 import { noteSpecies, noteMaterial } from './journal.js';
@@ -41,15 +42,18 @@ export function sourceSimilarity(db, card, composition) {
   return s >= db.tuning.decoder.feedSimilarity ? s : 0;
 }
 
+/** Beside a rock instead of in it. */
+const clear = (sim, pos) => { for (let i = 0; i < 3 && keepOut(sim.solids, pos, 0.8); i++); return pos; };
+
 function pointIn(sim, terrain, edge = false) {
   const W = sim.db.tuning.wild;
   const ang = sim.rng.range(0, Math.PI * 2);
   const r = terrain.radius * (edge ? sim.rng.range(W.edgeInner, 1) : Math.sqrt(sim.rng.next()) * 0.92);
-  return [terrain.center[0] + Math.cos(ang) * r, 0, terrain.center[1] + Math.sin(ang) * r];
+  return clear(sim, [terrain.center[0] + Math.cos(ang) * r, 0, terrain.center[1] + Math.sin(ang) * r]);
 }
 const around = (sim, pos, min, max) => {
   const ang = sim.rng.range(0, Math.PI * 2), r = sim.rng.range(min, max);
-  return [pos[0] + Math.cos(ang) * r, 0, pos[2] + Math.sin(ang) * r];
+  return clear(sim, [pos[0] + Math.cos(ang) * r, 0, pos[2] + Math.sin(ang) * r]);
 };
 
 const countOf = (sim, rule) => sim.agents.filter((a) => a.ruleId === rule.id && a.state === 'active' && !a.rt.dead).length;
@@ -66,6 +70,7 @@ export function startRun(sim, { time = 'day' } = {}) {
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.lantern = null;
   sim.yard = null;
+  sim.solids = world.solids.filter((s) => s.top);
   sim.player.pos = world.start.slice();
   sim.player.vel = [0, 0, 0];
   sim.wild = { time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };

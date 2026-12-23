@@ -71,6 +71,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
       } else if (e.type === 'reaction') floater(over(e.pos, 0.9), nameOf(e.id), db.effects[e.id].color, true, e.id);
       else if (e.type === 'move' && e.phase === 'go') { const a = sim.byId(e.id); if (a?.faction === 'player') floater(over(e.pos, 1.1), e.name, '#bfefff'); }
       else if (e.type === 'move' && e.phase === 'broken') floater(over(e.pos, 1), 'interrupted', '#c3cbd8');
+      else if (e.type === 'crash') { if (e.dazed) floater(over(e.pos, 1.2), 'Dazed by the crash', '#ffffff', true, 'stun'); }
       else if (e.type === 'whiff') floater(over(e.pos, 0.5), 'miss', '#c3cbd8');
       else if (e.type === 'status' && e.froze) floater(e.pos, 'Frozen solid', '#c8f4ff', true, 'frozen');
       else if (e.type === 'payoff') floater(over(e.pos, 0.6), nameOf(e.id), '#ffe98a', true, e.id);

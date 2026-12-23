@@ -26,7 +26,8 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/creatures/`, `player.js` | Bodies made in code, and how everything moves |
 | `src/game/effects/` | Statuses, reactions, rings, areas |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
-| `src/ui/`, `src/game/hud.js` | HUD, cards, menus |
+| `src/ui/`, `src/game/hud.js` | HUD, cards, menus. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
+| `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
 Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
@@ -48,8 +49,8 @@ Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a m
 
 - The ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
 - The camera is 6.5 m behind the player, so the **sack on the player's back** is on screen all the time.
-- At home the player starts with the camera just in front of the cottage. Walk back to the door and the
-  camera is inside the house.
+- What blocks the way is a list: `solids` in `data/world.json` and `data/home.json` (`src/core/solids.js`).
+  Move a rock there, and the drawing follows. The camera comes closer when one is behind the player.
 - `render.js` reads `sim` every frame and gets events through `onEvent`. An effect that needs
   a new event does not get one: work it out from the state.
 - Rings, areas and the landing ring are drawn straight after the ground, without a depth test

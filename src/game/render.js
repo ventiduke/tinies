@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { FUND_COLORS, dominant } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
+import { inside } from '../core/solids.js';
 import { createYardScene } from './yardScene.js';
 import { createWildLand } from './wild/land.js';
 import { createThings, createMaterials } from './wild/things.js';
@@ -257,7 +258,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const me = { x: 0, y: 0, z: 0, r: 0.42, h: 1.35, f: 0.42, yaw: 0, seed: 2, spots: [[0, 0]], held: false };
   let run = 0, wasUp = false;
   function syncPlayerMarks(time, dt) {
-    const p = sim.player, up = p.pos[1] > 0.08;
+    const p = sim.player, up = !p.onGround;
     if (p.state !== 'active') return;
     [me.x, me.y, me.z] = p.pos; me.yaw = p.yaw; me.held = p.rt.frozenLock > 0;
     for (const q of activeStatuses(p.rt)) drawStatus(D, q.id, q.innate ? 0.05 : q.strength, me, time);
@@ -296,6 +297,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     if (act) traveller.act(act);
     if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
     if (e.type === 'fuse') fuses.push({ at: sim.time, seconds: e.seconds, pos: e.pos, targetId: e.targetId, color: db.effects[e.id].color, power: e.power ?? 1 });
+    else if (e.type === 'crash') { bursts.dust(e.pos, 14, 1 + e.radius); if (e.dazed) bursts.spray(9, 'chunk', [e.pos[0], 0.5, e.pos[2]], 3, 3.4, { from: 0.16, to: 0.04, life: 0.7, pull: 11, spin: 8, floor: true, color: '#8790a0' }); }
     else if (e.type === 'move') {
       if (e.phase === 'go' && e.radius) { bursts.hoop(e.pos, e.radius, e.statusId ? db.effects[e.statusId].color : '#ffffff', 0.4); if (e.kind !== 'hop') bursts.dust(e.pos, 9, e.radius * 0.5); }
       if (e.phase === 'go' && e.kind === 'dash') bursts.dust(e.pos, 10, 1);
@@ -351,6 +353,14 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     camera.position.x += Math.sin(time * 61) * k; camera.position.y += Math.sin(time * 73 + 1) * k * 0.8; camera.position.z += Math.sin(time * 67 + 2) * k;
   }
 
+  const VIEW = 6.5;
+  let camDist = VIEW;
+  /** How far one can go from a point before something solid is in the way. */
+  function clearFor(from, dir, far) {
+    for (let d = 0.2; d <= far; d += 0.2) if (inside(sim.solids, [from[0] + dir[0] * d, Math.max(0.3, from[1] + dir[1] * d), from[2] + dir[2] * d], 0.3)) return Math.max(0, d - 0.2);
+    return far;
+  }
+
   function render(dt, { charge = null, throwing = null, fixed = null } = {}) {
     quality?.frame(dt);
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -365,13 +375,18 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     playerView.rotation.y = p.yaw;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : 0x000000);
-    traveller.pose({ time, dt, vel: p.vel, up: p.pos[1], yaw: p.yaw, charge, hurt: p.rt.sinceDamage, ...sackState(db, sim) });
+    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: p.yaw, charge, hurt: p.rt.sinceDamage, ...sackState(db, sim) });
 
     // Over-the-shoulder camera looking exactly along the aim, so the reticle is the aim.
     const aim = sim.aimDirection();
     const rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw);
-    const focus = [p.pos[0] + rx * 1.2, p.pos[1] + 2.1, p.pos[2] + rz * 1.2];
-    const dist = 6.5;
+    // With a rock or a wall behind the player it comes closer at once, and drifts back out afterwards.
+    const shoulder = clearFor([p.pos[0], p.pos[1] + 2.1, p.pos[2]], [rx, 0, rz], 1.2);
+    const focus = [p.pos[0] + rx * shoulder, p.pos[1] + 2.1, p.pos[2] + rz * shoulder];
+    const room = clearFor(focus, [-aim[0], -aim[1], -aim[2]], VIEW);
+    camDist = room < camDist ? room : camDist + (room - camDist) * (1 - Math.exp(-4 * dt));
+    const dist = camDist;
+    if (dist < 1.4 && !fixed) playerView.visible = false; // too close to see past
     camera.position.set(focus[0] - aim[0] * dist, Math.max(0.3, focus[1] - aim[1] * dist), focus[2] - aim[2] * dist);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
     shake(dt, time);

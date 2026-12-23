@@ -3,6 +3,7 @@
 // and stations (cottage, packing bench, evolution station, gate) are places to walk up to.
 // Nothing fights here: the yard steps the player and lets creatures amble, and that is all.
 
+import { keepOut } from './solids.js';
 import { variantOf, cardOf, stored, packCreature, unpackCreature, fillSack } from './home.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -72,10 +73,14 @@ export function refreshYard(db, home, sim) {
 }
 
 /** Arrive home: an empty, peaceful world with the yard's residents in it. */
+/** Everything solid at home. A garden bed is only there once the player has the plot. */
+export const yardSolids = (db, home) => { const Y = db.home.yard; return [...Y.solids, ...home.plots.slice(0, Y.plots.length).map((_, i) => ({ at: Y.plots[i], half: [Y.bed.half, Y.bed.half], top: Y.bed.top, bed: true }))]; };
+
 export function enterYard(db, home, sim) {
   const Y = db.home.yard;
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.wild = null; sim.lantern = null;
+  sim.solids = yardSolids(db, home);
   sim.resetPlayer();
   sim.player.pos = Y.start.slice();
   sim.player.yaw = Y.startYaw; sim.player.pitch = 0;
@@ -89,11 +94,6 @@ export function stepYard(sim, dt) {
   const db = sim.db, Y = db.home.yard, T = db.tuning, p = sim.player;
   const r = Math.hypot(p.pos[0], p.pos[2]), max = Y.radius - 0.7;
   if (r > max) { p.pos[0] *= max / r; p.pos[2] *= max / r; }
-  for (const s of Y.stations) {
-    if (!s.solid) continue;
-    const dx = p.pos[0] - s.pos[0], dz = p.pos[2] - s.pos[1], d = Math.hypot(dx, dz), min = s.solid + p.radius;
-    if (d < min && d > 1e-6) { p.pos[0] = s.pos[0] + (dx / d) * min; p.pos[2] = s.pos[1] + (dz / d) * min; }
-  }
   for (const a of sim.agents) {
     const y = a.yard;
     if (!y || a.state !== 'active') continue;
@@ -115,6 +115,7 @@ export function stepYard(sim, dt) {
     const k = Math.min(1, T.world.agentAccel * dt);
     a.vel[0] += (wx - a.vel[0]) * k; a.vel[2] += (wz - a.vel[2]) * k;
     a.pos[0] += a.vel[0] * dt; a.pos[2] += a.vel[2] * dt;
+    keepOut(sim.solids, a.pos, a.radius, { vel: a.vel, around: true });
     y.hop = Math.max(0, y.hop - dt);
     const base = a.card.body.locomotion === 'fly' ? T.world.flyHeight * 0.6 : 0;
     a.pos[1] += (base + Math.sin((y.hop / 0.45) * Math.PI) * 0.55 - a.pos[1]) * Math.min(1, 10 * dt);
