@@ -4,8 +4,15 @@
 import * as THREE from 'three';
 import { DEFAULT_TINT } from '../models.js';
 import { slickBeetle } from './slickBeetle.js';
+import { glowworm } from './glowworm.js';
+import { gnasherGrub } from './gnasherGrub.js';
+import { pebbleback } from './pebbleback.js';
+import { gloomwisp } from './gloomwisp.js';
+import { bristleback } from './bristleback.js';
+import { puddler } from './puddler.js';
+import { nibblerSwarm } from './nibbler.js';
 
-const CODED = { slickBeetle };
+const CODED = { slickBeetle, glowworm, gnasherGrub, pebbleback, gloomwisp, bristleback, puddler, nibblerSwarm };
 const WHITE = new THREE.Color(0xffffff);
 
 /** The loaded models, plus the coded creatures named in `ids`. */
@@ -22,7 +29,10 @@ export function withCoded(models, ids = Object.keys(CODED)) {
         const holder = new THREE.Group(), { mesh, joints } = kind.build(mat);
         holder.add(mesh);
         holder.userData.wings = [];
-        holder.userData.pose = (motion) => kind.pose(joints, motion);
+        // Each of a swarm keeps its own time, so they never move as one.
+        const own = {};
+        mesh.rotation.y = count > 2 ? Math.sin(i * 2.4) * 0.3 : 0;
+        holder.userData.pose = (motion) => { Object.assign(own, motion); own.offset += i * 1.37; own.walked += i * 0.19; kind.pose(joints, own); };
         bodies.push(holder);
       }
       return { bodies, skins: [{ mat, color: mat.color.clone(), emissive: mat.emissive.clone(), transparent: false, opacity: 1 }] };

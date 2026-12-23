@@ -102,7 +102,7 @@ for (const s of [-1, 1]) { K.tube([v(s * 0.395, 1.2, SC.z + 0.05), v(s * 0.425, 
 const clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k);
 
 export function createPlayer() {
-  const mat = matt(), { mesh, joints: j } = K.body(K.geometry(), mat), view = new THREE.Group();
+  const mat = matt({ rim: true }), { mesh, joints: j } = K.body(K.geometry(), mat), view = new THREE.Group();
   mesh.castShadow = mesh.receiveShadow = true;
   view.add(mesh);
   const did = { throw: 9, attack: 9, bend: 9, net: 9, land: 9 }; // seconds since each was last done

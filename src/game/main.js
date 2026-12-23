@@ -52,8 +52,7 @@ async function boot() {
   const panelOpen = () => homeView.open || station.isOpen;
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
-  // `?try=slickBeetle` shows a creature that is still being tried out.
-  const view = createRenderer(canvas, db, sim, withCoded(models, (params.get('try') || '').split(',')));
+  const view = createRenderer(canvas, db, sim, withCoded(models));
   const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim);
   const carried = document.getElementById('carried');
 
