@@ -111,14 +111,16 @@ export function stepYard(sim, dt) {
       if (y.rest <= 0) { y.rest = null; y.target = pointNear(sim, spot, range); }
     } else {
       const speed = Math.min(a.card.stats.speed, Y.ambleSpeed * (following ? 2.5 : 1));
-      wx = (dx / d) * speed; wz = (dz / d) * speed;
+      const to = sim.yard.way?.(a.pos, y.target) || y.target, tx = to[0] - a.pos[0], tz = to[2] - a.pos[2], l = Math.hypot(tx, tz) || 1;
+      wx = (tx / l) * speed; wz = (tz / l) * speed;
     }
     const k = Math.min(1, T.world.agentAccel * dt);
     a.vel[0] += (wx - a.vel[0]) * k; a.vel[2] += (wz - a.vel[2]) * k;
     a.pos[0] += a.vel[0] * dt; a.pos[2] += a.vel[2] * dt;
-    keepOut(sim.solids, a.pos, a.radius, { vel: a.vel, around: true }); sim.yard.fence?.(a.pos);
+    const up = sim.yard.perch?.(a) ?? null; // on something it climbs or swims in (trip/yard.js)
+    keepOut(y.on ? sim.yard.unclimbed : sim.solids, a.pos, a.radius, { vel: a.vel, around: true }); sim.yard.fence?.(a.pos);
     y.hop = Math.max(0, y.hop - dt);
-    const base = a.card.body.locomotion === 'fly' ? T.world.flyHeight * 0.6 : 0;
+    const base = a.card.body.locomotion === 'fly' ? T.world.flyHeight * 0.6 + Math.max(0, up || 0) : up || 0;
     a.pos[1] += (base + Math.sin((y.hop / 0.45) * Math.PI) * 0.55 - a.pos[1]) * Math.min(1, 10 * dt);
     if (Math.hypot(a.vel[0], a.vel[2]) > 0.3) a.yaw = Math.atan2(a.vel[0], a.vel[2]);
     else if (d2(a.pos, p.pos) <= Y.noticeRange) a.yaw = Math.atan2(p.pos[0] - a.pos[0], p.pos[2] - a.pos[2]); // it looks at you

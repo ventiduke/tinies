@@ -138,7 +138,7 @@ export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { time, party: camp.party.map((id) => ({ ...animalOf(camp, id), love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), first: !camp.trips, marks: H.marksFor(db, camp) });
+  return startTrip(sim, { time, party: camp.party.map((id) => ({ ...animalOf(camp, id), love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
 }
 
 /** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */

@@ -115,6 +115,8 @@ export function tripWords(e, db, say) {
   else if (e.what === 'rescued') say(`${e.name} hops into the sack`, 1.8);
   else if (e.what === 'noRoom') say(e.needs > 1 ? `${e.name} needs ${e.needs} free places. Throw something, or drop it with X` : 'The sack is full', 2.2);
   else if (e.what === 'droneBack' && e.why === 'hit') say('Something hit you', 1.6);
+  else if (e.what === 'rested') say('Everyone is rested and hits harder for a while', 2.6);
+  else if (e.what === 'restOver') say('The rest has worn off', 1.8);
   else if (e.what === 'coldRing') say('The stones are cold', 1.6);
   else if (e.what === 'waking') say('Hold on. They heard it', 2.4);
   else return false;

@@ -327,6 +327,12 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B58 | **The robot may have about 9,000 triangles,** three times a creature. | There is only ever one, it is in view all the time, and the frame time did not change. |
 | B59 | **The robot stands on the same spot, at the same size, with the same shoulders** as the traveller before it. | Throwing, the staff, the net and every rule go on working, and nothing in `src/core/` changed. |
 | B60 | **A tag is seen in three places:** a stamp with its picture on the drone's screen, its marker popping up, and a beam of light over the thing itself. | The designer, after flying it: tagging "could be a little more obvious when we do it". |
+| B61 | **Five pieces of land around the yard, cleared in any order.** The price goes by how many are cleared, not by which. Each has three lots. | The first one is cheap (stone dust and marsh water), so a new player can start building after a trip or two. |
+| B62 | **Buildings stand on lots, small things anywhere inside the fence.** Moving is free, and on a taken lot two buildings change places. Lamps, flowers and stepping stones are carried out by hand: E puts one down, the wheel turns it, X stops. | From the plan. Seeing the thing in front of you beats a map in a menu. |
+| B63 | **Creatures get a small lasting help from what they love,** each building counted once, at most 12% health and 10% faster learning. Who loves what is on the cards. Kinds not met yet show as a question mark. | The help is a thank-you, not a must. The marks are a reason to find them. |
+| B64 | **A field grows 2 baskets with every trip, home safe or not, up to 6.** A basket is packed like any other throw and feeds everyone at once where it lands. | It takes a place in the small sack, so it is a choice. Feeding all at once saves aiming at a friend in a fight. |
+| B65 | **Rested friends hit 20% harder for the first 2 minutes.** The map room marks the nearest nest. | An extra that wears off, so nobody is ever tired without it. The map room does not replace the drone, which finds the rest. |
+| B66 | **Creatures walk to what they love and use it:** in the pond, on top of the rock (one at a time), rolling in the sand. A heart shows when they get there. Friends waiting at the gate go too, a little less often. | With one creature at home, the yard would otherwise look unused. |
 
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.

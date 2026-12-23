@@ -47,6 +47,12 @@ export function fence(db, camp) {
     const k = (best.c.radius - EDGE) / best.d; pos[0] = best.c.at[0] + (pos[0] - best.c.at[0]) * k; pos[2] = best.c.at[1] + (pos[2] - best.c.at[1]) * k;
   };
 }
+/** For creatures: where to head for to get from one spot to another. Yard and land only meet at an opening, so the way leads through it. */
+export function ways(db, camp) {
+  const R = db.home.yard.radius - EDGE, lands = camp.lands.map((id) => { const l = landAt(db, id), d = db.buildings.land.away, r = l.radius - EDGE, a = (d * d + R * R - r * r) / (2 * d); return { ...l, a, gap: [l.out[0] * a, 0, l.out[1] * a] }; });
+  const on = (p) => lands.find((l) => p[0] * l.out[0] + p[2] * l.out[1] > l.a && Math.hypot(p[0] - l.at[0], p[2] - l.at[1]) <= l.radius) || null;
+  return (pos, to) => { const a = on(pos), b = on(to); if (a === b) return to; const { gap } = a || b; return Math.hypot(pos[0] - gap[0], pos[2] - gap[2]) > 0.6 ? gap : a && b ? b.gap : to; };
+}
 /** The solid parts of what was built, for solids.js. */
 export const builtSolids = (db, camp) => standing(db, camp).flatMap((b) => (b.def.solids || []).map((s) => { const c = Math.cos(b.turn), n = Math.sin(b.turn), [x, z] = s.at; return { ...s, what: b.kind, at: [b.at[0] + x * c + z * n, b.at[1] - x * n + z * c], ...(s.half ? { turn: b.turn + (s.turn || 0) } : {}) }; }));
 
@@ -89,6 +95,8 @@ export function loveFor(db, camp, species) {
 }
 /** How many nests the map room marks when a trip begins. */
 export const marksFor = (db, camp) => db.buildings.buildings.reduce((n, def) => n + (def.marks && countOf(camp, def.id) ? def.marks : 0), 0);
+/** What friends get from a night in the resting place: { damage, seconds }, or null. It wears off during the trip. */
+export const restFor = (db, camp) => db.buildings.buildings.find((def) => def.rest && countOf(camp, def.id))?.rest || null;
 /** What the fields have grown while the player was away: { id: n }. It goes into the stores. */
 export function harvest(db, camp) {
   const got = {};

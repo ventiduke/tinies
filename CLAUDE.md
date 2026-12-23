@@ -24,7 +24,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/` | The rules. No Three.js, no page. A test enforces it |
 | `data/*.json` | Every gameplay number, position and size |
 | `src/game/render.js` | Keeps the drawing in step with the state, turns events into effects |
-| `src/game/yardScene.js`, `yard/` | Home |
+| `src/game/yardScene.js`, `yard/` | Home. `yard/homeland.js` draws the fence and the land that grows, `yard/buildings.js` each building |
 | `src/game/wild/` | The wild: land, materials, lantern |
 | `src/game/scenery/` | Kit, light, ground and plants for both places |
 | `src/game/creatures/`, `player.js`, `cape.js` | Bodies made in code, and how everything moves. The player is a robot on one ball |
@@ -32,6 +32,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
 | `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, the drone and what is known (`drone.js`), camp and its save. `TRIP.md` says what each part is for |
+| `src/core/trip/homeland.js`, `yard.js`, `data/buildings.json` | The home the player builds: land, lots, buildings, who loves what (`homeland.js`); walking around, carrying, visiting (`yard.js`) |
 | `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
 | `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, four a gamble, `lazy` worse than `lead` |
 | `src/core/home.js`, `evolution.js`, `tools/playtest.js` | The older game's home. Tested, but without a screen |

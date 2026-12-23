@@ -102,7 +102,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         if (e.captured) api.toast(`${e.name} is yours now: it is in the sack, hurt but alive`, 2.4);
       } else if (e.type === 'death') { if (e.faction === 'wild' && sim.wild) floater([e.pos[0], 1.1, e.pos[2]], 'Dazed', '#ffffff', true, 'stun'); }
       else if (e.type === 'yard') {
-        if (e.kind === 'pet') floater(e.pos, '', '#ff8fb0', true, 'heal');
+        if (e.kind === 'pet' || e.kind === 'loves') floater(e.pos, '', '#ff8fb0', true, 'heal');
         else if (e.kind === 'pickedUp') floater([e.pos[0], 0.8, e.pos[2]], `${e.name} hops into the sack`, '#fff3b0', true);
         else if (e.kind === 'letOut') floater([e.pos[0], 0.8, e.pos[2]], `${e.name} is out`, '#fff3b0', true);
       } else if (e.type === 'run' && sim.mode) { /* the trip says so itself */

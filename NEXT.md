@@ -6,7 +6,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 | | What | Size | Where |
 |---|---|---|---|
 | ~~1~~ | Drone: fly ahead and tag things. **Done**, try it with R | Small | Cloud |
-| **2** | A home you build yourself | Medium | Cloud |
+| ~~2~~ | A home you build yourself. **Done**, try it at the signs along the fence | Medium | Cloud |
 | **3** | A big, open wild | Large | Cloud, speed checked by the designer |
 | **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
@@ -40,9 +40,11 @@ Materials clear land around the yard, in any order. Each piece of land has lots:
 - **Rest:** friends always start a trip healthy, so a resting place gives something *extra* that wears off. Do not bring tiredness back.
 
 - [x] 2a. The frame, without pictures: `data/buildings.json`, `src/core/trip/homeland.js`, saving, older saves, tests
-- [ ] 2b. Clearing and placing in the yard with plain shapes. The yard (`yardScene.js`) is fixed today and must learn to grow
-- [ ] 2c. Six finished examples, two of each sort
-- [ ] 2d. Creatures use what they like. Then more buildings, a few at a time
+- [x] 2b. Clearing and placing in the yard. The fence and the land grow: `src/game/yard/homeland.js`
+- [x] 2c. Six finished examples, two of each sort: `src/game/yard/buildings.js`
+- [x] 2d. Creatures use what they like. Three more: resting place, sand bath, stepping stones (B61 to B66 in `DECISIONS.md`)
+
+A new building needs an entry in `data/buildings.json` and a drawing in `buildings.js`. Menus, pictures and visits follow by themselves.
 
 *Done when* two homes look different after ten trips, and `tools/balance.js` shows that the help is small.
 

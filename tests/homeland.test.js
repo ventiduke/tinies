@@ -104,3 +104,23 @@ test('something small is carried in front of the player, paid for when it stands
   carry(db, sim, 'lamp', lamp.id); go(3, 7.2); hold(db, sim, 2); assert.equal(putDown(db, sim), 'moved', 'its own old place is not in its way'); assert.equal(camp.buildings.length, 1); assert.equal(camp.stores.glowResin, had - D.needs.glowResin); assert.ok(Math.abs(lamp.turn - Math.PI * 1.25) < 1e-9);
   camp.stores = {}; assert.equal(carry(db, sim, 'lamp'), false, 'nothing to pay with');
 });
+
+test('creatures go to what they love: one at a time up the rock, and everyone may rest', () => {
+  const camp = rich(ALL); camp.stables = 5; for (const f of db.trip.friends) C.unlock(db, camp, f.id);
+  B.buildings.filter((b) => !b.free).forEach((b, i) => C.build(db, camp, b.id, { lot: `${ALL[i % 5]}/${i % 3}` })); C.build(db, camp, 'lamp', { at: [3, 9] });
+  const sim = createSim(db, { seed: 6, journal: createJournal() }); enterCamp(db, camp, sim); const seen = new Set(), rock = H.standing(db, camp).find((b) => b.kind === 'climbingRock'); let hearts = 0, top = 0;
+  for (let t = 0; t < 240; t += STEP) {
+    sim.step(STEP, {}); hearts += sim.drainEvents().filter((e) => e.kind === 'loves').length;
+    const up = sim.agents.filter((a) => a.yard.there && a.yard.use?.kind === 'climbingRock'); assert.ok(up.length <= 1); if (up.length && far([up[0].pos[0], up[0].pos[2]], rock.at) < 0.4) top = Math.max(top, up[0].pos[1]);
+    for (const a of sim.agents) if (a.yard.there && a.yard.use) { const { def } = a.yard.use; seen.add(def.id); assert.ok(def.everyone || def.loved.includes(a.speciesId)); }
+  }
+  assert.ok(hearts > 5); assert.ok(top > 1.6, `on top: ${top}`); for (const k of ['pond', 'sandBath', 'climbingRock', 'restingPlace']) assert.ok(seen.has(k), k);
+  for (const a of sim.agents) assert.ok(H.insideFence(db, camp, [a.pos[0], a.pos[2]], 0.5));
+  const b = camp.buildings.find((x) => x.kind === 'climbingRock'); H.moveBuilding(db, camp, b.id, { lot: 'west/2' }); refreshCamp(db, camp, sim); for (let t = 0; t < 1; t += STEP) sim.step(STEP, {}); for (const a of sim.agents) if (!a.yard.on && a.card.body.locomotion !== 'fly') assert.ok(a.pos[1] < 0.6, 'nobody is left in the air');
+});
+
+test('rested friends hit harder until it wears off', () => {
+  const camp = rich(['west']); C.build(db, camp, 'restingPlace', { lot: 'west/0' }); const sim = createSim(db, { seed: 5, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, { time: 'day' }), R = B.building.restingPlace.rest, one = () => mode.friends.bodies(mode.friends.groups[0])[0].damage;
+  const events = sim.drainEvents(); assert.ok(events.some((e) => e.what === 'rested')); const strong = one(); mode.friends.step(R.seconds - 1); assert.equal(one(), strong); mode.friends.step(1.1);
+  assert.ok(Math.abs(strong / one() - 1 - R.damage) < 1e-9); assert.ok(sim.drainEvents().some((e) => e.what === 'restOver'));
+});

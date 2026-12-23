@@ -68,6 +68,32 @@ const MAKE = {
     K.tube([[0.15, 1.78, 0.18], [0.72, 1.2, 0.52], [0.98, 0.6, 0.86], [1.05, 0.04, 1.1]], [0.028, 0.028, 0.028, 0.028], '#d8c08a', { sides: 4 }); for (let i = 1; i < 4; i++) K.ball(0.055, '#c4a868', { at: [0.15 + i * 0.27, 1.78 - i * 0.42, 0.18 + i * 0.24], sides: 5, rows: 3 });
   },
 
+  /** A cloth roof over cushions and a mat, with a low table and a lantern. */
+  restingPlace(K) {
+    K.box([3.0, 0.07, 2.4], '#a77b4f', { vary: 0.16, wonk: 0.05 }); K.box([2.3, 0.03, 1.7], '#4f7f8c', { at: [0, 0.07, 0], wonk: 0.04 }); K.box([1.9, 0.02, 1.3], '#e8c98a', { at: [0, 0.1, 0], wonk: 0.04 });
+    for (const x of [-1.3, 1.3]) for (const z of [-1.0, 1.0]) { K.beam([x, 0, z], [x * 0.98, 2.2, z * 0.98], 0.06, TIMBER); K.rock([0.16, 0.12, 0.16], STONE, { at: [x, 0, z], sides: 6, rows: 3 }); }
+    // The cloth hangs between the poles, in stripes, seen from both sides.
+    const n = 8, m = 5, y = (u, v) => 2.2 + 0.42 * (1 - Math.abs(v)) - 0.16 * (1 - u * u) - 0.1 * Math.sin(Math.abs(v) * Math.PI), at = (i, j) => { const u = (i / n) * 2 - 1, v = (j / (m * 2)) * 2 - 1; return [u * 1.5, y(u, v), v * 1.22]; };
+    for (let i = 0; i < n; i++) for (let j = 0; j < m * 2; j++) { const c = i % 2 ? '#d9694e' : '#f2dfb8', q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]; K.facet(q, c); K.facet(q.slice().reverse(), shade(c, -0.22)); }
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const a = at(i, s < 0 ? 0 : m * 2), b = at(i + 1, s < 0 ? 0 : m * 2), tip = [(a[0] + b[0]) / 2, a[1] - 0.2, a[2] + s * 0.02], c = i % 2 ? '#c45a42' : '#e6cf9f'; K.facet([a, tip, b], c); K.facet([b, tip, a], shade(c, -0.1)); }
+    for (const [x, z, r, c, t] of [[-0.75, -0.5, 0.36, '#e6a33e', 0.3], [0.1, -0.72, 0.33, '#c1577c', 1.1], [0.85, -0.42, 0.35, '#6f9a5a', 2], [-0.9, 0.3, 0.3, '#5d7fc0', 0.8]]) K.rock([r, 0.15, r], c, { at: [x, 0.1, z], turn: [0, t, 0], sides: 8, rows: 4, wonk: 0.08, vary: 0.12, sink: 0.05 });
+    K.drum([[0.1, 0.26], [0.26, 0.22], [0.3, 0.34], [0.34, 0.33]], '#8f5f38', { at: [0.62, 0, 0.42], sides: 8 }); K.drum([[0, 0.05], [0.09, 0.075]], '#f0e3c0', { at: [0.55, 0.34, 0.36], sides: 6 }); K.drum([[0, 0.05], [0.09, 0.075]], '#74b9cc', { at: [0.74, 0.34, 0.5], sides: 6 });
+    lampBox(K, 0, 1.62, 0, 0.8); K.beam([0, 2.02, 0], [0, 2.5, 0], 0.012, '#3b3330', { sides: 3 });
+  },
+
+  /** Warm sand between four logs, with a bucket, a rake and a small castle. */
+  sandBath(K) {
+    K.drum([[0, 1.62], [0.1, 1.56], [0.15, 0.8]], '#e7cf98', { sides: 13, wonk: 0.08, vary: 0.12 });
+    for (const [x, z, s, h] of [[-0.62, 0.42, 0.42, 0.13], [0.55, -0.5, 0.46, 0.14], [0.1, 0.62, 0.3, 0.1]]) K.rock([s, h, s * 0.8], '#f0dcac', { at: [x, 0.09, z], turn: [0, x * 4, 0], sides: 8, rows: 3, wonk: 0.12, vary: 0.1 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.3, b = a + 0.92; if (i === 1) continue; K.beam([Math.sin(a) * 1.68, 0.13, Math.cos(a) * 1.68], [Math.sin(b) * 1.68, 0.13, Math.cos(b) * 1.68], 0.15, shade('#9a6b41', (speck(i, 71) - 0.5) * 0.2), { sides: 7 }); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; K.rock([0.17, 0.14, 0.15], '#b3aca0', { at: [Math.sin(a) * 1.85, 0, Math.cos(a) * 1.85], turn: [0, a, 0], sides: 6, rows: 3 }); }
+    K.within(K.place([-0.85, 0.1, -0.7], [0, 0.4, 0]), () => { for (const [x, z, h] of [[-0.2, 0, 0.3], [0.2, 0, 0.3], [0, -0.16, 0.42]]) { K.drum([[0, 0.13], [h, 0.1], [h + 0.04, 0.12], [h + 0.08, 0.12]], '#d8bb7e', { at: [x, 0, z], sides: 7 }); } K.box([0.36, 0.18, 0.12], '#dcc086', { at: [0, 0, 0.02] }); K.beam([0, 0.48, -0.16], [0, 0.74, -0.16], 0.012, TIMBER, { sides: 3 }); K.facet([[0, 0.73, -0.16], [0.17, 0.67, -0.16], [0, 0.6, -0.16]], '#e0614a'); K.facet([[0, 0.6, -0.16], [0.17, 0.67, -0.16], [0, 0.73, -0.16]], '#c44f3c'); });
+    K.drum([[0, 0.1], [0.22, 0.14], [0.24, 0.13]], '#4f9ab8', { at: [0.98, 0.12, 0.55], sides: 8 }); K.beam([1.35, 0.2, -0.75], [0.62, 0.2, -1.25], 0.022, TIMBER, { sides: 4 }); K.beam([0.5, 0.18, -1.12], [0.72, 0.18, -1.4], 0.024, TIMBER, { sides: 4 });
+  },
+
+  /** Three flat stones in the grass. Put one after the other, they make a path. */
+  stones(K) { for (const [x, z, s, t] of [[-0.14, -0.4, 0.3, 0], [0.16, 0.02, 0.33, 1.3], [-0.1, 0.42, 0.28, 2.2]]) K.rock([s, 0.075, s * 0.84], shade('#b9b1a3', (speck(s * 99, 72) - 0.5) * 0.2), { at: [x, 0, z], turn: [0, t, 0], sides: 8, rows: 3, wonk: 0.14, vary: 0.14, sink: 0.02 }); },
+
   lamp(K) {
     for (let i = 0; i < 4; i++) K.rock([0.13, 0.1, 0.12], STONE, { at: [Math.sin(i * 1.6) * 0.13, 0, Math.cos(i * 1.6) * 0.13], turn: [0, i, 0], sides: 6, rows: 3 });
     K.box([0.13, 2.35, 0.13], TIMBER, { taper: 0.2, wonk: 0.04 }); K.beam([0, 2.24, 0], [0, 2.3, 0.42], 0.035, TIMBER); K.beam([0, 1.92, 0], [0, 2.26, 0.27], 0.028, TIMBER);
@@ -98,7 +124,7 @@ export function addBasket(K, [x, y, z] = [0, 0, 0], s = 1) {
 /** Builds one into a kit. Something without a drawing gets a crate, never nothing. */
 export const addBuilding = (K, kind) => (MAKE[kind] ? MAKE[kind](K) : K.box([1.2, 1.2, 1.2], '#b98a55', { vary: 0.2 }));
 /** Where one shines, measured from its own middle: [x, y, z, size, strength]. */
-export const LIGHTS = { lamp: [[0, 1.85, 0.38, 0.85, 0.6], [0, 0.03, 0.38, 2.3, 0.22]], mapRoom: [[1.0, 1.74, 1.02, 0.6, 0.5], [0.9, 0.2, 1.3, 1.8, 0.16]] };
+export const LIGHTS = { lamp: [[0, 1.85, 0.38, 0.85, 0.6], [0, 0.03, 0.38, 2.3, 0.22]], restingPlace: [[0, 1.74, 0, 0.6, 0.45], [0, 0.12, 0.2, 2.2, 0.16]], mapRoom: [[1.0, 1.74, 1.02, 0.6, 0.5], [0.9, 0.2, 1.3, 1.8, 0.16]] };
 
 /** A lot nobody uses yet: turned earth between four pegs with a string around them. */
 export function addEmptyLot(K, half = 1.5) {
