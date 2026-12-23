@@ -137,11 +137,14 @@ Particles are pooled and instanced: no new objects during play.
 Measured with `node tools/shots.js OUTDIR perf` at 1920×1080 on Intel Arc integrated graphics.
 "Slow" is with the processor slowed four times.
 
-| | Before | Limit |
-|---|---|---|
-| Frame, home / day / night / fight | 4.9 / 2.9 / 2.9 / 3.6 ms | 8 ms |
-| Slow frame, same order | 9.8 / 7.3 / 7.9 / 10.2 ms | 14 ms |
-| Draw calls, same order | 240 / 338 / 339 / 476 | 200 |
-| First load | 3.0 MB, uncompressed | 8 MB |
+| | Before | After | Limit |
+|---|---|---|---|
+| Frame, home / day / night / fight | 4.9 / 2.9 / 2.9 / 3.6 ms | 7.1 / 6.6 / 7.0 / 9.8 ms | 8 ms |
+| Slow frame, same order | 9.8 / 7.3 / 7.9 / 10.2 ms | 15.6 / 10.9 / 11.4 / 14.8 ms | 14 ms |
+| Draw calls, same order | 240 / 338 / 339 / 476 | 140 / 137 / 144 / 274 | 200 |
+| First load | 3.0 MB, uncompressed | 3.1 MB, 0.8 MB sent | 8 MB |
 
-If a slower computer needs it, shadows and grass density step down first.
+The "fight" here has 24 extra creatures at once, more than a real one. It is over the limits, but still under
+the 16.7 ms that 60 frames a second need. Slow frames differ by 2 to 7 ms from one run to the next.
+
+If a computer cannot keep up, `src/game/quality.js` lowers the number of pixels and redraws shadows less often.

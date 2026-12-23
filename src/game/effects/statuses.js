@@ -39,7 +39,7 @@ const LOOKS = {
     const n = count(k, 2, 6);
     for (let i = 0; i < n; i++) {
       const beat = Math.floor(t * 9 + i * 0.37), q = speck(beat, i, 1); if (q < 0.25) continue;
-      const [x, z, a] = at(i + beat * 5, 0.85), s = (0.26 + 0.18 * speck(beat, i, 2)) * (0.8 + 0.5 * k);
+      const [x, z, a] = at(i + beat * 5, 0.85), s = (0.26 + 0.18 * speck(beat, i, 2)) * (0.8 + 0.5 * k) * Math.min(1, b.f / 0.3) * (k < 0.1 ? 0.6 : 1);
       D.draw('spark', x, b.y + b.h * (0.25 + 0.75 * speck(beat, i, 4)), z, s, i % 2 ? '#fff7b0' : '#ffe14a', [0, a, q * 6]);
     }
     D.glow(b.x, b.y + b.h * 0.6, b.z, b.r + 0.4, '#ffe14a', (0.1 + 0.14 * k) * (0.6 + 0.4 * speck(Math.floor(t * 12), b.seed)));

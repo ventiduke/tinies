@@ -50,6 +50,7 @@ export function createPieces(scene) {
       mat.customProgramCacheKey = () => 'fading piece';
       mesh.renderOrder = 4;
     }
+    if (!fades) mesh.renderOrder = 1; // with the creatures, after the rings
     mesh.count = 0; mesh.frustumCulled = false; mesh.visible = false;
     scene.add(mesh);
     all[name] = { mesh, cap, fade, n: 0 };

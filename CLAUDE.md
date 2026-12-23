@@ -19,8 +19,12 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 |---|---|
 | `src/core/` | The rules. No Three.js, no page. A test enforces it |
 | `data/*.json` | Every gameplay number, position and size |
-| `src/game/render.js` | The wild, player, creatures, effects |
-| `src/game/yardScene.js` | Home |
+| `src/game/render.js` | Keeps the drawing in step with the state, turns events into effects |
+| `src/game/yardScene.js`, `yard/` | Home |
+| `src/game/wild/` | The wild: land, materials, lantern |
+| `src/game/scenery/` | Kit, light, ground and plants for both places |
+| `src/game/creatures/`, `player.js` | Bodies made in code, and how everything moves |
+| `src/game/effects/` | Statuses, reactions, rings, areas |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
@@ -48,6 +52,8 @@ Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a m
   camera is inside the house.
 - `render.js` reads `sim` every frame and gets events through `onEvent`. An effect that needs
   a new event does not get one: work it out from the state.
+- Rings, areas and the landing ring are drawn straight after the ground, without a depth test
+  (`renderOrder` -8.4 to -7.8), so creatures always stand in front of them.
 - Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
   post-processing passes, so check before copying an example.
 - `globalThis.tinies` and `globalThis.__game` are there for checks and the console.
