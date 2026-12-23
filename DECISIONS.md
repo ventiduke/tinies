@@ -258,6 +258,8 @@ replace K2, K3, P1, P2 and P4, and the parts of T1 to T3 that depend on them.
 | B14 | **The camera comes closer when something solid is behind the player.** | Before, it went inside the house and would now go inside rocks. |
 | B15 | **New menus, built from one set of parts** (`src/ui/parts.js`, `styles/menus.css`): ivory cards on deep green, amber for the main action, pictures taken by the game itself, drawn icons instead of emoji. The journal is a book of pale pages. | The menus were dark lists of text. The cards in the hand and in the menus are now the same thing. |
 | B16 | **The bench shows the pairs that work together, but only those the player has observed.** | It rewards what the journal has learned and gives nothing away. |
+| B17 | **Effects look realistic, the world stays low-poly.** Flames, smoke, water, ice, honey, oil and lightning are worked out per pixel from one shared noise picture and the light of the place. | Playtest: the old effects looked like a cartoon. The contrast also makes a fight easier to read. |
+| B18 | **One extra lamp follows the brightest fire or bolt.** Weak by day, strong at night. | Effects should touch the world they are in. One lamp keeps the cost fixed. |
 
 `node tools/duel.js` plays scripted fights: "spam" has a shuffled pack and throws whatever is
 ready, "plan" prepares a target first. With a fire pack against a mixed group, spam wins 87% in
