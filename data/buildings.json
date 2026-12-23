@@ -1,0 +1,38 @@
+{
+  "lot": 2.1,
+  "reach": 1.4,
+  "hold": 2.5,
+  "visit": { "home": 0.6, "party": 0.4, "again": [6, 14], "play": [1.2, 3.5] },
+  "lands": [
+    { "id": "west", "name": "The west field", "angle": 172 },
+    { "id": "stones", "name": "The land behind the stones", "angle": 235 },
+    { "id": "cottage", "name": "The land behind the cottage", "angle": 308 },
+    { "id": "stables", "name": "The land by the stables", "angle": 40 },
+    { "id": "bench", "name": "The land by the workbench", "angle": 128 }
+  ],
+  "land": { "away": 22.5, "radius": 8, "lots": [[3.6, 0], [-0.6, -4.7], [-0.6, 4.7]] },
+  "clearing": [
+    { "stoneDust": 2, "marshWater": 1 },
+    { "heartstone": 1, "ash": 3, "stoneDust": 2 },
+    { "heartstone": 2, "bitterroot": 3, "shadeMoss": 2 },
+    { "heartstone": 3, "ash": 3, "stoneDust": 4 },
+    { "heartstone": 4, "marshWater": 4, "glowResin": 3 }
+  ],
+  "sorts": [
+    { "id": "useful", "name": "Useful" },
+    { "id": "creatures", "name": "For creatures" },
+    { "id": "pretty", "name": "Pretty" }
+  ],
+  "buildings": [
+    { "id": "foodField", "sort": "useful", "name": "Food field", "does": "Grows 2 baskets of food with every trip", "most": 1, "needs": { "marshWater": 2, "bitterroot": 2 }, "grows": { "id": "basket", "each": 2, "most": 6 }, "solids": [] },
+    { "id": "mapRoom", "sort": "useful", "name": "Map room", "does": "The nearest nest is marked when you set out", "most": 1, "needs": { "heartstone": 2, "stoneDust": 3, "shadeMoss": 2 }, "marks": 1, "solids": [{ "at": [0, 0], "half": [1.35, 1.1], "top": 2.6 }] },
+    { "id": "restingPlace", "sort": "useful", "name": "Resting place", "does": "Friends set out rested. They hit a fifth harder for 2 minutes", "most": 1, "needs": { "heartstone": 2, "shadeMoss": 3, "glowResin": 1 }, "rest": { "damage": 0.2, "seconds": 120 }, "everyone": true, "use": { "range": 0.9 }, "solids": [{ "at": [-1.3, -1.0], "r": 0.12, "top": 2.2 }, { "at": [1.3, -1.0], "r": 0.12, "top": 2.2 }, { "at": [-1.3, 1.0], "r": 0.12, "top": 2.2 }, { "at": [1.3, 1.0], "r": 0.12, "top": 2.2 }] },
+    { "id": "pond", "sort": "creatures", "name": "Lily pond", "does": "A little more health for those who love it", "most": 1, "needs": { "heartstone": 1, "marshWater": 4 }, "loved": ["puddleSlug", "frostSnail", "slickBeetle"], "gives": { "health": 0.06 }, "use": { "range": 1.1, "height": -0.05, "out": 1.7 }, "solids": [] },
+    { "id": "climbingRock", "sort": "creatures", "name": "Climbing rock", "does": "A little more health for those who love it", "most": 1, "needs": { "heartstone": 1, "stoneDust": 4 }, "loved": ["emberMite", "gnasherGrub", "pebbleback"], "gives": { "health": 0.06 }, "use": { "range": 0.12, "height": 1.78, "out": 1.6, "flat": 0.35, "one": true }, "solids": [{ "at": [0, 0], "r": 1.15, "top": 1.5 }] },
+    { "id": "sandBath", "sort": "creatures", "name": "Sand bath", "does": "A little more health for those who love it", "most": 1, "needs": { "heartstone": 1, "stoneDust": 2, "ash": 2 }, "loved": ["pebbleback", "slickBeetle", "sparkMoth"], "gives": { "health": 0.06 }, "use": { "range": 0.9, "play": true }, "solids": [] },
+    { "id": "lamp", "sort": "pretty", "name": "Lamp", "does": "Those who love it learn a little faster", "most": 12, "free": 0.55, "needs": { "glowResin": 1, "stoneDust": 1 }, "loved": ["sparkMoth", "emberMite", "frostSnail"], "gives": { "learn": 0.05 }, "use": { "range": 1.1 }, "solids": [{ "at": [0, 0], "r": 0.16, "top": 2.4 }] },
+    { "id": "flowers", "sort": "pretty", "name": "Flower bed", "does": "Those who love it learn a little faster", "most": 12, "free": 0.8, "needs": { "marshWater": 1, "bitterroot": 1 }, "loved": ["gnasherGrub", "sparkMoth", "puddleSlug"], "gives": { "learn": 0.05 }, "use": { "range": 1.2, "play": true }, "solids": [] },
+    { "id": "stones", "sort": "pretty", "name": "Stepping stones", "does": "Those who love them learn a little faster", "most": 30, "free": 0.5, "needs": { "stoneDust": 1 }, "loved": ["pebbleback", "slickBeetle", "frostSnail"], "gives": { "learn": 0.05 }, "use": { "range": 0.6, "play": true }, "solids": [] }
+  ],
+  "love": { "health": 0.12, "learn": 0.1 }
+}

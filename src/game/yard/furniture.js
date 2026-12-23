@@ -1,4 +1,4 @@
-// What stands around the yard: fence, gate, packing bench, breeding station, fire and string lights.
+// What stands around the yard: gate, packing bench, breeding station, fire and string lights.
 
 import * as THREE from 'three';
 import { createKit, matt, shade, speck } from '../scenery/kit.js';
@@ -34,18 +34,6 @@ export function addGate(K, { sign = true } = {}) {
       for (const e of [-1, 1]) { K.ball([0.035, 0.045, 0.03], '#f3e3c0', { at: [e * 0.075, 2.78, z + s * 0.045], sides: 5, rows: 3 }); K.beam([e * 0.09, 2.9, z], [e * 0.17, 3.02, z], 0.022, '#7a4d2b'); }
       for (const e of [-1, 1]) K.ball([0.07, 0.07, 0.03], '#b98548', { at: [e * 0.56, 2.74, z], sides: 6, rows: 3 });
     }
-  }
-}
-
-/** Posts and two rails around a circle, leaving `gap` radians open at `angle`. */
-export function addFence(K, radius, angle, gap) {
-  const n = Math.floor((2 * Math.PI * radius) / 2.35), at = (i) => angle + gap + ((2 * Math.PI - 2 * gap) * i) / n;
-  for (let i = 0; i <= n; i++) {
-    const a = at(i), x = Math.cos(a) * radius, z = Math.sin(a) * radius;
-    K.box([0.2, 1.08 + speck(i, 5) * 0.16, 0.2], WOOD, { at: [x, 0, z], turn: [(speck(i, 1) - 0.5) * 0.12, -a, (speck(i, 2) - 0.5) * 0.12], taper: 0.2, vary: 0.24, wonk: 0.05 });
-    if (i === n) break;
-    const b = at(i + 1), p = [Math.cos(b) * radius, Math.sin(b) * radius];
-    for (const y of [0.42, 0.84]) K.beam([x, y + (speck(i, y) - 0.5) * 0.1, z], [p[0], y + (speck(i, y, 3) - 0.5) * 0.1, p[1]], 0.062, shade(WOOD, -0.06 + speck(i, y, 9) * 0.14), { end: 0.055 });
   }
 }
 

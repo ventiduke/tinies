@@ -28,7 +28,8 @@ import { createTestArea } from '../ui/testArea.js';
 import { deserialize } from '../core/home.js';
 import { pet } from '../core/yard.js';
 import * as C from '../core/trip/camp.js';
-import { enterCamp, refreshCamp, nearStation, pettable } from '../core/trip/yard.js';
+import * as H from '../core/trip/homeland.js';
+import { enterCamp, refreshCamp, nearStation, pettable, carry, hold, putDown, letGo } from '../core/trip/yard.js';
 
 const SAVE_KEY = 'tinies.trip.v1', OLD_SAVE = 'tinies.save.v1'; // the older game's save is read once and never changed
 const CARRIED_SECONDS = 4.5;
@@ -119,14 +120,17 @@ async function boot() {
     startTrip: (time) => goOut(time),
     clearCreatures() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; },
     packDefaultSack: () => packDefaultSack(sim),
+    campChanged: () => campChanged(),
     /** Debug: stock the stores, or have everything, so the menus of home can be tried straight away. */
     giveMaterials() { for (const id of ['heartstone', ...db.trip.throws.map((t) => t.id)]) C.store(camp, id, 6); campChanged(); campView.render(); },
-    unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; a.forms = C.formsOf(db, a.species).map((f) => f.id); } for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; campChanged(); campView.render(); },
+    unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; a.forms = C.formsOf(db, a.species).map((f) => f.id); } for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; H.haveEverything(db, camp); campChanged(); campView.render(); },
   };
 
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
   const campView = createCampView(document.body, {
     db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut,
+    onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
+    onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
     onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
       camp = C.createCamp(db);
@@ -167,6 +171,22 @@ async function boot() {
     if (pressed.has('KeyR')) m.act.recall();
   }
   /** The keys of a trip or a test mode. The rules decide what each one does. */
+  // ---- Home: what one stands next to, and carrying something small about
+  function hintFor(near, friend) {
+    if (near.land) return `E ${near.land.name}: clear it`;
+    if (near.lot) return near.lot.building ? `E ${db.buildings.building[near.lot.building.kind].name}` : 'E Free lot: build here';
+    if (near.built) return `E ${near.built.def.name}: move it`;
+    return near.animal != null ? `E ${friend.card.name}` : `E ${near.station.name}${near.station.prompt ? `: ${near.station.prompt}` : ''}`;
+  }
+  const NOT_HERE = { fence: 'It has to stand inside the fence', lot: 'Lots are for buildings', taken: 'Something is in the way' };
+  /** While the hands are full: E puts it down, the wheel turns it, X puts it back. A new one is followed by the next. */
+  function placing(pressed) {
+    const c = sim.yard.carry, def = db.buildings.building[c.kind];
+    if (pressed.has('KeyX')) { letGo(db, sim); return ''; }
+    if (pressed.has('KeyE')) { const how = putDown(db, sim); if (how) { persist(); if (how === 'built') carry(db, sim, c.kind); } else hud.toast(NOT_HERE[c.no] || 'It cannot stand here', 1.4); }
+    return sim.yard.carry ? `${c.no ? NOT_HERE[c.no] || 'Not here' : `E put the ${def.name.toLowerCase()} down`} · Wheel turn it · X ${c.id == null ? 'stop' : 'put it back'}` : '';
+  }
+
   function testControls(pressed, released, turned) {
     if (sim.mode.drone?.flying) { droneControls(sim.mode, pressed, released); return; }
     const m = sim.mode, act = m.act, id = m.id, main = released || pressed.has('KeyF') && id !== 'friend';
@@ -280,11 +300,13 @@ async function boot() {
     if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }
     // At home: walk up to things and use them with E.
     let homeHint = '';
-    if (atHome) {
+    if (atHome && sim.yard?.carry) homeHint = placing(pressed);
+    else if (atHome) {
       const near = nearStation(db, sim), friend = pettable(db, sim);
-      if (near) homeHint = near.animal != null ? `E ${friend.card.name}` : `E ${near.station.name}${near.station.prompt ? `: ${near.station.prompt}` : ''}`;
+      if (near) homeHint = hintFor(near, friend);
       if (friend) homeHint += `${homeHint ? ' · ' : ''}T pet${near?.animal != null ? '' : ` ${friend.card.name}`}`;
-      if (pressed.has('KeyE') && near) { campView.show(near.station?.kind || 'stables', near.animal ?? null); input.releaseLock(); }
+      if (pressed.has('KeyE') && near?.built) { carry(db, sim, near.built.kind, near.built.id); homeHint = ''; }
+      else if (pressed.has('KeyE') && near) { if (near.land || near.lot) campView.show(near.land ? 'land' : 'lot', (near.land || near.lot).id); else campView.show(near.station?.kind || 'stables', near.animal ?? null); input.releaseLock(); }
       if (pressed.has('KeyT')) pet(db, sim);
     }
     if (playing) {
@@ -306,6 +328,7 @@ async function boot() {
     const picked = released?.slot ?? aiming?.slot;
     if (picked != null && picked < size) selected = picked;
     if (fighting) testControls(pressed, released, turned);
+    if (atHome && sim.yard?.carry) hold(db, sim, turned);
     // The drone looks around by itself. Afterwards the camera is where the player left it.
     const up = !!sim.mode?.drone?.flying;
     if (up !== wasUp) { wasUp = up; input.state.yaw = up ? sim.mode.drone.yaw : sim.player.yaw; input.state.pitch = up ? sim.mode.drone.pitch : sim.player.pitch; }

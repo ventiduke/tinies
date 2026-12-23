@@ -24,15 +24,16 @@ export function bodyAt(db, def, level) {
 export const levelOf = (def, bodies) => 1 + Math.ceil((bodies - 1) / def.per);
 export const foodFor = (db, level) => db.trip.levels.first + db.trip.levels.step * (level - 1);
 
-export function createFriends(sim, F, party) {
+export function createFriends(sim, F, party, rest = null) {
   const db = sim.db, T = db.trip, L = T.levels, M = db.modes;
-  const groups = party.map((a) => ({ animal: a.id, species: a.species, def: friendDef(db, a.species, a.form), level: a.start || 1, best: a.start || 1, xp: 0, out: false, wake: 0 }));
+  const groups = party.map((a) => ({ animal: a.id, species: a.species, def: friendDef(db, a.species, a.form), level: a.start || 1, best: a.start || 1, love: { health: 0, learn: 0, ...a.love }, xp: 0, out: false, wake: 0 }));
+  let rested = rest?.seconds || 0; // they hit harder until it has worn off
   const mine = (g) => F.units.filter((u) => u.group === g && !u.dead);
   const beside = () => { const p = sim.player, a = (p.face ?? p.yaw) + sim.rng.range(0.5, 1.2) * (sim.rng.next() < 0.5 ? -1 : 1); return [p.pos[0] + Math.sin(a) * 2.6, 0, p.pos[2] + Math.cos(a) * 2.6]; };
 
   function numbers(g) {
     const d = g.def, b = bodyAt(db, d, g.level), k = d.knack;
-    return { max: b.max, damage: b.damage, scale: b.scale, firm: b.firm, steady: b.firm || d.smash, radius: d.radius * b.scale, size: d.radius * 1.8 * b.scale, splash: d.splash ? d.splash * (0.7 + 0.3 * b.scale) : 0, lure: k?.kind === 'guard' ? k.lure : 0, armor: k?.kind === 'guard' ? k.armor : 0 };
+    return { max: b.max * (1 + g.love.health), damage: b.damage * (rested > 0 ? 1 + rest.damage : 1), scale: b.scale, firm: b.firm, steady: b.firm || d.smash, radius: d.radius * b.scale, size: d.radius * 1.8 * b.scale, splash: d.splash ? d.splash * (0.7 + 0.3 * b.scale) : 0, lure: k?.kind === 'guard' ? k.lure : 0, armor: k?.kind === 'guard' ? k.armor : 0 };
   }
   function join(g, pos, share = 1) {
     const d = g.def, agent = sim.spawn(g.species, { faction: 'player', pos }), s = numbers(g);
@@ -42,6 +43,7 @@ export function createFriends(sim, F, party) {
     return u;
   }
   for (const g of groups) for (let i = 0; i < bodyAt(db, g.def, g.level).count; i++) join(g, beside());
+  if (rested > 0) F.say('rested', { seconds: rest.seconds });
 
   function levelUp(g) {
     g.level += 1; g.best = Math.max(g.best, g.level);
@@ -75,7 +77,7 @@ export function createFriends(sim, F, party) {
       const list = mine(g), full = foodFor(db, g.level) * L.healCost, need = (1 - health(g)) * full;
       if (need > 0.001) { const k = Math.min(1, food / need); for (const u of list) { u.hp += (u.max - u.hp) * k; } F.say('ate', { pos: list[0].pos.slice(), size: list[0].size }); food -= need; }
       if (food <= 0 || g.level >= L.most) { if (g.level >= L.most) g.xp = 0; continue; }
-      g.xp += food; while (g.level < L.most && g.xp >= foodFor(db, g.level)) { g.xp -= foodFor(db, g.level); levelUp(g); }
+      g.xp += food * (1 + g.love.learn); while (g.level < L.most && g.xp >= foodFor(db, g.level)) { g.xp -= foodFor(db, g.level); levelUp(g); }
     }
   }
 
@@ -120,6 +122,7 @@ export function createFriends(sim, F, party) {
   return {
     groups, feed, bodies: mine, health,
     step(dt) {
+      if (rested > 0 && (rested -= dt) <= 0) { for (const g of groups) { const { damage } = numbers(g); for (const u of mine(g)) u.damage = damage; } F.say('restOver'); }
       for (const g of groups) {
         const k = g.def.knack;
         for (const u of mine(g)) {

@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves,land] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -72,6 +72,21 @@ async function home() {
   await p.evaluate(() => tinies.campView.show('stables', 1)); await p.click('[data-wear=furnaceMite]'); await key(p, 'Escape'); await until(p, 'another form, seen in the yard', () => tinies.sim.agents.some((a) => a.form === 'furnaceMite')); await p.context().close();
 }
 
+/** Clears land, builds on it, moves a building, carries a lamp out, and finds it all again after a reload. */
+async function land() {
+  const p = await open('?fresh&seed=1'), stand = (at, from) => p.evaluate(([at, from]) => { const { sim, input } = tinies; sim.player.pos = [at[0], 0, at[1]]; sim.player.yaw = input.state.yaw = Math.atan2(from[0] - at[0], from[1] - at[1]); input.state.pitch = -0.15; }, [at, from]).then(() => frames(p, 4));
+  const shut = (name) => until(p, name, () => !tinies.campView.open), dir = [Math.cos(172 * Math.PI / 180), Math.sin(172 * Math.PI / 180)], out = (r, side = 0) => [dir[0] * r - dir[1] * side, dir[1] * r + dir[0] * side];
+  await p.evaluate(() => { tinies.game.giveMaterials(); tinies.campView.hideWelcome(); }); await stand(out(14.6), out(22)); await shot(p, 'land-wild'); await key(p, 'KeyE'); await until(p, 'E at the fence offers the land', () => tinies.campView.kind === 'land' && /west/i.test(document.querySelector('.sheet h2').textContent)); await shot(p, 'menu-land');
+  await p.click('[data-clear=west]'); await until(p, 'cleared, and the fence lets one through', () => tinies.camp.lands[0] === 'west' && !tinies.campView.open); await p.keyboard.down('KeyW'); await until(p, 'walking in', (r) => Math.hypot(tinies.sim.player.pos[0], tinies.sim.player.pos[2]) > r, 19); await p.keyboard.up('KeyW');
+  await stand(out(23.5), out(30)); await key(p, 'KeyE'); await until(p, 'a free lot says what can stand there', () => tinies.campView.kind === 'lot' && document.querySelectorAll('.staff-card.build > .portrait img').length === tinies.db.buildings.buildings.length); await shot(p, 'menu-lot');
+  await p.click('[data-build=foodField]'); await shut('building closes the menu'); say('the field stands', await p.evaluate(() => tinies.camp.buildings[0].lot === 'west/0'));
+  await stand(out(21.9, -3), out(21.9, -8)); await key(p, 'KeyE'); await p.click('[data-move=foodField]'); await shut('moving it'); say('it stands somewhere else', await p.evaluate(() => tinies.camp.buildings.length === 1 && tinies.camp.buildings[0].lot === 'west/1'));
+  await stand(out(17), out(24, 12)); await p.evaluate(() => tinies.campView.show('bench')); await p.click('[data-carry=lamp]'); await until(p, 'a lamp in the hands', () => tinies.sim.yard.carry?.kind === 'lamp' && !tinies.campView.open && /lamp/.test(document.querySelector('#prompt').textContent)); await shot(p, 'land-carry');
+  await key(p, 'KeyE'); await until(p, 'E puts it down, and the next one follows', () => tinies.camp.buildings.length === 2 && tinies.sim.yard.carry); await key(p, 'KeyX'); await until(p, 'X: empty hands', () => !tinies.sim.yard.carry); await stand(out(13), out(24)); await shot(p, 'land-built');
+  await p.evaluate(() => { globalThis.was = null; tinies.campView.show('stables', 1); }); await until(p, 'the stables say what a creature loves', () => document.querySelector('[data-loved=lamp].has') && document.querySelector('[data-loved=climbingRock]:not(.has)')); await shot(p, 'menu-loves');
+  const saved = await p.evaluate(() => JSON.stringify([tinies.camp.lands, tinies.camp.buildings])); await p.goto(base); await p.waitForFunction(() => globalThis.__game?.ready); await until(p, 'it is all still there after a reload', (s) => JSON.stringify([tinies.camp.lands, tinies.camp.buildings]) === s && tinies.sim.yard.built.length === 2, saved); await p.context().close();
+}
+
 async function camera() {
   const p = await open('?fresh&trip=day&seed=4'); await p.evaluate(() => { const { sim, game } = tinies; game.godMode = true; sim.mode.field.foes.length = 0; sim.mode.raidIn = 1e9; sim.player.pos = [-45, 0, 30]; }); await frames(p, 4);
   const yaw = await p.evaluate(() => tinies.input.state.yaw); await p.keyboard.down('KeyS');
@@ -86,7 +101,7 @@ async function drone() {
   await p.evaluate(() => { tinies.sim.mode.drone.left = 1e9; }); await p.keyboard.down('KeyW'); await until(p, 'W flies it while the player stands still', (a) => { const { drone } = tinies.sim.mode, q = tinies.sim.player.pos; return drone.pos[2] - a[2] > 10 && Math.hypot(q[0] - a[0], q[2] - a[2]) < 0.05; }, was.at); await p.keyboard.up('KeyW');
   await p.evaluate(() => { const { sim, input } = tinies, { drone, sites } = sim.mode, n = sites.find((s) => s.id === 'marsh').nest.pos; drone.vel = [0, 0, 0]; drone.pos = [n[0] - 14, 7, n[2] - 14]; sim.player.pos = [0, 0, -20]; input.state.yaw = Math.PI / 4; input.state.pitch = -Math.atan2(5.5, Math.hypot(14, 14)); });
   await until(p, 'it names the nest it looks at', () => /^Nest with a/.test(document.querySelector('.drone-aim').textContent)); await shot(p, 'drone'); await key(p, 'KeyF');
-  await until(p, 'F tags it, with a marker', () => tinies.sim.mode.sites.find((s) => s.id === 'marsh').known && document.querySelectorAll('.far .portrait').length === 1);
+  await until(p, 'F tags it, with a marker', () => tinies.sim.mode.sites.find((s) => s.id === 'marsh').known && document.querySelectorAll('.far .portrait').length === 1 && !!document.querySelector('.far.new'));
   await key(p, 'KeyR'); await until(p, 'R calls it back, and the camera is where it was', (yaw) => { const { sim, view, input } = tinies, c = view.camera.position, q = sim.player.pos; return !sim.mode.drone.flying && !document.body.dataset.drone && Math.abs(input.state.yaw - yaw) < 0.01 && Math.hypot(c.x - q[0], c.z - q[2]) < 12; }, was.yaw);
   await key(p, 'KeyR'); say('then it has to charge', await p.evaluate(() => !tinies.sim.mode.drone.flying && tinies.sim.mode.drone.wait > 0)); await shot(p, 'drone-back'); await p.context().close();
 }
@@ -107,7 +122,7 @@ async function saves() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home, camera, saves }).filter(([name]) => !opt.only || opt.only.split(',').includes(name)), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, camera, saves, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

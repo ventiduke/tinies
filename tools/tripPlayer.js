@@ -32,10 +32,12 @@ export function press(sim, mode, { style, nests }, m) {
       if (top && F.mark !== top) { if (mode.act.command('attack')) m.want = top; } else if (top) mode.act.command('wind');
     }
     if (m.want && F.order.id === 'attack' && !m.want.dead) F.mark = m.want;
+    // A basket of food when somebody is in a bad way.
+    const meal = mode.throwCd <= 0 && mode.friends.groups.some((g) => g.out || mode.friends.health(g) < 0.4) ? mode.bag.items.findIndex((it) => T.throwOf[it.id]?.food) : -1; if (meal >= 0) mode.act.toss(meal);
     // Throw at a crowd, or something that reacts with what is on it already.
     if (d < 13 && mode.throwCd <= 0 && now > (m.toss || 0)) {
       const crowd = F.foes.filter((f) => d2(f.pos, p.pos) < 14 && d2(f.pos, p.pos) > 2).map((f) => ({ f, n: F.foes.filter((o) => d2(o.pos, f.pos) < 2.4).length + (f.def.heavy ? 3 : 0) })).sort((a, b) => b.n - a.n)[0];
-      const items = mode.bag.items.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === 'thing' && T.throwOf[it.id]);
+      const items = mode.bag.items.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === 'thing' && T.throwOf[it.id] && !T.throwOf[it.id].food);
       const fits = crowd && items.find(({ it }) => { const t = T.throwOf[it.id]; return T.reactions.some((r) => (r.by === t.status || (t.smash && r.by === 'smash')) && crowd.f.status[r.on]?.k >= 0.55); });
       const pick = fits || (crowd?.n >= 5 ? items[0] : null);
       if (pick) { const keep = [p.yaw, p.pitch]; aim(sim, crowd.f.pos); mode.act.toss(pick.i); m.toss = now + (fits ? 0.6 : 2.5); [p.yaw, p.pitch] = keep; }

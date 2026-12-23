@@ -7,6 +7,7 @@ import { seeded } from './scenery/kit.js';
 import { createPlayer } from './player.js';
 import { matt } from './scenery/kit.js';
 import { shapeOf, itemShape } from './modes/shapes.js';
+import { buildingShape } from './yard/homeland.js';
 
 const SIZE = 224;
 
@@ -84,6 +85,8 @@ export function createPortraits(renderer, db, bodiesOf, materials, wearForm = nu
   return {
     creature: (speciesId, color, form = null) => kept(`${speciesId} ${color} ${form || ''}`, () => creature(speciesId, color, form)),
     material: (id) => kept(`material ${id}`, () => shoot(single(materials.make(id), 0.5), 0.5)),
+    /** Something to build at home. */
+    building: (kind) => kept(`building ${kind}`, () => shoot(single(buildingShape(kind), 0.5), 0.42, 0.92)),
     /** A small unit or a foe of the test modes, and what the player can carry there. */
     shape: (id) => kept(`shape ${id}`, () => shoot(single(new THREE.Mesh(shapeOf(id), matt()), 0.42), 0.2, 1.2)),
     item: (id) => kept(`item ${id}`, () => { const m = new THREE.Mesh(itemShape(id), matt()), g = new THREE.Group(); m.rotation.set(0, 0.7, -0.6); m.position.y = -0.2; g.add(m); return shoot(g, 0.1, 0.82); }),

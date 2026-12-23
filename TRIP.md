@@ -25,6 +25,7 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 | **Six materials** (marsh water, ash, glow resin, bitterroot, shade moss, stone dust) | Thrown: soak, burn, jolt, poison, freeze, or a heavy blow | The rest of every price | On the ground, each in its own land. Glow resin only by night |
 | **Captive creatures** | Nothing. One takes two places | A new kind, unlocked for good. One you know already leaves 2 heartstones as thanks | Held above nests, new kinds first |
 | **Morsels** | Eaten on the spot: food heals friends first, and what is left over levels them up | Nothing, levels last one trip | The ground, and what falls |
+| **Basket of food** | Thrown: everyone eats, near or far | Grown by a food field, 2 with every trip | At home |
 
 **The sack is small on purpose** (8 places, 12 at most). A full sack is a question: throw it, drop it (X), or go home.
 
@@ -82,6 +83,10 @@ woken it: twelve seconds of holding your ground, and everything nearby hears it.
 | Workbench | Staffs, friend slots, a wider sack |
 | Hearth | The long goal: five levels, each a lasting help |
 | Gate | Pack, choose day or night, go |
+| The land around | Five pieces, cleared with materials in any order. Each has three lots |
+| Buildings | Useful: food field, map room, resting place. For creatures: lily pond, climbing rock, sand bath. Pretty, anywhere: lamps, flowers, stepping stones |
+
+**The hearth helps you, buildings help your friends.** Each kind loves some of them, goes there, and gets a little health or faster learning from it, with a limit (`data/buildings.json`).
 
 **Why it all matters, in a sentence:** the hearth keeps the Gloom off the yard, and it burns what only the wild has.
 
