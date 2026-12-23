@@ -39,7 +39,7 @@ Materials clear land around the yard, in any order. Each piece of land has lots:
 - **Food** from a field is packed for a trip and takes a place in the sack.
 - **Rest:** friends always start a trip healthy, so a resting place gives something *extra* that wears off. Do not bring tiredness back.
 
-- [ ] 2a. The frame, without pictures: `data/buildings.json`, `src/core/trip/homeland.js`, saving, older saves, tests
+- [x] 2a. The frame, without pictures: `data/buildings.json`, `src/core/trip/homeland.js`, saving, older saves, tests
 - [ ] 2b. Clearing and placing in the yard with plain shapes. The yard (`yardScene.js`) is fixed today and must learn to grow
 - [ ] 2c. Six finished examples, two of each sort
 - [ ] 2d. Creatures use what they like. Then more buildings, a few at a time

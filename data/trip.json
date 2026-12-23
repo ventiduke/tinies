@@ -50,7 +50,8 @@
     { "id": "glowResin", "does": "Crackles and jolts", "color": "#ffd83a", "status": "charged", "gain": 1, "damage": 16, "radius": 2.6, "seconds": 0 },
     { "id": "bitterroot", "does": "Leaves a cloud of poison", "color": "#a9cf52", "status": "toxic", "gain": 1, "damage": 5, "radius": 2.6, "seconds": 7 },
     { "id": "shadeMoss", "does": "Freezes the ground", "color": "#bfeaff", "status": "frozen", "gain": 1, "damage": 6, "radius": 2.6, "seconds": 6 },
-    { "id": "stoneDust", "does": "A heavy blow that throws them back", "color": "#cdbb98", "status": null, "smash": true, "gain": 0, "damage": 30, "radius": 2, "knock": 9, "seconds": 0 }
+    { "id": "stoneDust", "does": "A heavy blow that throws them back", "color": "#cdbb98", "status": null, "smash": true, "gain": 0, "damage": 30, "radius": 2, "knock": 9, "seconds": 0 },
+    { "id": "basket", "does": "Food for your friends", "color": "#e8b45a", "status": null, "food": 5, "gain": 0, "damage": 0, "radius": 1.2, "seconds": 0 }
   ],
   "throwing": { "every": 0.55, "flight": 0.55, "patchEvery": 0.5, "patchGain": 0.3, "patchDamage": { "burning": 3, "toxic": 2.5 } },
 

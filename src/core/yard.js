@@ -94,7 +94,7 @@ export function stepYard(sim, dt) {
   const db = sim.db, Y = db.home.yard, T = db.tuning, p = sim.player;
   sim.yard.wander?.(dt);
   const r = Math.hypot(p.pos[0], p.pos[2]), max = Y.radius - 0.7;
-  if (r > max) { p.pos[0] *= max / r; p.pos[2] *= max / r; }
+  if (sim.yard.fence) sim.yard.fence(p.pos); else if (r > max) { p.pos[0] *= max / r; p.pos[2] *= max / r; }
   for (const a of sim.agents) {
     const y = a.yard;
     if (!y || a.state !== 'active') continue;
@@ -116,7 +116,7 @@ export function stepYard(sim, dt) {
     const k = Math.min(1, T.world.agentAccel * dt);
     a.vel[0] += (wx - a.vel[0]) * k; a.vel[2] += (wz - a.vel[2]) * k;
     a.pos[0] += a.vel[0] * dt; a.pos[2] += a.vel[2] * dt;
-    keepOut(sim.solids, a.pos, a.radius, { vel: a.vel, around: true });
+    keepOut(sim.solids, a.pos, a.radius, { vel: a.vel, around: true }); sim.yard.fence?.(a.pos);
     y.hop = Math.max(0, y.hop - dt);
     const base = a.card.body.locomotion === 'fly' ? T.world.flyHeight * 0.6 : 0;
     a.pos[1] += (base + Math.sin((y.hop / 0.45) * Math.PI) * 0.55 - a.pos[1]) * Math.min(1, 10 * dt);

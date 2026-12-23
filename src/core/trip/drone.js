@@ -20,8 +20,9 @@ export function createDrone(sim, mode) {
   const drone = { flying: false, pos: null, vel: [0, 0, 0], yaw: 0, pitch: 0, left: 0, wait: 0, waits: 1, health: 0, ringKnown: false };
   const health = () => sim.player.rt.hp + (sim.player.rt.shield || 0);
 
-  // What a trip starts with: on the very first one the way to the nearest nest, later nothing.
+  // What a trip starts with: on the very first one the way to the nearest nest, later only what the map room marks.
   for (const s of mode.sites) s.known = !!mode.kit.first && R.first.includes(s.id);
+  const near = (s) => d2(s.nest.pos, sim.player.pos); for (const s of mode.sites.slice().sort((a, b) => near(a) - near(b)).slice(0, mode.kit.marks || 0)) s.known = true;
 
   /** Where the player sees from. */
   drone.eyes = () => (drone.flying ? drone : sim.player);

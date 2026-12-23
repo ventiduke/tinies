@@ -1,0 +1,33 @@
+{
+  "lot": 2.1,
+  "reach": 1.4,
+  "lands": [
+    { "id": "west", "name": "The west field", "angle": 172 },
+    { "id": "stones", "name": "The land behind the stones", "angle": 235 },
+    { "id": "cottage", "name": "The land behind the cottage", "angle": 308 },
+    { "id": "stables", "name": "The land by the stables", "angle": 40 },
+    { "id": "bench", "name": "The land by the workbench", "angle": 128 }
+  ],
+  "land": { "away": 22.5, "radius": 8, "lots": [[3.6, 0], [-0.6, -4.7], [-0.6, 4.7]] },
+  "clearing": [
+    { "stoneDust": 2, "marshWater": 1 },
+    { "heartstone": 1, "ash": 3, "stoneDust": 2 },
+    { "heartstone": 2, "bitterroot": 3, "shadeMoss": 2 },
+    { "heartstone": 3, "ash": 3, "stoneDust": 4 },
+    { "heartstone": 4, "marshWater": 4, "glowResin": 3 }
+  ],
+  "sorts": [
+    { "id": "useful", "name": "Useful" },
+    { "id": "creatures", "name": "For creatures" },
+    { "id": "pretty", "name": "Pretty" }
+  ],
+  "buildings": [
+    { "id": "foodField", "sort": "useful", "name": "Food field", "does": "Grows 2 baskets of food with every trip", "most": 1, "needs": { "marshWater": 2, "bitterroot": 2 }, "grows": { "id": "basket", "each": 2, "most": 6 }, "solids": [] },
+    { "id": "mapRoom", "sort": "useful", "name": "Map room", "does": "The nearest nest is marked when you set out", "most": 1, "needs": { "heartstone": 2, "stoneDust": 3, "shadeMoss": 2 }, "marks": 1, "solids": [{ "at": [0, 0], "half": [1.35, 1.1], "top": 2.6 }] },
+    { "id": "pond", "sort": "creatures", "name": "Lily pond", "does": "A little more health for those who love it", "most": 1, "needs": { "heartstone": 1, "marshWater": 4 }, "loved": ["puddleSlug", "frostSnail", "slickBeetle"], "gives": { "health": 0.06 }, "solids": [] },
+    { "id": "climbingRock", "sort": "creatures", "name": "Climbing rock", "does": "A little more health for those who love it", "most": 1, "needs": { "heartstone": 1, "stoneDust": 4 }, "loved": ["emberMite", "gnasherGrub", "pebbleback"], "gives": { "health": 0.06 }, "solids": [{ "at": [0, 0], "r": 1.15, "top": 1.5 }] },
+    { "id": "lamp", "sort": "pretty", "name": "Lamp", "does": "Those who love it learn a little faster", "most": 12, "free": 0.55, "needs": { "glowResin": 1, "stoneDust": 1 }, "loved": ["sparkMoth", "emberMite", "frostSnail"], "gives": { "learn": 0.05 }, "solids": [{ "at": [0, 0], "r": 0.16, "top": 2.4 }] },
+    { "id": "flowers", "sort": "pretty", "name": "Flower bed", "does": "Those who love it learn a little faster", "most": 12, "free": 0.8, "needs": { "marshWater": 1, "bitterroot": 1 }, "loved": ["gnasherGrub", "sparkMoth", "puddleSlug"], "gives": { "learn": 0.05 }, "solids": [] }
+  ],
+  "love": { "health": 0.12, "learn": 0.1 }
+}

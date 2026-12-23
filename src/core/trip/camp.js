@@ -6,13 +6,15 @@
 //            `guest: true` has no stall yet: it lives in the holding pen and can go on one trip (then `spent`).
 //   stables: how many stalls were added. One stall, one kind.
 //   party:   the ids that come along, as many as the staff can lead
+//   lands, buildings: what was cleared and built around the yard (homeland.js)
 
 import { startTrip } from './trip.js';
+import * as H from './homeland.js';
 
 export const CAMP_VERSION = 1;
 
 export function createCamp(db) {
-  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [] };
+  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [] };
   for (const species of S.friends) unlock(db, camp, species);
   camp.party = [camp.animals[0].id];
   return camp;
@@ -34,6 +36,12 @@ export const canGo = (a) => !!a && !(a.guest && a.spent);
 export const has = (camp, needs) => !!needs && Object.entries(needs).every(([id, n]) => (camp.stores[id] || 0) >= n);
 function pay(camp, needs) { if (!has(camp, needs)) return false; for (const [id, n] of Object.entries(needs)) { camp.stores[id] -= n; if (!camp.stores[id]) delete camp.stores[id]; } return true; }
 export function store(camp, id, n) { if (n > 0) camp.stores[id] = (camp.stores[id] || 0) + n; }
+
+// ---- Land and buildings (homeland.js) ----------------------------------------------------------------
+export const clearLand = (db, camp, id) => H.clearLand(db, camp, id, pay);
+export const whyNotBuild = (db, camp, kind) => H.whyNotBuild(db, camp, kind, has);
+/** `where` is { lot } or, for something small, { at, turn }. Returns what was built, or null. */
+export const build = (db, camp, kind, where, solids = []) => H.build(db, camp, kind, where, { has, pay, solids });
 
 // ---- The staff, and who it can lead -----------------------------------------------------------------
 export const power = (camp, staff = camp.staff) => camp.staffs[staff] || 0;
@@ -111,13 +119,15 @@ export function feedHearth(db, camp) { const next = hearthNext(db, camp); if (!n
 
 /** Which places at home have something the player can do right now. Shown there, so nothing is missed. */
 export function ideas(db, camp) {
-  const T = db.trip, out = { bench: [], stones: [], hearth: [], stables: [] };
+  const T = db.trip, out = { bench: [], stones: [], hearth: [], stables: [], land: [] };
   for (const s of T.staffs) if (!camp.staffs[s.id] ? has(camp, s.needs) : has(camp, strengthenCost(db, camp, s.id))) out.bench.push(s.id);
   if (has(camp, sackCost(db, camp))) out.bench.push('sack');
   if (has(camp, roomCost(db, camp))) out.stables.push('room');
   for (const a of camp.animals) if (!a.guest && has(camp, trainCost(db, camp, a.id))) out.stables.push(a.id);
   for (const a of camp.animals) if (formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
   if (has(camp, hearthNext(db, camp)?.needs)) out.hearth.push('hearth');
+  if (has(camp, H.clearCost(db, camp))) out.land.push('clear');
+  if (H.allLots(db, camp).some((l) => !l.building)) for (const b of db.buildings.buildings) if (!b.free && !whyNotBuild(db, camp, b.id)) out.land.push(b.id);
   return out;
 }
 
@@ -128,7 +138,7 @@ export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { time, party: camp.party.map((id) => ({ ...animalOf(camp, id) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), first: !camp.trips });
+  return startTrip(sim, { time, party: camp.party.map((id) => ({ ...animalOf(camp, id), love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), first: !camp.trips, marks: H.marksFor(db, camp) });
 }
 
 /** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */
@@ -148,6 +158,7 @@ export function endTrip(db, camp, sim) {
       if (!a) for (const [id, n] of Object.entries(db.trip.thanks)) store(camp, id, n);
     }
   }
+  summary.grown = H.harvest(db, camp);
   leaveTrip(sim);
   return summary;
 }
@@ -160,7 +171,7 @@ export function leaveTrip(sim) {
 // ---- Saving ------------------------------------------------------------------------------------------------
 export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSION, camp, journal });
 export function loadCamp(text, db = null) {
-  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); return { camp: d.camp, journal: d.journal }; } catch { return null; }
+  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); return { camp: d.camp, journal: d.journal }; } catch { return null; }
 }
 /** Saves from when home held a stock of creatures: one of each kind stays, with every form any of them had. The others are paid for. */
 function oneOfEach(db, camp) {

@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -26,6 +26,7 @@ export function createDb(raw) {
     plotTypes: byId((raw.home && raw.home.plotTypes) || []),
     modes: modesOf(raw.modes),
     trip: tripOf(raw.trip),
+    buildings: raw.buildings ? { ...raw.buildings, land_: byId(raw.buildings.lands), building: byId(raw.buildings.buildings) } : null,
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
@@ -109,6 +110,17 @@ export function validate(db) {
     for (const id of T.drone.first) if (!T.sites.some((s) => s.id === id)) problems.push(`trip: the first trip knows an unknown site ${id}`);
     if (!(T.drone.fuzzy < T.drone.range)) problems.push('trip: the picture of the drone must break up before the end of its reach');
     for (const s of T.sites) { if (!db.terrains[s.id]) problems.push(`trip: unknown site ${s.id}`); for (const id of [...(s.day || []), ...(s.night || [])]) if (!T.friend[id]) problems.push(`trip: ${s.id} holds unknown ${id}`); }
+  }
+  if (db.buildings) {
+    const B = db.buildings, sorts = new Set(B.sorts.map((s) => s.id));
+    if (B.clearing.length !== B.lands.length) problems.push('buildings: every piece of land needs a price');
+    for (const c of [...B.clearing, ...B.buildings.map((b) => b.needs)]) for (const id of Object.keys(c)) if (!db.materials[id]) problems.push(`buildings: a cost needs unknown ${id}`);
+    for (const b of B.buildings) {
+      if (!sorts.has(b.sort)) problems.push(`buildings: ${b.id} is of no known sort`);
+      if (b.grows && !db.materials[b.grows.id]) problems.push(`buildings: ${b.id} grows unknown ${b.grows.id}`);
+      for (const id of b.loved || []) if (!db.trip.friend[id]) problems.push(`buildings: ${b.id} is loved by unknown ${id}`);
+      for (const k of Object.keys(b.gives || {})) if (!(B.love[k] > 0)) problems.push(`buildings: ${b.id} gives ${k}, which has no limit`);
+    }
   }
   for (const r of db.reactions) {
     if (!r.journal) problems.push(`reaction ${r.id}: no journal text`);
