@@ -3,10 +3,10 @@
 import { createKit, creature, eye, feel, front, tone, shade, speck, v, DEG } from './parts.js';
 
 const K = createKit(1400), CLOAK = '#4a45a0', DEEP = '#2f2b6e', LILAC = '#d9c2f7';
-const root = K.joint('root'), body = K.joint('body', [0, 0.36, 0], root), hem = K.joint('hem', [0, 0.26, 0], body), head = K.joint('head', [0, 0.47, 0], body);
+const root = K.joint('root'), body = K.joint('body', [0, 0.36, 0], root), hem = K.joint('hem', [0, 0.32, 0], body), head = K.joint('head', [0, 0.47, 0], body);
 const ring = (y, w, d, z = 0, wave = 0, sides = 12) => Array.from({ length: sides }, (_, i) => { const a = (i / sides) * 6.283; return v(Math.sin(a) * w, y + (i % 2 ? wave : -wave), z + Math.cos(a) * d); });
-K.skinRows([ring(0.5, 0.115, 0.11), ring(0.4, 0.175, 0.15), ring(0.26, 0.19, 0.165)], tone(CLOAK, 1, 0.2), { bone: body });
-K.skinRows([ring(0.26, 0.19, 0.165), ring(0.13, 0.215, 0.185), ring(0.03, 0.235, 0.2, -0.02, 0.055), ring(0.12, 0.15, 0.13)], (r, i) => (r === 2 ? DEEP : shade(CLOAK, -0.12 - r * 0.08 + (speck(2, r, i) - 0.5) * 0.16)), { bone: hem });
+K.skinRows([ring(0.5, 0.115, 0.11), ring(0.4, 0.175, 0.15), ring(0.26, 0.2, 0.175), ring(0.17, 0.222, 0.195)], tone(CLOAK, 1, 0.2), { bone: body });
+K.skinRows([ring(0.33, 0.14, 0.12), ring(0.13, 0.215, 0.185), ring(0.03, 0.235, 0.2, -0.02, 0.055), ring(0.12, 0.15, 0.13)], (r, i) => (r === 2 ? DEEP : shade(CLOAK, -0.12 - r * 0.08 + (speck(2, r, i) - 0.5) * 0.16)), { bone: hem });
 
 // Hood open to the front, ending in a point that flops back.
 const HC = v(0, 0.635, 0.0), hood = [[50, 1.0, 0.03], [54, 1.18, 0.035], [82, 1.24, 0], [112, 1.22, 0], [142, 1.12, -0.02]].map(([deg, k, fore]) => Array.from({ length: 11 }, (_, i) => {
@@ -36,8 +36,8 @@ export const gloomwisp = creature(K, (j, m) => {
   j.root.scale.set(1 + f.hurt * 0.12 + f.fore * 0.14, 1 - f.hurt * 0.2 - f.back * 0.08, 1 + f.hurt * 0.12 + f.fore * 0.14);
   j.root.rotation.set((f.run * 16) * DEG, 0, (-m.turning * 18 + Math.sin(t * 1.1) * 3) * DEG);
   // The hem trails behind like a flag.
-  j.hem.rotation.set((f.run * 22 + Math.sin(t * 3.1) * 6 - f.back * 12) * DEG, 0, Math.sin(t * 2.2) * 6 * DEG);
-  j.hem.scale.set(1 + f.fore * 0.45 + Math.sin(t * 2.6) * 0.03, 1, 1 + f.fore * 0.45 + Math.sin(t * 2.6) * 0.03);
+  j.hem.rotation.set((f.run * 13 + Math.sin(t * 3.1) * 5 - f.back * 8) * DEG, 0, Math.sin(t * 2.2) * 6 * DEG);
+  j.hem.scale.set(1 + f.fore * 0.26 + Math.sin(t * 2.6) * 0.03, 1 + f.fore * 0.1, 1 + f.fore * 0.26 + Math.sin(t * 2.6) * 0.03);
   j.head.rotation.set((f.breath * 3 + f.back * 14 - f.run * 10) * DEG, f.glance * 34 * f.calm * DEG, Math.sin(t * 0.8) * 7 * DEG);
   const reach = f.fore * 95 - f.back * 25;
   j.armL.rotation.set(0, 0, (18 + Math.sin(t * 2) * 8 + reach) * DEG); j.armR.rotation.set(0, 0, (-18 - Math.sin(t * 2 + 0.6) * 8 - reach) * DEG);
