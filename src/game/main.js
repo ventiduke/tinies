@@ -136,7 +136,7 @@ async function boot() {
     campChanged: () => campChanged(),
     /** Debug: stock the stores, or have everything, so the menus of home can be tried straight away. */
     giveMaterials() { for (const id of ['heartstone', ...db.trip.throws.map((t) => t.id)]) C.store(camp, id, 6); campChanged(); campView.render(); },
-    unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; const k = M.kindOf(db, a.species); k.pures.slice(1).forEach((key) => { a.known[key] = { pure: true }; }); for (const key of [...k.floors[0], ...k.gems, ...k.floors.slice(1, 5).flatMap((l) => l.slice(0, 5))]) if (!C.knows(db, a, key)) a.known[key] = { from: k.pures[0], find: 'ash' }; } for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; H.haveEverything(db, camp); campChanged(); campView.render(); },
+    unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; const k = M.kindOf(db, a.species); if (!k) continue; k.pures.slice(1).forEach((key) => { a.known[key] = { pure: true }; }); for (const key of [...k.floors[0], ...k.gems, ...k.floors.slice(1, 5).flatMap((l) => l.slice(0, 5))]) if (!C.knows(db, a, key)) a.known[key] = { from: k.pures[0], find: 'ash' }; } for (const s of db.trip.staffs) camp.staffs[s.id] = db.builds.staff[s.id].costs.length + 1; camp.hearth = db.trip.hearth.length; H.haveEverything(db, camp); campChanged(); campView.render(); },
   };
 
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
@@ -325,7 +325,7 @@ async function boot() {
     const loose = !!sim.yard || !!sim.mode?.free; const look = sim.mode?.drone?.flying ? db.trip.drone : loose ? db.trip.eye : null; input.state.lowest = look ? look.lowest : -0.6; input.state.highest = look ? look.highest : 1;
     const out = sim.mode?.id === 'trip';
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
-    if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying && campView.canChoose()) { campView.show('choose'); input.releaseLock(); }
+    if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying && !campView.canChoose()) sim.mode.act.sneak(); else if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying && campView.canChoose()) { campView.show('choose'); input.releaseLock(); }
     if (fighting && out && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
     if (fighting && out && pressed.has('KeyG')) pinAhead();
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }

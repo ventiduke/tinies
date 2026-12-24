@@ -346,7 +346,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   // ---- Our units ----------------------------------------------------------------------------
 
   /** Below the ground, up in the air or asleep and not noticed: out of reach. */
-  const reachable = (u) => (f) => !f.under && !f.asleep && !f.turned && !(f.aloft && u.range <= 2);
+  const reachable = (u) => (f) => !f.under && !f.asleep && !f.turned && !F.spares?.(f) && !(f.aloft && u.range <= 2);
   const nearest = (list, pos, far, ok = null) => { let best = null, bd = far; for (const o of list) { if (o.dead || (ok && !ok(o))) continue; const d = d2(o.pos, pos) - o.radius; if (d < bd) { bd = d; best = o; } } return best; };
 
   function chooseFor(u) {
@@ -396,7 +396,8 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       }
       if (!goal && !(f && order !== 'gather')) {
         const a = i * GOLD, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
-        if (order === 'gather') { const r = 1.0 + 0.34 * Math.sqrt(i); goal = [p.pos[0] + Math.sin(a) * r, 0, p.pos[2] + Math.cos(a) * r]; speed *= 1.35; }
+        if (F.quietTrail && F.quietly?.() < 1 && !(order === 'attack' && F.spot)) { u.anchor = null; const r = F.quietTrail[0] + F.quietTrail[1] * i, b = (p.face ?? p.yaw) + Math.PI + (i % 2 ? 0.3 : -0.3); goal = [p.pos[0] + Math.sin(b) * r, 0, p.pos[2] + Math.cos(b) * r]; close = 0.3; } // one behind the other
+        else if (order === 'gather') { const r = 1.0 + 0.34 * Math.sqrt(i); goal = [p.pos[0] + Math.sin(a) * r, 0, p.pos[2] + Math.cos(a) * r]; speed *= 1.35; }
         else if (order === 'spread') { const r = 1.4 + T.spreadGap * 0.62 * Math.sqrt(i + 1); goal = [p.pos[0] + fx * 2.5 + Math.sin(a) * r, 0, p.pos[2] + fz * 2.5 + Math.cos(a) * r]; close = 0.5; }
         else if (order === 'attack' && F.spot) { const r = 0.4 * Math.sqrt(i); goal = [F.spot[0] + Math.sin(a) * r, 0, F.spot[2] + Math.cos(a) * r]; }
         else if (u.anchor && (u.anchor.left -= dt) > 0) { goal = u.anchor.pos; close = 1.2; }
@@ -470,19 +471,19 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (f.def.big && f.stun > 0) { Moves.shake(f, f.stun * 25); f.stun = 0; } // it is not held up, it only loses its balance
     if (f.stun > 0) { f.stun -= dt; if (f.act && !f.under) { f.act = null; f.aloft = false; f.hop = 0; } slide(f, 0, 0, dt); return; }
     if (f.turned) { turnedStep(f, dt); return; }
-    if (f.asleep) { slide(f, 0, 0, dt); for (const o of folk) if (o.player && d2(o.pos, f.pos) < f.def.wakes) wakeUp(f); return; }
+    if (f.asleep) { slide(f, 0, 0, dt); for (const o of folk) if (o.player && d2(o.pos, f.pos) < f.def.wakes * (F.quietly?.() ?? 1)) wakeUp(f); return; }
     if (f.def.moves && Moves.step(f, dt)) return;
     if (f.move) { slide(f, 0, 0, dt); stepMove(f, dt, folk); return; }
     if (f.def.still && !f.def.moves) {
       const B = f.def.broods, p = sim.player.pos;
-      if (B && d2(p, f.pos) < f.def.sees + 6 && (f.broodCd -= dt) <= 0) { f.broodCd = B.every; if (F.foes.filter((o) => o.nest === f.id && !o.dead).length < B.near) { const a = rng.range(0, TAU); F.addFoe(B.kind, [f.pos[0] + Math.sin(a) * 1.7, 0, f.pos[2] + Math.cos(a) * 1.7], { nest: f.id, fresh: 0.6, scale: f.tough || 1 }); say('hatched', { pos: f.pos.slice(), at: a }); } }
+      if (B && !(f.roused === 0) && d2(p, f.pos) < f.def.sees + 6 && (f.broodCd -= dt) <= 0) { f.broodCd = B.every; if (F.foes.filter((o) => o.nest === f.id && !o.dead).length < B.near) { const a = rng.range(0, TAU); F.addFoe(B.kind, [f.pos[0] + Math.sin(a) * 1.7, 0, f.pos[2] + Math.cos(a) * 1.7], { nest: f.id, fresh: 0.6, scale: f.tough || 1 }); say('hatched', { pos: f.pos.slice(), at: a }); } }
       return;
     }
     if (f.fresh > 0) f.fresh -= dt;
     if (own && !f.def.big && !f.def.still) chase(f, dt);
     if ((f.think -= dt) <= 0) {
       f.think = 0.3; let best = null, bd = f.weary > 0 ? T.chase.close : f.hunt ? (own && !f.raider && !f.def.big ? f.def.sees * T.chase.sees : 60) : f.def.sees;
-      for (const o of folk) { if ((f.def.leash && d2(o.pos, f.home) > f.def.leash) || F.safe?.(o.pos)) continue; if (f.taunt?.left > 0 && f.taunt.by !== o && !f.taunt.by.dead && !f.weary) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : own ? -0.5 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
+      for (const o of folk) { if (F.notice && !F.notice(f, o)) continue; if ((f.def.leash && d2(o.pos, f.home) > f.def.leash) || F.safe?.(o.pos)) continue; if (f.taunt?.left > 0 && f.taunt.by !== o && !f.taunt.by.dead && !f.weary) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : own ? -0.5 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
       if (f.def.big && !!best !== !!f.engaged) { f.engaged = !!best; say(best ? 'bigFight' : 'bigLeft', { id: f.id, name: f.def.name, pos: f.pos.slice() }); } f.target = best; if (best && !(f.weary > 0)) f.hunt = !f.def.leash && (f.hunt || bd < f.def.sees * 0.7);
     }
     const o = f.target && !f.target.dead ? f.target : null;

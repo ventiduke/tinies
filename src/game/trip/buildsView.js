@@ -48,6 +48,11 @@ export function createBuildsView(db, { scene, D, floor, bursts, jolt, shows, ran
     bait(e) { bursts.dust(e.pos, 5, 0.6); bursts.hoop(e.pos, 1.6, '#ffcf6a', 0.4); },
     guard(e) { bursts.hoop(e.pos, e.radius, '#a8ecff', 0.4); if (e.back) bursts.spray(14, 'drop', at(e.pos), 3, 2.4, () => ({ from: 0.06, to: 0.02, life: 0.5, pull: 9, color: '#a8ecff' }), 0.4); else bursts.twinkle(at(e.pos, 0.8), '#d8f8ff'); },
     noFear(e) { for (const q of [1, 0.6]) bursts.hoop(e.pos, e.radius * q, '#d9a6ff', 0.4); bursts.twinkle(at(e.pos, 1), '#e8c8ff'); },
+    hide(e) { shows.play('vanish', e.pos, { size: 0.5 + e.radius * 0.25, tint: '#b7a8ff' }); bursts.hoop(e.pos, e.radius, '#b7a8ff', 0.4); },
+    smoke(e) { for (let i = 0; i < 46; i++) { const a = R(0, TAU), r = Math.sqrt(R(0, 1)) * e.radius; bursts.fly('smoke', { x: e.pos[0] + Math.sin(a) * r * 0.25, y: R(0.2, 0.9), z: e.pos[2] + Math.cos(a) * r * 0.25, vx: Math.sin(a) * r * 2.2, vz: Math.cos(a) * r * 2.2, vy: R(0.1, 0.5), from: 0.5, to: R(1.3, 2.1), life: R(0.7, 1) * e.seconds, drag: 3, color: i % 3 ? '#8d86a0' : '#c9c2d8', fade: 0.55 }); } bursts.hoop(e.pos, e.radius, '#c9c2d8', 0.5); },
+    snatch(e, k) { shows.play('heavyhit', [e.pos[0], 0, e.pos[2]], { up: e.up, size: 0.8 }); bursts.twinkle(at(e.pos, e.up), '#ffe9a8'); jolt(0.2 * k); },
+    dig(e) { bursts.dust(e.pos, 8, 0.7); bursts.spray(9, 'chunk', at(e.pos, 0.1), 1.8, 3.4, { from: 0.07, to: 0.03, life: 0.6, pull: 12, spin: 9, color: '#8a6a46' }); },
+    thief(e) { if (e.from) for (let i = 0; i < 9; i++) { const d = [e.pos[0] - e.from[0], e.pos[2] - e.from[2]]; bursts.fly('ember', { x: e.from[0], y: 1, z: e.from[2], vx: d[0] * 2, vy: 2.4, vz: d[1] * 2, from: 0.11, to: 0.04, life: 0.5, wait: i * 0.03, pull: 4.8, color: '#ffa0c0' }); } },
     thorns(e) { bursts.spray(5, 'chunk', at(e.pos, e.up), 2.4, 2, { from: 0.08, to: 0.03, life: 0.4, pull: 11, spin: 9, color: '#a89b88' }); },
   };
 
@@ -64,6 +69,17 @@ export function createBuildsView(db, { scene, D, floor, bursts, jolt, shows, ran
         if (w.look === 'ice') { for (let i = 0; i < n; i++) { const a = (i / n) * TAU, h = (0.55 + 0.5 * ((i * 5) % 4) / 3) * k; D.draw('crystal', x + Math.sin(a) * w.radius, 0, z + Math.cos(a) * w.radius, [0.4, h, 0.4], ICE, [Math.cos(a) * 0.3, a, -Math.sin(a) * 0.3], 0.9); } floor.mark('ring', x, z, w.radius, ICE, { strength: 0.8 * k }); }
         else { floor.mark('ring', x, z, w.radius, GOLD, { strength: k }); floor.mark('ring', x, z, w.radius * 0.94, '#ffffff', { strength: 0.35 * k }); for (let i = 0; i < n; i++) { const a = (i / n) * TAU + t * 0.35, q = (t * 0.8 + i * 0.37) % 1; D.streak('spark', [x + Math.sin(a) * w.radius, 0.05, z + Math.cos(a) * w.radius], [x + Math.sin(a) * w.radius, 0.35 + 0.6 * Math.sin(q * 3.14), z + Math.cos(a) * w.radius], 0.05, GOLD, 0.75 * k); } D.shine(x, 1, z, GOLD, 8 * k); }
       }
+      // Going quietly: how far each one that has not noticed anybody would see, shorter behind its back, and which nests sleep.
+      const Q = mode.sneak;
+      if (Q.quiet()) {
+        const list = F.foes.filter((f) => !f.dead && !f.hunt && !f.asleep && !f.def.still && !f.turned && Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) < 24).sort((a, b) => Math.hypot(a.pos[0] - p[0], a.pos[2] - p[2]) - Math.hypot(b.pos[0] - p[0], b.pos[2] - p[2])).slice(0, 10);
+        for (const f of list) {
+          const n = 28, close = Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) < f.def.sees * Q.share(f, p) + 2.5, tint = close ? '#ff9a6a' : '#e8ecff'; let last = null;
+          for (let i = 0; i <= n; i++) { const a = f.yaw + (i / n) * TAU, o = [f.pos[0] + Math.sin(a), 0, f.pos[2] + Math.cos(a)], r = f.def.sees * Q.share(f, o), q = [f.pos[0] + Math.sin(a) * r, 0.07, f.pos[2] + Math.cos(a) * r]; if (last) D.streak('spark', last, q, 0.08, tint, close ? 0.85 : 0.5); last = q; }
+        }
+        for (const s of mode.sites) if (Q.sleeping(s) && seen(s.nest)) for (let i = 0; i < 2; i++) { const q = (t * 0.35 + i / 2) % 1; D.sprite('smoke', s.nest.pos[0] + 0.5 * q, s.nest.size + 0.4 + q * 1.3, s.nest.pos[2], 0.2 + q * 0.3, 0.2 + q * 0.3, '#cfc6dc', { fade: 0.5 * Math.sin(q * 3.14), seed: i }); }
+      }
+      if (Q.hidden > 0) for (let i = 0; i < 6; i++) { const a = t * 0.9 + i * 1.05, q = 0.5 + 0.5 * Math.sin(t * 1.7 + i); D.sprite('smoke', p[0] + Math.sin(a) * 0.55, 0.3 + q * 0.9, p[2] + Math.cos(a) * 0.55, 0.45, 0.35, '#6a5cb0', { fade: 0.34, seed: i }); }
       const M = A.marked; if (M && !M.f.dead) { const f = M.f, k = Math.min(1, M.left * 2); floor.mark('ring', f.pos[0], f.pos[2], f.radius + 0.55 + 0.08 * Math.sin(t * 7), MARK, { strength: k }); for (let i = 0; i < 4; i++) { const a = t * 1.8 + i * (TAU / 4), r = f.radius + 0.9; D.streak('spark', [f.pos[0] + Math.sin(a) * r, f.size * 0.55, f.pos[2] + Math.cos(a) * r], [f.pos[0] + Math.sin(a) * (r - 0.35), f.size * 0.55, f.pos[2] + Math.cos(a) * (r - 0.35)], 0.07, MARK, k); } }
       if (A.bubble) { const y = sim.player.pos[1] + 0.85; D.sprite('bubble', p[0], y, p[2], 1.12, 1.12, '#a8ecff', { seed: 3, fade: 0.55 }); }
       let n = 0; for (const m of hives) m.visible = false;

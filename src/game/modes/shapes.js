@@ -175,6 +175,11 @@ const ITEMS = {
     K.within(K.place([0.28, 0.62, 0]), () => { K.drum([[0, 0.13], [0.03, 0.125], [0.12, 0.085], [0.22, 0.07], [0.28, 0.02]], (r, i) => shade('#e8c46a', (i % 2) * 0.12), { sides: 8 }); K.lit(1, () => K.ball(0.04, '#fff0b0', { at: [0, -0.01, 0], sides: 6, rows: 4 })); });
     K.tube([[0, -0.05, 0], [0, 0.1, 0]], [0.036, 0.036], '#e8c46a', { sides: 6 });
   },
+  veil(K) {
+    K.tube([[0, -0.32, 0], [0, 0.2, 0]], [0.026, 0.03], '#3a3448', { sides: 6 }); K.tube([[0, 0.18, 0], [0, 0.24, 0]], [0.07, 0.05], '#8a7ad0', { sides: 6 });
+    K.drum([[0.22, 0.055], [0.4, 0.06], [0.62, 0.035], [0.78, 0.003]], '#cfd0ea', { sides: 4 });
+    for (let i = 0; i < 3; i++) K.tube([[0.03 * (i - 1), 0.2, -0.04], [0.06 * (i - 1), 0.02, -0.14 - i * 0.03], [0.09 * (i - 1), -0.22, -0.12]], [0.03, 0.028, 0.004], i % 2 ? '#8a7ad0' : '#6a5cb0', { sides: 4 });
+  },
   sickle(K) {
     K.tube([[0, -0.3, 0], [0, 0.26, 0]], [0.028, 0.032], '#8a5a30', { sides: 6 });
     const pts = [[0, 0.24, 0], [0, 0.42, 0.05], [0, 0.6, 0.2], [0, 0.62, 0.42], [0, 0.5, 0.6]];
@@ -183,4 +188,4 @@ const ITEMS = {
 };
 export function itemShape(id) { const key = `item ${id}`; if (!made[key]) { const K = createKit(980); (ITEMS[id] || ITEMS.oak)(K); made[key] = K.geometry(); } return made[key]; }
 /** How far the top of an item is from the grip. */
-export const REACH = { oak: 1.0, rod: 1.0, horn: 1.0, sickle: 0.62, torch: 1.1, sling: 0.75, bell: 0.95 };
+export const REACH = { oak: 1.0, rod: 1.0, horn: 1.0, sickle: 0.62, torch: 1.1, sling: 0.75, bell: 0.95, veil: 0.7 };

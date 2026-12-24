@@ -122,6 +122,7 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 | Slick Beetle | Holder | Leaves oil, foes slide | Rams one far away | Drags a crowd into its oil | Pulls them into one puddle |
 | Puddle Slug | Helper | Mends you | In its water you strike faster | A bubble takes the next hard blow | A wave that mends and throws back |
 | Hum Bee | Caller | Two small bees, and they come back | A hive that sends out more | A foe stung often fights for you a while | A whole swarm for one foe |
+| Fleet Fox | Finder | Shows finds, the drone flies longer | One more of what you pick up | Brings something from a nest that sleeps | Takes something off a foe |
 
 | Staff | Strike | Level 1 | Level 2 | Level 3: one of two |
 |---|---|---|---|---|
@@ -132,8 +133,14 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 | Torch | A burst of flame, close | Line of fire | Stoke: what burns, burns hotter | A longer flame, or fire that stays |
 | Sling | A stone that carries what you threw last | Double throw | Bait | A big stone, or both abilities sooner |
 | Bell | A ring that leaves on them what your friend does | Shield for your friend | No fear | A wider ring, or Your turn comes back sooner |
+| Veil | A short stab, deep in prey | Hide | Smoke | Hidden longer, or wider smoke |
 
 **Keys:** 1 To me, 2 Get it, 3 Your turn, 4 and 5 the staff. `node tools/pairs.js` plays every creature with every staff.
+
+## Going quietly
+
+C sneaks (`sneak` in `data/trip.json`, rules in `src/core/trip/sneak.js`). Foes notice you much later, later still from behind and in tall grass. The lines on the ground show how far each one sees. Friends do as you do.
+A nest sleeps until somebody notices you. Up close, E takes one thing from it without a fight: whoever it holds, or a heartstone. A moment later everybody around it is after you.
 
 ## Evolution (waiting)
 

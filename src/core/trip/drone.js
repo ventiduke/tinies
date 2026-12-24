@@ -31,14 +31,14 @@ export function createDrone(sim, mode) {
   drone.launch = () => {
     if (!drone.ready()) return false;
     const p = sim.player;
-    Object.assign(drone, { flying: true, pos: [p.pos[0], p.pos[1] + R.start, p.pos[2]], vel: [0, 0, 0], yaw: p.yaw, pitch: R.pitch, left: R.seconds, health: health(), from: up(p.pos) });
+    Object.assign(drone, { flying: true, pos: [p.pos[0], p.pos[1] + R.start, p.pos[2]], vel: [0, 0, 0], yaw: p.yaw, pitch: R.pitch, left: R.seconds * (drone.longer || 1), health: health(), from: up(p.pos) });
     F.say('droneUp'); return true;
   };
   /** `why`: 'called', 'empty', 'hit', or 'over' when the trip ends. A short flight charges faster. */
   drone.back = (why = 'called') => {
     if (!drone.flying) return false;
     drone.flying = false; drone.pos = null;
-    drone.wait = drone.waits = R.charge * clamp(1 - drone.left / R.seconds, R.least, 1);
+    drone.wait = drone.waits = R.charge * clamp(1 - drone.left / (R.seconds * (drone.longer || 1)), R.least, 1);
     F.say('droneBack', { why }); return true;
   };
 

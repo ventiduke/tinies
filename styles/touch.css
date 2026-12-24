@@ -24,7 +24,7 @@ body:has(.over:not([hidden])) #touch { display: none; }
 /* The rest of the screen makes room, and what can be tapped takes the finger. Keys mean nothing here. */
 body[data-touch] :is(#hud, .sheet-head) kbd, body[data-touch] :is(.mode-keys, #help, #click-to-play, #prompt, .drone-keys, #debug-toggle) { display: none !important; }
 body[data-touch] #hud :is([data-key], [data-slot]) { pointer-events: auto; touch-action: none; }
-body[data-touch] .order b { display: none; } body[data-touch] .orders { left: calc(16px + env(safe-area-inset-left, 0px)); top: 122px; bottom: auto; gap: 8px; } body[data-touch] .order-icon { width: 46px; height: 46px; } body[data-touch] .gift-order { display: none; } body[data-touch] .order.down .order-icon { transform: scale(.9); }
+body[data-touch] .order b { display: none; } body[data-touch] .orders { left: calc(16px + env(safe-area-inset-left, 0px)); top: 122px; bottom: auto; gap: 6px; } body[data-touch] .order-icon { width: 43px; height: 43px; } body[data-touch] .gift-order { display: none; } body[data-touch] .order.down .order-icon { transform: scale(.9); }
 body[data-touch] .trip-low { gap: 18px; transform: scale(.76); transform-origin: 50% 100%; } body[data-touch] .mode-low { left: 44%; bottom: 10px; } body[data-touch] #status-line { left: calc(16px + env(safe-area-inset-left, 0px)); bottom: 14px; width: 150px; }
 body[data-touch] .trip-top { width: 216px; left: calc(16px + env(safe-area-inset-left, 0px)); top: 14px; padding: 6px 11px 8px; gap: 4px; } body[data-touch] .scout { display: none; } body[data-touch] .dusk { height: 11px; }
 body[data-touch] .trip-friend .many { top: 56px; } body[data-touch] .do { padding: 7px 15px 8px; border-radius: 16px; background: rgba(13, 30, 35, .72); }

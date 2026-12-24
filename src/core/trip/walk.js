@@ -48,7 +48,8 @@ export function stepWalk(sim, p, dt, input, { slow = 1, slides = false } = {}) {
   }
 
   // ---- Speed -----------------------------------------------------------------------------------------
-  const top = (input.sprint && !p.aiming ? P.sprintSpeed : P.walkSpeed) * slow * (p.aiming ? W.aiming : 1), along = land && ml ? goingAt(land, C.climb, p.pos[0], p.pos[2], mx, mz) : 1;
+  if (p.sneak && ((input.sprint && ml > 0) || p.dash || !p.onGround)) p.sneak = false; // nobody runs quietly
+  const top = (input.sprint && !p.aiming ? P.sprintSpeed : P.walkSpeed) * slow * (p.aiming ? W.aiming : p.sneak ? db.trip.sneak.speed : 1), along = land && ml ? goingAt(land, C.climb, p.pos[0], p.pos[2], mx, mz) : 1;
   let speed = Math.hypot(p.vel[0], p.vel[2]), head = speed > 0.05 ? Math.atan2(p.vel[0], p.vel[2]) : want ?? p.face;
   const grip = slides ? W.oiled : 1;
   if (p.dash) {

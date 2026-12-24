@@ -10,6 +10,7 @@ import { createBag, put, putCreature, takeOne, contents } from './bag.js';
 import { createFriends } from './friends.js';
 import { createAbilities } from './abilities.js';
 import { createDrone } from './drone.js';
+import { createSneak } from './sneak.js';
 import { createWorld } from './world.js';
 import { createWilds } from './wilds.js';
 import { createMap } from './map.js';
@@ -47,7 +48,7 @@ export function startTrip(sim, kit) {
   /** A nest like one of data/trip.json: in the middle where it stands there, elsewhere where a land of its kind lies. */
   function addSite(s, at, rng, square, tier = L.tiers[0]) {
     const tough = s.tough * tier.tough, nest = F.addFoe('nest', flat(at), { scale: s.scale * tier.tough, tough, square }), all = s[kit.time] || [], unmet = all.filter((id) => !kit.known?.includes(id)), folk = unmet.length ? unmet : all; // nests hold kinds the player does not have yet, where they can
-    for (const [kind, count] of Object.entries(s.guards)) for (let i = 0; i < count; i++) { const a = rng.range(0, 6.283), r = rng.range(2.4, 6.5); guard(kind, [at[0] + Math.sin(a) * r, 0, at[1] + Math.cos(a) * r], s.tough, tier, square, kind === 'shard' ? { nest: nest.id } : {}); }
+    for (const [kind, count] of Object.entries(s.guards)) for (let i = 0; i < count; i++) { const a = nest.id * 2.4 + T.sneak.gap + (rng.range(0, 6.283) / 6.283) * (6.283 - 2 * T.sneak.gap), r = rng.range(2.4, 6.5); /* one side stays open, for whoever looks for it */ guard(kind, [at[0] + Math.sin(a) * r, 0, at[1] + Math.cos(a) * r], s.tough, tier, square, kind === 'shard' ? { nest: nest.id } : {}); }
     let captive = null;
     if (folk.length) { captive = sim.spawn(folk[Math.floor(rng.next() * folk.length)], { faction: 'neutral', pos: [nest.pos[0], nest.size + 0.25, nest.pos[2]] }); captive.captive = 'held'; captive.yaw = rng.range(0, 6.283); }
     const site = { id: square === 'middle' ? s.id : `${s.id} ${square}`, land: s.id, square, nest, captive, hearts: s.hearts + tier.hearts + (night && folk.length ? T.nightHearts : 0), known: false };
@@ -71,7 +72,9 @@ export function startTrip(sim, kit) {
   F.dropsOf = (f) => (f.fresh !== undefined && f.nest ? (sim.rng.chance(T.levels.brood) ? f.def.drops : 0) : f.def.drops); // what a nest keeps hatching is no meal
   const drone = mode.drone = createDrone(sim, mode);
   const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest, kit.pack);
-  const abilities = mode.abilities = createAbilities(sim, F, friends, kit); // what the creature and the staff can do
+  const sneak = mode.sneak = createSneak(sim, mode); // being quiet, and taking things from nests that sleep
+  F.quietly = () => (sneak.quiet() ? T.sneak.sees : 1);
+  const abilities = mode.abilities = createAbilities(sim, F, friends, { ...kit, find: (pos, id = null) => find(id || T.early.ids[Math.floor(sim.rng.next() * T.early.ids.length)], [pos[0] + sim.rng.range(-0.8, 0.8), 0, pos[2] + sim.rng.range(-0.8, 0.8)], 1) }); // what the creature and the staff can do
   F.team = () => [friends.groups.length, Math.max(1, ...friends.groups.map((g) => g.level))]; // how many friends, and how grown the best of them is
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
@@ -91,7 +94,7 @@ export function startTrip(sim, kit) {
     if (!site) { if (f.def.size > 1 && sim.rng.chance(T.loot)) { const t = sim.terrainAt(f.pos), rules = W.materials.filter((q) => (!t || q.terrain === t.id) && (!q.time || q.time === 'any' || q.time === kit.time)); if (rules.length) find(rules[Math.floor(sim.rng.next() * rules.length)].material, [f.pos[0], 0, f.pos[2]], 1); } return; }
     mode.goal.done += 1; mode.clock += T.danger.nest;
     for (let i = 0; i < site.hearts; i++) { const a = sim.rng.range(0, 6.283); find('heartstone', [f.pos[0] + Math.sin(a) * 1.9, 0, f.pos[2] + Math.cos(a) * 1.9], 1); }
-    if (site.captive) { site.captive.captive = 'free'; F.say('freed', { species: site.captive.speciesId, name: site.captive.card.name, pos: site.captive.pos.slice() }); }
+    if (site.captive?.captive === 'held') { site.captive.captive = 'free'; F.say('freed', { species: site.captive.speciesId, name: site.captive.card.name, pos: site.captive.pos.slice() }); }
   };
 
   /** The last of those that came after the player has given up. */
@@ -113,6 +116,7 @@ export function startTrip(sim, kit) {
   mode.near = () => {
     const creature = nearest(loose(), 2.4); if (creature) return { creature };
     const f = nearest(F.finds.filter((x) => !x.taken), 2.2); if (f) return { find: f };
+    const nest = sneak.within(); if (nest) return { nest };
     const gate = nearest(wilds.gates.filter((g) => !g.awake), L.gates.reach); if (gate) return { gate };
     return d2(p.pos, flat(T.ring.at)) <= T.ring.radius ? { ring: true } : null;
   };
@@ -125,6 +129,8 @@ export function startTrip(sim, kit) {
     /** Whom a throw from a touch screen is meant for: the closest foe ahead, but not one right at the player's feet if there is another. */
     aimHelp() { let best = null, least = 15; for (const f of F.foes) { const d = d2(f.pos, p.pos), off = Math.abs(Math.atan2(Math.sin(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw), Math.cos(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw))), score = d + off * 4 + (d < 3 ? 6 : 0) - f.size; if (!f.dead && d < 16 && off < 1.5 && score < least) { least = score; best = f; } } return best; },
     command: (id) => F.command(id),
+    /** Go quietly, or stop doing so. */
+    sneak: () => p.state === 'active' && p.onGround && !drone.flying && sneak.toggle(),
     attack: () => abilities.attack(),
     gather() {
       const near = mode.near(); if (!near) return null;
@@ -134,8 +140,9 @@ export function startTrip(sim, kit) {
         if (sim.journal && noteSpecies(sim.journal, c.speciesId, { terrain: mode.sites.find((s) => s.captive === c).land, time: kit.time, condition: null })) sim.emit({ type: 'journal', kind: 'species', id: c.speciesId, name: c.card.speciesName });
         F.say('rescued', { name: c.card.name, species: c.speciesId, pos: c.pos.slice() }); return near;
       }
+      if (near.nest) { const s = near.nest, got = sneak.take(s); if (got === 'heartstone' && !put(T, mode.bag, 'heartstone', 1)) find('heartstone', [p.pos[0], 0, p.pos[2]], 1); else if (got === 'heartstone') mode.picked.heartstone = (mode.picked.heartstone || 0) + 1; return near; }
       if (near.find) {
-        const f = near.find, got = put(T, mode.bag, f.id, f.n); if (!got) { F.say('noRoom', { needs: 1, name: db.materials[f.id].name }); return null; }
+        abilities.dig(near.find); const f = near.find, got = put(T, mode.bag, f.id, f.n); if (!got) { F.say('noRoom', { needs: 1, name: db.materials[f.id].name }); return null; }
         f.n -= got; f.taken = f.n <= 0; mode.picked[f.id] = (mode.picked[f.id] || 0) + got;
         if (sim.journal) { const t = sim.terrainAt(f.pos); noteMaterial(sim.journal, f.id, { terrain: t?.id || null, time: 'any', condition: null }); }
         F.say('found', { id: f.id, count: got, pos: f.pos }); return near;
@@ -253,7 +260,7 @@ export function startTrip(sim, kit) {
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
-    wilds.step(dt); lookOut(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); abilities.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

@@ -53,6 +53,12 @@
     "traits": ["winged"],
     "composition": [0.25, 0.25, 0.10, 0.40], "intensity": 0.8 },
 
+  { "id": "fox", "name": "Fleet Fox", "faction": "player", "tripOnly": true,
+    "body": { "locomotion": "walk", "attackStyle": "melee", "swarmSize": 1,
+      "speed": 5.5, "health": 30, "damage": 6, "attackRate": 1.3, "range": 1.0, "size": 0.42, "weight": 2.0, "shield": 0 },
+    "traits": [],
+    "composition": [0.25, 0.35, 0.10, 0.30], "intensity": 0.8 },
+
   { "id": "gnasherGrub", "name": "Gnasher Grub", "faction": "player",
     "body": { "locomotion": "crawl", "attackStyle": "melee", "swarmSize": 6,
       "speed": 3.5, "health": 30, "damage": 6, "attackRate": 1.5, "range": 1.0, "size": 0.26, "weight": 2.0, "shield": 0 },

@@ -116,7 +116,7 @@ export const formsOf = (db, species) => db.trip.forms.filter((f) => f.of === spe
 /** Does it know a field? The creature as it was found is always there. */
 export const knows = (db, a, key) => !!a.known[key] || M.isBase(db, a.species, key);
 /** Every field it knows, the plain one first, then floor by floor. */
-export const library = (db, a) => [M.kindOf(db, a.species).pures[0], ...Object.keys(a.known).sort((x, y) => M.floorOf(db, a.species, x) - M.floorOf(db, a.species, y) || (a.known[y].pure ? 1 : 0) - (a.known[x].pure ? 1 : 0) || (x < y ? 1 : -1))];
+export const library = (db, a) => !M.kindOf(db, a.species) ? [] : [M.kindOf(db, a.species).pures[0], ...Object.keys(a.known).sort((x, y) => M.floorOf(db, a.species, x) - M.floorOf(db, a.species, y) || (a.known[y].pure ? 1 : 0) - (a.known[x].pure ? 1 : 0) || (x < y ? 1 : -1))];
 export const pureOf = (db, formId) => M.idOf(db, db.trip.form[formId].of, formId).split('/')[1];
 /** Why a creature cannot learn a pure form yet: 'guest', 'level', 'needs', 'done' (it knows it), or null. */
 export function whyNotEvolve(db, camp, id, formId) {

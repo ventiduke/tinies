@@ -74,6 +74,7 @@ async function home() {
 
 /** One creature, one staff: a staff gets better and takes a way, and out there both do what they learned. */
 async function builds() {
+  { const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.campView.hideWelcome(); tinies.game.unlockAll(); }); await until(p, '"have everything" gives every kind and every staff at its best', () => { const { camp, db } = tinies; return db.trip.friends.every((f) => camp.animals.some((a) => a.species === f.id && a.best === 5 && !a.guest)) && db.trip.staffs.every((s) => camp.staffs[s.id] === 3); }); await p.evaluate(() => tinies.campView.show('gate')); await shot(p, 'builds-everything'); await p.context().close(); }
   const p = await open('?fresh&seed=1'); await p.evaluate(() => { const { game, camp, campView } = tinies; for (let i = 0; i < 4; i++) game.giveMaterials(); campView.hideWelcome(); camp.animals[0].start = 3; campView.show('stables', 1); });
   await until(p, 'the stables say what it can do', () => document.querySelectorAll('.about-side .skill').length === 4 && document.querySelectorAll('.about-side .skill.later').length === 1); await shot(p, 'builds-stables');
   await p.evaluate(() => tinies.campView.show('bench')); for (const n of [2, 3]) { await p.click('[data-staff=horn]'); await until(p, `the horn at level ${n}`, (n) => tinies.camp.staffs.horn === n, n); }
@@ -84,12 +85,16 @@ async function builds() {
   await key(p, 'Digit4'); await until(p, '4: the wave of the horn, and it mends', () => did.includes('bigWave') && tinies.sim.player.rt.hp > 60); await shot(p, 'builds-wave'); await p.waitForFunction(() => !tinies.sim.mode.field.twirl); await key(p, 'Digit5'); await until(p, '5: the wash', () => did.includes('wash'));
   await p.evaluate(() => { const g = tinies.sim.mode.friends.groups[0]; g.best = g.level = 5; }); await until(p, 'at level five it learns the last one, and says so', () => document.querySelectorAll('.trip-friend .cards i.on').length === 3 && document.body.innerText.includes('Frenzy')); await shot(p, 'builds-learned');
   // Every other staff, each with another friend, does what its keys say, and nothing breaks while it is drawn.
-  const others = [['torch', 'bee', 'fireLine'], ['sling', 'slickBeetle', 'double', 'bait'], ['bell', 'sparkMoth', 'guard', 'noFear'], ['rod', 'gnasherGrub', 'mark'], ['sickle', 'pebbleback', 'wind'], ['oak', 'frostSnail', 'stand']];
+  const others = [['veil', 'fox', 'hide', 'smoke'], ['torch', 'bee', 'fireLine'], ['sling', 'slickBeetle', 'double', 'bait'], ['bell', 'sparkMoth', 'guard', 'noFear'], ['rod', 'gnasherGrub', 'mark'], ['sickle', 'pebbleback', 'wind'], ['oak', 'frostSnail', 'stand']];
   for (const [staff, species, ...does] of others) {
     await p.evaluate(([staff, species]) => { const { game, camp, sim } = tinies; sim.mode?.finish?.(false); game.goHome?.(); let a = camp.animals.find((x) => x.species === species); if (!a) camp.animals.push(a = { ...camp.animals[0], id: camp.nextId++, species, start: 3 }); a.start = 5; camp.stables = 6; camp.staffs[staff] = 3; camp.staff = staff; camp.party = [a.id]; tinies.campView.close?.(); game.startTrip('day'); game.godMode = true; sim.mode.raidIn = 1e9; const F = sim.mode.field, q = sim.player; for (let i = 0; i < 5; i++) F.addFoe(i ? 'shard' : 'brute', [q.pos[0] + Math.sin(i - 2) * 4, 0, q.pos[2] + 4 + i % 2], { hunt: true }); globalThis.did.length = 0; }, [staff, species]);
     for (const [i, what] of does.entries()) { const code = await p.evaluate((w) => `Digit${tinies.sim.mode.field.orders.find((o) => o.id === w).key}`, what); await p.waitForFunction(() => !tinies.sim.mode.field.twirl); await key(p, code); await until(p, `${staff}: ${what}`, (w) => did.includes(w), what); if (!i) await shot(p, `builds-${staff}`); }
     await p.waitForFunction(() => !tinies.sim.mode.field.twirl); await key(p, 'Digit3'); await p.evaluate(() => tinies.sim.mode.act.attack()); await frames(p, 6);
   }
+  // Quietly up to a sleeping nest, and away with something from it.
+  await p.evaluate(() => { const { game, camp, sim } = tinies; sim.mode.finish(false); tinies.campView.close?.(); camp.party = [camp.animals[0].id]; camp.staff = 'oak'; game.startTrip('day'); game.godMode = true; }); await p.waitForFunction(() => tinies.sim.player.onGround); await key(p, 'KeyC'); await until(p, 'C goes quietly', () => tinies.sim.player.sneak && document.querySelector('.quiet-order.on'));
+  await p.evaluate(() => { const { sim } = tinies, m = sim.mode, F = m.field, s = m.sites.find((x) => x.id === 'tallGrass'), q = sim.player; m.raidIn = 1e9; F.foes = [s.nest]; globalThis.site = s; q.pos = [s.nest.pos[0], 0, s.nest.pos[2] - s.nest.radius - 1.2]; for (const u of F.units) u.pos = [q.pos[0] - 1, 0, q.pos[2] - 1]; });
+  await until(p, 'the nest can be robbed', () => tinies.sim.mode.near()?.nest === site); await shot(p, 'sneak-nest'); await key(p, 'KeyE'); await until(p, 'whoever it held is free, and the nest still stands', () => site.captive.captive === 'free' && !site.nest.dead); await until(p, 'then it wakes', () => site.nest.roused > 0); await shot(p, 'sneak-woke');
   await p.context().close();
 }
 

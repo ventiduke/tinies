@@ -6,7 +6,8 @@
     { "id": "tank", "name": "Protector", "icon": "shield" },
     { "id": "control", "name": "Holder", "icon": "frozen" },
     { "id": "support", "name": "Helper", "icon": "heal" },
-    { "id": "summoner", "name": "Caller", "icon": "multiply" }
+    { "id": "summoner", "name": "Caller", "icon": "multiply" },
+    { "id": "collector", "name": "Finder", "icon": "sack" }
   ],
   "strength": { "perFriendLevel": 0.15, "perStaffLevel": 0.12 },
   "orders": [
@@ -88,6 +89,15 @@
         { "id": "charm", "icon": "fear", "kind": "charm", "name": "Turncoat", "line": "A foe stung often enough fights on your side for a while", "stings": 7, "heavy": 2.4, "seconds": 9, "damage": 2.2 }
       ],
       "special": { "kind": "swarm", "icon": "multiply", "name": "All of you", "line": "A whole swarm goes for one foe", "cooldown": 14, "far": 14, "count": 6, "seconds": 8, "stun": 0.8 }
+    },
+    {
+      "id": "fox", "role": "collector", "line": "Finds things, digs things up, and takes what is not nailed down", "needs": "Quiet. Sneak, take, and leave. It does not like long fights.",
+      "abilities": [
+        { "id": "nose", "icon": "eye", "kind": "nose", "name": "Good nose", "line": "Shows what lies around you, and the drone flies longer", "reach": 30, "drone": 1.5 },
+        { "id": "dig", "icon": "hill", "kind": "dig", "name": "Dig", "line": "One more of everything you pick up", "more": 1 },
+        { "id": "thief", "icon": "sack", "kind": "thief", "name": "Light paws", "line": "Brings you something from a nest while it sleeps", "every": 3, "reach": 17 }
+      ],
+      "special": { "kind": "snatch", "icon": "sack", "name": "Snatch", "line": "Takes something off a foe and leaves it dazed", "cooldown": 13, "far": 12, "damage": 2.4, "stun": 2.2, "food": 2 }
     }
   ],
   "staffs": [
@@ -178,6 +188,19 @@
         { "id": "answer", "name": "Answer", "line": "Every ring that hits brings Your turn back sooner", "strike": { "hurry": 0.6 } }
       ],
       "costs": [{ "heartstone": 2, "glowResin": 2, "shadeMoss": 2 }, { "heartstone": 5, "shadeMoss": 5, "stoneDust": 3 }]
+    },
+    {
+      "id": "veil", "friends": [1], "line": "For those who do not want to be seen",
+      "strike": { "damage": 13, "every": 0.5, "range": 2.3, "arc": 0.7, "knock": 1, "preys": 1.9, "does": "A short stab. It goes deep in a foe that is slowed, stands still or has not seen you" },
+      "abilities": [
+        { "id": "hide", "level": 1, "icon": "cloak", "kind": "hide", "name": "Hide", "line": "Nobody sees you both, until one of you strikes", "color": "#b7a8ff", "cooldown": 17, "seconds": 9 },
+        { "id": "smoke", "level": 2, "icon": "fear", "kind": "smoke", "name": "Smoke", "line": "Whoever is close loses sight of you", "color": "#c9c2d8", "cooldown": 15, "radius": 7.5, "seconds": 3, "stun": 1.4 }
+      ],
+      "ways": [
+        { "id": "shade", "name": "Long shade", "line": "You stay hidden much longer, and the first stab is terrible", "strike": { "first": 3 }, "abilities": { "hide": { "seconds": 16 } } },
+        { "id": "fog", "name": "Thick smoke", "line": "The smoke is wider, and they stand in it longer", "abilities": { "smoke": { "radius": 10.5, "stun": 2.6, "seconds": 5 } } }
+      ],
+      "costs": [{ "heartstone": 2, "shadeMoss": 3, "bitterroot": 1 }, { "heartstone": 5, "shadeMoss": 4, "bitterroot": 4 }]
     }
   ]
 }
