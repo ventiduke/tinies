@@ -15,6 +15,18 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
+## 8. Open world and ordinary fights (2026-12-24)
+
+From the designer, after playing: big regions instead of patches, towns and paths, foes that give up, quiet country, a way home that is fought
+around, a map with pins, a drone that goes far. Built and released (B102 to B116 in `DECISIONS.md`).
+
+- [x] 8a. Ordinary fights with guards, heavy blows and teamwork, and foes that go home or lose the trail
+- [x] 8b. The way home wakes by itself while foes try to stop it, and a drone with 80 seconds and 240 m
+- [x] 8c. Nine kinds of country, eleven towns and ruins, roads, footpaths, small finds
+- [x] 8d. A painted map, four kinds of pins, a compass
+- [ ] 8e. **From the designer, after playing:** are the regions the right size, are the quiet stretches too long or too short, can one get away when it goes wrong?
+- [ ] 8f. Something to do in the towns: somebody to talk to, to trade with, a bed for the night. *Suggested, not agreed*
+
 ## 7. The big review (2026-12-23)
 
 What was found, and what was done about it. The reasons are in `DECISIONS.md`, B67 to B81.
