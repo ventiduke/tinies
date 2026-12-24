@@ -241,7 +241,7 @@ function toHills(db, camp) {
   const most = db.trip.training.length + 1, W = camp.wild;
   for (const a of camp.animals) if (a.start > most) { store(camp, 'heartstone', 3 * (a.start - most)); a.start = most; }
   if (W.land === db.lands.version) return;
-  const w = createWorld(db, W.seed); const S = db.lands.cell, moved = (k) => { const [i, j] = k.split(',').map(Number), q = w.nearestGate((i + 0.5) * S, (j + 0.5) * S, (g) => g.key); return q.gate && q.d < 420 ? q.gate.key : null; }; W.gates = [...new Set(W.gates.map(moved).filter(Boolean))]; W.from = W.from && moved(W.from); if (!W.gates.includes(W.from)) W.from = null; W.pins = []; W.land = db.lands.version;
+  const w = createWorld(db, W.seed); const S = db.lands.cell, moved = (k) => { const [i, j] = k.split(',').map(Number), q = w.nearestGate((i + 0.5) * S, (j + 0.5) * S, (g) => g.key); return q.gate && q.d < 420 ? q.gate.key : null; }; W.gates = [...new Set(W.gates.map(moved).filter(Boolean))]; W.from = W.from && moved(W.from); if (!W.gates.includes(W.from)) W.from = null; W.seen = [...new Set([...(W.seen || []), ...W.gates])]; W.pins = []; W.land = db.lands.version;
 }
 /** Saves from before the mountain: forms that were bought are pures in the library, and those that were worn come along in the pack. */
 function toLibrary(db, camp) {

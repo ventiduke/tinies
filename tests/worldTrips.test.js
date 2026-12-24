@@ -91,3 +91,9 @@ test('from a lookout one sees far, once a trip', () => {
   assert.ok(w.mode.looks.has(c.key)); assert.ok(w.mode.map.seen.size > before + 8, 'the map fills in');
   for (const s of w.mode.sites) if (d2([s.nest.pos[0], s.nest.pos[2]], c.at) < L.look.sees - 2 && !s.nest.dead) assert.ok(s.known, s.id);
 });
+
+test('a save from an older land keeps its woken gates: each is the closest one now, and on the map', () => {
+  const camp = C.createCamp(db, 4); camp.wild.land = 1; camp.wild.gates = ['4,-1', '-5,3']; camp.wild.from = '4,-1'; camp.wild.seen = [];
+  const { wild } = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp, w = createWorld(db, 4); assert.equal(wild.land, db.lands.version); assert.ok(wild.gates.length && wild.gates.length <= 2);
+  for (const k of wild.gates) { assert.ok(w.cell(...k.split(',').map(Number)).gate, `${k} is a gate`); assert.ok(wild.seen.includes(k), `${k} is on the map`); } assert.ok(wild.from === null || wild.gates.includes(wild.from));
+});
