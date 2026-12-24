@@ -136,7 +136,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   sim.drainEvents = () => { const e = sim.events; sim.events = []; return e; };
 
   function kill(body, source) {
-    if (body.state === 'dead') return;
+    if (body.state === 'dead' || (body.kind === 'player' && sim.mode?.getUp?.())) return;
     emit({ type: 'death', id: body.id, name: body.card.name, speciesId: body.speciesId, pos: body.pos.slice(), faction: body.faction, by: source ? source.id : null });
     if (body.kind === 'player') {
       body.state = 'down';

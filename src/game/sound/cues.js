@@ -16,7 +16,7 @@ const ABILITY = {
   double: ['throw'], bait: ['foodDrop'], iceRing: ['iceBurst', 0.8],
 };
 const CRY = { wolf: 'growl', ooze: 'bubbleFoe', oozelet: 'bubbleFoe', flitter: 'screech', spinner: 'clank', burrower: 'growl', mimic: 'clank', watcher: 'hissFoe', giant: 'roar', wyvern: 'roar', guardian: 'clank', spitter: 'bubbleFoe', brute: 'growl', howler: 'growl' };
-const PLAIN = { stirred: 'stirred', emptied: 'emptied', stolen: 'stolen', learned: 'learned', levelLost: 'levelLost', wayOpen: 'gateOpen', waking: 'gateWaking', wakingLost: 'noRoom', noRoom: 'noRoom', noGift: 'noRoom', coldRing: 'noRoom', lookout: 'place', droneUp: 'droneUp', droneBack: 'droneBack', tagged: 'tagged', oldGate: 'gateWaking', haven: 'mend', rested: 'mend', sneaks: 'sneak', walks: 'stand', chestOpen: 'chest', treasure: 'treasure', leadDone: 'treasure', star: 'starFall' };
+const PLAIN = { stirred: 'stirred', emptied: 'emptied', stolen: 'stolen', learned: 'learned', levelLost: 'levelLost', wayOpen: 'gateOpen', waking: 'gateWaking', wakingLost: 'noRoom', noRoom: 'noRoom', noGift: 'noRoom', coldRing: 'noRoom', lookout: 'place', droneUp: 'droneUp', droneBack: 'droneBack', tagged: 'tagged', oldGate: 'gateWaking', haven: 'mend', rested: 'mend', sneaks: 'sneak', walks: 'stand', chestOpen: 'chest', opening: 'stirred', starTaken: 'heartstone', starGone: 'noRoom', leadStep: 'found', again: 'mend', treasure: 'treasure', leadDone: 'treasure', star: 'starFall' };
 /** Who sings by day and by night, and how often a minute. */
 const DAY = { meadow: [['birdA', 5], ['birdB', 3], ['birdD', 3], ['cuckoo', 0.6]], forest: [['birdA', 5], ['birdC', 5], ['birdD', 5], ['knock', 2], ['cuckoo', 1], ['dove', 2], ['creak', 1.4]], autumn: [['birdC', 4], ['birdB', 2], ['crow', 1.4], ['creak', 1.4]], pine: [['birdC', 3], ['knock', 1.6], ['crow', 1], ['creak', 2]], snow: [['birdC', 0.7]], coast: [['gull', 5]], desert: [['birdB', 0.5]], marsh: [['frog', 7], ['birdD', 2]], ash: [['crow', 1.6], ['farStone', 2]], city: [['dove', 4], ['crow', 1.6], ['farStone', 4], ['creak', 1.4]] };
 const NIGHT = { meadow: [['owl', 1.2], ['frog', 1]], forest: [['owl', 3], ['farHowl', 0.7], ['creak', 2]], autumn: [['owl', 2], ['farHowl', 0.7]], pine: [['owl', 1.6], ['farHowl', 1.4], ['creak', 2]], snow: [['farHowl', 1.4]], coast: [], desert: [['farHowl', 0.8]], marsh: [['frog', 11], ['owl', 0.8]], ash: [['farStone', 2.4]], city: [['owl', 1.8], ['farStone', 5], ['creak', 2]] };
@@ -66,6 +66,7 @@ export function createCues(sound, { db, sim, view }) {
       case 'awake': { const g = groupOf(e.name); if (g) voice(g.species, 'happy', { pos: at }); sound.play('mend', { gain: 0.8 }); return; }
       case 'freed': case 'rescued': sound.play('freed'); voice(e.species, 'happy', { after: 0.5 }); return;
       case 'found': sound.play(e.id === 'heartstone' ? 'heartstone' : 'found', { gap: 0.1 }); return;
+      case 'starDown': sound.play('felledBig', { pos: at, near: 30, wet: 0.5, gain: 0.7 }); return;
       case 'foraged': sound.play('foraged'); return;
       case 'place': sound.play('place', { gap: 2 }); return;
       case 'raid': sound.play(e.lost ? 'raidLost' : 'raid', { wet: 0.4, gap: 2 }); return;

@@ -12,7 +12,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), clamp = (x, lo, hi) =
 export const inSight = (solids, from, to, ground = null) => clearView(ground, solids, from, to);
 
 /** `mode` is the trip, with its sites and its field. */
-export function createDrone(sim, mode) {
+export function createDrone(sim, mode, more = { flight: 1, charge: 1 }) {
   const T = sim.db.trip, R = T.drone, F = mode.field, ring = [T.ring.at[0], 1, T.ring.at[1]];
   const drone = { flying: false, pos: null, vel: [0, 0, 0], yaw: 0, pitch: 0, left: 0, wait: 0, waits: 1, health: 0, ringKnown: false };
   const up = (pos) => (sim.ground ? sim.ground.heightAt(pos[0], pos[2]) : 0);
@@ -22,6 +22,8 @@ export function createDrone(sim, mode) {
   for (const s of mode.sites) s.known = !!mode.kit.first && R.first.includes(s.id); // a nest met later starts out unknown
   const near = (s) => d2(s.nest.pos, sim.player.pos); for (const s of mode.sites.slice().sort((a, b) => near(a) - near(b)).slice(0, mode.kit.marks || 0)) s.known = true;
 
+  /** How long it flies, in seconds. */
+  drone.most = () => R.seconds * (drone.longer || 1) * more.flight;
   /** Where the player sees from. */
   drone.eyes = () => (drone.flying ? drone : sim.player);
   /** How good the picture is, from 1 to 0 at the end of its reach. */
@@ -31,14 +33,14 @@ export function createDrone(sim, mode) {
   drone.launch = () => {
     if (!drone.ready()) return false;
     const p = sim.player;
-    Object.assign(drone, { flying: true, pos: [p.pos[0], p.pos[1] + R.start, p.pos[2]], vel: [0, 0, 0], yaw: p.yaw, pitch: R.pitch, left: R.seconds * (drone.longer || 1), health: health(), from: up(p.pos) });
+    Object.assign(drone, { flying: true, pos: [p.pos[0], p.pos[1] + R.start, p.pos[2]], vel: [0, 0, 0], yaw: p.yaw, pitch: R.pitch, left: drone.most(), health: health(), from: up(p.pos) });
     F.say('droneUp'); return true;
   };
   /** `why`: 'called', 'empty', 'hit', or 'over' when the trip ends. A short flight charges faster. */
   drone.back = (why = 'called') => {
     if (!drone.flying) return false;
     drone.flying = false; drone.pos = null;
-    drone.wait = drone.waits = R.charge * clamp(1 - drone.left / (R.seconds * (drone.longer || 1)), R.least, 1);
+    drone.wait = drone.waits = R.charge * more.charge * clamp(1 - drone.left / drone.most(), R.least, 1);
     F.say('droneBack', { why }); return true;
   };
 
@@ -48,6 +50,7 @@ export function createDrone(sim, mode) {
     for (const s of mode.sites) if (!s.nest.dead && mode.wilds.awake(s)) list.push({ what: 'nest', of: s, at: [s.nest.pos[0], s.nest.size * 0.6, s.nest.pos[2]], size: s.nest.radius, tagged: s.known });
     for (const f of F.foes) if (!f.dead && f.kind !== 'nest' && f.size >= 1) list.push({ what: 'foe', of: f, at: [f.pos[0], f.size * 0.5, f.pos[2]], size: f.radius, tagged: !!f.tagged });
     for (const f of F.finds) if (!f.taken) list.push({ what: 'find', of: f, at: [f.pos[0], 0.4, f.pos[2]], size: 0.5, tagged: !!f.tagged });
+    for (const c of mode.hunt?.chests || []) if (!c.open) list.push({ what: 'chest', of: c, at: [c.pos[0], 0.6, c.pos[2]], size: 0.8, tagged: !!c.known });
     for (const g of mode.wilds.gates) if (!g.awake) list.push({ what: 'gate', of: g, at: [g.pos[0], 1.8, g.pos[2]], size: 1.8, tagged: g.known });
     if (mode.ringOpen) list.push({ what: 'ring', of: T.ring, at: ring, size: T.ring.radius * 0.6, tagged: drone.ringKnown });
     return list;
@@ -66,7 +69,7 @@ export function createDrone(sim, mode) {
   };
   drone.tag = () => {
     const t = drone.look(); if (!t || t.tagged) return null;
-    if (t.what === 'nest') t.of.known = true; else if (t.what === 'gate') t.of.known = true; else if (t.what === 'ring') drone.ringKnown = true; else t.of.tagged = true;
+    if (t.what === 'nest' || t.what === 'chest') t.of.known = true; else if (t.what === 'gate') t.of.known = true; else if (t.what === 'ring') drone.ringKnown = true; else t.of.tagged = true;
     F.say('tagged', { kind: t.what, pos: [t.at[0], 0, t.at[2]], radius: t.size + 0.6, species: t.what === 'nest' ? t.of.captive?.speciesId ?? null : null, foe: t.what === 'foe' ? t.of.kind : null, id: t.what === 'find' ? t.of.id : null });
     return t;
   };

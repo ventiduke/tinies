@@ -87,6 +87,9 @@ export function createWorld(db, seed = 1) {
   const marksFor = new Map(L.biomes.map((b) => [b.id, L.marks.filter((m) => !m.in || m.in.includes(b.id))]));
   const markOf = (i, j) => { const list = marksFor.get(regions.at((i + 0.5) * S, (j + 0.5) * S).top); return list[mod(i + 2 * j + (mix(seed, 9) % 97), list.length)]; };
 
+  /** The chests of a place, as solid things: they always stand on the same spot (wilds.js fills them). */
+  const chests = (at, c) => placePiece((at || []).filter(Boolean).map((q) => ({ kind: 'body', what: 'chest', at: q, r: 0.62, top: 0.95 })), c.at, c.turn, c.flip);
+
   /** Where the thing of a square stands and how much room it has, without what grows around it. The shape of the land needs no more than this. */
   const plans = new Map();
   function plan(i, j) {
@@ -103,10 +106,10 @@ export function createWorld(db, seed = 1) {
     if (c.kind === 'gate') { c.gate = gate; c.radius = L.gates.clear; }
     else if (c.kind === 'town') { // what would stand on the road is left out
       const D = heart.def; c.town = D; c.at = heart.at; c.radius = D.radius; c.turn = heart.turn; c.flip = false; const keep = (s) => { const q = roads.near(...s.at, 6); return q.d > L.roads.wide + (s.r || Math.max(...(s.half || [0.5]))) * 0.8; };
-      c.pieces = placePiece(D.pieces, c.at, c.turn).map((p, n) => ({ ...p, turn: (D.pieces[n].turn || 0) + c.turn, n })).filter((p) => p.over || keep({ at: p.at, r: p.room || 0.4 })); const left = new Set(c.pieces.map((p) => p.n)); c.solids = placePiece(D.solids.filter((s) => left.has(s.n)), c.at, c.turn);
+      c.pieces = placePiece(D.pieces, c.at, c.turn).map((p, n) => ({ ...p, turn: (D.pieces[n].turn || 0) + c.turn, n })).filter((p) => p.over || keep({ at: p.at, r: p.room || 0.4 })); const left = new Set(c.pieces.map((p) => p.n)); c.solids = [...placePiece(D.solids.filter((s) => left.has(s.n)), c.at, c.turn), ...chests(D.caches, c)];
     }
     else if (c.kind === 'look') { c.radius = 7; if (move(20) && regions.inland(...c.at) > 60) { c.look = { name: L.names.look }; c.high = r.range(...L.look.high); c.steep = r.range(0, 6.283); c.long = r.range(0.6, 1); } }
-    else if (c.kind === 'mark') { c.mark = lair || markOf(i, j); c.flip = false; c.radius = c.mark.radius; if (!move(c.radius + 2.5)) c.mark = null; else c.solids = placePiece(c.mark.solids, c.at, c.turn, c.flip); }
+    else if (c.kind === 'mark') { c.mark = lair || markOf(i, j); c.flip = false; c.radius = c.mark.radius; if (!move(c.radius + 2.5)) c.mark = null; else c.solids = [...placePiece(c.mark.solids, c.at, c.turn, c.flip), ...chests(!lair && [c.mark.cache], c)]; }
     else if (c.kind === 'land') {
       const id = draw(createRng(mix(seed, i, j, 3)), c.biome), t = db.terrains[id], own = W.solids.filter((s) => s.kind !== 'stone' && Math.hypot(s.at[0] - t.center[0], s.at[1] - t.center[1]) < t.radius + 3).map((s) => ({ ...s, at: [s.at[0] - t.center[0], s.at[1] - t.center[1]] }));
       // A land that brings rocks or trunks keeps the size they were set out for.

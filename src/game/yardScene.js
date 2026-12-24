@@ -6,6 +6,7 @@ import { createKit, matt, scatter, glows, seeded, shade, speck } from './scenery
 import { groundSheet, groundPatches } from './scenery/ground.js';
 import * as plant from './scenery/plants.js';
 import { buildCottage } from './yard/cottage.js';
+import { buildShelf } from './yard/shelf.js';
 import { addGate, addBench, addStation, addFirePit, addLights, createFlames } from './yard/furniture.js';
 import { addStable, addPen } from './yard/stable.js';
 import { createHomeland } from './yard/homeland.js';
@@ -57,6 +58,7 @@ export function createYardScene(db) {
   const hung = addStable(K, S); addPen(K, H.guestSpot);
   group.add(K.mesh(solid), W.mesh(solid, { cast: false }));
 
+  const treasures = station('treasures'), shelf = buildShelf(db, treasures.pos); group.add(shelf.group);
   const house = buildCottage();
   house.group.position.set(cot[0], 0, cot[1]);
   group.add(house.group);
@@ -120,7 +122,7 @@ export function createYardScene(db) {
 
   // ---- "Stand here" rings at the stations ---------------------------------------------------------
   const ringMat = new THREE.MeshBasicMaterial({ color: '#fff0c2', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
-  for (const s of H.stations) if (s.radius && s.kind !== 'hearth' && (awake || s.kind !== 'stones')) for (let i = 0; i < 10; i++) {
+  for (const s of H.stations) if (s.radius && s.kind !== 'hearth' && s.kind !== 'treasures' && (awake || s.kind !== 'stones')) for (let i = 0; i < 10; i++) {
     const m = new THREE.Mesh(new THREE.RingGeometry(s.radius + 0.56, s.radius + 0.68, 4, 1, (i / 10) * 6.283, 0.38), ringMat);
     m.rotation.x = -Math.PI / 2; m.position.set(s.pos[0], 0.03, s.pos[1]); group.add(m);
   }
@@ -145,7 +147,7 @@ export function createYardScene(db) {
     /** Where the shared lamps should shine while at home: [x, y, z, colour, strength, reach]. */
     lamps: [[fire[0], 1.1, fire[1], '#ff9a4a', 30, 15], [cot[0], 2.6, cot[1] + 3.2, '#ffc27a', 18, 12], [gx, 2.6, gz - 0.6, '#ffc27a', 16, 11], ...(awake ? [[evo[0], 1.8, evo[1], '#a070ff', 16, 9]] : [])],
     sync(sim, time, dt, camera, focus) {
-      homeland.sync(sim, time);
+      homeland.sync(sim, time); shelf.sync(sim.yard.camp?.treasures);
       if (sim.yard.rooms !== shownRooms) boards(sim.yard.rooms);
       for (const k in arrows) { const m = arrows[k]; m.visible = !!sim.yard.news?.[k]?.length; m.position.y = m.userData.y + 0.14 * Math.sin(time * 3); m.rotation.y = time * 1.4; }
       ray.origin.copy(camera.position); ray.direction.copy(focus).sub(camera.position); const far = ray.direction.length(); ray.direction.normalize();

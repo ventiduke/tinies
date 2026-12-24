@@ -22,14 +22,14 @@ export function staffAt(db, staff, level = 1, way = null) {
 
 /** `kit`: { staff, level, way }. Sets the orders of the field and hooks into it. */
 export function createAbilities(sim, F, friends, kit) {
-  const db = sim.db, B = db.builds, p = sim.player, say = F.say, staff = staffAt(db, kit.staff, kit.level || 1, kit.way);
+  const db = sim.db, B = db.builds, p = sim.player, say = F.say, staff = staffAt(db, kit.staff, kit.level || 1, kit.way), boon = kit.boon || { strike: 1, reach: 0, cool: 1 }; staff.strike.damage *= boon.strike; staff.strike.range += boon.reach;
   const own = new Map(friends.groups.map((g) => [g, { def: creatureOf(db, g.species), learned: learnedAt(db, g.best), cds: {}, heat: 0, heatLeft: 0, calm: 0, bubble: true }]));
   const A = { staff, own, marked: null, bubble: false, hives: [], twice: 0, last: null };
 
   // ---- Pieces ---------------------------------------------------------------------------------------
   /** An ability of a creature by its rule, if it has learned it. */
   const has = (g, kind) => { const S = own.get(g), i = S.def.abilities.findIndex((a) => a.kind === kind); return i >= 0 && i < S.learned ? S.def.abilities[i] : null; };
-  const ready = (S, a) => !(S.cds[a.id] > 0), used = (S, a) => { S.cds[a.id] = a.every; };
+  const ready = (S, a) => !(S.cds[a.id] > 0), used = (S, a) => { S.cds[a.id] = a.every * boon.cool; };
   const ours = () => friends.groups.filter((g) => !g.out && friends.bodies(g).length), lead = (g) => friends.bodies(g)[0];
   const out = (f) => f.dead || f.under || f.asleep || f.turned, around = (pos, r) => F.foes.filter((f) => !out(f) && d2(f.pos, pos) - f.radius <= r);
   const closest = (list, pos, far = 99) => { let best = null, bd = far; for (const f of list) { const d = d2(f.pos, pos) - f.radius; if (d < bd) { bd = d; best = f; } } return best; };
@@ -133,7 +133,7 @@ export function createAbilities(sim, F, friends, kit) {
 
   F.staffName = staff.strike.name; // 'Get it' is for the friends
   F.orders = [...B.orders.map((o) => (o.id === 'special' ? { ...o, cooldown: Math.max(...friends.groups.map((g) => own.get(g).def.special.cooldown)), ...(friends.groups.length === 1 ? { icon: own.get(friends.groups[0]).def.special.icon, does: own.get(friends.groups[0]).def.special } : {}), able: () => ours().length > 0, run: special } : o)),
-    ...staff.abilities.filter((a) => a.kind).map((a, i) => ({ id: a.id, key: B.keys[i], name: a.name, icon: a.icon, color: a.color, cooldown: a.cooldown, staff: true, run: () => STAFF[a.kind](a) }))];
+    ...staff.abilities.filter((a) => a.kind).map((a, i) => ({ id: a.id, key: B.keys[i], name: a.name, icon: a.icon, color: a.color, cooldown: a.cooldown, staff: true, run: () => STAFF[a.kind](a) }))].map((o) => (o.cooldown ? { ...o, cooldown: o.cooldown * boon.cool } : o));
 
   // ---- What goes on by itself ----------------------------------------------------------------------------------------
   const wasStrike = F.onStrike;

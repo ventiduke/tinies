@@ -163,6 +163,7 @@
   "home": {
     "stations": [
       { "id": "cottage", "kind": "cottage", "name": "Cottage", "pos": [0, -12.5], "radius": 3.2, "prompt": "journal" },
+      { "id": "treasures", "kind": "treasures", "name": "The shelf", "pos": [5.3, -11.9], "radius": 1.1, "prompt": "your treasures" },
       { "id": "bench", "kind": "bench", "name": "Workbench", "pos": [-4.5, 11], "radius": 1.2, "prompt": "staffs and the sack" },
       { "id": "stones", "kind": "stones", "name": "Changing stones", "pos": [-12, -5.5], "radius": 1.6, "prompt": "give a creature a new form" },
       { "id": "hearth", "kind": "hearth", "name": "The hearth", "pos": [0, 1], "radius": 0.9, "prompt": "feed the fire" },

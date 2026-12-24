@@ -106,6 +106,7 @@ export function createMapView(get) {
       for (const f of m.field.foes) if (f.tagged && !f.dead) s += spot([f.pos[0], f.pos[2]], k * 0.7, sign('fear', '#7a2c22', '#ffd2c4'));
       if (m.ringOpen && m.drone.ringKnown) s += spot(T.at, k, sign('ring', '#ffc35c', '#4a2f12'));
     }
+    { const l = get.lead?.(); if (l?.at && !l.done) s += spot(l.at, k * 1.15, sign(l.icon, '#ffcf5a', '#4a2f12')); }
     if (picked) s += spot(picked.at, k, '<circle class="chosen" r="19" fill="none" stroke="#14282e" stroke-width="5"/><circle class="chosen" r="19" fill="none" stroke="#fff" stroke-width="2.400"/>');
     for (const p of pinsNow()) s += spot(p.at, k * 1.1, pinShape(pinDef(p.kind)), 'pin');
     if (me) s += spot(me, k, `<circle r="20" fill="#fff" opacity=".28"/><g transform="rotate(${n1(180 - (get.player().yaw * 180) / Math.PI)})"><path d="M0 -15 10 11 0 5 -10 11z" fill="#fff" stroke="#14282e" stroke-width="3" stroke-linejoin="round"/></g>`, 'me');
@@ -130,6 +131,7 @@ export function createMapView(get) {
       const c = picked.cell, there = picked.seen || seen.has(c.key), a = about(w, c), mine = pinAt(pinsNow(), picked.at, 1), me = m && get.player().pos, name = picked.name || (picked.sign || c.middle ? a.name : w.nameAt([picked.at[0], 0, picked.at[1]]));
       el.append(h('h3', '', there ? name : 'Not seen yet'), h('p', '', [picked.first ? 'Where every way begins.' : c.town?.haven && there && picked.sign ? 'Nobody hunts here. Its fire mends you all.' : a.tier.from && there ? `${a.tier.name}: tougher foes, better finds.` : '', me ? `${Math.round(Math.hypot(me[0] - picked.at[0], me[2] - picked.at[1]))} m from you.` : picked.first ? '' : c.gate && picked.sign ? `${Math.round(Math.hypot(c.at[0] - w.first.at[0], c.at[1] - w.first.at[1]))} m from the first gate.` : `${a.metres} m from the nearest gate.`].filter(Boolean).join(' ')));
       const who = there && picked.sign && c.mark?.boss && db.modes.foe[c.mark.boss], won = who ? camp.wild.beaten?.[who.id] || 0 : 0; if (who) el.append(h('p', 'big-word', icon('fear'), h('b', '', who.name), ` lives here, on every trip. Its hoard: ${L.lair.hearts + a.tier.hearts} heartstones.${won ? ` Beaten ${won === 1 ? 'once' : `${won} times`}.` : ''}`));
+      const goal = get.lead?.(); if (goal?.at && !goal.done && goal.key === picked.key) el.append(h('p', 'big-word', icon(goal.icon), h('b', '', goal.name), ` ${goal.line}`));
       const key = picked.first ? null : picked.key, woken = key == null || camp.wild.gates.includes(key);
       if (there && (picked.first || (c.gate && picked.sign))) {
         if (!woken) el.append(h('p', 'hint', m?.woke.includes(key) ? 'It is awake.' : 'It sleeps. Go there and wake it.'));
@@ -146,7 +148,7 @@ export function createMapView(get) {
 
   /** What is in view when it opens: all of it, or what is around the player if that is too wide to read. */
   function start(cells) {
-    const xs = cells.flatMap((c) => [c.box[0], c.box[2]]), zs = cells.flatMap((c) => [c.box[1], c.box[3]]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), most = S * 16, w = Math.max(S * 6, Math.max(x1 - x0, (z1 - z0) * RATIO) + S * 0.6), me = get.trip() ? [get.player().pos[0], get.player().pos[2]] : worldNow().first.at;
+    const xs = cells.flatMap((c) => [c.box[0], c.box[2]]), zs = cells.flatMap((c) => [c.box[1], c.box[3]]), goal = get.lead?.(), more = goal?.at && !goal.done ? [xs.push(goal.at[0]), zs.push(goal.at[1])] : null, x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), most = S * 16, w = Math.max(S * 6, Math.max(x1 - x0, (z1 - z0) * RATIO) + S * 0.6), me = get.trip() ? [get.player().pos[0], get.player().pos[2]] : worldNow().first.at;
     return w > most ? { x: me[0], z: me[1], w: most } : { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w };
   }
 
