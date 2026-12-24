@@ -15,7 +15,7 @@ import { startRun, stepWild, gather, feedSources, sourceSimilarity, terrainAt } 
 import { stepYard } from './yard.js';
 import { witnessReaction } from './journal.js';
 import { keepOut, floorUnder, inside, wayOut } from './solids.js';
-import { goingAt, heldBySlope } from './trip/ground.js';
+import { stepWalk } from './trip/walk.js';
 import { createRng } from './rng.js';
 
 export const FIXED_DT = 1 / 60;
@@ -406,32 +406,23 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     if (input.yaw != null) p.yaw = input.yaw;
     if (input.pitch != null) p.pitch = input.pitch;
 
+    const sm = speedMultiplier(db, p.rt);
+    if (sim.yard || sim.mode?.free) { stepWalk(sim, p, dt, input, { slow: sm * speedFactor(db, sim.sack), slides: statusStrength(p.rt, 'oiled') > 0 || sim.mode?.field?.on.oiled > 0 }); clampToArena(p); return; } // trips and home (trip/walk.js)
+    p.face = null;
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     let mx = fx * (input.forward || 0) + -fz * (input.strafe || 0);
     let mz = fz * (input.forward || 0) + fx * (input.strafe || 0);
     const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
-    const sm = speedMultiplier(db, p.rt);
     const speed = (input.sprint ? P.sprintSpeed : P.walkSpeed) * sm * speedFactor(db, sim.sack);
     const slides = statusStrength(p.rt, 'oiled') > 0;
     const k = Math.min(1, (slides ? T.world.oiledAccel : 30) * dt);
-    // With the free camera the body turns to where it walks, or for a moment to what it strikes or aims at.
-    if (sim.yard || sim.mode?.free) {
-      p.face ??= p.yaw; p.hold = Math.max(0, (p.hold || 0) - dt);
-      const want = p.aiming ? p.yaw : p.hold > 0 ? p.holdYaw : ml > 0.1 ? Math.atan2(mx, mz) : p.face, off = Math.atan2(Math.sin(want - p.face), Math.cos(want - p.face));
-      p.face += off * Math.min(1, P.turnRate * dt);
-    } else p.face = null;
-    // Out on a trip the land goes up and down (trip/ground.js). Heights count from the ground, so on the way up a slope `pos[1]` stays 0.
-    const land = sim.ground, C = land && db.lands.relief, going = land && ml > 0.05 ? goingAt(land, C.climb, p.pos[0], p.pos[2], mx / Math.max(ml, 0.05), mz / Math.max(ml, 0.05)) : 1;
-    p.vel[0] += (mx * speed * going - p.vel[0]) * k;
-    p.vel[2] += (mz * speed * going - p.vel[2]) * k;
-    if (land) heldBySlope(land, C.steep, p.pos[0], p.pos[2], p.vel);
-    const stood = land ? land.heightAt(p.pos[0], p.pos[2]) : 0, x0 = p.pos[0], z0 = p.pos[2];
+    p.vel[0] += (mx * speed - p.vel[0]) * k;
+    p.vel[2] += (mz * speed - p.vel[2]) * k;
     if (input.jump && p.onGround && sm > 0) { p.vel[1] = P.jumpSpeed; p.onGround = false; }
     p.vel[1] -= P.gravity * dt;
     const from = p.pos[1];
     for (let i = 0; i < 3; i++) p.pos[i] += p.vel[i] * dt;
-    if (land) { const fell = stood - land.heightAt(p.pos[0], p.pos[2]), way = Math.hypot(p.pos[0] - x0, p.pos[2] - z0); if (!p.onGround || fell > way * C.steep * 1.15 + 0.002) p.pos[1] += fell; } // over an edge, or in the air: the ground falls away
     const floor = floorUnder(sim.solids, p.pos, from);
     if (p.pos[1] <= floor) { p.pos[1] = floor; p.vel[1] = 0; p.onGround = true; } else if (p.pos[1] > floor + 0.1) p.onGround = false;
     keepOut(sim.solids, p.pos, p.radius, { vel: p.vel, bed: true });
@@ -954,8 +945,8 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
 
   sim.beginMove = (a, at) => moves.begin(a, at);
   /** For the test modes, whose foes are not creatures with a card. */
-  sim.hurtPlayer = (amount) => flatDamage(sim.player, amount, null, null);
-  sim.knockPlayer = (from, speed) => knock(sim.player, from, speed);
+  sim.hurtPlayer = (amount) => { if (sim.player.safe > 0) return false; flatDamage(sim.player, amount, null, null); return true; }; // false: it was dodged
+  sim.knockPlayer = (from, speed) => { if (!(sim.player.safe > 0)) { sim.player.dash = null; knock(sim.player, from, speed); } };
 
   function stepAgent(a, dt) {
     if (a.state === 'thrown') { stepThrown(a, dt); return; }

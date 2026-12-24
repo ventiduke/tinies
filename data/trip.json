@@ -34,10 +34,10 @@
   },
 
   "staffs": [
-    { "id": "oak", "power": 1, "most": 3, "line": "Leads the most friends", "needs": null },
-    { "id": "horn", "power": 1, "most": 2, "line": "Soaks foes and mends friends", "needs": null },
-    { "id": "rod", "power": 1, "most": 2, "line": "The strongest attack from afar", "needs": { "heartstone": 1, "glowResin": 2, "stoneDust": 1 } },
-    { "id": "sickle", "power": 1, "most": 2, "line": "Twice the food, so friends level faster", "needs": { "heartstone": 1, "stoneDust": 3 } }
+    { "id": "oak", "power": 1, "most": 3, "line": "Leads the most friends", "needs": null, "move": { "id": "rush", "name": "Rush", "line": "A long dash, also in the air", "times": 2, "every": 3.5, "seconds": 0.34, "way": 7, "safe": 0.2 } },
+    { "id": "horn", "power": 1, "most": 2, "line": "Soaks foes and mends friends", "needs": null, "move": { "id": "spout", "name": "Water jump", "line": "A second jump, high up", "times": 1, "every": 0.5, "oncePerJump": true, "up": 9 } },
+    { "id": "rod", "power": 1, "most": 2, "line": "The strongest attack from afar", "needs": { "heartstone": 1, "glowResin": 2, "stoneDust": 1 }, "move": { "id": "blink", "name": "Blink", "line": "Gone, and there again, through anything", "times": 1, "every": 4.5, "way": 8, "least": 1.5, "rise": 3.5, "safe": 0.18 } },
+    { "id": "sickle", "power": 1, "most": 2, "line": "Twice the food, so friends level faster", "needs": { "heartstone": 1, "stoneDust": 3 }, "move": { "id": "glide", "name": "Leaf glide", "line": "Hold it in the air, and sail", "times": 1, "every": 0.5, "oncePerJump": true, "up": 6.4, "fall": 1.45, "speed": 8.6 } }
   ],
   "power": [ null, null, { "heartstone": 1 }, { "heartstone": 4, "shadeMoss": 2, "bitterroot": 2 } ],
 
@@ -81,6 +81,14 @@
   "training": [ { "heartstone": 2, "treat": 3 }, { "heartstone": 4, "treat": 5 } ],
   "thanks": { "heartstone": 2 },
 
+  "walk": {
+    "start": 0.2, "stop": 0.13, "turnBack": 0.12, "free": 1.4, "back": 2.35, "bend": [20, 9.5], "face": 15, "aiming": 0.65, "oiled": 0.12,
+    "air": 0.5, "drag": 0.25, "over": 1.3,
+    "jump": { "early": 0.14, "late": 0.12, "fall": 1.45, "cut": 2.1 },
+    "dodge": { "seconds": 0.27, "way": 3.5, "safe": 0.26, "every": 0.62 },
+    "hop": { "high": 0.95, "after": 0.1 }, "slide": { "from": 1.35, "speed": 6 }
+  },
+
   "place": { "start": [0, -49], "yaw": 0 },
   "sites": [
     { "id": "sunlitClearing", "at": [2, -14], "scale": 0.6, "tough": 0.85, "hearts": 1, "guards": { "shard": 6 } },
@@ -106,7 +114,10 @@
   },
 
   "eye": { "height": 2.75, "side": 0, "back": 6.6, "pitch": -0.3, "near": 2.2, "far": 17, "lowest": -1.1, "highest": 0.45,
-    "follow": { "wait": 2, "off": 0.2, "ease": 0.55, "most": 2.4, "fight": 2.5 } },
+    "run": 1.1, "air": 2.6, "follow": {
+      "drift": { "wait": 0.9, "ease": 0.8, "most": 1.35 }, "behind": { "from": 2.4, "wait": 1.4, "ease": 0.55, "most": 2.3 },
+      "tilt": { "wait": 2.2, "slope": 0.42, "pull": 1.1 }, "target": { "wait": 0.5, "pull": 5, "most": 4.5 }, "fight": 1.2 } },
+  "focus": { "reach": 24, "lose": 34, "cone": 0.75, "back": 1.9, "height": 0.35 },
   "aimEye": { "height": 2.5, "side": 1.15, "back": 4.9, "near": 2.2, "far": 17 },
 
   "ring": { "at": [3, 24], "radius": 3.4, "stones": 7, "seconds": 12, "raid": { "shard": 12, "spitter": 1 } },

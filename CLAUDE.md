@@ -40,6 +40,8 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`). `map.js` remembers which squares were seen, `src/ui/mapView.js` draws them |
 | `src/core/trip/relief.js`, `ground.js`, `src/game/heights.js` | Hills, ridges and rivers: how high the land is, how hard it is to walk, what hides what. `heights.js` lifts everything that is drawn onto it |
 | `src/core/trip/homeland.js`, `yard.js`, `data/buildings.json` | The home the player builds: land, lots, buildings, who loves what (`homeland.js`); walking around, carrying, visiting (`yard.js`) |
+| `src/core/trip/walk.js`, `src/game/strides.js` | How the player walks, jumps, dodges, and the move of each staff (rules); how that looks (drawing) |
+| `src/game/input.js`, `touch.js`, `follow.js`, `styles/touch.css` | Keys and mouse, two thumbs, and how the camera follows. All feed the same `input.state` |
 | `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
 | `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, four exciting, six a gamble, `lazy` worse than `lead`. `reach=middle` or `far` goes farther out |
 | `src/core/home.js`, `evolution.js`, `tools/playtest.js` | The older game's home. Tested, but without a screen |
@@ -68,9 +70,10 @@ Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before makin
 
 - In the rules a height (`pos[1]`) counts from the ground below, and on trips the land goes up and down (`sim.ground`). Drawing with `D` and `floor` lifts itself, everything else needs `high()` from `heights.js`.
 - At home and in the test modes the ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
-- On trips and at home the camera is free (`eye` and `aimEye` in `data/trip.json`): `player.yaw` is where it looks, `player.face` where the body faces. It swings behind by itself (`follow.js`). `between.js` moves everything between two steps for the drawing only. The test modes stay over the shoulder (`eye` in `data/modes.json`) and have no `face`.
+- On trips and at home the camera is free (`eye` and `aimEye` in `data/trip.json`): `player.yaw` is where it looks, `player.face` where the body faces. It swings behind by itself (`follow.js`). `between.js` moves everything between two steps for the drawing only. The test modes keep the plain walk of `sim.js`, stay over the shoulder (`eye` in `data/modes.json`) and have no `face`.
 - What blocks the way is a list: `solids` in `data/world.json` and `data/home.json` (`src/core/solids.js`).
   Move a rock there, and the drawing follows. On a trip `sim.solids` is looked up by place (`solidGrid`), not a list to walk through. The camera comes closer when one is behind the player.
+- A phone shows the page 1100 pixels wide (`touch.js`), so a screen part is laid out for 1100 x 509 at the smallest. Anything with `data-key` can be tapped once touch is on. Try it with `node tools/page.js only=touch`.
 - `render.js` reads `sim` every frame and gets events through `onEvent`. An effect that needs
   a new event does not get one: work it out from the state.
 - Rings, areas and the landing ring are drawn straight after the ground, without a depth test

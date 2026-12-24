@@ -120,14 +120,16 @@ export function createMapView(get) {
     /** Look at all of it again, with nothing chosen. */
     fresh() { eye = null; picked = null; },
     panel(onClose, more = null) {
-      const s = sheet('Map', get.trip() ? 'The world waits. Drag to move, wheel to come closer.' : 'Drag to move, wheel to come closer.', onClose, 'wide'), svg = document.createElementNS(NS, 'svg'), paper = h('div', 'paper', svg);
+      const s = sheet('Map', `${get.trip() ? 'The world waits. ' : ''}${document.body.dataset.touch ? 'Drag to move, two fingers to come closer.' : 'Drag to move, wheel to come closer.'}`, onClose, 'wide'), svg = document.createElementNS(NS, 'svg'), paper = h('div', 'paper', svg);
       svg.setAttribute('preserveAspectRatio', 'xMidYMid meet'); svg.setAttribute('class', 'map'); svg.setAttribute('aria-label', 'Map of the wild'); draw(svg);
       const at = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
       let held = null, moved = 0;
-      paper.addEventListener('pointerdown', (e) => { held = [e.clientX, e.clientY]; moved = 0; paper.setPointerCapture(e.pointerId); });
-      paper.addEventListener('pointermove', (e) => { if (!held) return; const q = 1 / svg.getScreenCTM().a, dx = e.clientX - held[0], dz = e.clientY - held[1]; moved += Math.hypot(dx, dz); if (moved < 5) return; eye.x -= dx * q; eye.z -= dz * q; held = [e.clientX, e.clientY]; draw(svg); });
+      const pinch = new Map(), zoom = (x, z, by) => { const q = Math.min(S * 40, Math.max(S * 3, eye.w * by)) / eye.w; eye = { x: x + (eye.x - x) * q, z: z + (eye.z - z) * q, w: eye.w * q }; draw(svg); }, apart = () => { const [a, b] = [...pinch.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+      paper.addEventListener('pointerdown', (e) => { pinch.set(e.pointerId, [e.clientX, e.clientY]); if (pinch.size === 2) { held = null; paper.setPointerCapture(e.pointerId); return; } held = [e.clientX, e.clientY]; moved = 0; paper.setPointerCapture(e.pointerId); });
+      paper.addEventListener('pointermove', (e) => { if (pinch.size === 2 && pinch.has(e.pointerId)) { const was = apart(); pinch.set(e.pointerId, [e.clientX, e.clientY]); zoom(eye.x, eye.z, was / Math.max(20, apart())); return; } if (!held) return; const q = 1 / svg.getScreenCTM().a, dx = e.clientX - held[0], dz = e.clientY - held[1]; moved += Math.hypot(dx, dz); if (moved < 5) return; eye.x -= dx * q; eye.z -= dz * q; held = [e.clientX, e.clientY]; draw(svg); });
+      for (const end of ['pointerup', 'pointercancel']) paper.addEventListener(end, (e) => pinch.delete(e.pointerId));
       paper.addEventListener('pointerup', (e) => { if (held && moved < 5) { const c = pick(worldNow(), ...at(e)); picked = picked?.key === c.key ? null : c; held = null; get.note(); } held = null; });
-      paper.addEventListener('wheel', (e) => { e.preventDefault(); const [x, z] = at(e), q = Math.min(S * 40, Math.max(S * 3, eye.w * (e.deltaY > 0 ? 1.15 : 1 / 1.15))) / eye.w; eye = { x: x + (eye.x - x) * q, z: z + (eye.z - z) * q, w: eye.w * q }; draw(svg); }, { passive: false });
+      paper.addEventListener('wheel', (e) => { e.preventDefault(); zoom(...at(e), e.deltaY > 0 ? 1.15 : 1 / 1.15); }, { passive: false });
       const about = side(); if (more) about.append(more); s.body.classList.add('map-body'); s.body.append(paper, about);
       return s.el;
     },

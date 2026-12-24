@@ -25,7 +25,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   // ---- Pieces -------------------------------------------------------------------------------
   /** The five commands of the staff. */
   function orders() {
-    const row = h('div', 'orders'), list = M.orders.map((o) => { const c = h('i'), e = h('div', 'order', h('span', 'order-icon', icon(`order-${o.id}`), c), h('b', '', o.name), h('kbd', '', o.key)); e.style.setProperty('--c', o.color); row.append(e); return { o, e }; });
+    const row = h('div', 'orders'), list = M.orders.map((o) => { const c = h('i'), e = h('div', 'order', h('span', 'order-icon', icon(`order-${o.id}`), c), h('b', '', o.name), h('kbd', '', o.key)); e.dataset.key = `Digit${o.key}`; e.style.setProperty('--c', o.color); row.append(e); return { o, e }; });
     const wheel = h('div', 'wheel', h('span', 'wheel-dot'), M.orders.map((o, i) => { const a = (i / M.orders.length) * Math.PI * 2, e = h('div', 'spoke', icon(`order-${o.id}`), h('b', '', o.name)); e.style.setProperty('--c', o.color); e.style.left = `${50 + Math.sin(a) * 36}%`; e.style.top = `${50 - Math.cos(a) * 36}%`; return e; }));
     ring.replaceChildren(wheel);
     return { row, update(F, turn) {
@@ -108,12 +108,13 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   function overFoes(F) {
     const seen = new Set(), p = (sim.mode?.drone?.eyes() || sim.player).pos;
     for (const f of F ? F.foes : []) {
-      if (f.size < 1 && f !== F.mark) continue;
-      if (Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) > 34 || (f.hp >= f.max && f !== F.sight && f !== F.mark && !f.move)) continue;
+      if (f.size < 1 && f !== F.mark && f !== sim.focus) continue;
+      if (Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) > 34 || (f.hp >= f.max && f !== F.sight && f !== F.mark && f !== sim.focus && !f.move)) continue;
       const at = view.project([f.pos[0], f.size * 1.08 + 0.35, f.pos[2]]); if (!at) continue;
       seen.add(f.id);
       let b = bars.get(f.id); if (!b) { const hp = h('i'), e = h('div', 'nametag wild named', h('div', 'marks'), h('div', 'tag-name', f.def.name), h('div', 'hp', hp)); tags.append(e); bars.set(f.id, b = { e, hp }); }
       b.e.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`; b.hp.style.width = `${Math.max(0, (f.hp / f.max) * 100)}%`;
+      setClass(b.e, 'followed', f === sim.focus);
       const st = Object.keys(f.status).filter((id) => f.status[id].k > 0.3); when(b.e.firstChild, st.join(), () => st.map((id) => badge(db, id, { size: 18 })));
       // Whoever of ours fights it, and how well that goes.
       const T = sim.mode?.friends, at_ = T ? T.groups.filter((g) => T.bodies(g).some((u) => u.target === f)).map((g) => { const u = T.bodies(g)[0]; return [g.species, g.def.form, F.matchOf(f.kind, F.typeOf(u))]; }).filter((q) => q[2]) : [];

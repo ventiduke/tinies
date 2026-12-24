@@ -81,7 +81,7 @@ export function floorUnder(solids, pos, from = pos[1]) {
 }
 
 /** What a point is inside of, or null. */
-export function inside(solids, pos, room = 0) {
-  for (const s of close(solids, pos)) if (pos[1] < s.top && wayOut(s, pos[0], pos[2]).gap < room) return s;
+export function inside(solids, pos, room = 0, counts = null) {
+  for (const s of close(solids, pos)) if (pos[1] < s.top && (!counts || counts(s)) && wayOut(s, pos[0], pos[2]).gap < room) return s;
   return null;
 }
