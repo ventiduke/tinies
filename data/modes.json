@@ -37,13 +37,15 @@
     { "id": "watcher", "name": "Watcher", "body": "turret", "coat": "#4b4f5e", "scaleBody": 1.4, "like": "howler", "hp": 170, "damage": 15, "speed": 0, "size": 1.8, "radius": 0.75, "sees": 20, "drops": 3, "heavy": true, "still": true, "turn": 4, "moves": [
       { "id": "ray", "kind": "lane", "look": "ray", "far": 17, "windup": 1.25, "lock": 0.4, "reach": 18, "half": 0.6, "breaks": 45, "rest": 0.9, "cooldown": 2.6 }] },
     { "id": "giant", "name": "Stone giant", "body": "golem", "coat": "#565266", "scaleBody": 1.75, "like": "brute", "big": true, "hp": 2300, "damage": 24, "speed": 2.5, "size": 3.9, "radius": 1.35, "sees": 22, "wakes": 12, "leash": 21, "close": 0.9, "drops": 14, "heavy": true, "turn": 3.2, "pause": 0.55, "poise": 420, "fall": 5, "turns": 0.5, "hurry": 0.85, "moves": [
+      { "id": "shrug", "kind": "circle", "crowd": 2, "far": 2.5, "windup": 0.8, "radius": 3.9, "power": 0.35, "fling": 13, "rest": 0.7, "cooldown": 9, "weight": 5 },
       { "id": "slam", "kind": "circle", "far": 2.2, "windup": 1.15, "radius": 4.2, "fling": 8, "rest": 1.3, "cooldown": 4, "weight": 2, "then": "wave", "thenStage": 2 },
       { "id": "sweep", "kind": "cone", "far": 2.6, "windup": 0.85, "reach": 5, "arc": 1.15, "power": 0.75, "fling": 9, "rest": 1, "cooldown": 3.4, "weight": 2 },
       { "id": "wave", "kind": "ring", "near": 1.5, "far": 11, "windup": 1.2, "reach": 13, "speed": 9.5, "power": 0.8, "fling": 5, "rest": 1.2, "cooldown": 8 },
       { "id": "rocks", "kind": "lobs", "look": "rock", "near": 3, "far": 20, "windup": 1.1, "go": 1.5, "count": 3, "spread": 3, "flight": 1, "radius": 2.1, "power": 0.75, "size": 0.36, "color": "#8b8794", "fling": 5, "rest": 0.8, "cooldown": 6 },
       { "id": "charge", "kind": "dash", "near": 5, "far": 15, "windup": 1.3, "lock": 0.4, "speed": 11, "reach": 14, "half": 1.7, "fling": 10, "rest": 1.4, "crash": 2.6, "cooldown": 9 },
       { "id": "roar", "kind": "roar", "only": true, "far": 0, "windup": 1.2, "radius": 12, "fear": 2, "rest": 0.8, "cooldown": 0 }] },
-    { "id": "wyvern", "name": "Ash wyvern", "body": "wyvern", "coat": "#5b2f3a", "scaleBody": 2.1, "like": "brute", "big": true, "hp": 2000, "damage": 22, "speed": 3.6, "size": 3.3, "radius": 1.15, "sees": 24, "wakes": 13, "leash": 23, "close": 1.4, "drops": 14, "heavy": true, "turn": 3.8, "pause": 0.5, "poise": 360, "fall": 5, "turns": 0.5, "hurry": 0.85, "moves": [
+    { "id": "wyvern", "name": "Ash wyvern", "body": "wyvern", "coat": "#5b2f3a", "scaleBody": 2.1, "like": "brute", "big": true, "hp": 1850, "damage": 22, "speed": 3.6, "size": 3.3, "radius": 1.15, "sees": 24, "wakes": 13, "leash": 23, "close": 1.4, "drops": 14, "heavy": true, "turn": 3.8, "pause": 0.5, "poise": 360, "fall": 5, "turns": 0.5, "hurry": 0.85, "moves": [
+      { "id": "shrug", "kind": "circle", "crowd": 2, "far": 2.5, "windup": 0.8, "radius": 3.9, "power": 0.35, "fling": 13, "rest": 0.7, "cooldown": 9, "weight": 5 },
       { "id": "bite", "kind": "cone", "far": 2.2, "windup": 0.8, "reach": 4.2, "arc": 0.6, "fling": 5, "rest": 0.8, "cooldown": 2.6, "weight": 2 },
       { "id": "tail", "kind": "cone", "far": 3, "behind": true, "windup": 0.95, "reach": 6, "arc": 1.35, "power": 0.75, "fling": 9, "rest": 0.9, "cooldown": 5 },
       { "id": "breath", "kind": "cone", "look": "fire", "near": 1, "far": 9, "windup": 1.15, "go": 1.6, "every": 0.4, "reach": 9.5, "arc": 0.42, "follow": 0.55, "power": 0.3, "fling": 0, "rest": 1.5, "cooldown": 7, "weight": 1.5 },
@@ -51,7 +53,8 @@
       { "id": "redive", "kind": "dash", "only": true, "high": true, "look": "dive", "far": 0, "windup": 1, "lock": 0.4, "speed": 17, "reach": 17, "half": 1.7, "fling": 9, "rest": 1.7, "cooldown": 0 },
       { "id": "rain", "kind": "lobs", "high": true, "look": "fire", "near": 0, "far": 20, "windup": 1.2, "go": 2.2, "count": 7, "spread": 5, "flight": 1.05, "radius": 1.7, "power": 0.6, "size": 0.45, "color": "#ff9a3c", "fling": 2, "leaves": { "status": "burning", "radius": 1.5, "seconds": 3 }, "rest": 1.4, "cooldown": 12 },
       { "id": "roar", "kind": "roar", "only": true, "far": 0, "windup": 1.2, "radius": 12, "fear": 2, "rest": 0.7, "cooldown": 0 }] },
-    { "id": "guardian", "name": "Old guardian", "body": "guardian", "coat": "#6d6a5c", "scaleBody": 1.3, "like": "brute", "big": true, "hp": 2500, "damage": 23, "speed": 2.3, "size": 4.1, "radius": 1.35, "sees": 24, "wakes": 12, "leash": 22, "close": 1.2, "drops": 14, "heavy": true, "turn": 3, "pause": 0.6, "poise": 460, "fall": 5.5, "turns": 0.5, "hurry": 0.85, "moves": [
+    { "id": "guardian", "name": "Old guardian", "body": "guardian", "coat": "#6d6a5c", "scaleBody": 1.3, "like": "brute", "big": true, "hp": 2900, "damage": 23, "speed": 2.3, "size": 4.1, "radius": 1.35, "sees": 24, "wakes": 12, "leash": 22, "close": 1.2, "drops": 14, "heavy": true, "turn": 3, "pause": 0.6, "poise": 460, "fall": 5.5, "turns": 0.5, "hurry": 0.85, "moves": [
+      { "id": "shrug", "kind": "circle", "crowd": 2, "far": 2.5, "windup": 0.8, "radius": 3.9, "power": 0.35, "fling": 13, "rest": 0.7, "cooldown": 9, "weight": 5 },
       { "id": "stomp", "kind": "ring", "far": 6, "windup": 1.1, "reach": 11, "speed": 9, "power": 0.8, "fling": 6, "rest": 1.1, "cooldown": 6, "weight": 1.5, "then": "stomp2", "thenStage": 2 },
       { "id": "stomp2", "kind": "ring", "only": true, "far": 0, "windup": 0.7, "reach": 11, "speed": 9, "power": 0.8, "fling": 6, "rest": 1.4, "cooldown": 0 },
       { "id": "fist", "kind": "lane", "far": 3.4, "windup": 0.95, "reach": 6, "half": 1.3, "fling": 8, "rest": 1, "cooldown": 3, "weight": 2 },
@@ -87,9 +90,13 @@
     "morselReach": 2.6, "morselSeconds": 22, "impactRadius": 1.1, "impactScale": 1.6
   },
 
+  "big": {
+    "hide": 0.35, "open": 1, "down": 1.6, "tempted": 1.1, "eyes": 0.5, "team": [1, 1.4, 1.75], "grown": { "from": 3, "each": 0.17 },
+    "shaken": 2.2, "reactionRest": 6, "cloud": 0.5, "careful": 0.6, "steady": 0.5, "spills": 7, "toss": { "from": 5, "way": 0.55, "seconds": 0.55, "stun": 0.7 }
+  },
   "orders": [
-    { "id": "gather", "key": "1", "name": "To me", "does": "Close in around you", "color": "#ffe28a", "cooldown": 0.8 },
-    { "id": "spread", "key": "2", "name": "Spread out", "does": "Keep apart", "color": "#9fe0ff", "cooldown": 0.8 },
+    { "id": "gather", "key": "1", "name": "To me", "does": "Drop everything and come back to you", "color": "#ffe28a", "cooldown": 0.8 },
+    { "id": "spread", "key": "2", "name": "Spread out", "does": "Keep apart and watch out. They hit big ones less", "color": "#9fe0ff", "cooldown": 0.8 },
     { "id": "attack", "key": "3", "name": "Get it", "does": "Everyone on what you look at, and harder", "color": "#ff7a5c", "cooldown": 0.8, "power": 1.6 },
     { "id": "brave", "key": "4", "name": "No fear", "does": "Nothing scares them, and they hit harder", "color": "#d9a6ff", "cooldown": 15, "seconds": 7, "power": 1.3 },
     { "id": "wind", "key": "5", "name": "Breath of wind", "does": "Everything they do is faster", "color": "#a8f0c8", "cooldown": 17, "seconds": 5, "speed": 1.6, "haste": 1.8 }

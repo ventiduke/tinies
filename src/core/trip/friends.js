@@ -184,7 +184,7 @@ export function createFriends(sim, F, party, rest = null, pack = []) {
       const out = new Set();
       for (const u of F.units) {
         const a = u.agent; if (!a) continue; out.add(a);
-        a.pos[0] = u.pos[0]; a.pos[2] = u.pos[2]; a.pos[1] = a.card.body.locomotion === 'fly' ? 0.9 : 0; a.vel = u.vel; a.yaw = u.yaw; a.rt.scale = u.scale; a.on = u.on || null; a.numb = u.stun > 0; a.scared = u.fear > 0;
+        a.pos[0] = u.pos[0]; a.pos[2] = u.pos[2]; a.pos[1] = (a.card.body.locomotion === 'fly' ? 0.9 : 0) + (u.hop || 0); a.vel = u.vel; a.yaw = u.yaw; a.rt.scale = u.scale; a.on = u.on || null; a.numb = u.stun > 0; a.scared = u.fear > 0;
         a.rt.hp = Math.max(0.01, a.rt.maxHp * (u.hp / u.max)); if (u.lunge > 0.18) a.lastAttack = sim.time;
       }
       return out;

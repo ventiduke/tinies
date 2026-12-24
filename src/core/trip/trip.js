@@ -70,6 +70,7 @@ export function startTrip(sim, kit) {
   F.dropsOf = (f) => (f.fresh !== undefined && f.nest ? (sim.rng.chance(T.levels.brood) ? f.def.drops : 0) : f.def.drops); // what a nest keeps hatching is no meal
   const drone = mode.drone = createDrone(sim, mode);
   const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest, kit.pack);
+  F.team = () => [friends.groups.length, Math.max(1, ...friends.groups.map((g) => g.level))]; // how many friends, and how grown the best of them is
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
     if (!sim.journal) return;

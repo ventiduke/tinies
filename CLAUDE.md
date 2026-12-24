@@ -49,7 +49,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/modes/`, `data/modes.json` | The five test modes (debug panel, "Test area"): rules and numbers. They leave the save alone. `field.js` also runs the trip |
 | `src/game/modes/`, `src/ui/modesView.js`, `modeHud.js` | How they look: small bodies, foes, the staff, their menu and what is on screen |
 | `tools/modes.js` | Scripted players for them: `node tools/modes.js mode=swarm games=4 style=lead`. Leading (`lead`) should beat the simplest play (`lazy`) |
-| `tools/big.js`, `tools/dodge.js` | Scripted fights with the big foes, careful against careless: `node tools/big.js games=16 who=giant`. Careful should mostly win in one to two minutes, careless mostly lose |
+| `tools/big.js`, `tools/dodge.js` | Scripted fights with the big foes, careful against careless: `node tools/big.js games=12 who=giant team=emberMite,gnasherGrub style=idle,silent,careful`. Try several teams. `careful` should mostly win in one and a half to three minutes, `silent` (no orders) clearly less often, `idle` never |
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
