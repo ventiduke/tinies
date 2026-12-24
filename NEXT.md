@@ -12,6 +12,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
 | ~~6~~ | Evolution as discovery. **Done**, at the changing stones | Design first | |
 | ~~7~~ | The big review: hills and rivers, slower growth, clearer fights, careful throws. **Done**, see below | Large | |
+| **8** | One creature, one staff: roles, staffs that grow, mixing. Evolution waits meanwhile. **Read `COMBAT.md`.** The designer gives the go before step 1 | Large, in steps | Cloud, feel checked by the designer |
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
