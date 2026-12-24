@@ -13,7 +13,7 @@ const SIZE = 224;
 
 /** `bodiesOf(speciesId, locomotion, size, count, color)` builds the bodies, as for the world. */
 export function createPortraits(renderer, db, bodiesOf, materials, wearForm = null) {
-  const made = new Map(), box = new THREE.Box3(), mid = new THREE.Vector3(), span = new THREE.Vector3();
+  const made = new Map(), box = new THREE.Box3(), all = new THREE.Box3(), mid = new THREE.Vector3(), span = new THREE.Vector3();
   let studio = null;
 
   function setUp() {
@@ -39,20 +39,20 @@ export function createPortraits(renderer, db, bodiesOf, materials, wearForm = nu
       b.rotation.y = 0.55 + (swarm ? rand(-0.3, 0.3) : 0);
       group.add(b);
     });
-    const loose = bodies.map((b) => b.userData.wears?.turning).filter(Boolean), url = shoot(group, 0.26, loose.length ? 1.12 : 1, loose);
+    const loose = bodies.map((b) => b.userData.wears?.turning).filter(Boolean), url = shoot(group, 0.26, form ? 1.1 : 1, loose);
     for (const s of skins) s.mat.dispose();
     group.traverse((o) => o.skeleton?.dispose());
     return url;
   }
 
-  /** Photograph anything that fits in a group, from the front and a little above. What is `loose` may stick out of the picture. */
-  function shoot(group, lift = 0.26, room = 1, loose = []) {
+  /** Photograph anything that fits in a group, from the front and a little above. What is `loose`, on a creature, may stick out at the sides. */
+  function shoot(group, lift = 0.26, room = 1, loose = null) {
     const { scene, camera, target, canvas, pixels } = studio ||= setUp();
     scene.add(group);
     group.updateMatrixWorld(true);
-    const on = loose.map((m) => m.parent); for (const m of loose) m.removeFromParent();
-    box.setFromObject(group); on.forEach((b, i) => b.add(loose[i])); box.getCenter(mid); box.getSize(span);
-    const far = room * (Math.max(span.y, Math.hypot(span.x, span.z) * 0.66) * 0.5) / Math.tan((camera.fov / 360) * Math.PI);
+    const off = loose || [], on = off.map((m) => m.parent); for (const m of off) m.removeFromParent();
+    box.setFromObject(group); on.forEach((b, i) => { b.add(off[i]); all.setFromObject(off[i]); box.max.y = Math.max(box.max.y, all.max.y); }); box.getCenter(mid); box.getSize(span);
+    const far = room * (Math.max(span.y, loose ? span.x * 1.04 : 0, Math.hypot(span.x, span.z) * 0.66) * 0.5) / Math.tan((camera.fov / 360) * Math.PI);
     camera.position.set(mid.x, mid.y + far * lift, mid.z + far); camera.lookAt(mid);
     const before = { target: renderer.getRenderTarget(), shadows: renderer.shadowMap.enabled, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
     renderer.shadowMap.enabled = false;
