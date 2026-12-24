@@ -33,8 +33,8 @@ const shot = async (page, name) => { if (!out) return; await frames(page, 2); aw
 const frames = (page, n = 3) => page.evaluate(async (n) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); }, n);
 const key = async (page, k) => { await page.keyboard.down(k); await frames(page); await page.keyboard.up(k); await frames(page); };
 
-async function open(query, save) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: soft ? 0.5 : 1 });
+async function open(query, save, phone = false) {
+  const context = await browser.newContext(phone ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: soft ? 0.5 : 1 });
   // The game reads its saves at the start, so an older one must be there before the page is.
   if (save) await context.addInitScript(([name, text]) => { if (!sessionStorage.put) { sessionStorage.put = 1; localStorage.setItem(name, text); } }, save);
   const page = await context.newPage(); page.setDefaultTimeout(LONG);
@@ -163,6 +163,21 @@ async function area() {
   say('none of them touched the save', await p.evaluate((x) => tinies.mode === 'home' && localStorage['tinies.trip.v1'] === x, was)); await p.context().close();
 }
 
+/** On a phone: a thumb walks and turns the camera, the buttons act, and what stands on the screen can be tapped. */
+async function touch() {
+  const p = await open('?fresh&trip=day&seed=4', null, true); await p.evaluate(() => { const { sim, game } = tinies; game.godMode = true; sim.mode.field.foes.length = 0; sim.mode.raidIn = 1e9; sim.mode.bag.items.push({ kind: 'thing', id: 'ash', n: 2 }, { kind: 'thing', id: 'marshWater', n: 1 }); sim.player.pos = [-45, 0, 30]; }); await frames(p, 4);
+  await until(p, 'touch: the buttons are there', () => tinies.touch.on && document.querySelector('.tb.toss:not(.none)') && innerWidth === 1100);
+  const cdp = await p.context().newCDPSession(p), on = (type, x, y, id = 1) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id }] }), middle = async (what) => p.evaluate((w) => { const r = document.querySelector(w).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, what); // in the page's own pixels
+  const press = async (what) => { await on('touchStart', ...await middle(what)); await frames(p, 3); await on('touchEnd'); await frames(p); };
+  await on('touchStart', 170, 330); await on('touchMove', 170, 190); await until(p, 'the thumb walks, and past the rim it runs', () => Math.hypot(tinies.sim.player.vel[0], tinies.sim.player.vel[2]) > 7.5); await shot(p, 'touch-run'); await on('touchEnd'); await until(p, 'and lets go', () => Math.hypot(tinies.sim.player.vel[0], tinies.sim.player.vel[2]) < 0.1);
+  const yaw = await p.evaluate(() => tinies.input.state.yaw); await on('touchStart', 620, 160); await on('touchMove', 660, 160); await on('touchMove', 700, 160); await on('touchEnd'); await until(p, 'a finger turns the camera', (y) => tinies.input.state.yaw < y - 0.1, yaw);
+  await p.evaluate(() => { const { sim } = tinies, emit = sim.emit; globalThis.jumps = 0; sim.emit = (e) => { if (e.type === 'walk' && e.what === 'jump') jumps += 1; return emit(e); }; });
+  await press('.tb.jump'); await until(p, 'jump', () => jumps === 1); // the jump itself: a short one can be over between two slow frames
+  await until(p, 'down again', () => tinies.sim.player.onGround); await press('.sack-slot[data-slot="1"]'); await until(p, 'a tap chooses in the sack', () => document.querySelector('.sack-slot[data-slot="1"]').classList.contains('selected'));
+  await on('touchStart', ...await middle('.tb.toss')); await until(p, 'held, the throw is aimed', () => tinies.sim.player.aiming); await frames(p, 5); await shot(p, 'touch-aim'); await on('touchEnd'); await until(p, 'let go, it flies', () => tinies.sim.mode.bag.items.length === 1);
+  await press('[data-key=Digit2]'); await until(p, 'a tap gives a command', () => tinies.sim.mode.field.order.id === 'spread'); await press('.tb-menu [data-press=Tab]'); await until(p, 'the map opens', () => tinies.campView.kind === 'map'); await shot(p, 'touch-map'); await p.context().close();
+}
+
 async function saves() {
   const journal = { reactions: {}, species: {}, materials: {}, pockets: [] }, first = JSON.stringify({ version: 1, home: { storage: { creatures: { frostSnail: 2, puddleSlug: 1 }, materials: {} }, loadout: ['sparkMoth'], plots: [], patches: [], unlocked: [], variants: {}, runs: 3, loadoutMaterials: {} }, journal });
   const p = await open('', ['tinies.save.v1', first]); await until(p, 'a save of the first game moves in', () => ['frostSnail', 'puddleSlug', 'sparkMoth'].every((s) => tinies.camp.animals.some((a) => a.species === s))); say('and is left alone', await p.evaluate((t) => localStorage['tinies.save.v1'] === t, first)); await p.context().close();
@@ -171,7 +186,7 @@ async function saves() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, touch, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

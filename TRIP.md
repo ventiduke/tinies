@@ -60,6 +60,10 @@ finds, so you learn what to expect there. *Who* is about is new on every trip: a
 
 ![A river, the view from a peak, the river by night, and a throw that would hit two friends](art/look/hills.jpg)
 
+**Getting about.** Everyone can jump and dodge. The staff adds one move, so choosing it is about more than its status:
+oak rushes, the tide horn jumps a second time on water, the rod blinks past what is in the way, the sickle sails under a big leaf.
+None of them hurts anything. Numbers: `walk` and `staffs` in `data/trip.json`.
+
 **Three ways out.** The gate, always open and a long walk. An old gate, if you find one and hold your ground while it wakes:
 from then on it is a way home and a place to start. Or the far ring, deep in the wild, once the hearth has
 woken it: twelve seconds of holding your ground, and everything nearby hears it.

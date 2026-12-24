@@ -25,7 +25,7 @@ export function createStaff(traveller) {
       meshes[id].visible = true;
     },
     /** After the body has its pose: bend the arm to what is being done. `kind` is how the item is used. */
-    pose({ twirl, since, kind, time }) {
+    pose({ twirl, since, kind, time, glide = false }) {
       if (!shown) return;
       // The staff leans outwards a little and the hand holds it upright, whatever the arm does.
       const arm = j.armR.rotation, body = j.body.rotation;
@@ -41,7 +41,7 @@ export function createStaff(traveller) {
       } else if (w != null) {
         const go = ease(w);
         if (kind === 'sweep') { up = -1.45; out = -1.1 + 1.9 * go; flat = 1.35; body.y += 0.75 - 1.5 * go; } else { up = -1.35 - 0.3 * bump(w); tilt = 0.75 * bump(w * 0.8 + 0.2); body.x += 0.12 * bump(w); }
-      } else { up += Math.sin(time * 2.2) * 0.02; }
+      } else if (glide) { up = -2.85; out = -0.16; tilt = 0; } else { up += Math.sin(time * 2.2) * 0.02; }
       arm.set(up, 0, out);
       j.elbowR?.rotation.set(0, 0, 0); // the staff is held by the whole arm
       grip.rotation.set(0, 0, 0);

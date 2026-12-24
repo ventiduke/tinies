@@ -76,7 +76,7 @@ export function perch(a) {
 export function enterCamp(db, camp, sim) {
   const Y = db.home.yard;
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
-  sim.wild = null; sim.lantern = null; sim.mode = null; sim.eye = db.trip.eye; sim.droppedSack = null; sim.sack.items.length = 0;
+  sim.wild = null; sim.lantern = null; sim.mode = null; sim.focus = null; sim.eye = db.trip.eye; sim.droppedSack = null; sim.sack.items.length = 0;
   sim.resetPlayer();
   sim.player.pos = Y.start.slice(); sim.player.yaw = Y.startYaw; sim.player.pitch = 0;
   sim.yard = { version: 0, rooms: 0, wander: (dt) => wander(db, sim, dt), perch, news: {}, hearth: 1 };

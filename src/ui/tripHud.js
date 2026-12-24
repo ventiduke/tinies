@@ -8,6 +8,8 @@ import { icon, badge } from './icons.js';
 import { h, setText, materialPicture, baseCard } from './parts.js';
 
 const an = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+const tapped = (key, e) => { e.dataset.key = key; return e; };
+const slotOf = (i, e) => { e.dataset.slot = i; return e; };
 /** What the drone is looking at, in words. */
 function wordsFor(db, t) {
   if (t.what === 'nest') return t.of.captive ? `Nest with ${an(t.of.captive.card.name)}` : 'Nest';
@@ -45,7 +47,8 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), care = h('div', 'care'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
   side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', care, name, sack))); mid.append(wake);
   const scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', word, dusk, deep, scout); side.append(top);
-  const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false;
+  const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false; fly.dataset.key = 'KeyR';
+  const M1 = T.staffOf[sim.mode.kit.staff]?.move, wait = h('i'), gift = M1 ? h('div', 'order gift-order', h('span', 'order-icon', icon(M1.id), wait), h('b', '', M1.name), h('kbd', '', 'V')) : null; if (gift) cmd.row.prepend(gift); // the staff's own move
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
   const FEELS = { burning: 'On fire', toxic: 'Poisoned', frozen: 'Frozen', wet: 'Soaked: slow', oiled: 'Oily: slow' };
@@ -84,7 +87,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     });
     // The sack. A creature takes two places.
     const B = mode.bag;
-    when(sack, `${B.slots}/${B.items.map((it) => it.id || it.species).join()}`, () => [...B.items.map((it) => h('div', `sack-slot ${it.kind}`, it.kind === 'creature' ? face(it.species, null) : materialPicture(view.pictures, it.id), h('b'))), ...Array.from({ length: Math.max(0, free(T, B)) }, () => h('div', 'sack-slot empty'))]);
+    when(sack, `${B.slots}/${B.items.map((it) => it.id || it.species).join()}`, () => [...B.items.map((it, i) => slotOf(i, h('div', `sack-slot ${it.kind}`, it.kind === 'creature' ? face(it.species, null) : materialPicture(view.pictures, it.id), h('b')))), ...Array.from({ length: Math.max(0, free(T, B)) }, () => h('div', 'sack-slot empty'))]);
     B.items.forEach((it, i) => { const e = sack.children[i]; setText(e.lastChild, it.n > 1 ? String(it.n) : ''); setClass(e, 'selected', i === slot); setClass(e, 'keep', it.kind === 'creature' || !T.throwOf[it.id]); });
     const it = B.items[slot], def = it && T.throwOf[it.id];
     when(name, `${it ? it.id || it.species : ''}`, () => (it ? [def?.status ? badge(db, def.status, { size: 20 }) : null, h('b', '', it.kind === 'creature' ? db.species[it.species].name : db.materials[it.id].name), def ? h('span', '', h('kbd', '', 'Q'), def.does) : h('span', '', 'To bring home')] : [h('span', '', 'Your sack is empty')]));
@@ -97,6 +100,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
 
     // The drone: how far it has charged, and a word about it when nothing is marked.
     const drone = mode.drone; screen.update(drone); flown ||= drone.flying;
+    const G = sim.player.gift; if (gift && G) { setVar(gift, '--k', (G.left ? 0 : Math.max(0, G.wait) / M1.every).toFixed(3)); setClass(gift, 'waits', !G.left); setClass(gift, 'on', !!sim.player.gliding || sim.player.dash?.kind === 'rush'); }
     setVar(fly, '--k', (drone.wait / drone.waits).toFixed(3)); setClass(fly, 'waits', drone.wait > 0);
     const lost = mode.sites.some((s) => !s.nest.dead) && !mode.sites.some((s) => !s.nest.dead && s.known), tip = drone.flying ? '' : lost ? (drone.wait > 0 ? 'charging' : 'lost') : mode.kit.first && !flown ? 'first' : ''; setClass(fly, 'call', !!tip && tip !== 'charging');
     when(scout, tip, () => (tip === 'charging' ? 'No nest marked. The drone is charging' : tip ? [h('kbd', '', 'R'), tip === 'lost' ? 'No nest marked. Send up the drone' : 'Send up the drone to look ahead'] : null));
@@ -122,7 +126,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const near = drone.flying ? null : mode.near();
     if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
       const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
-      const e = point(id, [at[0], at[1] + 1.7, at[2]], () => h('div', 'do', h('kbd', '', 'E'), h('span'))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
+      const e = point(id, [at[0], at[1] + 1.7, at[2]], () => tapped('KeyE', h('div', 'do', h('kbd', '', 'E'), h('span')))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
     }
   }, { tagged });
 }

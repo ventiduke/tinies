@@ -22,6 +22,8 @@ import { startMode, endMode } from '../core/modes/index.js';
 import { createJournal } from '../core/journal.js';
 import { FUND_COLORS } from '../core/vec.js';
 import { createFollow } from './follow.js';
+import { createTouch } from './touch.js';
+import { giftOf } from '../core/trip/walk.js';
 import { createBetween } from './between.js';
 import { baseCard } from '../ui/parts.js';
 import { createTestArea } from '../ui/testArea.js';
@@ -136,7 +138,7 @@ async function boot() {
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
     getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onFlag: (at) => { camp.wild.flag = at; if (sim.mode?.map) sim.mode.map.flag = at; campChanged(); },
-    onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
+    look: (to) => { if (to) input.keep(to); return { speed: input.state.speed, invert: input.state.invert }; }, onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
       camp = newCamp(db);
       for (const k of Object.keys(journal)) delete journal[k];
@@ -158,18 +160,25 @@ async function boot() {
   }
   /** On a trip: the staff strikes, and what is chosen in the sack flies when Q is let go. */
   function tripControls(m, pressed, turned) {
+    if (pressed.has('KeyZ')) m.act.focus();
     if (pressed.has('KeyR')) { if (m.act.launch()) { aimed = false; return; } if (m.drone.wait > 0) hud.toast(`The drone is charging. ${Math.ceil(m.drone.wait)} seconds`, 1.2); }
     const n = m.bag.items.length;
     if (turned && n) slot = (((slot + turned) % n) + n) % n;
     slot = Math.max(0, Math.min(slot, n - 1));
     if (input.holding() || input.attacking()) m.act.attack();
     const it = m.bag.items[slot], can = it && db.trip.throwOf[it.id];
-    if (pressed.has('KeyQ')) { if (can) aimed = true; else hud.toast(it ? 'That one goes home with you' : 'Nothing to throw', 1); }
+    if (pressed.has('KeyQ')) { if (can) aimed = true; else hud.toast(it ? 'That one goes home with you' : 'Nothing to throw', 1); aimAt = aimed && touch.on ? m.act.aimHelp() : null; }
     if (aimed && !input.down('KeyQ')) { aimed = false; if (can) m.act.toss(slot); }
     m.act.aim(aimed);
     if (pressed.has('KeyX')) m.act.drop(slot);
   }
-  let aimed = false;
+  let aimed = false, aimAt = null; // on a touch screen a throw starts out aimed at the closest foe ahead
+  /** Where the camera should look to keep somebody in view, seen from where it looks now. While aiming: so that the throw lands at their feet. */
+  function facing(f, aiming) {
+    const p = sim.player, E = sim.eye, dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.max(1.2, Math.hypot(dx, dz)), G = sim.ground, up = G ? G.heightAt(f.pos[0], f.pos[2]) - G.heightAt(p.pos[0], p.pos[2]) - p.pos[1] : 0;
+    const yaw = Math.atan2(dx, dz) + (aiming ? Math.atan2(E.side, d) : 0), pitch = aiming ? Math.atan2(up - E.height, d) : Math.max(-0.5, Math.min(0.12, Math.atan2(up + f.size * 0.45 - E.height, d + E.back * 0.5)));
+    return { yaw: Math.atan2(Math.sin(yaw - input.state.yaw), Math.cos(yaw - input.state.yaw)), pitch };
+  }
   /** The drone is up: it flies with the keys that walk, and tags instead of striking. */
   function droneControls(m, pressed, released) {
     if (released || pressed.has('KeyE')) m.act.tag();
@@ -285,6 +294,7 @@ async function boot() {
     return 1;
   }
 
+  const touch = createTouch(document.body, { input, canvas, onSlot: (i) => { slot = i; }, lookable: () => !uiOpen() });
   const follow = createFollow(db.trip.eye.follow), between = createBetween(sim);
   let last = performance.now(), acc = 0, wasUp = false;
   function frame(now) {
@@ -297,7 +307,7 @@ async function boot() {
     if (pressed.has('KeyJ')) { journalView.toggle(); if (journalView.open) input.releaseLock(); }
     const free = !debug.open && !journalView.open && !panelOpen();
     const testing = mode === 'run' && !!sim.mode, playing = mode === 'run' && free && !testing, atHome = mode === 'home' && free, fighting = testing && free && sim.mode.state === 'play';
-    input.state.digitsThrow = !testing; input.state.rings = testing && !!sim.mode.field && !sim.mode.line && !sim.mode.drone?.flying;
+    input.state.gifts = !!sim.yard || !!sim.mode?.free; input.state.digitsThrow = !testing; input.state.rings = testing && !!sim.mode.field && !sim.mode.line && !sim.mode.drone?.flying;
     const loose = !!sim.yard || !!sim.mode?.free; const look = sim.mode?.drone?.flying ? db.trip.drone : loose ? db.trip.eye : null; input.state.lowest = look ? look.lowest : -0.6; input.state.highest = look ? look.highest : 1;
     const out = sim.mode?.id === 'trip';
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
@@ -341,9 +351,12 @@ async function boot() {
     if (up !== wasUp) { wasUp = up; input.state.yaw = up ? sim.mode.drone.yaw : sim.player.yaw; input.state.pitch = up ? sim.mode.drone.pitch : sim.player.pitch; }
     const ctl = playing || atHome || fighting ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
     const looked = input.takeLook();
-    if (loose && !up && ctl.forward != null) { // the free camera swings round behind whoever walks another way for a while
-      const F = sim.mode?.field, w = follow.step(dt, ctl, { looked, busy: aimed || !!input.state.ring || (F ? F.sinceAttack < db.trip.eye.follow.fight || !!F.twirl : false) });
-      input.state.yaw += w.turn; ctl.yaw = input.state.yaw; ctl.forward = w.forward; ctl.strafe = w.strafe;
+    if (loose && !up && ctl.forward != null) { // the free camera goes along (follow.js)
+      const F = sim.mode?.field, p = sim.player, E = db.trip.eye, face = aimed ? aimAt || sim.focus : sim.focus, v = Math.hypot(p.vel[0], p.vel[2]);
+      const slope = sim.ground && v > 1 ? Math.max(-0.8, Math.min(0.8, (sim.ground.heightAt(p.pos[0] + (p.vel[0] / v) * 5, p.pos[2] + (p.vel[2] / v) * 5) - sim.ground.heightAt(p.pos[0], p.pos[2])) / 5)) : 0;
+      if (looked) aimAt = null;
+      const w = follow.step(dt, ctl, { looked, busy: (aimed && !face) || !!input.state.ring, fight: F ? F.sinceAttack < E.follow.fight || !!F.twirl : false, run: v / db.tuning.player.sprintSpeed, slope, pitch: input.state.pitch, level: E.pitch, target: face && !face.dead ? facing(face, aimed) : null });
+      input.state.yaw += w.turn; input.state.pitch = Math.max(input.state.lowest, Math.min(input.state.highest, input.state.pitch + w.tilt)); ctl.yaw = input.state.yaw; ctl.pitch = input.state.pitch; ctl.forward = w.forward; ctl.strafe = w.strafe;
     } else follow.reset();
     if (!up) { sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch; }
     if (released && playing && (released.slot ?? 0) < size && !sim.deployOne(selected, chargeOf(released.held)) && !sim.sack.hand[selected]) hud.toast(sim.sack.items.length ? 'The next one is still climbing up' : 'The sack is empty', 0.9);
@@ -358,6 +371,7 @@ async function boot() {
       acc -= FIXED_DT; steps++;
     }
     if (steps === 12) acc = 0;
+    if (steps) input.stepped();
 
     for (const e of sim.drainEvents()) {
       view.onEvent(e); hud.onEvent(e); modeHud.onEvent(e); world.onEvent(e);
@@ -382,6 +396,7 @@ async function boot() {
       locked: input.state.locked, uiOpen: !(playing || atHome || fighting), homeHint, selected,
     });
     modeHud.update({ turn: input.state.ring, slot, quiet: panelOpen() });
+    if (touch.on) touch.update({ on: (atHome || fighting || playing) && !up, drone: up && fighting, trip: fighting && out, home: atHome, hint: homeHint, near: fighting && out && !up ? sim.mode.near() : null, pet: atHome && !!pettable(db, sim), carry: !!sim.yard?.carry, gift: atHome || out ? giftOf(sim) : null, player: sim.player, foe: out && sim.mode.act.canFocus?.(), focus: !!sim.focus, change: fighting && out && campView.canChoose(), item: out && db.trip.throwOf[sim.mode.bag.items[slot]?.id] ? sim.mode.bag.items[slot].id : null });
     between.back();
     journalView.tick(dt);
     if (debug.open) { lab.tick(dt); world.tick(); }
@@ -398,7 +413,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // For poking at from the console.
-  globalThis.tinies = { db, sim, view, journal, journalView, campView, modesView, modeHud, tuning, debug, lab, hud, game, input, get camp() { return camp; }, get mode() { return mode; }, variants };
+  globalThis.tinies = { db, sim, view, journal, journalView, campView, modesView, modeHud, tuning, debug, lab, hud, game, input, touch, get camp() { return camp; }, get mode() { return mode; }, variants };
 }
 
 boot().catch((err) => {

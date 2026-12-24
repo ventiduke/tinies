@@ -25,7 +25,7 @@ export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) =>
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, L = db.lands, night = kit.time === 'night';
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
-  sim.yard = null; sim.lantern = null; sim.eye = T.eye;
+  sim.yard = null; sim.lantern = null; sim.eye = T.eye; sim.focus = null;
   sim.resetPlayer();
   const world = createWorld(db, kit.seed ?? 1), luck = sim.rng.getState(); sim.ground = world; sim.solids = world.solids(ringStones(T));
   sim.wild = { time: kit.time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
@@ -99,6 +99,11 @@ export function startTrip(sim, kit) {
   mode.act = {
     /** Aim a throw: the camera comes over the shoulder and the body turns along. */
     aim(on) { p.aiming = on; sim.eye = on ? T.aimEye : T.eye; },
+    /** Keep one foe in view, or stop doing so: the big one if there is one, or else whoever is closest to the middle of the look. */
+    focus() { sim.focus = sim.focus ? null : bigNear() || F.lookFor(T.focus.cone, T.focus.reach); return sim.focus; },
+    canFocus: () => !!sim.focus || !!bigNear() || !!F.sight,
+    /** Whom a throw from a touch screen is meant for: the closest foe ahead, but not one right at the player's feet if there is another. */
+    aimHelp() { let best = null, least = 15; for (const f of F.foes) { const d = d2(f.pos, p.pos), off = Math.abs(Math.atan2(Math.sin(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw), Math.cos(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw))), score = d + off * 4 + (d < 3 ? 6 : 0) - f.size; if (!f.dead && d < 16 && off < 1.5 && score < least) { least = score; best = f; } } return best; },
     command: (id) => F.command(id),
     attack: () => F.playerAttack(kit.staff),
     gather() {
@@ -149,6 +154,8 @@ export function startTrip(sim, kit) {
       return true;
     },
   };
+
+  const bigNear = () => F.foes.find((f) => f.def.big && !f.dead && d2(f.pos, p.pos) < T.focus.reach) || null;
 
   /** Who of ours a throw out of a place in the sack would hit, landing there: { units, me }, or null for nobody. */
   mode.caught = (index, land) => { const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null; if (!def || def.food) return null; const c = F.caught(land, def.radius, def.status); return c.me || c.units.length ? c : null; };
@@ -205,6 +212,7 @@ export function startTrip(sim, kit) {
     sim.stepPlayer(dt, drone.flying ? {} : input);
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
+    if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
     wilds.step(dt); lookOut(); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }

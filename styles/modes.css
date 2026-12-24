@@ -143,6 +143,10 @@ body[data-drone=on] :is(.orders, .trip-low, .trip-top, .mode-keys, .mode-goal, .
 .trip-friend .change { position: absolute; bottom: calc(100% + 8px); display: none; align-items: center; gap: 6px; padding: 4px 11px 5px 6px; border-radius: 11px; white-space: nowrap; font-weight: 700; font-size: 15px; color: var(--ink); background: var(--amber); box-shadow: 0 0 0 2px var(--ink); text-shadow: none; animation: call .8s ease-in-out infinite alternate; } .trip-friend.can .change { display: flex; } .trip-friend.can .ring { box-shadow: 0 0 0 2px var(--ink), 0 0 16px 5px rgba(255, 190, 70, .75); }
 @keyframes call { to { transform: translateY(-5px); } }
 
+/* The foe the camera keeps in view: two corners hold its name */
+.nametag.followed { padding: 4px 12px 6px; } .nametag.followed::before, .nametag.followed::after { content: ""; position: absolute; width: 9px; height: 15px; border: solid var(--amber); border-width: 3px 0 0 3px; left: 0; top: 0; } .nametag.followed::after { left: auto; top: auto; right: 0; bottom: 0; transform: rotate(180deg); }
+.gift-order .order-icon { position: relative; overflow: hidden; box-shadow: 0 0 0 2px var(--amber); } .gift-order .order-icon i { position: absolute; inset: 0; background: conic-gradient(rgba(6, 16, 20, .8) calc(var(--k, 0) * 360deg), transparent 0); } .gift-order.waits b { opacity: .6; }
+
 /* Why a fight goes the way it does */
 .trip-friend .doing { position: absolute; bottom: calc(100% + 8px); width: 96px; padding: 4px 6px 5px; border-radius: 11px; text-align: center; font-size: 13px; line-height: 1.15; font-weight: 700; color: var(--ivory); background: rgba(13, 30, 35, .82); } .trip-friend .doing:empty { display: none; }
 .trip-friend .doing .icon { display: inline-block; margin-right: 3px; font-size: 13px; vertical-align: -2px; } .doing[data-tone=good] { color: #ffd75e !important; } .doing[data-tone=weak] { color: #c3ccd0 !important; } .doing[data-tone=bad] { color: #ffb0a0 !important; box-shadow: 0 0 0 1.5px #c9452f; } .trip-friend.can .doing { bottom: calc(100% + 42px); }

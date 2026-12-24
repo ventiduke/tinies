@@ -3,6 +3,7 @@
 // effects/. This file keeps them in step with the state and turns events into effects.
 
 import * as THREE from 'three';
+import { createStrides } from './strides.js';
 import { FUND_COLORS, dominant } from '../core/vec.js';
 import { activeStatuses } from '../core/combat.js';
 import { sizeMultiplier, isCloaked } from '../core/energy.js';
@@ -43,7 +44,9 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
 
   const air = createAtmosphere(scene, renderer);
-  const simplify = ({ pixels, shadowEvery }) => { renderer.setPixelRatio(pixels < 1 ? pixels : Math.min(pixels, devicePixelRatio || 1)); air.shadowEvery = shadowEvery; };
+  // A phone has far more pixels than anybody can see at that size, and gets warm drawing them: at most 1600 across.
+  const most = () => (matchMedia('(pointer: coarse)').matches ? Math.min(devicePixelRatio || 1, 1600 / Math.max(innerWidth, innerHeight, 1)) : devicePixelRatio || 1);
+  const simplify = ({ pixels, shadowEvery }) => { renderer.setPixelRatio(pixels < 1 ? pixels : Math.min(pixels, most())); air.shadowEvery = shadowEvery; };
   simplify(STEPS[0]);
   const quality = steady ? null : createQuality(simplify); // our own pictures always use the full setting
 
@@ -289,7 +292,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     for (const q of activeStatuses(p.rt)) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, me, time);
     run += up ? 0 : Math.hypot(p.vel[0], p.vel[2]) * dt;
     if (run > 1.6) { run = 0; bursts.dust(p.pos, 2, 0.45); }
-    if (wasUp && !up) bursts.dust(p.pos, 7, 0.75);
+    if (wasUp && !up && p.face == null) bursts.dust(p.pos, 7, 0.75);
     wasUp = up;
   }
 
@@ -320,6 +323,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     field?.onEvent(e, sim); trip?.onEvent(e, sim);
     const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
     if (act) traveller.act(act);
+    if (e.type === 'walk') { strides.onEvent(e, sim.player); return; }
     if (e.type === 'yard' && e.kind === 'built') { bursts.dust(e.pos, 10 + Math.round(e.size * 5), 0.8 + e.size * 0.35); bursts.hoop(e.pos, e.size + 0.6, '#ffe2a0', 0.5); }
     if (e.type === 'yard' && e.kind === 'pet' && views.has(e.id)) views.get(e.id).petted = 0;
     if (e.type === 'fuse') fuses.push({ at: sim.time, seconds: e.seconds, pos: e.pos, targetId: e.targetId, color: db.effects[e.id].color, power: e.power ?? 1 });
@@ -382,10 +386,19 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const NEAR = { height: 2.8, side: 1.3, back: 7.2 }; // high enough to see the ground a fight stands on. The test modes have their own (data/modes.json)
   let camDist = NEAR.back;
   // The free camera of trips and home swings around the player, follows a little softly, and comes over the shoulder for a throw.
+  const strides = createStrides(playerView, db, { D, floor, bursts, shows: trip?.shows || { play: () => false } });
+  let far_ = 0, lens = 60; // how much further back the camera is while running, and how wide it looks
   const boom = { height: NEAR.height, side: 0, back: NEAR.back, at: [0, 0, 0], world: null };
-  /** How far one can go from a point before something solid is in the way. */
+  const thin = (s) => !s.half && s.r < 0.75, thick = (s) => !thin(s); // a trunk may pass between the camera and the player: it turns see-through there
+  /** How far one can go from a point before something solid is in the way. Trunks and leaves do not count, but it does not end inside one. */
   function clearFor(from, dir, far) {
-    const hits = (d) => { const x = from[0] + dir[0] * d, z = from[2] + dir[2] * d, up = from[1] + dir[1] * d - high(x, z); return (sim.ground && (up < 0.35 || (d > 1.6 && wild.squares.leaves(x, up, z)))) || inside(sim.solids, [x, Math.max(0.3, up), z], 0.3); };
+    const at = (d) => { const x = from[0] + dir[0] * d, z = from[2] + dir[2] * d; return [x, from[1] + dir[1] * d - high(x, z), z]; };
+    const hits = (d) => { const [x, up, z] = at(d); return (sim.ground && up < 0.35) || inside(sim.solids, [x, Math.max(0.3, up), z], 0.3, thick); };
+    const room = wayTo(hits, far); if (room < 2.6) return room;
+    let d = room; for (; d > 2.4; d -= 0.2) { const [x, up, z] = at(d); if (!inside(sim.solids, [x, Math.max(0.3, up), z], 0.35, thin) && !(sim.ground && wild.squares.leaves(x, up, z))) break; }
+    return d > 2.4 ? d : room;
+  }
+  function wayTo(hits, far) {
     for (let d = 0.2; d <= far; d += 0.2) if (hits(d)) { let a = d - 0.2, b = d; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (hits(m)) b = m; else a = m; } return Math.max(0, a); } // to the centimetre, or the camera would hop
     return far;
   }
@@ -404,10 +417,11 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : 0x000000);
-    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, ...sackState(db, sim) });
+    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, ...sackState(db, sim) });
+    strides.sync(p, time, dt);
     const F = sim.mode?.field, item = F && !sim.mode.line ? sim.mode.item || sim.mode.def.item : null; // the line needs both hands free
     staff.hold(item);
-    if (item) staff.pose({ twirl: F.twirl, since: F.sinceAttack, kind: db.modes.item[item].kind, time });
+    if (item) staff.pose({ twirl: F.twirl, since: F.sinceAttack, kind: db.modes.item[item].kind, time, glide: p.gliding });
 
     // The camera looks exactly along the aim, so the reticle is the aim. In the test modes the body looks that way too.
     const aim = sim.aimDirection();
@@ -415,22 +429,27 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     // With a rock or a wall behind the player it comes closer at once, and drifts back out afterwards.
     let eye = sim.eye || NEAR, stand = [p.pos[0], me_, p.pos[2]]; const at_ = stand;
     if (p.face != null) {
-      const world = sim.mode || sim.yard, snap = boom.world !== world || Math.hypot(p.pos[0] - boom.at[0], p.pos[2] - boom.at[2]) > 3, ease = snap ? 1 : 1 - Math.exp(-9 * dt); boom.world = world;
-      for (const k of ['height', 'side', 'back']) boom[k] += (eye[k] - boom[k]) * ease;
-      for (let i = 0; i < 3; i++) boom.at[i] += (at_[i] - boom.at[i]) * (snap ? 1 : 1 - Math.exp(-(i === 1 ? 9 : 16) * dt));
+      const world = sim.mode || sim.yard, snap = boom.world !== world || Math.hypot(p.pos[0] - boom.at[0], p.pos[2] - boom.at[2]) > 14, ease = snap ? 1 : 1 - Math.exp(-9 * dt); boom.world = world;
+      const C = db.trip.focus, fast = p.aiming ? 0 : Math.max(0, (Math.hypot(p.vel[0], p.vel[2]) - db.tuning.player.walkSpeed) / (db.tuning.player.sprintSpeed - db.tuning.player.walkSpeed)), foe = sim.focus && !p.aiming ? Math.min(1.4, sim.focus.size / 2.2) : 0;
+      far_ += (Math.min(1, fast) * (eye.run || 0) + foe * C.back - far_) * (snap ? 1 : 1 - Math.exp(-2.4 * dt));
+      for (const k of ['height', 'side', 'back']) boom[k] += (eye[k] + (k === 'back' ? far_ : k === 'height' ? foe * C.height : 0) - boom[k]) * ease;
+      // A jump hardly moves the camera, so the landing stays in view. Over an edge it goes down with the player.
+      const hop = !p.onGround && Math.abs(at_[1] - boom.at[1]) < 1.9 ? eye.air || 3 : 9;
+      for (let i = 0; i < 3; i++) boom.at[i] += (at_[i] - boom.at[i]) * (snap ? 1 : 1 - Math.exp(-(i === 1 ? hop : 16) * dt));
       eye = boom; stand = boom.at;
     } else boom.world = null;
     const shoulder = eye.side > 0.01 ? clearFor([stand[0], stand[1] + eye.height, stand[2]], [rx, 0, rz], eye.side) : 0;
     const focus = [stand[0] + rx * shoulder, stand[1] + eye.height, stand[2] + rz * shoulder];
-    const room = clearFor(focus, [-aim[0], -aim[1], -aim[2]], eye.back);
-    camDist = room < camDist ? room + (camDist - room) * Math.exp(-22 * dt) : camDist + (room - camDist) * (1 - Math.exp(-4 * dt));
+    const back_ = [-aim[0], -aim[1], -aim[2]]; let room = clearFor(focus, back_, eye.back);
+    if (p.face != null && sim.ground) { const soon = 0.4, x = focus[0] + p.vel[0] * soon, z = focus[2] + p.vel[2] * soon, next = clearFor([x, focus[1] + high(x, z) - high(focus[0], focus[2]), z], back_, eye.back); if (next < room) room += (next - room) * 0.65; } // it sees a wall coming, and starts in time
+    camDist = room < camDist ? room + (camDist - room) * Math.exp(-(camDist - room > 0.05 && room > 2.2 ? 9 : 22) * dt) : camDist + (room - camDist) * (1 - Math.exp(-4 * dt));
     const dist = camDist;
     if (dist < 1.4 && !fixed) playerView.visible = false; // too close to see past
     const cx = focus[0] - aim[0] * dist, cz = focus[2] - aim[2] * dist; camera.position.set(cx, Math.max(0.3 + Math.max(0, high(cx, cz)), focus[1] - aim[1] * dist), cz);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
     // Through the drone: its own place, its own look, and a wider picture.
-    const drone = sim.mode?.drone?.flying ? sim.mode.drone : null, wide = drone ? 72 : 60;
-    if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
+    const drone = sim.mode?.drone?.flying ? sim.mode.drone : null; lens += (60 + strides.wide * 7 + Math.min(1, far_) * 3 - lens) * Math.min(1, dt * 8); const wide = drone ? 72 : fixed ? 60 : p.face == null ? 60 : lens;
+    if (Math.abs(camera.fov - wide) > 0.01) { camera.fov = wide; camera.updateProjectionMatrix(); }
     if (drone) {
       const cp = Math.cos(drone.pitch); boom.world = null;
       const dy = drone.pos[1] + high(drone.pos[0], drone.pos[2]); camera.position.set(drone.pos[0], dy, drone.pos[2]); camera.lookAt(drone.pos[0] + Math.sin(drone.yaw) * cp, dy + Math.sin(drone.pitch), drone.pos[2] + Math.cos(drone.yaw) * cp);

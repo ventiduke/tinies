@@ -16,11 +16,14 @@ Go out with one friend, break nests, free the creatures they hold, and get home 
 much. What reaches the gate in your sack makes the next trip go further. If you fall, the sack is lost.
 `TRIP.md` explains the whole idea.
 
-**In the wild:** WASD move, Shift sprint, Space jump, the mouse or arrow keys turn the camera. Click or F
+**In the wild:** WASD move, Shift dodges and runs while held, Space jumps, the mouse or arrow keys turn the camera. V, or Space again in the air,
+is the move of your staff. Z keeps a foe in view. Click or F
 strikes with the staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 to 5, or the right
 button held, give commands. R sends up the drone: fly ahead with the same keys, tag nests and finds with a click, R again comes back. E picks up, frees a creature or wakes the far ring. X drops what is chosen. C lets a friend take
 a card from the pack when it can change. M
 pauses, J opens the journal, H hides the keys.
+
+**On a phone or tablet:** hold it sideways. The left thumb walks, a finger on the right turns the camera, and the buttons do the rest.
 
 **At home:** your creatures roam the yard. E uses whatever you stand at: a creature, the stables (stalls and training), the changing stones (new evolutions, the pack), the workbench
 (staffs, friend slots, sack), the hearth, the cottage and the gate. T pets a creature.

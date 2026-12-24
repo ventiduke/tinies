@@ -232,7 +232,7 @@ export function createPlayer() {
   view.add(mesh);
   const cape = createCape(j, j.body, v(...BODY));
   const did = { throw: 9, attack: 9, bend: 9, net: 9, land: 9 }; // seconds since each was last done
-  let pace = 0, air = 0, wasUp = false, load = 0, yaw = null;
+  let dive = 0, hang = 0, pace = 0, air = 0, wasUp = false, load = 0, yaw = null;
   // Springs: the lean over the ball (ahead and to the side), the rod, and the sack.
   const spring = () => ({ at: 0, v: 0 }), leanX = spring(), leanZ = spring(), rod = spring(), swingX = spring(), swingZ = spring(), before = { x: 0, z: 0 }, q = new THREE.Quaternion(), axis = v(0, 0, 0);
   const pull = (s, to, stiff, damp, dt, most) => { s.v += ((to - s.at) * stiff - s.v * damp) * dt; s.at = Math.max(-most, Math.min(most, s.at + s.v * dt)); return s.at; };
@@ -259,7 +259,9 @@ export function createPlayer() {
       for (let i = 0; i < steps; i++) { pull(leanX, (ahead / 6) * 0.15 * (1 - air * 0.6), 75, 9, h, 0.42); pull(leanZ, (-side / 6) * 0.14 * (1 - air * 0.6), 75, 9, h, 0.36); pull(rod, air * 0.05, 230, 13, h, 0.09); }
       if (did.land < dt * 1.5) rod.v = -1.9;
       const swayX = (Math.sin(t * 1.35) * 0.022 + Math.sin(t * 2.9) * 0.008) * calm, swayZ = Math.sin(t * 0.95 + 1) * 0.024 * calm;
-      j.tilt.rotation.set(leanX.at + swayX - hurt * 0.16, 0, leanZ.at + swayZ);
+      // A dodge: down low over the ball and up again. Under the leaf the body hangs from both hands.
+      const duck = s.dash ? Math.sin(Math.min(1, s.dash.k * 1.15) * Math.PI) * (s.dash.back ? -1 : 1) : 0; dive += (duck - dive) * Math.min(1, dt * 26); hang += ((s.glide ? 1 : 0) - hang) * Math.min(1, dt * 10);
+      j.tilt.rotation.set(leanX.at + swayX - hurt * 0.16 + dive * 0.62 - hang * 0.18, 0, leanZ.at + swayZ);
 
       // The ball rolls with the ground. At full speed it would turn so fast that it seems to stand still, so it is held back.
       const roll = Math.hypot(ahead, side) / BALL, turn = 17 * Math.tanh(roll / 17) * dt * (1 - air * 0.5);
@@ -271,7 +273,7 @@ export function createPlayer() {
       const breath = Math.sin(t * 2.2);
       const wind = s.charge != null ? 0.35 + 0.65 * s.charge : 0, fling = did.throw < 0.4 ? 1 - ease(clamp(did.throw / 0.4)) : 0, flick = did.attack < 0.22 ? 1 - did.attack / 0.22 : 0;
       const sweep = did.net < 0.36 ? ease(did.net / 0.36) : null, hum = Math.sin(t * 23) * 0.0016 * pace * (1 - air);
-      j.hips.position.y = j.hips.userData.rest.y + rod.at + breath * 0.004 * calm + hum - dip * 0.07; // down on the spring to pick something up
+      j.hips.position.y = j.hips.userData.rest.y + rod.at + breath * 0.004 * calm + hum - dip * 0.07 - Math.abs(dive) * 0.09; // down on the spring to pick something up
       j.body.position.y = j.body.userData.rest.y;
       j.body.rotation.set(dip * 0.6 + fling * 0.3 - wind * 0.1 - hurt * 0.1 - leanX.at * 0.35, -wind * 0.45 + fling * 0.5 + leanZ.at * -0.5 + (sweep != null ? 0.7 - sweep * 1.4 : 0) + Math.sin(t * 0.7) * 0.03 * calm, -leanZ.at * 0.45 - swayZ * 0.8);
       const glance = Math.sin(t * 0.5) * Math.sin(t * 0.21 + 1);
@@ -284,6 +286,7 @@ export function createPlayer() {
       j.elbowL.rotation.set(-0.12 - pace * 0.35 - air * 0.4 + dip * 0.2 - wind * 0.3, 0, 0);
       j.armR.rotation.set((trail - air * 0.8) * (1 - throwing) - dip * 0.7 - loose - wind * (1 - fling) * 2.75 - fling * 1.5 * (1 - did.throw * 1.5) - flick * 1.5, 0, -0.1 - pace * 0.1 - air * 0.8 * (1 - throwing) - wind * 0.15);
       j.elbowR.rotation.set((-0.12 - pace * 0.35 - air * 0.4) * (1 - throwing) - wind * (1 - fling) * 0.5, 0, 0);
+      if (hang > 0.01) { j.armL.rotation.x += (-2.85 - j.armL.rotation.x) * hang; j.armL.rotation.z += (0.16 - j.armL.rotation.z) * hang; j.elbowL.rotation.x *= 1 - hang; }
       j.net.scale.setScalar(sweep != null ? 1 : 0.0001);
       if (sweep != null) { j.armR.rotation.set(-1.0, 0, -0.15); j.armL.rotation.set(-1.0, 0, 0.1); j.elbowR.rotation.x = 0; }
 

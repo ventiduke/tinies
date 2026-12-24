@@ -1,0 +1,40 @@
+/* Playing with two thumbs (src/game/touch.js). Buttons sit in an arc around the right thumb: the ones for a fight closest to it. */
+body[data-touch] { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+body[data-touch] .over { touch-action: pan-x pan-y; }
+#touch { position: fixed; inset: 0; z-index: 11; pointer-events: none; font-family: var(--display); color: var(--ivory); --safe-r: env(safe-area-inset-right, 0px); --safe-l: env(safe-area-inset-left, 0px); }
+#touch[hidden], #touch[data-on=off] :is(.tb-arc, .tb-uses, .stick, .tb-menu) { display: none; }
+body:has(.over:not([hidden])) #touch { display: none; }
+#touch button { pointer-events: auto; touch-action: none; }
+
+.stick { position: absolute; left: -75px; top: -75px; width: 150px; height: 150px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, rgba(13, 30, 35, .3), rgba(13, 30, 35, .5)); box-shadow: 0 0 0 3px rgba(247, 241, 227, .5); transition: opacity .12s; }
+.stick.on { opacity: 1; } .stick i { position: absolute; left: 41px; top: 41px; width: 68px; height: 68px; border-radius: 50%; background: rgba(247, 241, 227, .88); box-shadow: 0 0 0 2px var(--ink); }
+.stick.run { box-shadow: 0 0 0 4px var(--amber); } .stick.run i { background: var(--amber); }
+
+.tb { position: absolute; display: grid; place-items: center; width: var(--s, 78px); height: var(--s, 78px); padding: 0; border: 0; border-radius: 50%; font-size: calc(var(--s, 78px) * .46); color: var(--ivory); background: rgba(13, 30, 35, .66); box-shadow: 0 0 0 2.5px rgba(247, 241, 227, .55); overflow: hidden; transition: transform .07s, background .07s; }
+.tb.down { transform: scale(.92); background: rgba(247, 241, 227, .92); color: var(--ink); } .tb.none { display: none; }
+.tb i { position: absolute; inset: 0; background: conic-gradient(rgba(6, 16, 20, .8) calc(var(--k, 0) * 360deg), transparent 0); } .tb .icon { position: relative; z-index: 1; } .tb.waits { color: var(--ivory-dim); }
+.tb-arc { position: absolute; right: calc(26px + var(--safe-r)); bottom: 24px; width: 330px; height: 300px; } .tb-arc.sky, #touch[data-on=drone] .tb-arc:not(.sky), #touch[data-on=drone] .tb-uses { display: none; } #touch[data-on=drone] .tb-arc.sky { display: block; }
+.tb.attack { --s: 116px; right: 0; bottom: 0; background: rgba(150, 52, 34, .72); } .tb.dodge { --s: 84px; right: 132px; bottom: 0; } .tb.jump { --s: 84px; right: 112px; bottom: 98px; } .tb.gift { --s: 84px; right: 8px; bottom: 134px; box-shadow: 0 0 0 3px var(--amber); }
+.tb.toss { --s: 76px; right: 228px; bottom: 6px; box-shadow: 0 0 0 2.5px var(--sky); } .tb.focus { --s: 66px; right: 206px; bottom: 100px; } .tb.focus.lit { background: var(--amber); color: var(--ink); }
+.tb.up { --s: 96px; right: 122px; bottom: 30px; } .tb.tag { --s: 116px; right: 0; bottom: 0; } .tb.home { --s: 78px; right: 10px; bottom: 132px; }
+.tb-menu { position: absolute; right: calc(74px + var(--safe-r)); top: 10px; display: flex; gap: 12px; } .tb.small { --s: 52px; position: relative; pointer-events: auto; }
+.tb-uses { position: absolute; left: 50%; bottom: 158px; transform: translateX(-50%); display: flex; gap: 12px; }
+.tb-use { display: none; align-items: center; gap: 8px; min-height: 58px; padding: 0 24px; border: 0; border-radius: 29px; font: 700 20px/1 var(--display); color: var(--ink); background: var(--amber); box-shadow: 0 0 0 2.5px var(--ink), 0 5px 0 2px #a86a00; white-space: nowrap; } .tb-use.on { display: flex; } .tb-use.down { transform: translateY(3px); } .tb-use.pet, .tb-use.turn, .tb-use.back { background: var(--ivory); box-shadow: 0 0 0 2.5px var(--ink), 0 5px 0 2px #a89f88; }
+
+/* The rest of the screen makes room, and what can be tapped takes the finger. Keys mean nothing here. */
+body[data-touch] :is(#hud, .sheet-head) kbd, body[data-touch] :is(.mode-keys, #help, #click-to-play, #prompt, .drone-keys, #debug-toggle) { display: none !important; }
+body[data-touch] #hud :is([data-key], [data-slot]) { pointer-events: auto; touch-action: none; }
+body[data-touch] .order b { display: none; } body[data-touch] .orders { left: calc(16px + env(safe-area-inset-left, 0px)); top: 122px; bottom: auto; gap: 8px; } body[data-touch] .order-icon { width: 46px; height: 46px; } body[data-touch] .gift-order { display: none; } body[data-touch] .order.down .order-icon { transform: scale(.9); }
+body[data-touch] .trip-low { gap: 18px; transform: scale(.76); transform-origin: 50% 100%; } body[data-touch] .mode-low { left: 44%; bottom: 10px; } body[data-touch] #status-line { left: calc(16px + env(safe-area-inset-left, 0px)); bottom: 14px; width: 150px; }
+body[data-touch] .trip-top { width: 216px; left: calc(16px + env(safe-area-inset-left, 0px)); top: 14px; padding: 6px 11px 8px; gap: 4px; } body[data-touch] .scout { display: none; } body[data-touch] .dusk { height: 11px; }
+body[data-touch] .trip-friend .many { top: 56px; } body[data-touch] .do { padding: 7px 15px 8px; border-radius: 16px; background: rgba(13, 30, 35, .72); }
+body[data-touch] .drone-screen .frame { inset: 24px; }
+
+.tb-turn { display: none; position: absolute; inset: 0; place-content: center; justify-items: center; gap: 16px; font-size: 54px; font-weight: 700; text-align: center; background: var(--deep, #14282e); pointer-events: auto; } .tb-turn .icon { font-size: 130px; color: var(--amber); }
+@media (orientation: portrait) and (max-aspect-ratio: 3/4) { body[data-touch] #touch { z-index: 60; } body[data-touch] .tb-turn { display: grid; } }
+
+/* Menus on a low screen: less air, so more fits. The map and the lists take their own fingers. */
+body[data-touch] .over { padding: 10px; } body[data-touch] .sheet { padding: 13px 18px 14px; gap: 10px; } body[data-touch] .over h2 { font-size: 23px; } body[data-touch] .head-mark { width: 38px; height: 38px; font-size: 21px; } body[data-touch] .paper { touch-action: none; }
+body[data-touch] .btn.way { height: 68px; } body[data-touch] .step-well { padding: 9px 13px 11px; gap: 8px; } body[data-touch] .step-well:last-child > header { display: none; } body[data-touch] .btn, body[data-touch] .chip { min-height: 40px; } body[data-touch] .shut { min-width: 64px; min-height: 44px; }
+.look-row { align-items: center; gap: 14px; } .look-row input[type=range] { width: 190px; accent-color: var(--amber); }
+body[data-touch] .keys.all { display: none; }
