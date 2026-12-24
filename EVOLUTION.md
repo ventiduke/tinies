@@ -1,7 +1,7 @@
-# Evolution as discovery: five ways to do it
+# Evolution as discovery: six ways to do it
 
-Step 6a of `NEXT.md`. **Nothing here is built. The designer picks one, or a mix.** The suggestion is **E**, which
-came out of the designer's answer to D: a thing to discover that others can repeat, and a pack to build from it.
+Step 6a of `NEXT.md`. **Nothing here is built. The designer picks one, or a mix.** The suggestion is **F**,
+the designer's own: three pures for each creature, everything in between to discover, and a pack of ten.
 
 **Today:** each of the seven friends has two fixed forms. You see both, reach level 3 once, pay at the changing
 stones, and can switch back and forth. It is clear, but there is nothing to find out: it is a shop.
@@ -87,7 +87,77 @@ and they broke 3.2 to 3.8 nests (3.0 without). So none is a trap, and all help a
 - **New to draw:** almost nothing. Colour, size and all ten signs exist. A first, faint sign (a few sparks, a few drops) would help, since the first small step is hard to see.
 - **Weak side:** more rules than today, and a creature one likes just as it is may change. So the stones can also **hold it still**, for free.
 
-## E. Recipes and a pack (suggested)
+## F. The mountain (suggested)
+
+The designer's idea, worked out. **Each creature has three pures. Everything in between is there to be discovered. What you find becomes a card.**
+
+![The map of one creature](art/look/evolution-mountain.jpg)
+
+*From a page to try the idea with. Every creature on it is made of pieces the game already has.*
+
+**The map is a mountain**
+
+1. The tetrahedron of Null, Light, Matter and Soul stands on the ground. **The three pures of a creature are the corners on the ground:** its base, and its two forms of today.
+2. **The peak is the direction without a pure.** Each floor up is smaller and harder to reach. The peak itself may be impossible.
+3. It is cut into **84 fields for each creature, 588 for all seven**. Each field is one evolution with a name and an address. The same for every player, so it can be told and repeated.
+
+| Friend | Base | The other two pures | No pure for |
+|---|---|---|---|
+| Ember Mite | Light | Furnace Mite (Matter), Cinder Brood (Null) | Soul |
+| Spark Moth | Light | Storm Moth (Matter), Flicker Moth (Null) | Soul |
+| Gnasher Grub | Soul | King Grub (Matter), Bloat Grub (Null) | Light |
+| Puddle Slug | Matter | Spring Slug (Light), Drizzle Slug (Null) | Soul |
+| Frost Snail | Null | Glacier Snail (Matter), Rime Snail (Light) | Soul |
+| Pebbleback | Matter | Bulwark (Null), Rubble Pup (Light) | Soul |
+| Slick Beetle | Matter | Ram Beetle (Light), Tar Beetle (Null) | Soul |
+
+Soul is hard by itself: no find in the game is more than a third Soul.
+
+**Discovering**
+
+4. Choose any evolution you know, and **show it a find**. It gets three tries. Each time it learns nothing, or it learns and lands on a field. Nobody is hurt, and the one you started from is never lost.
+5. The find pulls toward its own place in the tetrahedron, which the finds already have. Chance decides how far, mostly a little and now and then very far.
+6. **What a field gives:** health, strength and speed blend from the three pures. From a third of a form you get its trick, weaker. From two thirds, all of it. Two tricks at once are possible.
+7. **Each field also has luck of its own,** fixed for everyone: a bit worse, as expected, better, or far better. And one field for each creature, on the second floor, is **the best of all three**. Fields beside it glimmer.
+8. Everything found goes into **a library**, with how you got it. That is the recipe. You can let evolutions go.
+
+| Finds needed, typically | Alone | With the recipe |
+|---|---|---|
+| Something new | 1 | |
+| Something far better | 1 to 15, by creature | |
+| The second floor | 11 to 17 | |
+| The best there is | **22 to 29** | **5 to 6** |
+| The third floor | 37 to 68 | |
+
+*Worked out for 160 players for each creature, who follow the glimmer once they see it. Nobody in it steered with a plan, so people may be faster. A trip near the gate brings one or two finds.*
+
+**The pack**
+
+9. **Ten cards, at most three of the same evolution.** Base creatures fill the rest and do nothing.
+10. Everyone starts a trip plain. At levels 2, 4 and 6 a friend is offered three cards of its kind, and you pick one. **It becomes that evolution. The same card again makes it a fifth stronger.** Another one changes it.
+11. So the choice is: three of one for strength, or different ones to be ready for more.
+
+| The same 96 fights, two friends each | One copy | Three copies |
+|---|---|---|
+| Plain, only base cards | 101 s | 101 s |
+| A worse one | 103 s | 83 s |
+| One as expected | 98 s | 78 s |
+| A pure | 97 s | 78 s |
+| A far better one | 79 s | 66 s |
+| The best there is | 80 s | 66 s |
+
+- A good find and a good pack both count: three copies of a common one are worth one copy of a far better one.
+- **The best is no faster than a far better one yet.** It has both tricks in full, so it needs something more to deserve its place.
+- Two friends with three copies each: you get the same card at all three picks in about 4 trips of 10. Luck, but not hopeless.
+
+**What to watch for**
+
+- **588 is a lot, and many are neighbours that feel alike.** That is good for the hunt, and less so for reading a pack. Names, looks and tricks must tell them apart.
+- A phone or a small window shows the map well, one floor at a time.
+- The game cannot know whether you are the first in the world: it has no server. And this repo is public, so the map can be looked up by those who want to.
+- With one find for three tries, the best of a creature is 10 to 20 trips away. If that is too slow, heartstones could buy a try.
+
+## E. Recipes and a pack
 
 The designer's idea, worked out: **at home you discover evolutions, and on the trip you grow into the ones you packed.**
 
@@ -195,33 +265,30 @@ blow a blast, a jump to the next foe, a trail, mending, drawing foes) and **some
 
 ## Side by side
 
-| | A. Lives through | B. Feed the stones | C. Mix of parts | D. Drifts | E. Recipes and a pack |
-|---|---|---|---|---|---|
-| Feels like | Raising it | Trying things out | Collecting | Raising it, with luck | **Exploring, then building** |
-| What the player does | Plays, and notices | Chooses two finds | Rolls, and keeps the best | Plays, notices, nudges | Rolls, notes, packs, picks |
-| Surprises | Few, but personal | Many small ones | The most | One small one each trip, a rare big one | Rare, big, and worth telling |
-| Gives finds a new use | No | **Yes** | A little | Yes | **Yes** |
-| Two players' creatures differ | Somewhat | Little | **A lot** | **A lot**, once there are strays | **A lot**, on every trip |
-| New things to draw | Signs of change | About eight small changes | 10 items on 7 bodies | A faint first sign | About 8 more signs, and the cards |
-| Balance work | Small: the 14 exist | Small to medium | Large | Small: the 14 exist, strays at half strength | Medium to large: every card on every friend |
-| Size | Medium | Medium | Large | Medium, in three steps | Large, in four steps |
+| | A. Lives through | B. Feed the stones | C. Mix of parts | D. Drifts | E. Recipes and a pack | F. The mountain |
+|---|---|---|---|---|---|---|
+| Feels like | Raising it | Trying things out | Collecting | Raising it, with luck | **Exploring, then building** | **Exploring, breeding, then building** |
+| What the player does | Plays, and notices | Chooses two finds | Rolls, and keeps the best | Plays, notices, nudges | Rolls, notes, packs, picks | Shows finds, keeps, packs, picks |
+| Surprises | Few, but personal | Many small ones | The most | One small one each trip, a rare big one | Rare, big, and worth telling | Something new most times, a rare best |
+| Gives finds a new use | No | **Yes** | A little | Yes | **Yes** | **Yes** |
+| Two players' creatures differ | Somewhat | Little | **A lot** | **A lot**, once there are strays | **A lot**, on every trip | **The most** |
+| New things to draw | Signs of change | About eight small changes | 10 items on 7 bodies | A faint first sign | About 8 more signs, and the cards | Almost nothing, and the map |
+| Balance work | Small: the 14 exist | Small to medium | Large | Small: the 14 exist, strays at half strength | Medium to large: every card on every friend | Medium: the 14 exist, the rest is worked out from them |
+| Size | Medium | Medium | Large | Medium, in three steps | Large, in four steps | Large, in three steps |
 
-## Suggestion: E, with the pack first
+## Suggestion: F
 
-E is the only one that gives both a find worth telling and a choice before every trip. It is also the largest. So build the part that is least
-sure first, with cards that are nearly there already:
+It gives a find worth telling, uses the 14 forms and the finds as they are, and goes back to the older system's idea without its deaths and its invisible steps.
+Its three steps, each playable:
 
-1. **The pack, small.** Everyone starts plain, a pack of eight, one of two at every second level, colours that match. About ten simple cards, all known from the start. **Play it. If picking is not fun, stop here.**
-2. **The lines,** with the wide and narrow things, and the stir.
-3. **The hairs and the recipes** in the journal.
-4. **The 14 forms as big cards,** and their place on the lines.
-
-What becomes of D: its dice and strays live on in E. The slow drift after each trip does not, since everyone starts plain.
+1. **The map and the library,** at the changing stones. An evolution can be worn on a trip from the start, as a form is today.
+2. **The pack:** everyone starts plain, ten cards, three offered at levels 2, 4 and 6.
+3. **The higher floors:** what makes them special, and the best of each creature.
 
 ## To decide
 
-1. **Build step 1, the small pack?**
-2. **Does a card last one trip, or for good?** Suggestion: one trip. You own the card for good, but grow into it anew each time.
-3. **One pack for the whole team, or one for each friend?** Suggestion: one for the team. It is less to manage, and who gets the card is a choice.
-4. **The same hidden places for everyone, for good?** Suggestion: yes. That is what makes a recipe worth sharing.
-5. **Where do the pures come from?** Suggestion: you start with one, and find the other three in the wild, one in each far land.
+1. **Build step 1?**
+2. **How does a player get the two other pures?** Suggestion: with heartstones, as today. The shop sells the corners, and the middle must be discovered. Bought ones are kept.
+3. **Is a card for one kind of friend?** Suggestion: yes. An Ember Mite evolution goes on an Ember Mite.
+4. **Three of the same evolution, or three of the same creature?** Suggestion: the same evolution. Otherwise a trip with one friend could never fill ten.
+5. **What is up the mountain?** Suggestion: a trick from another kind of creature, which nothing on the ground has. And the peak stays unreached.
