@@ -100,7 +100,7 @@ function* planted(list, dim) {
 }
 
 export function createSquares(mats, sky = null) {
-  const wood = natureMaterial({ wind: SWAY, leafy: true, clear: true, rim: true });
+  const wood = natureMaterial({ wind: SWAY, leafy: true, clear: true, rim: true }), blades = natureMaterial({ wind: 0.11, part: true, own: true }); // the short grass of the library, which gives way around creatures
   /** Close by, the light version of a square is not seen, but still throws the shadow: that saves half the work. */
   const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   let nature = null;
@@ -209,15 +209,17 @@ export function createSquares(mats, sky = null) {
     if (v.far) { v.near = yield* plantAll(false); v.base.add(v.near); yield; }
     const put = (mesh) => { v.detail.add(drape(mesh, high, { flat: mesh.material.depthWrite === false && !mesh.isInstancedMesh })); return mesh; }, copy = (x, z, a, b, tints) => ({ at: [x, 0, z], turn: rand() * 6.28, size: rand.range(a, b), tint: rand.pick(tints) });
     if (pools.length || cracks.length) { const m = new THREE.Mesh(W.geometry(), pools.length ? mats.water : mats.crack); m.receiveShadow = true; m.renderOrder = -8.9; put(m); yield; }
-    // Short grass, as thick as the country has it, in drifts that run on into the next square.
+    // Short grass, as thick as the country has it, in drifts that run on into the next square. Two kinds of tufts, one low and wide.
     const tufts = [], sprigs = [], flowers = [], shares = new Map(); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (const [k, w] of regions.at(x0 + 2 + a * 18.6, z0 + 2 + b * 18.6).list) shares.set(k, Math.max(shares.get(k) || 0, w));
-    for (let i = 0; i < 3400; i++) {
+    for (let i = 0; i < 4600; i++) {
       const [x, z] = anywhere(), k = countryAt(world, x, z, rand()), L = COUNTRY[k]; if (shares.has('snow') && k !== 'snow' && regions.share('snow', x, z) > 0.28) continue; if (rand() > L.tufts * (0.62 + 0.75 * waves(x, z, 0.19, 4)) || !off(x, z) || !grows(x, z) || (k === 'coast' && regions.at(x, z).inland < 38 + rand() * 40)) continue;
-      (i % 5 ? sprigs : tufts).push(copy(x, z, i % 5 ? 1 : 0.8, i % 5 ? 2 : 1.45, L.grass)); if (i % 300 === 0) yield;
+      (i % 5 < 3 ? tufts : sprigs).push(copy(x, z, 0.85, 1.6, L.grass)); if (i % 300 === 0) yield;
     }
-    put(scatter(plant.tuftShape(), mats.leaf, tufts)); yield; put(scatter(plant.sprigShape(), mats.leaf, sprigs)); yield;
+    v.grass = []; for (const [name, items] of [['tuft1', tufts], ['tuft2', sprigs]]) for (let q = 0; q < 4; q++) { // in quarters, so what is behind you or far off costs nothing
+      const half = (x1 - x0) / 2, mid = [x0 + half * (0.5 + (q % 2)), z0 + half * (0.5 + (q >> 1))], own = items.filter((it) => (it.at[0] > x0 + half) === (q % 2 === 1) && (it.at[2] > z0 + half) === (q > 1)); if (own.length) { v.grass.push({ mesh: put(scatter(nature.shape(name), blades, own)), mid, all: own.length }); yield; }
+    }
     // What grows between the trees, and small things that make a country its own.
-    const low = [], lay = (name, x, z, size, country, up = -0.03) => { if (!nature.has(name)) return; const p = nature.info(name), h = high(x, z); low.push([nature.shape(name, p.triangles > 330), { at: [x, h + up, z], turn: rand() * 6.28, size, tint: leaf(name, x, z, country), snow: name.startsWith('frost') ? 0 : cold(x, z, h) * 0.8, stain: p.group === 'rocks' ? COUNTRY[country].stain : null }, p.wind || 0]); const s = SHINES[name]; if (s && low.length % 3 === 0) shines.push([x, h, z, p.size[1] * size, size, ...s]); };
+    const low = [], lay = (name, x, z, size, country, up = -0.03) => { if (!nature.has(name)) return; const p = nature.info(name), h = high(x, z); low.push([nature.shape(name, p.triangles > 180), { at: [x, h + up, z], turn: rand() * 6.28, size, tint: leaf(name, x, z, country), snow: name.startsWith('frost') ? 0 : cold(x, z, h) * 0.8, stain: p.group === 'rocks' ? COUNTRY[country].stain : null }, p.wind || 0]); const s = SHINES[name]; if (s && low.length % 3 === 0) shines.push([x, h, z, p.size[1] * size, size, ...s]); };
     for (const [country, most] of shares) for (const [n, L] of COUNTRY[country].low.entries()) {
       const want = L.n * most; let got = 0;
       for (let i = 0; i < want * 4 && got < want; i++) {
@@ -285,12 +287,14 @@ export function createSquares(mats, sky = null) {
   const away = (c, at) => world.away(c, at[0], at[2]);
 
   return {
-    group, drawn, ready,
+    group, drawn, ready, get nature() { return nature; },
+    /** 0 to 1: rain makes the ground darker. */
+    wet(k) { flat.color.setScalar(1 - 0.24 * k); paint.color.setScalar(1 - 0.3 * k); },
     /** Another world, or another time of day: start over. */
     use(next, time) {
       group.visible = !!next; if (!next) return;
       if (world?.seed === next.seed && tod === time) { world = next; return; }
-      clear(); floors.clear(); world = next; tod = time; climate.cool.value = time === 'night' ? 0.35 : 0; tint = TINT[time];
+      clear(); floors.clear(); world = next; tod = time; climate.cool.value = time === 'night' ? 0.35 : 0; tint = TINT[time]; blades.color.set(time === 'night' ? '#6f97b8' : '#ffffff');
     },
     /**
      * Keeps the squares around `at` (the player, or the drone) in step, spending about `budget` milliseconds.
@@ -303,7 +307,7 @@ export function createSquares(mats, sky = null) {
       if (beyond.wait-- > 0 && !now) { /* looked a moment ago */ } else { const list = [], [i0, j0] = world.square(at[0] - FAR, at[2] - FAR), [i1, j1] = world.square(at[0] + FAR, at[2] + FAR); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = world.plan(i, j); if (!beyond.has(c.key) && away(c, at) < FAR) list.push(c); } list.sort((a, b) => away(a, at) - away(b, at)); beyond.wait = list.length ? 0 : 20; for (const c of now ? list : list.slice(0, 1)) { const g = distant(world.cell(c.i, c.j)); g.userData.c = c; beyond.set(c.key, g); far.add(g); } }
       if (!nature) return;
       for (const c of world.around(at[0], at[2], SEEN)) if (!drawn.has(c.key) && away(c, at) <= SEEN) { const v = { c, base: new THREE.Group(), detail: new THREE.Group(), ready: false, done: false, wants: false }; v.steps = build(c, v); v.detail.visible = false; drawn.set(c.key, v); group.add(v.base, v.detail); }
-      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { if (home && away(v.c, home) <= SEEN) { v.base.visible = v.detail.visible = false; v.d = 1e3; } else drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 8; if (v.near) { v.near.visible = v.detail.visible; v.far.material = v.near.visible ? shadowOnly : wood; } }
+      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { if (home && away(v.c, home) <= SEEN) { v.base.visible = v.detail.visible = false; v.d = 1e3; } else drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 8; if (v.detail.visible && v.grass) for (const g of v.grass) { const far = Math.hypot(Math.max(0, Math.abs(at[0] - g.mid[0]) - 15), Math.max(0, Math.abs(at[2] - g.mid[1]) - 15)); g.mesh.count = Math.round(g.all * Math.min(1, Math.max(0, 1 - (far - 12) / 26))); g.mesh.visible = g.mesh.count > 0; } if (v.near) { v.near.visible = v.detail.visible; v.far.material = v.near.visible ? shadowOnly : wood; } }
       const todo = [...drawn.values()].filter((v) => !v.done && (!v.ready || v.wants)).sort((a, b) => a.d + (a.ready ? 45 : 0) - b.d - (b.ready ? 45 : 0));
       for (const v of todo) for (;;) {
         if (now ? v.d > CLOSE + 12 : performance.now() - start > budget) return;

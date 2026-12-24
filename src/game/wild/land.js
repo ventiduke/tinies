@@ -9,8 +9,12 @@ import * as plant from '../scenery/plants.js';
 import { addGate, createFlames } from '../yard/furniture.js';
 import { GRASS, PATH, GOLD, POOL, ASH, SLATE, LEAVES, FLOOR, TINT, layFloor, addBoulder, addTrunk, sunShafts } from './pieces.js';
 import { createSquares, SEEN } from './squares.js';
+import { climate } from '../nature/material.js';
 import { drape, high, followLand } from '../heights.js';
-import { createFalling, createMist } from '../nature/weather.js';
+import { loadNature } from '../nature/library.js';
+import { createWeather } from '../nature/weather.js';
+import { createHorizon } from './horizon.js';
+import { createAnimals } from './animals.js';
 
 export function createWildLand(db, sky = null) {
   const half = db.tuning.world.arenaHalfSize, group = new THREE.Group(), rand = seeded(9090), W = db.world;
@@ -144,8 +148,10 @@ export function createWildLand(db, sky = null) {
   Object.assign(mats, { water: waterMat, crack: crackMat });
   const squares = createSquares(mats, sky), all = new THREE.Group(), spots = [], still = {}; all.add(group, plain, edge, squares.group);
   let world = null, where = null, wait = 0, shaped = null, dark = false;
-  // What drifts through the air of each country: [kind, how much by day, by night].
-  const AIR = { snow: ['flakes', 0.3, 0.3], autumn: ['leaves', 1, 0.7], ash: ['ash', 0.8, 0.8], desert: ['dust', 0.5, 0.25], meadow: ['pollen', 1, 0], forest: ['pollen', 0.8, 0] }, drifts = new Map(), mist = createMist({ color: '#dfe8ee' }); all.add(mist.mesh);
+  const ahead = new THREE.Vector3();
+  // What falls and drifts through the air (hours.js says how much), the mountains and clouds far off, and the animals.
+  const weather = createWeather(), animals = createAnimals(); let soaked = 0, far = null, placed = false; all.add(weather.group, animals.group); weather.group.visible = false;
+  if (sky) squares.ready.then(() => loadNature(['sky', 'land'])).then((nature) => { far = createHorizon(nature, sky.uniforms); far.group.visible = false; all.add(far.group); }).catch((err) => console.warn(`Horizon: ${err.message}`)); // until then the plain hills and clouds stay
   // The fire of the closest town.
   const flames = createFlames(7, 0.24), fireOf = (c) => { const [x, z] = c.town.fire, k = Math.cos(c.turn), n = Math.sin(c.turn); return [c.at[0] + x * k + z * n, c.at[1] - x * n + z * k]; }; flames.mesh.visible = false; all.add(flames.mesh);
   function fires(at) {
@@ -165,14 +171,21 @@ export function createWildLand(db, sky = null) {
       close.visible = true; if (!world) return;
       squares.sync(at, eye, now ? 1e9 : eye && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > 20 ? 5 : 2.5, now, eye); // the drone is fast, and nobody fights while it flies
       group.visible = world.away({ middle: true }, at[0], at[2]) < SEEN; close.visible = world.away({ middle: true }, at[0], at[2]) < 32;
-      squares.wake(gates, shared.time.value); fires(at); for (const f of drifts.values()) if (f.mesh.visible) f.update(shared.time.value);
+      squares.wake(gates, shared.time.value); fires(at);
     },
-    /** What is in the air where the camera is: `here` as regions.js gives it, or null. */
-    airOf(here) {
-      const now = new Map(); let fog = 0; if (here) for (const [id, w] of here.list) { if (AIR[id]) { const [kind, day, night] = AIR[id]; now.set(kind, (now.get(kind) || 0) + w * w * (dark ? night : day)); } if (id === 'marsh') fog = w; }
-      for (const [kind, k] of now) if (k > 0.02 && !drifts.has(kind)) { const f = createFalling(kind); drifts.set(kind, f); all.add(f.mesh); }
-      for (const [kind, f] of drifts) { f.amount = (now.get(kind) || 0) > 0.02 ? now.get(kind) : 0; f.light = dark ? 0.45 : 1; } mist.strength = fog * (dark ? 0.35 : 0.5);
+    /** The weather, in amounts as hours.js gives them, or null where there is none. Wet ground dries slowly, and while it does there may be a rainbow. */
+    airOf(now, camera, dt, at, first, solids) {
+      weather.group.visible = !!now; if (far) far.group.visible = !!now; if (sky) sky.plainSky = !now || !far; animals.group.visible = !!now;
+      if (!now) { climate.wet.value = 0; climate.wind.value = 1; squares.wet(0); soaked = 0; return; }
+      const goal = Math.min(1, now.rain * 1.6); soaked += Math.max(-dt * 0.022, Math.min(dt * 0.07, goal - soaked)); if (first) soaked = goal; squares.wet(soaked);
+      weather.set({ rain: now.rain, flakes: now.flakes, gale: now.gale, dust: now.dust, ash: now.ash, leaves: now.leaves, pollen: now.pollen, mist: now.mist * (dark ? 0.6 : 0.8), lightning: now.lightning, wet: soaked, wind: now.wind }, sky); weather.update(camera, shared.time.value, sky);
+      if (far) { far.rainbow = dark ? 0 : Math.min(1, Math.max(0, soaked * 3 - 0.4)) * Math.max(0, 1 - now.rain * 9) * Math.max(0, 1 - now.cloud * 0.9); far.follow(camera, shared.time.value, dt, world, at, sky.toSun, first || !placed); placed = true; }
+      animals.follow(world, at, dt, { night: dark, wet: now.rain > 0.3, first, solids, look: camera.getWorldDirection(ahead) });
     },
+    /** Gets every kind of weather ready to draw, where that can go on beside the game. */
+    load(renderer, camera, scene) { weather.prepare(['rain', 'flakes', 'gale', 'dust', 'ash', 'leaves', 'pollen']); if (!renderer.extensions.has('KHR_parallel_shader_compile')) return; renderer.compileAsync(all, camera, scene).catch(() => {}); squares.ready.then(() => new Promise((ok) => setTimeout(ok, 1500))).then(() => renderer.compileAsync(all, camera, scene)).catch(() => {}); },
+    /** Somebody or something animals run from: [x, z, how far they hear it]. */
+    scare: (list) => animals.scare(list), animals,
     /** The four lamps for where the player is, or null while nothing changed. */
     lampsAt(at, tod, dt) {
       if (!world || (wait -= dt) > 0) return null; wait = 0.5;
@@ -183,7 +196,7 @@ export function createWildLand(db, sky = null) {
     /** Lamps that belong to places: [x, y, z, colour, strength, reach]. */
     lamps: still.lamps = { night: [null, [gate[0], 2.6, gate[1] + 1.2, '#ffbd6e', 26, 13], [ash.x, 1.4, ash.z, '#ff7a3a', 34, 17], [rocks.x + 3, 2.2, rocks.z + 4, '#9a86f0', 16, 17]], day: [null, null, [ash.x, 1.2, ash.z, '#ff8a4a', 10, 12], null] },
     set(tod) {
-      const n = dark = tod === 'night', t = TINT[tod]; mist.color = new THREE.Color(n ? '#5f86a8' : '#e6efe6');
+      const n = dark = tod === 'night', t = TINT[tod];
       for (const [mat, tint] of [['land', 'land'], ['under', 'land'], ['patch', 'patch'], ['gold', 'gold'], ['tall', 'leaf'], ['leaf', 'leaf'], ['tree', 'leaf'], ['stone', 'stone'], ['petal', 'gold']]) mats[mat].color.set(t[tint]);
       mats.moss.color.set(n ? '#a08ad6' : '#83a558'); mats.moss.emissive.set(n ? '#33256e' : '#000000');
       waterMat.color.set(n ? '#a9cdf0' : '#ffffff'); waterMat.emissive.set(n ? '#1d4a63' : '#12343a');
