@@ -95,7 +95,8 @@ The drone can start from its back.
 Now: two fixed forms for each kind, bought. The first idea was chance and discovery. Its rules still exist and are tested:
 `src/core/evolution.js`, `HANDOFF.md` 12.
 
-- [x] 6a. One page with two or three ways to do it, an example for each, and what becomes of the 14 forms: `EVOLUTION.md`
+- [x] 6a. One page with the ways to do it, an example for each, and what becomes of the 14 forms: `EVOLUTION.md`. Looked at again on
+      2026-12-24 beside the older system of chance: the suggestion is now D, in between
 - [ ] 6b. **From the designer:** which way. **No code until the designer picks**
 
 A place to start: what a creature lives through on trips (food, reactions, places) makes it lean one way, with some luck. Home shows that
