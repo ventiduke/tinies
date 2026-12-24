@@ -182,8 +182,8 @@ export function createWildLand(db, sky = null) {
       if (far) { far.rainbow = dark ? 0 : Math.min(1, Math.max(0, soaked * 3 - 0.4)) * Math.max(0, 1 - now.rain * 9) * Math.max(0, 1 - now.cloud * 0.9); far.follow(camera, shared.time.value, dt, world, at, sky.toSun, first || !placed); placed = true; }
       animals.follow(world, at, dt, { night: dark, wet: now.rain > 0.3, first, solids, look: camera.getWorldDirection(ahead) });
     },
-    /** Gets every kind of weather ready to draw. */
-    load(renderer, camera, scene) { weather.prepare(['rain', 'flakes', 'gale', 'dust', 'ash', 'leaves', 'pollen']); renderer.compileAsync(all, camera, scene).catch(() => {}); squares.ready.then(() => new Promise((ok) => setTimeout(ok, 1500))).then(() => renderer.compileAsync(all, camera, scene)).catch(() => {}); },
+    /** Gets every kind of weather ready to draw, where that can go on beside the game. */
+    load(renderer, camera, scene) { weather.prepare(['rain', 'flakes', 'gale', 'dust', 'ash', 'leaves', 'pollen']); if (!renderer.extensions.has('KHR_parallel_shader_compile')) return; renderer.compileAsync(all, camera, scene).catch(() => {}); squares.ready.then(() => new Promise((ok) => setTimeout(ok, 1500))).then(() => renderer.compileAsync(all, camera, scene)).catch(() => {}); },
     /** Somebody or something animals run from: [x, z, how far they hear it]. */
     scare: (list) => animals.scare(list), animals,
     /** The four lamps for where the player is, or null while nothing changed. */
