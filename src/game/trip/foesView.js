@@ -78,6 +78,7 @@ export function createFoesView(scene, db, { D, floor, bursts, jolt, shows }) {
       const eye = D.eye, far = (f) => Math.hypot(f.pos[0] - eye.x, f.pos[2] - eye.z), list = F.foes.filter((f) => f.def.body && !f.dead && far(f) < SEEN).sort((a, b) => (b.def.big ? 1e3 : 0) - (a.def.big ? 1e3 : 0) + far(a) - far(b)), show = new Set(lib ? list.slice(0, MOST) : []);
       for (const [f, b] of bodies) if (!show.has(f)) { bodies.delete(f); give(f.kind, b); }
       for (const f of show) { let b = bodies.get(f); if (!b) bodies.set(f, b = take(f)); pose(f, b, t, dt); }
+      for (const f of F.foes) if (!f.def.body && f.act && !f.dead && far(f) < SEEN) warn(f, t);
       for (const f of list) {
         warn(f, t); if (f.asleep) { if (f.def.big) { const q = (t * 0.35) % 1; D.sprite('smoke', f.pos[0] + 0.4 * q, f.size * 0.7 + q * 1.4, f.pos[2], 0.25 + q * 0.5, 0.25 + q * 0.5, '#cfc6dc', { fade: 0.5 * (1 - q) }); } continue; } if (f.under) continue;
         if (!f.aloft) { if (f.size >= 0.8) floor.side('wild', f.pos[0], f.pos[2], f.radius * 0.95, t * 0.25); else floor.mark('ring', f.pos[0], f.pos[2], f.radius + 0.14, '#ff3b2c', { strength: 0.75 }); } else { floor.mark('shade', f.pos[0], f.pos[2], f.radius * 1.4, '#000000', { strength: 0.5 }); floor.side('wild', f.pos[0], f.pos[2], Math.max(0.5, f.radius * 0.8), t * 0.25); }

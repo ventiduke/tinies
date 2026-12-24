@@ -91,6 +91,9 @@ export function startTrip(sim, kit) {
     if (site.captive) { site.captive.captive = 'free'; F.say('freed', { species: site.captive.speciesId, name: site.captive.card.name, pos: site.captive.pos.slice() }); }
   };
 
+  /** The last of those that came after the player has given up. */
+  let chased = false; const trail = () => { const on = F.foes.some((f) => f.raider && f.hunt && !f.dead && d2(f.pos, p.pos) < 45); if (chased && !on && F.foes.some((f) => f.leaves)) F.say('shaken'); chased = on; };
+
   // ---- What the player can do ---------------------------------------------------------------------
   mode.tierHere = () => world.tierAt(p.pos[0], p.pos[2]);
   const tierHere = () => world.tierAt(p.pos[0], p.pos[2]);
@@ -176,8 +179,8 @@ export function startTrip(sim, kit) {
 
   // ---- What comes after the player ------------------------------------------------------------------
   function raid(who) {
-    const a = sim.rng.range(0, 6.283), at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
-    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { F.addFoe(kind, [p.pos[0] + Math.sin(a) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(a) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
+    const a = sim.rng.range(0, 6.283), flank = mode.stage ? sim.rng.pick([-1.9, 1.9]) : 0 /* from two sides */, at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
+    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { const b = n % 5 === 4 || M.foe[kind].size > 1 ? a + flank : a; F.addFoe(kind, [p.pos[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, raider: true, after: n % 3 === 0, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
     F.say('raid', { count: n, yaw: a });
   }
   const pace = perk('slow', 1);
@@ -223,7 +226,7 @@ export function startTrip(sim, kit) {
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
-    wilds.step(dt); lookOut(); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); trail(); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

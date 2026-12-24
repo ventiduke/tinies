@@ -4,6 +4,7 @@
 import { FUND_COLORS } from '../core/vec.js';
 import { foodFor } from '../core/trip/friends.js';
 import { free } from '../core/trip/bag.js';
+import { inReach } from '../core/modes/foeMoves.js';
 import { icon, badge } from './icons.js';
 import { h, setText, materialPicture, baseCard } from './parts.js';
 
@@ -66,6 +67,9 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     return left < 0.4 ? ['bad', 'Badly hurt: find food', 'heal'] : ['', ''];
   }
 
+  /** Is a heavy blow about to land on friends who have not been called back? The order that saves them lights up. */
+  const heavyComing = (F) => !['gather', 'spread'].includes(F.order.id) && F.foes.some((f) => f.act?.phase === 'windup' && (f.def.big || f.act.def.heavy) && F.units.some((u) => !u.dead && inReach(f, f.act, u.pos, u.radius)));
+
   /** What was just tagged, until its marker has shown it. */
   let fresh = null;
   const tagged = (e) => {
@@ -94,7 +98,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const it = B.items[slot], def = it && T.throwOf[it.id];
     when(name, `${it ? it.id || it.species : ''}`, () => (it ? [def?.status ? badge(db, def.status, { size: 20 }) : null, h('b', '', it.kind === 'creature' ? db.species[it.species].name : db.materials[it.id].name), def ? h('span', '', h('kbd', '', 'Q'), def.does) : h('span', '', 'To bring home')] : [h('span', '', 'Your sack is empty')]));
     setVar(sack, '--wait', (mode.throwCd / T.throwing.every).toFixed(2));
-    cmd.update(F, turn);
+    cmd.update(F, turn); setClass(cmd.row.querySelector('[data-key=Digit1]'), 'now', heavyComing(F));
     // How dark it has got.
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
     const here = mode.tierHere(); setText(deep.lastChild, here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = here.id;
@@ -157,6 +161,7 @@ export function tripWords(e, db, say) {
   else if (e.what === 'restOver') say('The rest has worn off', 1.8);
   else if (e.what === 'coldRing') say('The stones are cold', 1.6);
   else if (e.what === 'oldGate') say('An old gate. It could be woken', 2.6);
+  else if (e.what === 'shaken') say('They lost your trail', 1.8);
   else if (e.what === 'waking') say('Hold on. They heard it', 2.4);
   else return false;
   return true;

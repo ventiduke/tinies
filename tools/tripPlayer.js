@@ -3,6 +3,7 @@
 import { free } from '../src/core/trip/bag.js';
 import { floorOf } from '../src/core/trip/mountain.js';
 import { evade } from './dodge.js';
+import { lead } from './orders.js';
 
 const STEP = 1 / 60, d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const face = (p, to) => { p.yaw = Math.atan2(to[0] - p.pos[0], to[2] - p.pos[2]); };
@@ -39,14 +40,7 @@ export function press(sim, mode, { style, nests, reach = 'near' }, m) {
     if (go && (m.wait = (m.wait || 0) + STEP) < 14) { face(p, go.pos); return { forward: 1 }; }
   } else m.wait = 0;
   if (style === 'lead') {
-    const slam = F.foes.some((f) => f.move?.kind === 'slam' && F.units.some((u) => d2(u.pos, f.pos) < 4)), howl = F.foes.some((f) => f.move?.kind === 'howl');
-    if (howl) mode.act.command('brave');
-    if (slam && F.order.id !== 'spread') mode.act.command('spread');
-    else if (d < 12 && !slam) {
-      const rank = { howler: 0, spitter: 1, brute: 2, nest: 3, shard: 4 }, top = F.foes.filter((f) => !f.asleep && !f.under && d2(f.pos, p.pos) < 14).sort((a, b) => (rank[a.kind] ?? 1.5) - (rank[b.kind] ?? 1.5))[0];
-      if (top && F.mark !== top) { if (mode.act.command('attack')) m.want = top; } else if (top) mode.act.command('wind');
-    }
-    if (m.want && F.order.id === 'attack' && !m.want.dead) F.mark = m.want;
+    if (d < 15) lead(sim, mode, m, { slow: 0.35 });
     // A basket of food when somebody is in a bad way.
     const meal = mode.throwCd <= 0 && mode.friends.groups.some((g) => g.out || mode.friends.health(g) < 0.4) ? mode.bag.items.findIndex((it) => T.throwOf[it.id]?.food) : -1; if (meal >= 0) mode.act.toss(meal);
     // Throw at a crowd, or something that reacts with what is on it already.

@@ -38,16 +38,19 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
   /** The player was in the way of it and is not hurt: a dodge, a move of the staff, or a jump over it. A small foe stumbles, a big one has given itself away: it stays open longer. */
   function missed(f, a) {
     if (a.dodged) return; a.dodged = true; say('dodged', { id: f.id, pos: sim.player.pos.slice(), big: !!f.def.big });
-    if (f.def.big) shake(f, f.poiseMax * 0.12); else f.stun = Math.max(f.stun, 0.9);
+    if (f.def.big) shake(f, f.poiseMax * 0.12); else f.stun = Math.max(f.stun, f.def.guard ? 1.8 : 0.9);
   }
   /** One hit on somebody. A dodge at the right moment is worth something: a small foe stumbles, a big one loses its balance. */
   function hit(f, a, o, from, share = 1) {
     if (a.met?.has(o.id ?? 'you')) return; a.met?.add(o.id ?? 'you');
     const m = a.def, amount = f.damage * (m.power ?? 1) * share;
     if (o.player && sim.player.safe > 0) return missed(f, a);
-    harm(o, amount, from, m.fling ?? 4, f.kind, !!f.def.big);
+    harm(o, o.player ? amount : amount * (m.heavy || 1), from, m.fling ?? 4, f.kind, !!f.def.big || !!m.heavy); // a heavy blow throws friends about
   }
   const blast = (f, a, at, radius, share = 1) => { for (const o of everyone()) if (o.pos[1] < 1.4 && d2(o.pos, at) - o.radius <= radius) hit(f, a, o, at, share); };
+
+  /** Whoever of ours has the most others close by: what a volley is meant for. */
+  function bunched(f, m) { const all = everyone().filter((o) => d2(o.pos, f.pos) < m.far + 3); let best = null, most = 0; for (const o of all) { const n = all.reduce((k, q) => k + (d2(q.pos, o.pos) < m.radius ? 1 : 0), 0) + (o.player ? 0.5 : 0); if (n > most) { most = n; best = o; } } return best && (best.player ? sim.player : best); }
 
   /** A big foe loses its balance bit by bit. */
   function shake(f, by) {
@@ -92,7 +95,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
     } else if (m.kind === 'lobs') {
       a.next = (a.next ?? 0) - dt;
       if (a.next <= 0 && a.n < m.count) {
-        a.next = m.go / m.count; const p = a.target?.player || rng.next() < 0.6 ? sim.player : a.target && !a.target.dead ? a.target : sim.player, s = a.n ? m.spread : m.spread * 0.2, b = rng.range(0, TAU), q = s * Math.sqrt(rng.next()), to = [p.pos[0] + p.vel[0] * 0.3 + Math.sin(b) * q, 0, p.pos[2] + p.vel[2] * 0.3 + Math.cos(b) * q]; a.n += 1;
+        a.next = m.go / m.count; const p = m.bunch ? bunched(f, m) || sim.player : a.target?.player || rng.next() < 0.6 ? sim.player : a.target && !a.target.dead ? a.target : sim.player, s = a.n ? m.spread : m.spread * 0.2, b = rng.range(0, TAU), q = s * Math.sqrt(rng.next()), to = [p.pos[0] + p.vel[0] * 0.3 + Math.sin(b) * q, 0, p.pos[2] + p.vel[2] * 0.3 + Math.cos(b) * q]; a.n += 1;
         const met = { def: m, met: new Set() };
         F.lob([f.pos[0], f.size * (f.aloft ? 1.9 : 0.95), f.pos[2]], to, m.flight, { side: 'foe', look: m.look, color: m.color || '#c04bd8', size: m.size || 0.24, radius: m.radius, total: m.flight, land: (at) => {
           say('burst', { pos: at, radius: m.radius, look: m.look }); met.met.clear();

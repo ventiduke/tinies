@@ -68,6 +68,8 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
       if (last) { last.sum += amount; last.age = Math.min(last.age, 0.12); last.el.lastChild.textContent = String(Math.round(last.sum)); last.el.classList.toggle('big', big || last.sum >= 60); return; }
       if (amount >= 0.5) floater(over(pos, 0.35), String(Math.round(amount)), color, big, mark, { id, sum: amount, mark, aside: id % 2 ? 34 : -34 });
     },
+    /** A word over somebody that floats away. */
+    word(pos, text, color = '#ffffff') { floater(over(pos, 0.5), text, color, true); },
     setShowDrives(on) { showDrives = on; },
     toast(text, seconds = 1.6) { setText(toast, text); toast.classList.add('on'); toastTimer = seconds; },
 

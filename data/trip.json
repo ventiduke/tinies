@@ -117,8 +117,8 @@
   "danger": {
     "stages": [
       { "id": "quiet", "name": "Quiet", "from": 0, "raidEvery": 80, "tough": 1, "bite": 1, "raid": { "shard": 5 } },
-      { "id": "stirring", "name": "Something stirs", "from": 100, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 7, "wolf": 1 }, "night": { "shard": 7, "flitter": 3 } },
-      { "id": "hunted", "name": "They hunt you", "from": 210, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 9, "wolf": 2, "brute": 1 }, "night": { "shard": 9, "flitter": 4, "brute": 1 } },
+      { "id": "stirring", "name": "Something stirs", "from": 100, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 6, "wolf": 2, "spitter": 1 }, "night": { "shard": 6, "flitter": 3, "spitter": 1 } },
+      { "id": "hunted", "name": "They hunt you", "from": 210, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 8, "wolf": 1, "howler": 1, "brute": 1 }, "night": { "shard": 8, "flitter": 3, "howler": 1, "brute": 1 } },
       { "id": "gloom", "name": "The Gloom", "from": 350, "raidEvery": 28, "tough": 3, "bite": 2, "raid": { "shard": 8, "wolf": 3, "spitter": 1, "brute": 2 }, "night": { "shard": 7, "flitter": 5, "wolf": 1, "spitter": 1, "brute": 2 } }
     ],
     "full": 430, "nest": 30, "nightStart": 110, "from": 24, "wake": 0.3

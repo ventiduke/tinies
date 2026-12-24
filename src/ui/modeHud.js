@@ -115,7 +115,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       seen.add(f.id);
       let b = bars.get(f.id); if (!b) { const hp = h('i'), e = h('div', 'nametag wild named', h('div', 'marks'), h('div', 'tag-name', f.def.name), h('div', 'hp', hp)); tags.append(e); bars.set(f.id, b = { e, hp }); }
       b.e.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`; b.hp.style.width = `${Math.max(0, (f.hp / f.max) * 100)}%`;
-      setClass(b.e, 'followed', f === sim.focus);
+      setClass(b.e, 'followed', f === sim.focus); if (f.def.guard && sim.mode?.id === 'trip') { const through = F.openTo(f); setClass(b.e, 'guarded', through < 0.7); setClass(b.e, 'bare', through > 1); if (!b.shield) b.e.children[1].prepend(b.shield = icon('shield')); }
       const st = Object.keys(f.status).filter((id) => f.status[id].k > 0.3); when(b.e.firstChild, st.join(), () => st.map((id) => badge(db, id, { size: 18 })));
       // Whoever of ours fights it, and how well that goes.
       const T = sim.mode?.friends, at_ = T ? T.groups.filter((g) => T.bodies(g).some((u) => u.target === f)).map((g) => { const u = T.bodies(g)[0]; return [g.species, g.def.form, F.matchOf(f.kind, F.typeOf(u))]; }).filter((q) => q[2]) : [];
@@ -176,6 +176,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       // Numbers on a trip: gold where a friend does well, grey where it hardly gets through, red where it is one of ours.
       if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) hud.number(e.id, e.pos, e.damage, { color: e.glance ? '#8f9aa0' : e.match > 0 ? '#ffd75e' : e.match < 0 ? '#aeb8bd' : '#ffffff', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : null }); return; }
       if (e.what === 'hurt') { if (near(e.pos)) hud.number(`o${e.id}`, e.pos, e.damage, { color: '#ff8a72', mark: db.effects[e.why]?.kind === 'status' || db.effects[e.why]?.kind === 'control' ? e.why : null }); return; }
+      if (e.what === 'gaveUp') { if (near(e.pos)) hud.word(e.pos, '?', '#cfe0e6'); return; }
       const say = (text, s = 1.8) => hud.toast(text, s);
       if (sim.mode?.id === 'trip' && (tripWords(e, db, say) || e.what === 'found')) return;
       if (e.what === 'newKind') say(`Two things fit together. The sack makes a new kind: ${M.kind[e.kind].name}`, 3.6);

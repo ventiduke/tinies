@@ -50,6 +50,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/modes/`, `src/ui/modesView.js`, `modeHud.js` | How they look: small bodies, foes, the staff, their menu and what is on screen |
 | `tools/modes.js` | Scripted players for them: `node tools/modes.js mode=swarm games=4 style=lead`. Leading (`lead`) should beat the simplest play (`lazy`) |
 | `tools/big.js`, `tools/dodge.js` | Scripted fights with the big foes, careful against careless: `node tools/big.js games=12 who=giant team=emberMite,gnasherGrub style=idle,silent,careful`. Try several teams. `careful` should mostly win in one and a half to three minutes, `silent` (no orders) clearly less often, `idle` never |
+| `tools/raids.js`, `tools/orders.js` | Scripted fights against the hunters of a trip, and how the scripted player leads: `node tools/raids.js games=10 stage=2 style=idle,silent,careful`. `careful` should mostly win at stage 2, `idle` hardly ever |
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 

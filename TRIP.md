@@ -169,6 +169,13 @@ striking is mostly the friends' part. So: call them back or away while it winds 
 | Snap chest | Looks like a chest. Its prize is real |
 | Watcher | Stands still and shoots a ray along a line |
 
+**Some guard themselves** (brute, ooze, burrower, watcher): a shield by the name, and little gets through. After a blow, or when you dodge it cleanly, the name turns gold: now send them in.
+**Heavy blows** throw friends about, and they do not see them coming. *To me* lights up when one is on its way.
+
+**They work together:** hunters come from two sides, wolves pick whoever is alone, spitters aim at a crowd, and a howler makes the small ones in its circle bold. Who falls first is your choice.
+
+**You can get away.** Whoever lives somewhere turns back a good way from home, and hunters lose your trail if you keep your distance for a few seconds. They mend meanwhile, but so can your friends.
+
 | Big | Its attacks |
 |---|---|
 | Stone giant | Slam, sweep, a wave to jump over, thrown rocks, a charge |
