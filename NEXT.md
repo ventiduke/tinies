@@ -21,9 +21,10 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 The designer went out into the big wild: "looking better", but the example places of `nature.html` still look better. They want
 slowly changing weather and light, and `COMBAT.md` built. Four releases, one after the other:
 
-1. **The look of the examples, everywhere.** Side by side, the examples win by five things: every one has its own hour and coloured
+1. **The look of the examples, everywhere (done).** Side by side, the examples win by five things: every one has its own hour and coloured
    light, fine bright grass, real mountains behind it, flat-bottomed clouds in layers, and small scenes with animals in them.
    So: the day goes by during a trip, the weather drifts and depends on the country, and the wild takes grass, clouds and mountains from the library.
+   Ideas for weather in the rules, not built: rain makes everybody wet and puts fires out, a storm charges the wet, snow slows, dust and mist shorten how far foes see.
 2. **One creature, one staff** (`COMBAT.md`, steps 1 to 3): no cards, seven creatures with roles and three abilities each, four staffs that mix, stronger strikes.
 3. **More partners** (steps 3 and 4): Torch, Sling, staff levels at the workbench, Bee and Bell.
 4. **Sneaking** (step 5): hiding, stealing from sleeping nests, Fox and Veil.

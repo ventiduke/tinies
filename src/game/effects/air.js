@@ -56,6 +56,8 @@ export function setLight(where, sunDirection) {
   [light.uSunC, light.uDim, light.uTop, light.uLow, light.uEarth].forEach((u, i) => u.value.set(LIGHTS[place][i]).convertLinearToSRGB());
   light.uSun.value.copy(sunDirection).normalize();
 }
+/** The sun goes on, the colours stay. */
+export function turnSun(to) { light.uSun.value.copy(to).normalize(); }
 export function turnLight(camera) { light.uSunV.value.copy(light.uSun.value).transformDirection(camera.matrixWorldInverse); }
 
 /** Shader text shared by the effects. `sky` is what a smooth surface reflects in a direction. */

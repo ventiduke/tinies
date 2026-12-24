@@ -97,7 +97,7 @@ export function natureMaterial({ wind = 0, leafy = false, clear = false, part = 
           // Rain leaves a cool shine on what faces the sky.
           vec3 above = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), eye = normalize( vViewPosition );
           float glance = pow( 1.0 - max( 0.0, dot( normalize( normal ), eye ) ), 3.0 );
-          outgoingLight += vec3( 0.55, 0.68, 0.82 ) * uWet * glance * max( 0.0, dot( normalize( normal ), above ) ) * 0.2;
+          outgoingLight += vec3( 0.55, 0.68, 0.82 ) * uWet * glance * max( 0.0, dot( normalize( normal ), above ) ) * ${part || leafy ? '0.045' : '0.2'} * max( 0.03, 1.0 - 2.8 * uCool );
         }
         #include <opaque_fragment>`);
   };

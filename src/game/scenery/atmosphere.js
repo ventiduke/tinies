@@ -36,17 +36,21 @@ const SHADOW_SPAN = 21; // metres each way from the middle that have shadows
 const plain = (uniforms, vertexShader, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthWrite: false, fog: false, ...extra });
 const screen = (hex) => { const c = new THREE.Color(); c.set(hex).convertLinearToSRGB(); return c; };
 
+/** Colours named in text, read once. */
+const read = new Map(), color = (c) => (typeof c === 'string' ? read.get(c) || read.set(c, new THREE.Color(c)).get(c) : c);
+const TONES = ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade'], SIDES = ['land', 'dark'], LIT = ['sun', 'up', 'down'], AMOUNTS = ['glowSize', 'sunPower', 'fill', 'near', 'far', 'stars', 'disc', 'shade', 'aurora', 'cover', 'veil', 'own'];
+
 export function createAtmosphere(scene, renderer) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const u = { sea: { value: 0 }, top: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, hill: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, glowSize: { value: 0.5 }, cloud: { value: new THREE.Color() }, cloudShade: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3(0, 1, 0) }, night: { value: 0 }, disc: { value: 0 }, uTime: shared.time };
+  const u = { sea: { value: 0 }, top: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, hill: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, glowSize: { value: 0.5 }, cloud: { value: new THREE.Color() }, cloudShade: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3(0, 1, 0) }, night: { value: 0 }, disc: { value: 0 }, uTime: shared.time, flash: { value: 0 }, farLight: { value: new THREE.Color(1, 1, 1) }, farShade: { value: new THREE.Color() }, veil: { value: 0.25 }, cover: { value: 0.6 }, aurora: { value: 0 }, moon: { value: 0 } };
   const sky = new THREE.Group();
   scene.add(sky);
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(280, 32, 20), plain(u,
     'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    `varying vec3 vDir; uniform vec3 top, middle, haze, glow, sunAt; uniform float glowSize, night, disc, uTime;
+    `varying vec3 vDir; uniform vec3 top, middle, haze, glow, sunAt; uniform float glowSize, night, disc, uTime, flash;
      float hash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
      void main() {
        vec3 d = normalize( vDir ); float h = max( 0.0, d.y );
@@ -71,6 +75,7 @@ export function createAtmosphere(scene, renderer) {
            c += vec3( 0.8, 0.9, 1.0 ) * smoothstep( 0.0035, 0.0, off ) * smoothstep( head - 0.16, head, x ) * step( x, head ) * ( 1.0 - t ) * night;
          }
        }
+       c += vec3( 0.55, 0.6, 0.7 ) * flash * 0.6;
        c += ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) / 255.0;
        gl_FragColor = vec4( c, 1.0 );
      }`, { side: THREE.BackSide }));
@@ -149,19 +154,19 @@ export function createAtmosphere(scene, renderer) {
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)); starGeo.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1)); starGeo.setAttribute('tint', new THREE.Float32BufferAttribute(tints, 3));
-  const stars = new THREE.Points(starGeo, plain({ uTime: shared.time, scale: { value: renderer.getPixelRatio() } },
+  const stars = new THREE.Points(starGeo, plain({ uTime: shared.time, night: u.night, scale: { value: renderer.getPixelRatio() } },
     'attribute float size; attribute vec3 tint; uniform float uTime, scale; varying float vA; varying vec3 vC; void main() { float own = fract( position.x * 0.731 + position.z * 0.377 ); vC = tint; vA = ( 0.72 + 0.28 * sin( uTime * ( 0.8 + own * 2.2 ) + own * 40.0 ) ) * smoothstep( 20.0, 70.0, position.y ); gl_PointSize = ( size + 1.0 ) * scale; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    'varying float vA; varying vec3 vC; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vC, vA * ( 1.0 - smoothstep( 0.45, 1.0, r ) ) ); }', { transparent: true }));
+    'varying float vA; varying vec3 vC; uniform float night; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vC, night * vA * ( 1.0 - smoothstep( 0.45, 1.0, r ) ) ); }', { transparent: true }));
   stars.renderOrder = -29;
   // The moon is lit from one side, with a few wide dark seas.
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(14, 28, 18), plain({}, 'varying vec3 vN; void main() { vN = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    `varying vec3 vN;
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(14, 28, 18), plain({ night: u.night }, 'varying vec3 vN; void main() { vN = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    `varying vec3 vN; uniform float night;
      float sea( vec3 n, vec3 at, float r ) { float d = distance( n, normalize( at ) ) + 0.035 * sin( n.x * 19.0 + n.y * 7.0 ) + 0.03 * sin( n.y * 23.0 - n.z * 9.0 ); return smoothstep( r + 0.03, r - 0.05, d ); }
      void main() {
        vec3 n = normalize( vN ); float lit = smoothstep( -0.35, 0.55, dot( n, normalize( vec3( -0.75, 0.45, 0.6 ) ) ) );
        float dark = max( max( sea( n, vec3( 0.3, 0.42, 0.84 ), 0.34 ), sea( n, vec3( -0.42, 0.2, 0.88 ), 0.27 ) ), max( sea( n, vec3( 0.08, -0.32, 0.95 ), 0.22 ), max( sea( n, vec3( -0.2, 0.72, 0.66 ), 0.17 ), sea( n, vec3( 0.66, -0.12, 0.76 ), 0.15 ) ) ) );
-       vec3 c = mix( vec3( 0.95, 0.97, 1.0 ), vec3( 0.72, 0.79, 0.9 ), dark ); gl_FragColor = vec4( c * mix( vec3( 0.42, 0.5, 0.74 ), vec3( 1.0 ), lit ), 1.0 );
-     }`));
+       vec3 c = mix( vec3( 0.95, 0.97, 1.0 ), vec3( 0.72, 0.79, 0.9 ), dark ); gl_FragColor = vec4( c * mix( vec3( 0.42, 0.5, 0.74 ), vec3( 1.0 ), lit ), smoothstep( 0.0, 0.8, night ) );
+     }`, { transparent: true }));
   moon.renderOrder = -28.9;
   sky.add(dome, hills, clouds, stars, moon);
   for (const m of sky.children) m.frustumCulled = false;
@@ -175,9 +180,13 @@ export function createAtmosphere(scene, renderer) {
   sun.shadow.normalBias = 0.06; sun.shadow.bias = -0.0004; sun.shadow.radius = 1.3;
   Object.assign(sun.shadow.camera, { left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 5, far: 150 });
   scene.add(fill, sun, sun.target);
-  const dir = new THREE.Vector3(), turn = new THREE.Quaternion(), back = new THREE.Quaternion(), spot = new THREE.Vector3();
+  const dir = new THREE.Vector3(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), back = new THREE.Quaternion(), spot = new THREE.Vector3(), LOOK = new THREE.Matrix4(), O = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const face = () => { u.sunAt.value.copy(dir); back.setFromRotationMatrix(LOOK.lookAt(dir, O, UP)); turn.copy(back).invert(); };
+  /** The sky between two hours, under so many clouds. One object, filled again every time. */
+  const now = { rim: [new THREE.Color(), 1], from: [0, 1, 0] }, grey = new THREE.Color(), A1 = new THREE.Vector3(), B1 = new THREE.Vector3(); for (const n of [...TONES, ...SIDES, ...LIT]) now[n] = new THREE.Color();
+  let span = SHADOW_SPAN;
 
-  let mood = null, every = 1, frame = 0, place = null, dim = 0;
+  let mood = null, every = 1, frame = 0, place = null, dim = 0, bright = 0; const lum = (c) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1;
   const mixed = new THREE.Color(), over = new THREE.Color(), land = { haze: new THREE.Color(), hill: new THREE.Color() }; let seen = 1, aerial = 0;
   return {
     /** On slower computers the shadows are drawn again only every few frames. */
@@ -187,37 +196,58 @@ export function createAtmosphere(scene, renderer) {
     toSun: dir,
     get mood() { return mood; },
     /** The colours of the sky as it is now, for water that mirrors them (nature/water.js). */
-    uniforms: { ...u, farShade: u.hill, moon: u.night, near: { value: 40 }, far: { value: 150 }, flash: { value: 0 } },
-    /** `k` from 0 to 1: how far the light has gone. Only the wild has it. */
+    uniforms: { ...u, farShade: u.hill, near: { value: 40 }, far: { value: 150 }, flash: { value: 0 } },
+    /**
+     * Part of the way from one hour to another (wild/hours.js), for a day that goes by. `cloud` from 0 to 1 is how grey the sky is,
+     * `thick` how much falls through the air, so that one sees less far, `storm` how dark it gets by day. Call `country` and `gloom` after it.
+     */
+    hour(a, b, k, { cloud = 0, thick = 0, storm = 0 } = {}) {
+      mood = now; dim = -1; for (const n of AMOUNTS) now[n] = a[n] + (b[n] - a[n]) * k; for (const n of [...TONES, ...SIDES, ...LIT]) now[n].copy(color(a[n])).lerp(color(b[n]), k);
+      const pull = (c, to, much) => { const l = (c.r * 0.3 + c.g * 0.6 + c.b * 0.1) * to; c.lerp(grey.setRGB(l * 0.9, l * 0.99, l * 1.12), much * cloud); }; // clouds take the colour out of everything, and some of the light
+      pull(now.top, 0.8, 0.82); pull(now.middle, 0.7, 0.78); pull(now.haze, 0.66, 0.7); pull(now.hill, 0.75, 0.6); pull(now.cloud, 0.56, 0.85); pull(now.cloudShade, 0.6, 0.8); pull(now.glow, 0.7, 0.6); pull(now.land, 0.6, 0.7); pull(now.dark, 0.8, 0.6); pull(now.sun, 0.95, 0.6);
+      const late = place === 'night'; if (!late && storm > 0) { const low = 1 - 0.5 * storm; for (const n of ['top', 'middle', 'haze', 'hill', 'cloud', 'cloudShade', 'land', 'dark']) now[n].multiplyScalar(low); now.sunPower *= 1 - 0.35 * storm; now.fill *= 1 - 0.12 * storm; } now.sunPower *= 1 - (late ? 0.35 : 0.52) * cloud; now.fill *= 1 + (late ? 0.32 : 0.12) * cloud; // a dark night must not get darker still
+      now.glowSize *= 1 - 0.7 * cloud; now.stars *= 1 - 0.9 * cloud; now.disc *= Math.max(0, 1 - 1.3 * cloud); now.shade *= 1 - cloud; now.aurora *= 1 - cloud; now.cover += (1.5 - now.cover) * cloud; now.veil += 0.3 * thick; now.near *= 1 - 0.45 * thick; now.far *= 1 - 0.42 * thick;
+      now.rim[0].copy(color(a.rim[0])).lerp(color(b.rim[0]), k); now.rim[1] = a.rim[1] + (b.rim[1] - a.rim[1]) * k;
+      u.glowSize.value = now.glowSize; u.night.value = now.stars; u.moon.value = Math.min(1, Math.max(0, now.stars * 2.4 - 0.5)); u.disc.value = now.disc; u.veil.value = now.veil; u.cover.value = now.cover; u.aurora.value = now.aurora; shared.cloudShade.value = now.shade; shared.rim.value.copy(now.rim[0]).multiplyScalar(now.rim[1]); stars.visible = now.stars > 0.02;
+      // The sun moves in steps too small to see. The edges of the shadows would crawl if it moved all the time.
+      aim.copy(A1.set(...a.from).normalize()).lerp(B1.set(...b.from).normalize(), k).normalize(); if (aim.dot(dir) < 0.999985) { dir.copy(aim); face(); }
+    },
     /** What country the air belongs to: a list of [kind, share], as regions.js gives it. Null for a place without. */
     country(list, sea = 0) {
       u.sea.value = sea; // out at sea there are no hills
-      const night = place === 'night' ? 1 : 0; seen = 1; land.haze.set(mood.haze); land.hill.set(mood.hill); if (!list) return; const h = mixed.set(mood.haze).clone(), l = mixed.set(mood.hill).clone(); land.haze.setRGB(0, 0, 0); land.hill.setRGB(0, 0, 0); seen = 0;
-      for (const [id, w] of list) { const A = AIR[id]; seen += w * (A?.far ?? 1); land.haze.add(mixed.copy(h).lerp(over.set(A?.haze[night] ?? mood.haze), 0.85).multiplyScalar(w)); land.hill.add(mixed.copy(l).lerp(over.set(A?.hill[night] ?? mood.hill), 0.85).multiplyScalar(w)); }
+      const night = place === 'night' ? 1 : 0; seen = 1; land.haze.set(mood.haze); land.hill.set(mood.hill); if (!list) return; const h = mixed.set(mood.haze).clone(), l = mixed.set(mood.hill).clone(), much = 0.85 * (mood.own ?? 1), light = Math.min(1, (h.r * 0.3 + h.g * 0.6 + h.b * 0.1) / lum(color(MOODS[place].haze))); land.haze.setRGB(0, 0, 0); land.hill.setRGB(0, 0, 0); seen = 0;
+      for (const [id, w] of list) { const A = AIR[id]; seen += w * (A?.far ?? 1); land.haze.add(mixed.copy(h).lerp(over.set(A?.haze[night] ?? mood.haze).multiplyScalar(A ? light : 1), much).multiplyScalar(w)); land.hill.add(mixed.copy(l).lerp(over.set(A?.hill[night] ?? mood.hill).multiplyScalar(A ? light : 1), much).multiplyScalar(w)); }
       dim = -1;
     },
+    /** Lightning lights up the sky, from 0 to 1. */
+    flash(k) { u.flash.value = this.uniforms.flash.value = k; bright = k; },
+    /** How far from the player there are shadows, in metres each way. */
+    set shadowSpan(n) { if (n === span) return; span = n; Object.assign(sun.shadow.camera, { left: -n, right: n, top: n, bottom: -n }); sun.shadow.camera.updateProjectionMatrix(); },
+    /** What the library draws in its place: mountains and clouds (wild/horizon.js). */
+    set plainSky(on) { hills.visible = clouds.visible = on; moon.visible = on && u.night.value > 0.02; },
+    /** `k` from 0 to 1: how far the light has gone. Only the wild has it. */
     gloom(k) {
-      const G = GLOOM[place]; if (!G || Math.abs(k - dim) < 0.004) return;
+      const G = GLOOM[place]; if (!G || (Math.abs(k - dim) < 0.004 && !bright)) return;
       dim = k; const e = k * k * (3 - 2 * k);
       for (const c of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[c].value.copy(c in land ? over.copy(land[c]).convertLinearToSRGB() : screen(mood[c])).lerp(screen(G[c]), e);
       scene.fog.color.copy(land.haze).lerp(mixed.set(G.haze), e).lerp(over.copy(land.hill).lerp(mixed.set(G.hill), e), aerial); // what is far away turns to the colour of the hills behind it
       sun.color.set(mood.sun).lerp(mixed.set(G.sun), e); sun.intensity = mood.sunPower + (G.sunPower - mood.sunPower) * e;
-      fill.color.set(mood.up).lerp(mixed.set(G.up), e); fill.groundColor.set(mood.down).lerp(mixed.set(G.down), e); fill.intensity = mood.fill + (G.fill - mood.fill) * e;
+      fill.color.set(mood.up).lerp(mixed.set(G.up), e); fill.groundColor.set(mood.down).lerp(mixed.set(G.down), e); fill.intensity = (mood.fill + (G.fill - mood.fill) * e) * (1 + bright * 1.4);
+      if (mood.land) { u.farLight.value.copy(over.copy(mood.land).convertLinearToSRGB()).lerp(screen(G.cloud), e); u.farShade.value.copy(over.copy(mood.dark).lerp(land.hill, 0.4).convertLinearToSRGB()).lerp(screen(G.hill), e); }
     },
     /** How far one sees. Out on a trip the land goes on behind the next hill, so it is further. */
-    reach(k) { scene.fog.near = mood.near * (k > 1 ? 1.15 : 1); scene.fog.far = mood.far * k * (k > 1 ? seen : 1); aerial = k > 1 ? 0.42 : 0; this.uniforms.near.value = scene.fog.near; this.uniforms.far.value = scene.fog.far; },
+    reach(k) { scene.fog.near = mood.near * (k > 1 ? 1.15 : 1);  scene.fog.far = mood.far * k * (k > 1 ? seen : 1); aerial = k > 1 ? 0.42 : 0; this.uniforms.near.value = scene.fog.near; this.uniforms.far.value = scene.fog.far; },
     set(name) {
       mood = MOODS[name]; place = name; dim = 0; seen = 1; u.sea.value = 0; land.haze.set(mood.haze); land.hill.set(mood.hill);
       for (const k of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[k].value.copy(screen(mood[k]));
       u.glowSize.value = mood.glowSize; u.night.value = mood.stars; u.disc.value = mood.disc; shared.cloudShade.value = mood.shade;
-      dir.set(...mood.from).normalize(); u.sunAt.value.copy(dir);
+      dir.set(...mood.from).normalize(); face(); this.flash(0); this.plainSky = true; this.shadowSpan = SHADOW_SPAN;
       scene.fog.color.set(mood.haze); scene.fog.near = mood.near; scene.fog.far = mood.far;
       sun.color.set(mood.sun); sun.intensity = mood.sunPower;
       fill.color.set(mood.up); fill.groundColor.set(mood.down); fill.intensity = mood.fill;
       shared.rim.value.set(mood.rim[0]).multiplyScalar(mood.rim[1]);
       stars.visible = moon.visible = mood.stars > 0;
       moon.position.set(dir.x, dir.y * 0.55, dir.z).normalize().multiplyScalar(230);
-      back.setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0))); turn.copy(back).invert();
     },
     /** Keeps the sky around the camera and the shadows around what the player is looking at. */
     follow(camera, focus, time) {
@@ -229,7 +259,7 @@ export function createAtmosphere(scene, renderer) {
       const lift = Math.max(0, camera.position.y - 4) * 0.85; hills.position.set(camera.position.x * (1 - lag), lift, camera.position.z * (1 - lag));
       clouds.position.set(camera.position.x * (1 - lag / 2), lift, camera.position.z * (1 - lag / 2));
       // Move in whole shadow pixels, or every edge would crawl as the player walks.
-      const step = (SHADOW_SPAN * 2) / 2048;
+      const step = (span * 2) / sun.shadow.mapSize.x;
       spot.copy(focus).applyQuaternion(turn);
       spot.x = Math.round(spot.x / step) * step; spot.y = Math.round(spot.y / step) * step;
       spot.applyQuaternion(back);

@@ -26,7 +26,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `data/*.json` | Every gameplay number, position and size |
 | `src/game/render.js` | Keeps the drawing in step with the state, turns events into effects |
 | `src/game/yardScene.js`, `yard/` | Home. `yard/homeland.js` draws the fence and the land that grows, `yard/buildings.js` each building |
-| `src/game/wild/` | The wild: `squares.js` the endless land, built a little at a time, `country.js` how each kind of country looks, `land.js` the hand-made middle and the air, `pieces.js` rocks and gates for both, materials, lantern |
+| `src/game/wild/` | The wild: `squares.js` the endless land, built a little at a time, `country.js` how each kind of country looks, `land.js` the hand-made middle and the air, `hours.js` the hour and the weather of a trip (sums only, tested), `horizon.js` mountains, clouds and the moon far off, `animals.js` harmless animals, `pieces.js` rocks and gates for both, materials, lantern |
 | `src/game/scenery/` | Kit, light, ground and plants for both places |
 | `src/game/nature/`, `assets/nature/`, `nature.html` | **The nature library**: 253 trees, plants, rocks, ruins, homes, village things, relics, lairs and sky pieces, weather, water, seventeen places. The big wild is made of it. `NATURE.md` says how to use it. Shapes: `art/blender/nature/`, built with `tools/art/nature.js` |
 | `src/game/beasts/`, `assets/beasts/`, `creatures.html` | **38 more creatures, monsters and machines** that walk, fight, sleep and cheer by themselves. Ten are foes on trips. `CREATURES.md` says how to use one or put it in |
@@ -85,6 +85,7 @@ Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before makin
 - Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
   post-processing passes, so check before copying an example.
 - `?trip=day` or `?trip=night` skips home. `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `&time=night` by night.
+- On trips the light changes all the time (`hours.js`, `air.hour`). For pictures hold it: `tinies.view.sky = { hour: 'sunset', front: 0.9 }` (0 clear, 1 storm), `null` lets it go again.
 - `globalThis.tinies` and `globalThis.__game` are there for checks and the console.
 
 ## Working here

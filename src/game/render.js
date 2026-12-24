@@ -10,6 +10,7 @@ import { sizeMultiplier, isCloaked } from '../core/energy.js';
 import { inside } from '../core/solids.js';
 import { createYardScene } from './yardScene.js';
 import { createWildLand } from './wild/land.js';
+import { HOURS, hourAt, weatherAt } from './wild/hours.js';
 import { createThings, createMaterials } from './wild/things.js';
 import { createAtmosphere } from './scenery/atmosphere.js';
 import { shared } from './scenery/kit.js';
@@ -21,7 +22,7 @@ import { createMotion, follow } from './creatures/motion.js';
 import { createPieces } from './effects/pieces.js';
 import { createFloor } from './effects/floor.js';
 import { drawZone } from './effects/zones.js';
-import { setLight, turnLight } from './effects/air.js';
+import { setLight, turnLight, turnSun } from './effects/air.js';
 import { createQuality, STEPS } from './quality.js';
 import { createBursts } from './effects/bursts.js';
 import { drawStatus } from './effects/statuses.js';
@@ -41,7 +42,7 @@ const SIDE_EDGE = { player: 0x3fd0ff, wild: 0xff3a22 };
 export function createRenderer(canvas, db, sim, models = null, { steady = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
 
   const air = createAtmosphere(scene, renderer);
   // A phone has far more pixels than anybody can see at that size, and gets warm drawing them: at most 1600 across.
@@ -110,7 +111,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   yard.group.visible = false;
   scene.add(yard.group);
 
-  let shownTime = null, aimed = null, shownWorld = null, shownSky = null, skyIn = 0;
+  let shownTime = null, aimed = null, shownWorld = null, shownSky = null, skyIn = 0, chance = 0, sky = null, held = null;
+  const thicken = (w) => Math.min(1, 0.55 * w.rain + 0.65 * w.flakes + 0.5 * w.gale + 0.75 * w.dust + 0.3 * w.ash + 0.35 * w.mist);
   const setLamps = (list) => lamps.forEach((l, i) => { const at = list[i]; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
   function syncWorld(time, dt) {
     const tod = sim.yard ? 'home' : sim.wild ? sim.wild.time : 'day';
@@ -122,12 +124,16 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       air.set(tod);
       setLight(tod, air.toSun); trip?.shows.light(tod, air.toSun); if (!atHome) { trip?.shows.load(renderer, camera); trip?.foes.load(renderer, camera); }
       setLamps(atHome ? yard.lamps : wild.lamps[tod]);
-      if (!atHome) wild.set(tod);
+      if (!atHome) wild.set(tod); else { shownSky = sky = null; wild.airOf(null); }
     }
-    const world = sim.yard ? null : sim.mode?.world ?? null, eyes = sim.mode?.drone?.eyes?.() || sim.player; air.reach(world ? 1.75 : 1);
+    const world = sim.yard ? null : sim.mode?.world ?? null, eyes = sim.mode?.drone?.eyes?.() || sim.player; let first = false; air.reach(world ? 1.75 : 1);
     if (!sim.yard) {
-      if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(eyes.pos, sim.player.pos, dt, steady, sim.mode?.wilds?.gates);
-      if (world && ((skyIn -= dt) <= 0 || shownSky !== world)) { skyIn = 0.25; shownSky = world; const here = world.regions.at(eyes.pos[0], eyes.pos[2]); air.country(here.list, 1 - Math.min(1, Math.max(0, (here.inland - 40) / 240))); wild.airOf(here); } else if (!world && shownSky) { shownSky = null; air.country(null); wild.airOf(null); }
+      if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (world) wild.load(renderer, camera, scene); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(eyes.pos, sim.player.pos, dt, steady, sim.mode?.wilds?.gates);
+      if (world && ((skyIn -= dt) <= 0 || shownSky !== world)) { skyIn = 0.12; first = shownSky !== world; if (first) chance = sim.rng.getState() % 100003; shownSky = world; // the hour and the weather of this trip (wild/hours.js)
+        const here = world.regions.at(eyes.pos[0], eyes.pos[2]), t = sim.mode.time, { a, b, k } = held?.hour ? { a: held.hour, b: held.hour, k: 0 } : hourAt(chance, t, tod); sky = weatherAt(chance, t, here.list, { hour: k < 0.5 ? a : b, ...(held?.front != null ? { front: held.front } : {}) });
+        air.hour(HOURS[a], HOURS[b], k, { cloud: sky.cloud, thick: thicken(sky), storm: sky.storm }); air.country(here.list, 1 - Math.min(1, Math.max(0, (here.inland - 40) / 240))); turnSun(air.toSun);
+        wild.scare([[sim.player.pos[0], sim.player.pos[2], 0], ...sim.agents.filter((a) => a.state === 'active' && !a.captive).map((a) => [a.pos[0], a.pos[2], -4]), ...(sim.mode.field?.foes || []).filter((f) => f.pos && f.kind !== 'nest').map((f) => [f.pos[0], f.pos[2], -3])]); } else if (!world && shownSky) { shownSky = sky = null; air.set(tod); air.country(null); wild.airOf(null); }
+      if (world) { air.shadowSpan = 34; wild.airOf(sky, camera, dt, eyes.pos, first, sim.solids); }
       const list = wild.lampsAt(sim.player.pos, tod, dt); if (list) setLamps(list);
       lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
       if (sim.lantern) { lamps[0].position.set(sim.lantern.pos[0], 0.9 + high(sim.lantern.pos[0], sim.lantern.pos[2]), sim.lantern.pos[2]); lamps[0].color.set(things.lanternColor); lamps[0].distance = 16; }
@@ -513,8 +519,11 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   return {
     /** The plants of the big wild have come in. */
     wildReady: wild.squares.ready,
+    /** For our own pictures: { hour: a name of HOURS, front: 0 clear to 1 storm }, or null to let time go by. */
+    set sky(to) { held = to; skyIn = 0; shownSky = null; },
     foesReady: () => !trip || trip.foes.ready,
     pictures: createPortraits(renderer, db, bodiesOf, materials, wearForm), staff,
+    get animals() { return wild.animals.living; },
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },
     get simpler() { return quality?.level ?? 0; },

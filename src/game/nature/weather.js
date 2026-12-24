@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { seeded, shared, speck } from '../scenery/kit.js';
+import { LAND, landUniforms } from '../heights.js';
 import { climate } from './material.js';
 import { WEATHERS } from './recipes.js';
 
@@ -33,10 +34,10 @@ export function createFalling(kind, seed = 3) {
   geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
   for (let i = 0; i < K.count; i++) { seeds.push(rand(), rand(), rand(), rand()); c.set(rand.pick(K.colors)).convertLinearToSRGB(); colors.push(c.r, c.g, c.b); }
   geo.setAttribute('iSeed', new THREE.InstancedBufferAttribute(new Float32Array(seeds), 4)); geo.setAttribute('iColor', new THREE.InstancedBufferAttribute(new Float32Array(colors), 3)); geo.instanceCount = 0;
-  const uniforms = { uTime: shared.time, went: { value: new THREE.Vector3() }, speed: { value: new THREE.Vector3(0, -1, 0) }, light: { value: 1 } }, shape = { streak: 0, dot: 1, leaf: 2, spark: 3 }[K.shape];
+  const uniforms = { ...landUniforms, uTime: shared.time, went: { value: new THREE.Vector3() }, speed: { value: new THREE.Vector3(0, -1, 0) }, light: { value: 1 } }, shape = { streak: 0, dot: 1, leaf: 2, spark: 3 }[K.shape];
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: K.shape === 'spark' ? THREE.AdditiveBlending : THREE.NormalBlending, defines: { SHAPE: shape },
-    vertexShader: `attribute vec4 iSeed; attribute vec3 iColor; uniform float uTime; uniform vec3 went, speed; varying vec2 vP; varying vec4 vC;
+    vertexShader: `attribute vec4 iSeed; attribute vec3 iColor; uniform float uTime; uniform vec3 went, speed; varying vec2 vP; varying vec4 vC;${LAND}
       void main() {
         vec3 box = vec3( ${K.box[0].toFixed(1)}, ${K.box[1].toFixed(1)}, ${K.box[0].toFixed(1)} ), mid = vec3( cameraPosition.x, max( cameraPosition.y, box.y * 0.5 - 0.4 ), cameraPosition.z );
         float own = iSeed.w * 6.283, slow = 0.75 + 0.5 * iSeed.w;
@@ -44,7 +45,7 @@ export function createFalling(kind, seed = 3) {
         p = mod( p - mid + box * 0.5, box ) - box * 0.5 + mid;
         vP = position.xy; float d = distance( p, cameraPosition ); vec2 size = vec2( ${K.size[0].toFixed(3)}, ${K.size[1].toFixed(3)} ) * ( 0.7 + 0.6 * iSeed.w );
         // Gone near the ground, close to the eye, and at the edge of the box.
-        float show = step( 0.02, p.y ) * smoothstep( 0.5, 1.6, d ) * ( 1.0 - smoothstep( box.x * 0.36, box.x * 0.5, d ) ); vC = vec4( iColor, ${K.alpha.toFixed(2)} * show );
+        float show = step( landAt( p.xz ) + 0.02, p.y ) * smoothstep( 0.5, 1.6, d ) * ( 1.0 - smoothstep( box.x * 0.36, box.x * 0.5, d ) ); vC = vec4( iColor, ${K.alpha.toFixed(2)} * show );
         vec4 v;
         #if SHAPE == 0
           vec3 dir = normalize( speed ), side = normalize( cross( dir, p - cameraPosition ) ); v = viewMatrix * vec4( p + side * position.x * size.x * ( 1.0 + d * 0.05 ) + dir * position.y * size.y, 1.0 );
@@ -88,11 +89,11 @@ export function createFalling(kind, seed = 3) {
 function createSplashes(count = 420, area = 26) {
   const quad = new THREE.PlaneGeometry(2, 2), geo = new THREE.InstancedBufferGeometry(); geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
   geo.setAttribute('iSeed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => speck(i, 5)), 1)); geo.instanceCount = count;
-  const mat = new THREE.ShaderMaterial({ uniforms: { uTime: shared.time, light: { value: 1 } }, transparent: true, depthWrite: false, fog: false,
-    vertexShader: `attribute float iSeed; uniform float uTime; varying vec2 vP; varying float vK; ${HASH}
+  const mat = new THREE.ShaderMaterial({ uniforms: { ...landUniforms, uTime: shared.time, light: { value: 1 } }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `attribute float iSeed; uniform float uTime; varying vec2 vP; varying float vK; ${HASH}${LAND}
       void main() { float t = uTime * 1.9 + iSeed * 37.0, n = floor( t ), k = t - n; vK = k; vP = position.xy; vec2 at = vec2( hash( vec2( n, iSeed * 91.0 ) ), hash( vec2( iSeed * 57.0, n ) ) ) * ${area.toFixed(1)};
         at = mod( at - cameraPosition.xz + ${(area / 2).toFixed(1)}, ${area.toFixed(1)} ) - ${(area / 2).toFixed(1)} + cameraPosition.xz; float r = 0.03 + 0.13 * sqrt( k );
-        gl_Position = projectionMatrix * viewMatrix * vec4( at.x + position.x * r, 0.03, at.y - position.y * r, 1.0 ); }`,
+        gl_Position = projectionMatrix * laid( viewMatrix * vec4( at.x + position.x * r, landAt( at ) + 0.03, at.y - position.y * r, 1.0 ), 0.12 ); }`,
     fragmentShader: 'varying vec2 vP; varying float vK; uniform float light; void main() { float d = length( vP ), ring = smoothstep( 0.62, 0.8, d ) * ( 1.0 - smoothstep( 0.86, 1.0, d ) ); gl_FragColor = vec4( vec3( 0.86, 0.93, 1.0 ) * light, ring * ( 1.0 - vK ) * 0.6 ); }' });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -7; mesh.visible = false;
   return { mesh, set light(k) { mat.uniforms.light.value = k; }, set amount(k) { geo.instanceCount = Math.round(count * k); mesh.visible = k > 0; } };
@@ -103,11 +104,11 @@ export function createMist({ count = 46, area = 90, color = '#dfe8ee', seed = 4 
   const quad = new THREE.PlaneGeometry(2, 2), geo = new THREE.InstancedBufferGeometry(), rand = seeded(seed), seeds = []; geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
   for (let i = 0; i < count; i++) seeds.push(rand(), rand(), rand(), rand());
   geo.setAttribute('iSeed', new THREE.InstancedBufferAttribute(new Float32Array(seeds), 4)); geo.instanceCount = count;
-  const u = { uTime: shared.time, color: { value: new THREE.Color(color).convertLinearToSRGB() }, strength: { value: 0 }, uWindTo: climate.windTo };
+  const u = { ...landUniforms, uTime: shared.time, color: { value: new THREE.Color(color).convertLinearToSRGB() }, strength: { value: 0 }, uWindTo: climate.windTo };
   const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, fog: false,
-    vertexShader: `attribute vec4 iSeed; uniform float uTime; uniform vec2 uWindTo; varying vec2 vP; varying float vA, vY;
+    vertexShader: `attribute vec4 iSeed; uniform float uTime; uniform vec2 uWindTo; varying vec2 vP; varying float vA, vY;${LAND}
       void main() { float area = ${area.toFixed(1)}; vec2 at = iSeed.xy * area + uWindTo * uTime * ( 0.35 + 0.4 * iSeed.z ); at = mod( at - cameraPosition.xz + area * 0.5, area ) - area * 0.5 + cameraPosition.xz;
-        vec4 v = viewMatrix * vec4( at.x, 0.9 + iSeed.w * 1.4, at.y, 1.0 ); vec2 size = vec2( 9.0 + 7.0 * iSeed.z, 2.1 + 1.6 * iSeed.w ); vP = position.xy; vY = 0.9 + iSeed.w * 1.4 + position.y * size.y; v.xy += position.xy * size;
+        vec4 v = viewMatrix * vec4( at.x, landAt( at ) + 0.9 + iSeed.w * 1.4, at.y, 1.0 ); vec2 size = vec2( 9.0 + 7.0 * iSeed.z, 2.1 + 1.6 * iSeed.w ); vP = position.xy; vY = 0.9 + iSeed.w * 1.4 + position.y * size.y; v.xy += position.xy * size;
         float d = - v.z; vA = smoothstep( 3.0, 15.0, d ) * ( 1.0 - smoothstep( area * 0.34, area * 0.5, d ) ); gl_Position = projectionMatrix * v; }`,
     fragmentShader: 'varying vec2 vP; varying float vA, vY; uniform vec3 color; uniform float strength; void main() { float d = max( 0.0, 1.0 - length( vP ) ); gl_FragColor = vec4( color, d * d * ( 3.0 - 2.0 * d ) * vA * strength * 0.4 * smoothstep( 0.0, 1.1, vY ) ); }' });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false;
@@ -142,6 +143,8 @@ export function createWeather() {
       splashes.amount = now.rain || 0; mist.strength = now.mist || 0; climate.wet.value = now.wet || 0; climate.snow.value = now.snow || 0; climate.wind.value = now.wind ?? 1;
       if (sky) this.lightFrom(sky);
     },
+    /** Makes these kinds ready, so that nothing stops when the first drop falls. Compile `group` after it. */
+    prepare(list) { for (const k of list) falling(k); },
     lightFrom(sky) { const c = sky.uniforms.haze.value; light = Math.min(1, 0.32 + 0.85 * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1)); for (const f of kinds.values()) f.light = light; splashes.light = light; mist.color = c.clone().lerp(new THREE.Color(1, 1, 1), 0.18); },
     update(camera, time, sky = null) { for (const f of kinds.values()) if (f.mesh.visible) f.update(time); const k = storm.update(camera, time, !!now.lightning); if (sky && sky.uniforms.flash.value !== k) sky.flash(k); },
     dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); group.removeFromParent(); climate.wet.value = 0; climate.snow.value = 0; climate.wind.value = 1; },

@@ -71,30 +71,10 @@ export function createSky(scene, renderer, nature, { horizon = HORIZONS.peaks, m
     'varying float vA, vBig; varying vec3 vC; uniform float stars; void main() { vec2 p = abs( gl_PointCoord - 0.5 ) * 2.0; float round = 1.0 - smoothstep( 0.6, 1.0, length( p ) ), sharp = clamp( 1.0 - sqrt( p.x ) - sqrt( p.y ) + 0.12, 0.0, 1.0 ) * 3.0; gl_FragColor = vec4( vC, min( 1.0, mix( round, sharp, vBig ) ) * vA * stars ); }', { transparent: true })); stars.renderOrder = -39;
 
   // ---- The moon ----------------------------------------------------------------------------------------
-  const moon = new THREE.Group(), pieces = [], rock = plain({ ...u, moonDir: { value: moonDir } }, FACES,
-    'varying vec3 vC, vN, vAt; varying float vGlow; uniform vec3 top, middle; uniform float moon; void main() { float lit = 0.5 + 0.5 * dot( normalize( vN ), normalize( cameraPosition - vAt + vec3( -260.0, 220.0, 0.0 ) ) ); vec3 c = vC * mix( vec3( 0.5, 0.58, 0.76 ), vec3( 1.02, 1.04, 1.02 ), smoothstep( 0.25, 0.9, lit ) ); c = mix( c, vC * 1.1, vGlow ); gl_FragColor = vec4( mix( mix( top, middle, 0.3 ), c, 0.94 * moon ), 1.0 ); }', { depthWrite: true });
-  if (nature.has('moon1')) {
-    moon.add(new THREE.Mesh(nature.shape('moon1'), rock));
-    const loose = new THREE.Mesh(nature.shape('moonpieces1'), rock); moon.add(loose); pieces.push(loose);
-  }
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(74, 74), plain({ moon: u.moon }, 'varying vec2 vP; void main() { vP = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    'varying vec2 vP; uniform float moon; void main() { float d = max( 0.0, 1.0 - length( vP ) ); gl_FragColor = vec4( vec3( 0.5, 0.72, 0.86 ) * d * d * 0.42 * moon, 1.0 ); }', { transparent: true, blending: THREE.AdditiveBlending }));
-  halo.position.z = -14; halo.renderOrder = -38; moon.add(halo); for (const m of moon.children) if (m !== halo) m.renderOrder = -37;
-  moon.scale.setScalar(5 * moonSize);
+  const moon = createMoon(nature, u, moonDir, moonSize);
 
   // ---- Northern lights: two hanging curtains -------------------------------------------------------------
-  const strip = (from, to, r, base, high, id) => {
-    const g = new THREE.BufferGeometry(), p = [], q = [], index = [], n = 90;
-    for (let i = 0; i <= n; i++) { const k = i / n, a = from + (to - from) * k, rr = r + 40 * Math.sin(k * 9 + id * 2), y = base + 16 * Math.sin(k * 7 + id) + 9 * Math.sin(k * 17 + id * 3); for (const h of [0, 1]) { p.push(Math.sin(a) * rr, y + h * high, -Math.cos(a) * rr); q.push(k, h); } if (i < n) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q, 2)); g.setIndex(index); return g;
-  };
-  const lights = plain({ uTime: shared.time, aurora: u.aurora }, 'varying vec2 vUv2; uniform float uTime; void main() { vUv2 = uv; vec3 p = position; p.y += 8.0 * sin( uTime * 0.17 + uv.x * 12.0 ); p.x += 9.0 * sin( uTime * 0.11 + uv.x * 8.0 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1.0 ); }',
-    `varying vec2 vUv2; uniform float uTime, aurora; ${NOISE}
-     void main() { float x = vUv2.x, h = vUv2.y; float folds = 0.35 + 0.65 * noise( vec2( x * 26.0 + uTime * 0.12, uTime * 0.05 ) ), rays = 0.55 + 0.45 * noise( vec2( x * 150.0 - uTime * 0.3, h * 1.4 ) );
-       float body = smoothstep( 0.0, 0.06, h ) * pow( 1.0 - h, 1.7 ), ends = smoothstep( 0.0, 0.14, x ) * smoothstep( 1.0, 0.86, x );
-       vec3 c = mix( vec3( 0.2, 0.95, 0.62 ), vec3( 0.56, 0.36, 0.96 ), smoothstep( 0.08, 0.62, h + 0.25 * noise( vec2( x * 9.0, 2.0 ) ) ) );
-       gl_FragColor = vec4( c * folds * rays * body * ends * aurora * 0.62, 1.0 ); }`, { transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const curtains = [strip(-1.35, 0.5, 620, 95, 130, 1), strip(-0.5, 1.25, 680, 135, 150, 4)].map((g) => { const m = new THREE.Mesh(g, lights); m.renderOrder = -36; return m; });
+  const curtains = createCurtains(u.aurora, 1);
 
   // ---- Clouds: three rings, drawn once for each shape ---------------------------------------------------------
   const cloudMat = plain(u, FACES, 'varying vec3 vC, vN, vAt; uniform vec3 cloud, cloudShade, haze, sunAt; uniform float flash; void main() { float k = smoothstep( -0.75, 0.55, dot( normalize( vN ), normalize( sunAt * 0.6 + vec3( 0.0, 1.0, 0.0 ) ) ) ); vec3 c = mix( cloudShade, cloud, k ); c = mix( c, haze, 0.12 * ( 1.0 - smoothstep( 20.0, 110.0, vAt.y ) ) ); gl_FragColor = vec4( c + flash * 0.35, 1.0 ); }', { depthWrite: true });
@@ -150,13 +130,45 @@ export function createSky(scene, renderer, nature, { horizon = HORIZONS.peaks, m
     follow(camera, focus, time) {
       if (every > 1 && frame++ % every === 0) renderer.shadowMap.needsUpdate = true;
       const p = camera.position; dome.position.copy(p); stars.position.copy(p); for (const m of curtains) m.position.set(p.x, 0, p.z);
-      moon.position.copy(moonDir).multiplyScalar(560).add(p); moon.lookAt(p); for (const q of pieces) { q.rotation.z = 0.02 * Math.sin(time * 0.05); q.position.y = 0.3 * Math.sin(time * 0.11); }
+      moon.position.copy(moonDir).multiplyScalar(560).add(p); moon.lookAt(p); moon.drift(time);
       land.position.set(p.x * 0.85, 0, p.z * 0.85); clouds.position.set(p.x * 0.9, 0, p.z * 0.9); clouds.rotation.y = time * 0.0022;
       const step = (shadowSpan * 2) / 2048; spot.copy(focus).applyQuaternion(turn); spot.x = Math.round(spot.x / step) * step; spot.y = Math.round(spot.y / step) * step; spot.applyQuaternion(back);
       sun.target.position.copy(spot); sun.position.copy(spot).addScaledVector(dir, 85);
     },
     dispose() { climate.cool.value = 0; shared.cloudShade.value = 0; scene.remove(sky, fill, sun, sun.target); sun.shadow.map?.dispose(); for (const m of [...drifting, ...land.children]) m.dispose(); scene.fog = null; },
   };
+}
+
+/** The broken moon with its loose pieces. `u` holds top, middle and moon (0 to 1). `drift(time)` lets the pieces float. */
+export function createMoon(nature, u, moonDir, moonSize = 1) {
+  const moon = new THREE.Group(), pieces = [], rock = plain({ ...u, moonDir: { value: moonDir } }, FACES,
+    'varying vec3 vC, vN, vAt; varying float vGlow; uniform vec3 top, middle; uniform float moon; void main() { float lit = 0.5 + 0.5 * dot( normalize( vN ), normalize( cameraPosition - vAt + vec3( -260.0, 220.0, 0.0 ) ) ); vec3 c = vC * mix( vec3( 0.5, 0.58, 0.76 ), vec3( 1.02, 1.04, 1.02 ), smoothstep( 0.25, 0.9, lit ) ); c = mix( c, vC * 1.1, vGlow ); gl_FragColor = vec4( mix( mix( top, middle, 0.3 ), c, 0.94 * moon ), 1.0 ); }', { depthWrite: true });
+  if (nature.has('moon1')) {
+    moon.add(new THREE.Mesh(nature.shape('moon1'), rock));
+    const loose = new THREE.Mesh(nature.shape('moonpieces1'), rock); moon.add(loose); pieces.push(loose);
+  }
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(74, 74), plain({ moon: u.moon }, 'varying vec2 vP; void main() { vP = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    'varying vec2 vP; uniform float moon; void main() { float d = max( 0.0, 1.0 - length( vP ) ); gl_FragColor = vec4( vec3( 0.5, 0.72, 0.86 ) * d * d * 0.42 * moon, 1.0 ); }', { transparent: true, blending: THREE.AdditiveBlending }));
+  halo.position.z = -14; halo.renderOrder = -38; moon.add(halo); for (const m of moon.children) if (m !== halo) m.renderOrder = -37;
+  moon.scale.setScalar(5 * moonSize);
+  moon.drift = (time) => { for (const q of pieces) { q.rotation.z = 0.02 * Math.sin(time * 0.05); q.position.y = 0.3 * Math.sin(time * 0.11); } };
+  return moon;
+}
+
+/** Northern lights: two hanging curtains. `strength` is a uniform from 0 to 1, `size` how far away they hang. */
+export function createCurtains(strength, size = 1) {
+  const strip = (from, to, r, base, high, id) => {
+    const g = new THREE.BufferGeometry(), p = [], q = [], index = [], n = 90;
+    for (let i = 0; i <= n; i++) { const k = i / n, a = from + (to - from) * k, rr = r + 40 * Math.sin(k * 9 + id * 2), y = base + 16 * Math.sin(k * 7 + id) + 9 * Math.sin(k * 17 + id * 3); for (const h of [0, 1]) { p.push(Math.sin(a) * rr, y + h * high, -Math.cos(a) * rr); q.push(k, h); } if (i < n) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q, 2)); g.setIndex(index); return g;
+  };
+  const lights = plain({ uTime: shared.time, aurora: strength }, 'varying vec2 vUv2; uniform float uTime; void main() { vUv2 = uv; vec3 p = position; p.y += 8.0 * sin( uTime * 0.17 + uv.x * 12.0 ); p.x += 9.0 * sin( uTime * 0.11 + uv.x * 8.0 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1.0 ); }',
+    `varying vec2 vUv2; uniform float uTime, aurora; ${NOISE}
+     void main() { float x = vUv2.x, h = vUv2.y; float folds = 0.35 + 0.65 * noise( vec2( x * 26.0 + uTime * 0.12, uTime * 0.05 ) ), rays = 0.55 + 0.45 * noise( vec2( x * 150.0 - uTime * 0.3, h * 1.4 ) );
+       float body = smoothstep( 0.0, 0.06, h ) * pow( 1.0 - h, 1.7 ), ends = smoothstep( 0.0, 0.14, x ) * smoothstep( 1.0, 0.86, x );
+       vec3 c = mix( vec3( 0.2, 0.95, 0.62 ), vec3( 0.56, 0.36, 0.96 ), smoothstep( 0.08, 0.62, h + 0.25 * noise( vec2( x * 9.0, 2.0 ) ) ) );
+       gl_FragColor = vec4( c * folds * rays * body * ends * aurora * 0.62, 1.0 ); }`, { transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  return [strip(-1.35, 0.5, 620, 95, 130, 1), strip(-0.5, 1.25, 680, 135, 150, 4)].map((g) => { g.scale(size, size, size); const m = new THREE.Mesh(g, lights); m.renderOrder = -36; return m; });
 }
 
 /** Shooting stars, one now and then. Add `group` to the scene. */
