@@ -170,8 +170,8 @@ test('staying longer brings worse, and the old ring is a second way home once th
   const w = quiet(out({ setup: (c) => { c.hearth = 3; } })); w.mode.raidIn = 1e9;
   w.mode.clock = T.danger.stages[2].from + 1; w.run(0.1); assert.equal(w.mode.stage, 2);
   w.mode.clock = 0; w.mode.stage = 0; w.sim.player.pos = [T.ring.at[0], 0, T.ring.at[1]]; w.F.units.length = 0;
-  assert.ok(w.mode.act.gather()?.ring); assert.ok(w.mode.waking); assert.ok(w.F.foes.length > 5, 'they heard it'); w.F.foes.length = 0; w.mode.raidIn = 1e9;
-  w.run(T.ring.seconds + 0.2); assert.equal(w.mode.result.way, 'ring');
+  assert.ok(w.mode.act.gather()?.ring); assert.ok(w.mode.waking); w.run(0.1); assert.ok(w.F.foes.length > 5, 'they heard it');
+  const peace = (s) => { for (let t = 0; t < s; t += 0.1) { w.F.foes.length = 0; w.run(0.1); } }; peace(T.ring.seconds / T.ring.inside + 0.5); assert.equal(w.mode.result.way, 'ring');
   const cold = quiet(out()); cold.sim.player.pos = [T.ring.at[0], 0, T.ring.at[1]]; assert.equal(cold.mode.act.gather(), null);
 });
 
@@ -222,4 +222,20 @@ test('at home everyone roams, and every station can be reached', () => {
   for (const a of all) { assert.ok(Math.hypot(a.pos[0], a.pos[2]) < db.home.yard.radius, a.card.name); assert.equal(inside(campSolids(db), a.pos, 0), null, a.card.name); }
   const pen = T.home.guestSpot; for (const a of all.filter((x) => x.yard.kind === 'guest')) assert.ok(Math.hypot(a.pos[0] - pen.at[0], a.pos[2] - pen.at[1]) < pen.range + 0.8);
   const home = all.find((a) => a.yard.kind === 'home'); sim.player.pos = [home.pos[0], 0, home.pos[2] - 0.8]; assert.ok(nearStation(db, sim));
+});
+
+test('a way home wakes by itself while the player is about, and whoever stands on it slows it or holds it', () => {
+  const R = T.ring, wake = () => { const w = quiet(out({ setup: (c) => { c.hearth = 3; } })); w.mode.wilds.step = () => {}; w.F.units.length = 0; w.F.foes.length = 0; w.sim.player.pos = [R.at[0], 0, R.at[1]]; w.mode.act.gather(); w.run(0.1); w.F.foes.length = 0; w.mode.waking.wave = 9; w.mode.raidIn = 1e9; w.go = (d) => { w.sim.player.pos = [R.at[0], 0, R.at[1] + d]; }; return w; };
+  const speed = (w) => { const t = w.mode.waking.t; w.run(1); return w.mode.waking.t - t; }, near = (a, b, why) => assert.ok(Math.abs(a - b) < 0.05, `${why}: ${a}`);
+  const w = wake(); near(speed(w), R.inside, 'faster beside it'); w.go(20); near(speed(w), 1, 'and by itself');
+  const put = (kind) => { const f = w.F.addFoe(kind, [R.at[0], 0, R.at[1]], { holds: true }); f.stun = 99; return f; };
+  put('shard'); put('shard'); near(speed(w), 1 - 2 * R.each, 'two small ones slow it'); put('brute'); near(speed(w), 0, 'a brute holds it'); w.F.foes.length = 0;
+  w.go(R.stray + 20); assert.ok(speed(w) < 0, 'it needs somebody about'); w.go(20);
+  w.mode.waking.t = R.seconds - 0.01; w.run(0.2); assert.equal(w.mode.waking, null); assert.equal(w.mode.state, 'play', 'it waits for you'); assert.equal(w.mode.open.length, 1);
+  put('brute'); w.go(0); w.run(0.1); assert.equal(w.mode.result.way, 'ring');
+});
+
+test('those who come to stop it go for the way home, and stand on it', () => {
+  const w = quiet(out({ setup: (c) => { c.hearth = 3; } })), R = T.ring; w.mode.wilds.step = () => {}; w.F.units.length = 0; w.F.foes.length = 0; w.sim.player.pos = [R.at[0], 0, R.at[1]]; w.mode.act.gather(); w.sim.player.pos = [R.at[0] + 50, 0, R.at[1]];
+  w.run(10); assert.ok(w.mode.waking.foes >= 3, `${w.mode.waking.foes} on it`); assert.ok(w.F.foes.every((f) => !f.hunt));
 });

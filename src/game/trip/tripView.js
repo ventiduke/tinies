@@ -53,6 +53,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     for (const f of mode.field.finds) if (!f.taken && f.id === db.mountain.lift && Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]) < 38) shows.keep(`h${f.seed}`, 'loot', f.pos, { tint: '#ff8ac8', size: 0.9 });
     // Old gates: a light under those that are awake, and the same stir as in the ring while one wakes.
     for (const g of mode.wilds.gates) { if (Math.hypot(g.pos[0] - me[0], g.pos[2] - me[2]) > 90) continue; const k = w?.gate === g ? w.t / T.ring.seconds : 0; if (k || g.awake) stir(g.pos[0], g.pos[2], db.lands.gates.reach, k, t); }
+    for (const o of mode.open) { shows.keep(`way${o.at[0]}`, 'portal', o.at, { size: 1.5, tint: '#8fe8ff' }); stir(o.at[0], o.at[2], o.reach, 0.8, t); } // it stands open
     for (const s of mode.sites) {
       const c = s.captive; if (!c || c.captive === 'taken') continue;
       const [x, y, z] = c.pos, r = Math.max(0.62, c.radius * 1.55), eyes = mode.drone.eyes().pos, near = Math.hypot(x - eyes[0], z - eyes[2]);

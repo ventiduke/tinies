@@ -57,18 +57,18 @@ export function createWilds(sim, mode, world, luck, make) {
 
   /** The middle was filled by hand already; the others fill or wake up. */
   wilds.look = () => {
-    const p = sim.player.pos;
-    for (const c of world.around(p[0], p[2], L.awake)) {
+    const p = sim.player.pos, eyes = mode.drone?.flying ? [p, mode.drone.pos] : [p], away = (c) => Math.min(...eyes.map((e) => world.away(c, e[0], e[2]))); // the drone wakes the land it flies over
+    for (const c of eyes.flatMap((e) => world.around(e[0], e[2], L.awake))) {
       const key = c.middle ? 'middle' : c.key, s = squares.get(key);
-      if (s?.awake || world.away(c, p[0], p[2]) > L.awake) continue;
+      if (s?.awake || away(c) > L.awake) continue;
       if (!s) { squares.set(key, { cell: c, awake: true, foes: [], finds: [], food: [] }); if (!c.middle) fill(c); continue; }
       s.awake = true; F.foes.push(...s.foes); F.finds.push(...s.finds); F.morsels.push(...s.food); s.foes = []; s.finds = []; s.food = [];
     }
     let slept = false;
-    for (const s of squares.values()) if (s.awake && world.away(s.cell, p[0], p[2]) > L.asleep) { s.awake = false; slept = true; }
+    for (const s of squares.values()) if (s.awake && away(s.cell) > L.asleep) { s.awake = false; slept = true; }
     // A foe rests with its square, unless it is still after somebody close by. Whoever came hunting and was left behind gives up.
     F.foes = F.foes.filter((f) => {
-      const d = d2(f.pos, p); if (f.leaves && d > 38) return false; f.far = d > L.awake * 0.6 && !f.hunt;
+      if (f.leaves && d2(f.pos, p) > 38) return false; const d = Math.min(...eyes.map((e) => d2(f.pos, e))); f.far = d > L.awake * 0.6 && !f.hunt;
       if (d < L.awake) return true;
       const key = f.square ??= f.nest ? nestSquare(f.nest) : null; if (!key) return d < L.asleep;
       const s = squares.get(key); if (!s || s.awake) return true;

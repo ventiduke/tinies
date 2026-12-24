@@ -126,7 +126,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     }
     const world = sim.yard ? null : sim.mode?.world ?? null, eyes = sim.mode?.drone?.eyes?.() || sim.player; air.reach(world ? 1.75 : 1);
     if (!sim.yard) {
-      if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(sim.player.pos, eyes.pos, dt, steady, sim.mode?.wilds?.gates);
+      if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(eyes.pos, sim.player.pos, dt, steady, sim.mode?.wilds?.gates);
       const list = wild.lampsAt(sim.player.pos, tod, dt); if (list) setLamps(list);
       lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
       if (sim.lantern) { lamps[0].position.set(sim.lantern.pos[0], 0.9 + high(sim.lantern.pos[0], sim.lantern.pos[2]), sim.lantern.pos[2]); lamps[0].color.set(things.lanternColor); lamps[0].distance = 16; }

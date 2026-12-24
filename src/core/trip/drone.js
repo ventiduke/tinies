@@ -1,4 +1,4 @@
-// The drone, and what the player knows of the wild. For a few seconds the player sees through a small
+// The drone, and what the player knows of the wild. For a minute or so the player sees through a small
 // flying eye and tags what lies ahead, while their body stands still and can be hit. Only what
 // was seen on foot or tagged gets a marker, and it keeps it for the rest of the trip.
 // Numbers are in data/trip.json ("drone"). Nothing here uses the game's chance, so it cannot shift a trip.
@@ -88,10 +88,10 @@ export function createDrone(sim, mode) {
     if ((drone.left -= dt) <= 0) { drone.left = 0; drone.back('empty'); return; }
     if (input.yaw != null) drone.yaw = input.yaw;
     if (input.pitch != null) drone.pitch = clamp(input.pitch, R.lowest, R.highest);
-    // It flies to where it looks. Jump lifts it straight up.
+    // It flies to where it looks. Jump lifts it straight up, and whoever sprints with it gets there sooner.
     const sy = Math.sin(drone.yaw), cy = Math.cos(drone.yaw), f = input.forward || 0, s = input.strafe || 0, cp = Math.cos(drone.pitch);
-    const want = [sy * cp * f - cy * s, Math.sin(drone.pitch) * f + (input.jump ? 1 : 0), cy * cp * f + sy * s], l = Math.max(1, Math.hypot(...want)), k = 1 - Math.exp(-R.ease * dt), was = up(drone.pos);
-    for (let i = 0; i < 3; i++) { drone.vel[i] += ((want[i] / l) * R.speed - drone.vel[i]) * k; drone.pos[i] += drone.vel[i] * dt; }
+    const speed = R.speed * (input.sprint ? R.fast : 1), want = [sy * cp * f - cy * s, Math.sin(drone.pitch) * f + (input.jump ? 1 : 0), cy * cp * f + sy * s], l = Math.max(1, Math.hypot(...want)), k = 1 - Math.exp(-R.ease * dt), was = up(drone.pos);
+    for (let i = 0; i < 3; i++) { drone.vel[i] += ((want[i] / l) * speed - drone.vel[i]) * k; drone.pos[i] += drone.vel[i] * dt; }
     // It keeps its height while the land goes up and down below it, and never flies much higher than where it started.
     const now = up(drone.pos); drone.pos[1] = Math.max(R.height[0], Math.min(drone.pos[1] + was - now, Math.max(R.height[1] + drone.from - now, R.height[0])));
     keepOut(sim.solids, drone.pos, 0.5, { vel: drone.vel });
