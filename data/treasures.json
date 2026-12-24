@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "take": [2, 3],
+  "third": 8,
+  "chest": {
+    "reach": 2.4, "seconds": 2.2, "treasure": 3.6, "star": 1.6, "stray": 3.4, "loud": 17, "finds": 3, "glint": 90
+  },
+  "stages": [
+    { "gives": 0, "say": null },
+    { "gives": 1, "say": "Nests, chests and stars hold more now" },
+    { "gives": 2, "say": "The wild gives its best to those who stay" },
+    { "gives": 4, "say": "Everything is worth twice as much. Can you still get home?" }
+  ],
+  "stars": {
+    "from": [18, 40], "every": [70, 100], "stage": 1, "seconds": 95, "falls": 2.2, "near": [42, 86], "hearts": [1, 2, 3, 4], "finds": 2, "treasure": [0, 0, 0.18, 0.6],
+    "draws": [{}, { "shard": 4 }, { "shard": 5, "wolf": 1 }, { "shard": 5, "wolf": 1, "brute": 1 }], "after": 14
+  },
+  "leads": {
+    "offers": 3, "farthest": 2600,
+    "kinds": [
+      { "id": "nests", "icon": "nest", "first": true, "n": 2, "reward": { "heartstone": 2 }, "name": "Free who they hold", "line": "Break two nests, or take what they keep, and get home." },
+      { "id": "treasure", "icon": "treasure", "name": "{treasure}", "line": "A chest at {place}. {does}." },
+      { "id": "lair", "icon": "fear", "reward": { "heartstone": 6 }, "name": "{foe}", "line": "Beat it at {place}, and get home." },
+      { "id": "stars", "icon": "star", "n": 2, "reward": { "heartstone": 5 }, "name": "Catch two falling stars", "line": "They fall once something stirs. Stay out that long, and get home." },
+      { "id": "quiet", "icon": "eye", "n": 2, "reward": { "heartstone": 4 }, "name": "Hands of a thief", "line": "Take something from two nests while they sleep, and get home." },
+      { "id": "chests", "icon": "chest", "n": 3, "reward": { "heartstone": 4 }, "name": "Open three chests", "line": "They stand at landmarks and in ruins. Something always guards them." },
+      { "id": "gloom", "icon": "moon", "reward": { "heartstone": 7 }, "name": "Out of the Gloom", "line": "Stay until the Gloom comes, and get home all the same." }
+    ]
+  },
+  "treasures": [
+    { "id": "warmScarf", "in": "meadow", "name": "Warm scarf", "does": "You have 30 more health", "gives": { "health": 30 }, "color": "#e2574c" },
+    { "id": "seedPouch", "in": "meadow", "name": "Deep pouch", "does": "Two more places in the sack", "gives": { "slots": 2 }, "color": "#c98a4b" },
+    { "id": "barkCharm", "in": "forest", "name": "Bark charm", "does": "Your friends have a quarter more health", "gives": { "friendHealth": 0.25 }, "color": "#8a6a48" },
+    { "id": "mossSlippers", "in": "forest", "name": "Moss slippers", "does": "Everybody notices you later, sneaking or not", "gives": { "quiet": 0.7 }, "color": "#7fb356" },
+    { "id": "reedFlute", "in": "marsh", "name": "Reed flute", "does": "What your friend and your staff can do is ready a fifth sooner", "gives": { "cool": 0.8 }, "color": "#c8c06a" },
+    { "id": "glowJar", "in": "marsh", "name": "Glow jar", "does": "The drone charges twice as fast", "gives": { "charge": 0.5 }, "color": "#8fe8c0" },
+    { "id": "amberLeaf", "in": "autumn", "name": "Amber leaf", "does": "Your friends learn a third faster", "gives": { "learn": 0.33 }, "color": "#f0a030" },
+    { "id": "copperAcorn", "in": "autumn", "name": "Copper acorn", "does": "Your friends set out one level higher", "gives": { "level": 1 }, "color": "#d07a48" },
+    { "id": "hawkFeather", "in": "pine", "name": "Hawk feather", "does": "You jump a good deal higher", "gives": { "jump": 1.22 }, "color": "#d8c8a8" },
+    { "id": "longKnot", "in": "pine", "name": "Long knot", "does": "Your staff reaches a step farther", "gives": { "reach": 0.9 }, "color": "#b9a27a" },
+    { "id": "iceNeedle", "in": "snow", "name": "Ice needle", "does": "It points at treasure that is close, on the compass", "gives": { "sense": 420 }, "color": "#a8e0ff" },
+    { "id": "thickMitten", "in": "snow", "name": "Thick mitten", "does": "You mend by yourself when nobody has hurt you for a while", "gives": { "mend": 1.6 }, "color": "#e8e4f0" },
+    { "id": "seaLens", "in": "coast", "name": "Sea lens", "does": "The drone flies half as long again", "gives": { "flight": 1.5 }, "color": "#6fc8d8" },
+    { "id": "tideBell", "in": "coast", "name": "Tide bell", "does": "Ways home wake much faster", "gives": { "wake": 1.6 }, "color": "#e0b850" },
+    { "id": "sunDisc", "in": "desert", "name": "Sun disc", "does": "Your staff hits a quarter harder", "gives": { "strike": 1.25 }, "color": "#ffc83a" },
+    { "id": "sandClock", "in": "desert", "name": "Sand clock", "does": "Danger grows a fifth more slowly", "gives": { "late": 0.8 }, "color": "#e8c890" },
+    { "id": "emberHeart", "in": "ash", "name": "Ember heart", "does": "Your friends hit a fifth harder", "gives": { "friendDamage": 0.2 }, "color": "#ff6a3a" },
+    { "id": "blackStone", "in": "ash", "name": "Black sling stone", "does": "What you throw reaches a quarter wider", "gives": { "wide": 1.25 }, "color": "#5a5468" },
+    { "id": "brassSpring", "in": "city", "name": "Brass spring", "does": "You are a tenth faster", "gives": { "speed": 1.1 }, "color": "#d8a848" },
+    { "id": "tinSafe", "in": "city", "name": "Tin safe", "does": "If you fall, the first two places of the sack come home anyway", "gives": { "keep": 2 }, "color": "#98a4b0" },
+    { "id": "giantTooth", "from": "giant", "name": "Stone tooth", "does": "Every nest and chest holds one more heartstone", "gives": { "hearts": 1 }, "color": "#cfc6b4" },
+    { "id": "burntScale", "from": "wyvern", "name": "Burnt scale", "does": "You can dodge again much sooner", "gives": { "dodge": 0.55 }, "color": "#b8442e" },
+    { "id": "spareCore", "from": "guardian", "name": "Spare core", "does": "Once on a trip you get up again after a fall", "gives": { "again": 1 }, "color": "#7ac8ff" }
+  ]
+}

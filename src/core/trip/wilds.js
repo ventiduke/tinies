@@ -9,7 +9,7 @@ import { mix } from './world.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
-/** `make` puts things into the trip: { site, find, food, guard }. `luck` is this trip's own chance. */
+/** `make` puts things into the trip: { site, find, food, guard, chest, treasure }. `luck` is this trip's own chance. */
 export function createWilds(sim, mode, world, luck, make) {
   const db = sim.db, L = db.lands, T = db.trip, F = mode.field, time = mode.kit.time, squares = new Map();
   const wilds = { squares, gates: [], timer: 0 };
@@ -20,12 +20,14 @@ export function createWilds(sim, mode, world, luck, make) {
     const blocked = (at) => !!c.built?.length && !!inside(sim.solids, at, 1) || !!c.town && !!inside(sim.solids, at, 0.6);
     const near = (room) => { let at; for (let k = 0; k < 8; k++) { const a = r.range(0, 6.283), q = c.radius * Math.sqrt(r.next()) * room; at = [x + Math.sin(a) * q, 0, z + Math.cos(a) * q]; if (!blocked(at)) break; } return at; };
     const guards = (list, id, at, tough = 1) => { for (const [kind, n] of Object.entries(list)) for (let k = 0; k < n; k++) { const a = r.range(0, 6.283), q = r.range(2.4, 6.5); make.guard(kind, [at[0] + Math.sin(a) * q, 0, at[1] + Math.cos(a) * q], tough, tier, id); } };
+    /** A chest with a few things in it, more of them where there are no heartstones. It looks towards the middle of its place. */
+    const chest = (q, hearts, ids, treasure = null) => { const what = r.pick(ids), X = sim.db.treasures.chest; make.chest([q[0], 0, q[1]], { treasure, hearts, finds: Array.from({ length: hearts ? 1 : X.finds }, () => what) }, { key: c.key, yaw: Math.hypot(q[0] - x, q[1] - z) > 1.5 ? Math.atan2(x - q[0], z - q[1]) : c.turn }); };
     /** Somewhere in the square where one can stand: not in the river, not on a wall of rock. */
     const open = (rim) => { let at; for (let k = 0; k < 8; k++) { at = [r.range(c.box[0] + rim, c.box[2] - rim), 0, r.range(c.box[1] + rim, c.box[3] - rim)]; if (world.heightAt(at[0], at[2]) > 0.2 && world.steepAt(at[0], at[2]) < 0.75 && !blocked(at)) break; } return at; };
     if (c.town) { // safe ones have food and a few things left out; ruins are guarded, and worth a look
       const D = c.town; for (let k = L.town.finds + tier.more; k > 0; k--) make.find(r.pick(own), near(0.8));
       if (D.haven) { for (let k = L.town.food; k > 0; k--) make.food(near(0.6)); return; }
-      const at = D.caches.map((q) => placed(c, q)); guards(D.guards, null, at[0]); for (const [n, q] of at.entries()) { if (n) guards({ shard: 3 }, null, q); make.find(n || !tier.cache ? r.pick(own) : 'heartstone', [q[0], 0, q[1]], n || !tier.cache ? T.findCount + 1 : tier.cache); } make.find('heartstone', near(0.4), 1);
+      const at = D.caches.map((q) => placed(c, q)); guards(D.guards, null, at[0]); for (const [n, q] of at.entries()) { if (n) guards({ shard: 3 }, null, q); chest(q, n ? 0 : tier.cache, own, n ? null : make.treasure(c.key)); } make.find('heartstone', near(0.4), 1);
       return;
     }
     if (c.gate) wilds.gates.push({ key: c.key, at: c.gate.at, pos: [x, 0, z], awake: known(c.key), known: known(c.key), tier });
@@ -37,7 +39,7 @@ export function createWilds(sim, mode, world, luck, make) {
     } else if (c.mark?.boss) { const f = make.guard(c.mark.boss, [x, 0, z], 1, tier, c.key); f.asleep = true; f.lair = c.mark.id; f.yaw = c.turn + Math.PI; f.hearts = L.lair.hearts + tier.hearts; for (let k = 2; k > 0; k--) make.food(near(0.8)); return;
     } else if (c.mark) { // something always waits at a landmark, and farther out it is worth more
       const at = placed(c, c.mark.cache); guards(c.mark.guards, null, at);
-      if (tier.cache) make.find('heartstone', [at[0], 0, at[1]], tier.cache); else make.find(r.pick(T.early.ids), [at[0], 0, at[1]], T.findCount + 1);
+      chest(at, tier.cache, T.early.ids, make.treasure(c.key));
       for (let k = L.finds.mark + tier.more; k > 0; k--) make.find(r.pick(T.early.ids), near(0.9));
     } else if (c.bank) { for (let k = L.finds.bank + tier.more; k > 0; k--) make.find('marshWater', near(1)); }
     else if (c.look) { make.find(r.pick(own), near(0.4), T.findCount + 1); for (let k = L.finds.look + tier.more; k > 0; k--) make.find(r.pick(own), open(4)); }

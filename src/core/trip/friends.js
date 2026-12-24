@@ -38,7 +38,7 @@ export function createFriends(sim, F, party, rest = null, pack = []) {
 
   function numbers(g) {
     const d = g.def, b = bodyAt(db, d, g.level), k = d.knacks.find((q) => q.kind === 'guard');
-    return { max: b.max * (1 + g.love.health), damage: b.damage * (rested > 0 ? 1 + rest.damage : 1), scale: b.scale, firm: b.firm, steady: b.firm || d.smash, radius: d.radius * b.scale, size: d.radius * 1.8 * b.scale, splash: d.splash ? d.splash * (0.7 + 0.3 * b.scale) : 0, lure: k?.lure || 0, armor: k?.armor || 0 };
+    return { max: b.max * (1 + g.love.health), damage: b.damage * (1 + (g.love.damage || 0)) * (rested > 0 ? 1 + rest.damage : 1), scale: b.scale, firm: b.firm, steady: b.firm || d.smash, radius: d.radius * b.scale, size: d.radius * 1.8 * b.scale, splash: d.splash ? d.splash * (0.7 + 0.3 * b.scale) : 0, lure: k?.lure || 0, armor: k?.armor || 0 };
   }
   function join(g, pos, share = 1) {
     const d = g.def, agent = sim.spawn(g.species, { faction: 'player', pos }), s = numbers(g);

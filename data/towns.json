@@ -332,7 +332,7 @@
         {"kind": "body", "n": 17, "at": [-1,16.4], "r": 0.26, "top": 3.66},
         {"kind": "body", "n": 18, "at": [16,9.6], "r": 0.36, "top": 4.8}
       ] },
-    { "id": "oldCity", "name": "The old city", "in": ["meadow", "autumn", "forest"], "radius": 25, "floor": "stone", "guards": {"shard": 6, "watcher": 1, "spitter": 1}, "caches": [[-11,-9],[13,-8],[2,-20]],
+    { "id": "oldCity", "name": "The old city", "in": ["meadow", "autumn", "forest"], "radius": 25, "floor": "stone", "guards": {"shard": 6, "watcher": 1, "spitter": 1}, "caches": [[-11,-9],[14.8,-6.2],[2,-20]],
       "pieces": [
         {"id": "tower1", "at": [12,-9], "turn": -0.5, "size": 1.15},
         {"id": "car1", "at": [4.6,0.6], "turn": 0.9, "size": 1},
@@ -514,7 +514,7 @@
         {"kind": "body", "n": 14, "at": [-18,2.4], "r": 1.8, "top": 5.02},
         {"kind": "body", "n": 15, "at": [5.6,13], "r": 1.95, "top": 1.47}
       ] },
-    { "id": "hollow", "name": "The monster hollow", "in": ["ash", "autumn", "marsh", "snow", "pine"], "radius": 23, "floor": "dark", "guards": {"shard": 5, "wolf": 3, "spinner": 1}, "caches": [[-0.6,-11],[9.6,3],[-11.4,4]],
+    { "id": "hollow", "name": "The monster hollow", "in": ["ash", "autumn", "marsh", "snow", "pine"], "radius": 23, "floor": "dark", "guards": {"shard": 5, "wolf": 3, "spinner": 1}, "caches": [[-0.6,-9.4],[9.6,3],[-11.4,4]],
       "pieces": [
         {"id": "cavemouth1", "at": [-0.6,-15.5], "turn": 0, "size": 1.5},
         {"id": "ribs1", "at": [-13,-5.5], "turn": 0.9, "size": 1.1},
@@ -554,7 +554,7 @@
       ] }
   ],
   "marks": [
-    { "id": "mill", "name": "The lone windmill", "in": ["meadow", "coast", "autumn"], "radius": 10, "cache": [3.4,2.4], "guards": {"shard": 4},
+    { "id": "mill", "name": "The lone windmill", "in": ["meadow", "coast", "autumn"], "radius": 10, "cache": [3.4,3.6], "guards": {"shard": 4},
       "pieces": [
         {"id": "windmill1", "at": [0,0], "turn": 0.2, "size": 1.4},
         {"id": "haystack1", "at": [5.4,-2], "turn": 0, "size": 1.1},
@@ -709,7 +709,7 @@
         {"kind": "body", "n": 3, "at": [-6.4,-5.4], "half": [2.27,1.06], "turn": 0.6, "top": 2.51},
         {"kind": "body", "n": 4, "at": [6.4,-5.6], "r": 0.81, "top": 6.07}
       ] },
-    { "id": "bones", "name": "The old bones", "in": ["desert", "ash", "snow", "coast", "marsh"], "radius": 10, "cache": [0,0.4], "guards": {"wolf": 3},
+    { "id": "bones", "name": "The old bones", "in": ["desert", "ash", "snow", "coast", "marsh"], "radius": 10, "cache": [4,0.4], "guards": {"wolf": 3},
       "pieces": [
         {"id": "ribs1", "at": [0,-1], "turn": 0.1, "size": 1.6},
         {"id": "skull1", "at": [0.8,7.2], "turn": 0.2, "size": 1.4},

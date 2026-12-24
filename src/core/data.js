@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'city', 'mountain', 'builds'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'city', 'mountain', 'builds', 'treasures'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -30,6 +30,7 @@ export function createDb(raw) {
     lands: raw.lands ? { ...raw.lands, biome: byId(raw.lands.biomes), towns: raw.towns.towns, nooks: raw.towns.nooks, marks: [...raw.lands.marks, ...raw.towns.marks] } : null,
     mountain: raw.mountain ? { ...raw.mountain, kind: byId(raw.mountain.kinds) } : null,
     builds: raw.builds ? { ...raw.builds, creature: byId(raw.builds.creatures), staff: byId(raw.builds.staffs), role: byId(raw.builds.roles) } : null,
+    treasures: raw.treasures ? { ...raw.treasures, treasure: byId(raw.treasures.treasures) } : null,
     buildings: raw.buildings ? { ...raw.buildings, land_: byId(raw.buildings.lands), building: byId(raw.buildings.buildings) } : null,
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');

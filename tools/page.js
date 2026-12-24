@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -184,6 +184,18 @@ async function map() {
   await p.click('.map-foot [data-lot]'); await until(p, 'and the lot can still be changed', () => tinies.campView.kind === 'lot'); await p.context().close();
 }
 
+async function hunt() {
+  const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.camp.trips = 1; tinies.campView.hideWelcome(); tinies.campView.show('gate'); }); await until(p, 'three things to set out for', () => document.querySelectorAll('[data-lead]').length === 3); await shot(p, 'hunt-gate');
+  await p.click('[data-lead]:nth-child(2)'); say('one of them is picked', await p.evaluate(() => tinies.camp.lead === document.querySelectorAll('[data-lead]')[1].dataset.lead)); await p.click('[data-lead]:nth-child(1)'); await p.click('#go-day');
+  await until(p, 'it stands on the screen, and on the compass', () => tinies.sim.mode?.hunt?.lead?.kind === 'treasure' && !!document.querySelector('.lead-line b') && !!document.querySelector('.compass-item[data-what=lead]'));
+  await p.evaluate(() => { const { sim, game } = tinies, m = sim.mode, at = m.hunt.lead.at; game.godMode = true; m.raidIn = 1e9; sim.player.pos = [at[0] + 7, 0, at[1]]; });
+  await until(p, 'a golden chest stands there', () => tinies.sim.mode.hunt.chests.some((c) => c.holds.treasure)); await p.evaluate(() => { const { sim, input } = tinies, m = sim.mode, c = m.hunt.chests.find((q) => q.holds.treasure); m.field.foes = []; sim.player.pos = [c.pos[0] + Math.sin(c.yaw) * 1.7, 0, c.pos[2] + Math.cos(c.yaw) * 1.7]; sim.player.yaw = input.state.yaw = c.yaw + Math.PI; }); await frames(p, 5);
+  await key(p, 'KeyE'); await until(p, 'E opens it, and that takes a moment', () => !!tinies.sim.mode.hunt.opening && !!document.querySelector('.do.opening')); await until(p, 'the treasure is found', () => tinies.sim.mode.hunt.trove.length === 1 && !!document.querySelector('.trove .gem')); await frames(p, 8); await shot(p, 'hunt-found');
+  await p.evaluate(() => { const m = tinies.sim.mode; m.clock = 150; m.hunt.next = 0; }); await until(p, 'a star falls once something stirs', () => tinies.sim.mode.hunt.star && !(tinies.sim.mode.hunt.star.falls > 0) && !!document.querySelector('.far.fallen')); await shot(p, 'hunt-star');
+  await p.evaluate(() => tinies.sim.mode.finish(true)); await until(p, 'home with it', () => tinies.campView.kind === 'result' && tinies.camp.treasures.length === 1 && !!document.querySelector('.tile.gold')); await shot(p, 'hunt-home'); await key(p, 'Escape');
+  await p.evaluate(() => { tinies.sim.player.pos = [5.3, 0, -9.9]; }); await frames(p, 6); await key(p, 'KeyE'); await until(p, 'the shelf shows it', () => tinies.campView.kind === 'treasures' && !!document.querySelector('[data-treasure].chosen')); await shot(p, 'hunt-shelf'); await p.click('[data-treasure].chosen'); say('and it can stay home', await p.evaluate(() => tinies.camp.along.length === 0)); await p.close();
+}
+
 async function area() {
   const p = await open('?fresh'), was = await p.evaluate(() => localStorage['tinies.trip.v1']);
   const pick = async (id) => { await p.evaluate(() => { tinies.debug.show('modes'); tinies.debug.setOpen(true); }); await p.click(`[data-area=${id}]`); };
@@ -238,7 +250,7 @@ async function saves() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve, camera, touch, big, attacks, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve, camera, touch, big, attacks, saves, wild, map, hunt, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

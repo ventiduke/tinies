@@ -26,8 +26,20 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 | **Captive creatures** | Nothing. One takes two places | A new kind, unlocked for good. One you know already leaves 2 heartstones as thanks | Held above nests, new kinds first |
 | **Morsels** | Eaten on the spot: food heals friends first, and what is left over levels them up | Nothing, levels last one trip | The ground, and what falls |
 | **Basket of food** | Thrown: everyone eats, near or far | Grown by a food field, 2 with every trip | At home |
+| **Treasures**, 23 of them, each once | An effect that lasts, for the two or three that come along | They stand on the shelf beside the cottage | In golden chests, two in every kind of country, and one with each of the big foes |
 
 **The sack is small on purpose** (8 places, 12 at most). A full sack is a question: throw it, drop it (X), or go home.
+
+## What we are looking for
+
+Treasures (`data/treasures.json`, `src/core/trip/treasures.js`). At the gate there are three things to set out for, the closest treasure first.
+Each names a place, a sign shows the way, and most leave heartstones at home as a reward. Three things make staying out worth it:
+
+- **Everything holds more** with every step of danger: 1, 2, then 4 heartstones more in each nest, chest and star.
+- **Stars fall** once something stirs. They can be seen from far away, foes want them too, and they go out after a while. Late ones may hold a treasure.
+- **Chests** stand at every landmark and in every ruin. Opening one takes a moment and is heard, unless you sneak.
+
+A treasure takes no room, but it has to come home. After a fall it lies where it was.
 
 ## What is at risk
 
@@ -203,7 +215,6 @@ Numbers: `data/mountain.json`. Rules: `src/core/trip/mountain.js` (the map), `ca
 
 ## Ideas for later (not built)
 
-- **A safe pouch:** one place in the sack that survives a fall. Softens the risk, so only if falling feels too harsh.
 - **Requests:** a creature in the stables asks for something from one land. A reason to go somewhere particular.
 - **Weather and omens:** the gate shows what is unusual today, such as a marsh in flood or a nest with two captives.
 - **A deep nest** that only opens in the Gloom, for those who stay too long on purpose.

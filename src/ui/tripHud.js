@@ -38,7 +38,7 @@ function droneScreen(db, { setClass, setVar, when }) {
     const bad = up ? (1 - drone.signal()) ** 1.6 * 0.82 : 0, k = Math.max(burst * 0.9, bad); setVar(el, '--snow', k.toFixed(2));
     if (k > 0.01 && now - drawn > (still.matches ? 0.5 : 0.05)) { drawn = now; draw(); }
     if (!up) return;
-    setVar(el, '--left', (drone.left / (R.seconds * (drone.longer || 1))).toFixed(3)); setText(secs, String(Math.ceil(drone.left))); setClass(el, 'ending', drone.left < 8);
+    setVar(el, '--left', (drone.left / drone.most()).toFixed(3)); setText(secs, String(Math.ceil(drone.left))); setClass(el, 'ending', drone.left < 8);
     const good = Math.ceil(drone.signal() * 4); [...bars.children].forEach((b, i) => setClass(b, 'full', i < good));
     const t = drone.look(); setClass(el, 'locked', !!t && !t.tagged);
     when(aim, t ? `${t.what}${t.of.id ?? ''}${t.of.seed ?? ''}${t.tagged}` : '', () => (t ? [h('b', '', wordsFor(db, t)), t.tagged ? h('span', '', 'Tagged') : h('span', '', h('kbd', '', 'F'), 'Tag it')] : []));
@@ -46,9 +46,9 @@ function droneScreen(db, { setClass, setVar, when }) {
 }
 
 export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
-  const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), care = h('div', 'care'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
-  side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', care, name, sack))); mid.append(wake);
-  const compass = createCompass({ setClass }), scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', word, dusk, deep, scout); side.append(top, compass.el);
+  const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), trove = h('div', 'trove'), care = h('div', 'care'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
+  side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', care, trove, name, sack))); mid.append(wake);
+  const rich = h('span', 'rich'), goal = h('div', 'lead-line'), compass = createCompass({ setClass }), scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', h('div', 'dusk-top', word, rich), dusk, deep, goal, scout); side.append(top, compass.el);
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el);
   // The one big foe that fights: its health, and below it how close it is to falling over.
   const bigHp = h('i'), bigWas = h('em'), bigPoise = h('i'), bigName = h('b'), bigSay = h('span'), bigBar = h('div', 'big-bar', h('div', 'big-name', bigName, bigSay), h('div', 'big-hp', bigWas, bigHp), h('div', 'big-poise', bigPoise)); side.append(bigBar); let lastHp = 1; cmd.row.prepend(fly); let flown = false; fly.dataset.key = 'KeyR';
@@ -56,6 +56,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   const quiet = tapped('KeyC', h('div', 'order quiet-order', h('span', 'order-icon', icon('eye'), h('i')), h('b', '', 'Sneak'), h('kbd', '', 'C'))); cmd.row.append(quiet);
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
+  const gem = (id) => { const url = view.pictures.treasure(id), box = h('span', 'portrait gem'); box.style.setProperty('--dom', db.treasures.treasure[id].color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
   const FEELS = { burning: 'On fire', toxic: 'Poisoned', frozen: 'Frozen', wet: 'Soaked: slow', oiled: 'Oily: slow' };
   /** In a few words, what a friend is going through and why: [tone, words, icon]. The worst comes first. */
   function doing(F, g, list, left) {
@@ -75,8 +76,9 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   /** What was just tagged, until its marker has shown it. */
   let fresh = null;
   const tagged = (e) => {
-    fresh = { kind: e.kind, pos: e.pos, until: performance.now() + 1500 };
+    fresh = { kind: e.kind, pos: e.pos, until: performance.now() + 5000 };
     if (e.kind === 'nest') screen.stamp(e.species ? `Nest with ${an(db.species[e.species].name)}` : 'Nest', e.species ? face(e.species, null) : icon('nest'));
+    else if (e.kind === 'chest') screen.stamp('A chest', icon('chest'));
     else if (e.kind === 'find') screen.stamp(db.materials[e.id].name, materialPicture(view.pictures, e.id));
     else screen.stamp(e.kind === 'foe' ? db.modes.foe[e.foe].name : e.kind === 'gate' ? 'An old gate' : 'The far ring', e.kind === 'foe' ? picture(e.foe) : icon(e.kind === 'gate' ? 'gate' : 'ring'));
   };
@@ -108,6 +110,10 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     when(name, `${it ? it.id || it.species : ''}`, () => (it ? [def?.status ? badge(db, def.status, { size: 20 }) : null, h('b', '', it.kind === 'creature' ? db.species[it.species].name : db.materials[it.id].name), def ? h('span', '', h('kbd', '', 'Q'), def.does) : h('span', '', 'To bring home')] : [h('span', '', 'Your sack is empty')]));
     setVar(sack, '--wait', (mode.throwCd / T.throwing.every).toFixed(2));
     cmd.update(F, turn); setClass(cmd.row.querySelector('[data-key=Digit1]'), 'now', heavyComing(F));
+    // What the trip is for, what was found for it, and how much more everything holds by now.
+    const H = mode.hunt, lead = H.lead, more = H.more(); when(rich, String(more), () => (more ? [`+${more}`, materialPicture(view.pictures, 'heartstone')] : [])); rich.title = 'More heartstones in every nest, chest and star';
+    when(goal, lead ? `${lead.id} ${lead.count} ${lead.done}` : '', () => (lead ? [icon(lead.done ? 'check' : lead.icon), h('span', '', h('b', '', lead.name), lead.done ? 'Done. Now get home' : lead.n > 1 ? `${lead.count} of ${lead.n}` : lead.at ? 'Follow the golden sign' : null)] : [])); setClass(goal, 'done', !!lead?.done);
+    when(trove, H.trove.join(), () => H.trove.map(gem));
     // How dark it has got.
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
     const here = mode.tierHere(); setText(deep.lastChild, mode.haven ? 'In town: safe' : mode.unnoticed < 1 ? 'Unnoticed: danger grows slowly' : here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = mode.haven ? 'haven' : here.id;
@@ -137,8 +143,14 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span'))), g.pos, 'gate', p);
     for (const f of mode.field.foes) if (f.def.big && f.asleep && far(f.pos) > 16 && far(f.pos) < 95) metres(point(`b${f.id}`, [f.pos[0], f.size + 1.5, f.pos[2]], () => h('div', 'far big', icon('fear'), h('span')), true), f.pos, '', p);
     for (const q of mode.map.pins) { const def = PIN[q.kind] || PIN.go, id = `${q.kind}${q.at}`; if (far([q.at[0], 0, q.at[1]]) < 3) continue; const e = point(`p${id}`, [q.at[0], 3.4, q.at[1]], () => { const el = h('div', 'far pinned', icon(def.icon), h('span')); el.style.color = def.color; return el; }); metres(e, [q.at[0], 0, q.at[1]], '', p); }
+    const star = H.star && !(H.star.falls > 0) ? H.star : null, goalAt = lead?.at && !lead.done && !(lead.treasure && H.trove.includes(lead.treasure)) ? [lead.at[0], 0, lead.at[1]] : null, sensed = H.sensed();
+    if (star && far(star.pos) > 6) metres(point('star', [star.pos[0], 4, star.pos[2]], () => h('div', 'far fallen', icon('star'), h('span'))), star.pos, '', p);
+    if (goalAt && far(goalAt) > 14) metres(point('lead', [goalAt[0], 4.4, goalAt[2]], () => h('div', 'far lead', icon(lead.icon), h('span'))), goalAt, '', p);
+    for (const c of H.chests) if (c.known && !c.open && far(c.pos) > 6 && far(c.pos) < 320) metres(point(`h${c.id}`, [c.pos[0], 2.2, c.pos[2]], () => h('div', 'far thing', icon('chest'), h('span')), true), c.pos, 'chest', p);
+    if (H.opening) { const c = H.opening, e = point('opening', [c.pos[0], 2.5, c.pos[2]], () => h('div', 'do opening', h('i'), h('span', '', 'Stay with it'))); if (e) setVar(e, '--k', c.t.toFixed(2)); }
     // The same on the compass, where what lies behind can be found too.
     const eyes = drone.eyes(), sure = [...mode.map.pins.map((q) => ({ id: `p${q.kind}${q.at}`, what: 'pin', pos: q.at, icon: (PIN[q.kind] || PIN.go).icon, color: (PIN[q.kind] || PIN.go).color, near: 3 }))], flat = (pos) => [pos[0], pos[2]];
+    if (goalAt) sure.push({ id: 'lead', what: 'lead', pos: flat(goalAt), icon: lead.icon, color: '#ffcf5a', near: 14 }); if (star) sure.push({ id: 'star', what: 'star', pos: flat(star.pos), icon: 'star', color: '#c4dcff', near: 5 }); if (sensed && sensed.key !== lead?.key) sure.push({ id: 'sensed', what: 'lead', pos: sensed.at, icon: 'treasure', color: '#a8e0ff', near: 10 });
     if (sim.wild.leftGate) sure.push({ id: 'home', what: 'home', pos: flat(gate), icon: 'home', color: '#ffe2a0' }); if (mode.ringOpen && drone.ringKnown) sure.push({ id: 'ring', what: 'home', pos: flat(ring), icon: 'ring', color: '#ffe2a0' });
     for (const s of mode.sites.filter((s) => s.known && !s.nest.dead && far(s.nest.pos) < 220).sort((a, b) => far(a.nest.pos) - far(b.nest.pos)).slice(0, 3)) sure.push({ id: `n${s.nest.id}`, what: 'nest', pos: flat(s.nest.pos), icon: 'nest', color: '#ff8a76', near: 13 });
     for (const g of mode.wilds.gates) if (g.known && !g.awake) sure.push({ id: `o${g.key}`, what: 'gate', pos: flat(g.pos), icon: 'gate', color: '#c8d4dc' });
@@ -151,7 +163,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const near = drone.flying ? null : mode.near(), far1 = drone.flying ? null : mode.abilities.pointed();
     if (far1 && far1 !== near?.find && far(far1.pos) > 3) { const e = point(`f${far1.seed}`, [far1.pos[0], 3.1, far1.pos[2]], () => tapped('Digit2', h('div', 'do', h('kbd', '', '2'), h('span')))); if (e) setText(e.lastChild, `Get it: ${db.materials[far1.id].name.toLowerCase()}`); }
     if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
-      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${T.forage[near.find.id] ? 'Eat: ' : ''}${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.nest ? [`n${near.nest.id}`, near.nest.nest.pos, near.nest.captive?.captive === 'held' ? `Free the ${near.nest.captive.card.name} quietly` : 'Take a heartstone quietly', true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
+      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.chest ? [`k${near.chest.id}`, near.chest.pos, near.chest.kind === 'star' ? 'Break the star open' : near.chest.holds.treasure ? 'Open the golden chest' : 'Open the chest', true] : near.find ? [`f${near.find.seed}`, near.find.pos, `${T.forage[near.find.id] ? 'Eat: ' : ''}${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.nest ? [`n${near.nest.id}`, near.nest.nest.pos, near.nest.captive?.captive === 'held' ? `Free the ${near.nest.captive.card.name} quietly` : 'Take a heartstone quietly', true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
       const e = point(id, [at[0], at[1] + 1.7, at[2]], () => tapped('KeyE', h('div', 'do', h('kbd', '', 'E'), h('span')))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
     }
   }, { tagged });
@@ -159,7 +171,16 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
 
 /** Words for the things that happen on a trip. */
 export function tripWords(e, db, say) {
-  if (e.what === 'stage') say(e.name, 2.6);
+  if (e.what === 'stage') say(e.line ? `${e.name}. ${e.line}` : e.name, 4);
+  else if (e.what === 'treasure') say(`${e.name}. ${e.does}. Now get it home`, 5);
+  else if (e.what === 'leadStep') say(`${e.count} of ${e.n}`, 1.6);
+  else if (e.what === 'leadDone') { if (e.reward) say('Done. Your reward waits at home', 3.4); }
+  else if (e.what === 'star') say('A star falls!', 2.4);
+  else if (e.what === 'starDown') say('It came down close by. They saw it as well', 3.2);
+  else if (e.what === 'starGone') say('The star has gone out', 2);
+  else if (e.what === 'chestHeard') say('Somebody heard that', 1.6);
+  else if (e.what === 'again') say('The spare core lights up. You get up again', 3);
+  else if (['opening', 'chestOpen', 'starTaken'].includes(e.what)) return true;
   else if (e.what === 'lookout') say(e.nests ? `You see far from here. ${e.nests} ${e.nests > 1 ? 'nests' : 'nest'} in sight` : 'You see far from here', 3);
   else if (e.what === 'bigFight') say(`${e.name}. “To me” before it strikes, “Get it” when it is open`, 5);
   else if (e.what === 'bigLeft') say('It goes back to its place', 2);

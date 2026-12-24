@@ -35,8 +35,10 @@ export function press(sim, mode, { style, nests, reach = 'near' }, m) {
   // Take what lies about when it is quiet.
   if (d > 7 || done) {
     const c = mode.near(); if (c && !c.ring && now > (m.grab || 0)) { m.grab = now + 0.3; if (!mode.act.gather() && style === 'lead' && c.find?.id === 'heartstone') { const i = mode.bag.items.findIndex((it) => it.kind === 'thing' && !WORTH[it.id]); if (i >= 0) mode.act.toss(i); } }
-    const free1 = free(T, mode.bag) > 0 ? 12 : 0, want = [...F.finds.filter((x) => !x.taken && (x.id === 'heartstone' || d2(x.pos, p.pos) < free1)), ...(free(T, mode.bag) >= T.sack.creature ? mode.sites.filter((s) => s.captive?.captive === 'free').map((s) => s.captive) : [])];
-    const go = nearest(want.filter((x) => d2(x.pos, p.pos) < 22), p.pos);
+    if (mode.hunt.opening && d > 5) return {}; // it stays with a chest until that is open
+    const star = mode.hunt.star, chests = [...mode.hunt.chests.filter((c) => !c.open && d2(c.pos, p.pos) < 22), ...(star && nests > 3 && !(star.falls > 0) && !done && /* only who is greedy runs after a star */ d2(star.pos, p.pos) < 70 ? [star] : [])];
+    const free1 = free(T, mode.bag) > 0 ? 12 : 0, want = [...F.finds.filter((x) => !x.taken && (x.id === 'heartstone' || d2(x.pos, p.pos) < free1)), ...(free(T, mode.bag) >= T.sack.creature ? mode.sites.filter((s) => s.captive?.captive === 'free').map((s) => s.captive) : []), ...chests];
+    const go = nearest(want.filter((x) => x === star || d2(x.pos, p.pos) < 22), p.pos);
     if (go && (m.wait = (m.wait || 0) + STEP) < 14) { face(p, go.pos); return { forward: 1 }; }
   } else m.wait = 0;
   if (style === 'lead') {
