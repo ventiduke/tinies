@@ -38,7 +38,7 @@ function droneScreen(db, { setClass, setVar, when }) {
     const bad = up ? (1 - drone.signal()) ** 1.6 * 0.82 : 0, k = Math.max(burst * 0.9, bad); setVar(el, '--snow', k.toFixed(2));
     if (k > 0.01 && now - drawn > (still.matches ? 0.5 : 0.05)) { drawn = now; draw(); }
     if (!up) return;
-    setVar(el, '--left', (drone.left / R.seconds).toFixed(3)); setText(secs, String(Math.ceil(drone.left))); setClass(el, 'ending', drone.left < 8);
+    setVar(el, '--left', (drone.left / (R.seconds * (drone.longer || 1))).toFixed(3)); setText(secs, String(Math.ceil(drone.left))); setClass(el, 'ending', drone.left < 8);
     const good = Math.ceil(drone.signal() * 4); [...bars.children].forEach((b, i) => setClass(b, 'full', i < good));
     const t = drone.look(); setClass(el, 'locked', !!t && !t.tagged);
     when(aim, t ? `${t.what}${t.of.id ?? ''}${t.of.seed ?? ''}${t.tagged}` : '', () => (t ? [h('b', '', wordsFor(db, t)), t.tagged ? h('span', '', 'Tagged') : h('span', '', h('kbd', '', 'F'), 'Tag it')] : []));
@@ -53,6 +53,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   // The one big foe that fights: its health, and below it how close it is to falling over.
   const bigHp = h('i'), bigWas = h('em'), bigPoise = h('i'), bigName = h('b'), bigSay = h('span'), bigBar = h('div', 'big-bar', h('div', 'big-name', bigName, bigSay), h('div', 'big-hp', bigWas, bigHp), h('div', 'big-poise', bigPoise)); side.append(bigBar); let lastHp = 1; cmd.row.prepend(fly); let flown = false; fly.dataset.key = 'KeyR';
   const M1 = T.staffOf[sim.mode.kit.staff]?.move, wait = h('i'), gift = M1 ? h('div', 'order gift-order', h('span', 'order-icon', icon(M1.id), wait), h('b', '', M1.name), h('kbd', '', 'V')) : null; if (gift) cmd.row.prepend(gift); // the staff's own move
+  const quiet = tapped('KeyC', h('div', 'order quiet-order', h('span', 'order-icon', icon('eye'), h('i')), h('b', '', 'Sneak'), h('kbd', '', 'C'))); cmd.row.append(quiet);
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
   const FEELS = { burning: 'On fire', toxic: 'Poisoned', frozen: 'Frozen', wet: 'Soaked: slow', oiled: 'Oily: slow' };
@@ -116,6 +117,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const drone = mode.drone; screen.update(drone); flown ||= drone.flying;
     const big = sim.mode.big?.(); setClass(bigBar, 'on', !!big); if (document.body.dataset.big !== (big ? 'on' : 'off')) document.body.dataset.big = big ? 'on' : 'off'; if (big) { const k = Math.max(0, big.hp / big.max); lastHp = k > lastHp ? k : lastHp + (k - lastHp) * 0.03; setText(bigName, big.def.name); setText(bigSay, big.down > 0 ? 'It is down. Everybody at it!' : big.act?.phase === 'rest' ? 'Open!' : 'On guard'); setVar(bigHp, '--k', k.toFixed(4)); setVar(bigWas, '--k', lastHp.toFixed(4)); setVar(bigPoise, '--k', (big.down > 0 ? big.down / big.def.fall : (big.poise || 0) / (big.poiseMax || 1)).toFixed(3)); setClass(bigBar, 'down', big.down > 0); setClass(bigBar, 'open', big.down > 0 || big.act?.phase === 'rest'); setClass(bigBar, 'wild', big.stage === 2); } else lastHp = 1;
     const G = sim.player.gift; if (gift && G) { setVar(gift, '--k', (G.left ? 0 : Math.max(0, G.wait) / M1.every).toFixed(3)); setClass(gift, 'waits', !G.left); setClass(gift, 'on', !!sim.player.gliding || sim.player.dash?.kind === 'rush'); }
+    { const Q = mode.sneak, on = Q.quiet() || sim.player.sneak; setClass(quiet, 'on', !!on); setClass(quiet, 'seen', !!on && !Q.unseen); setText(quiet.children[1], !on ? 'Sneak' : Q.hidden > 0 ? 'Hidden' : Q.unseen ? 'Nobody sees you' : 'They see you'); }
     setVar(fly, '--k', (drone.wait / drone.waits).toFixed(3)); setClass(fly, 'waits', drone.wait > 0);
     const lost = mode.sites.some((s) => !s.nest.dead) && !mode.sites.some((s) => !s.nest.dead && s.known), tip = drone.flying ? '' : lost ? (drone.wait > 0 ? 'charging' : 'lost') : mode.kit.first && !flown ? 'first' : ''; setClass(fly, 'call', !!tip && tip !== 'charging');
     when(scout, tip, () => (tip === 'charging' ? 'No nest marked. The drone is charging' : tip ? [h('kbd', '', 'R'), tip === 'lost' ? 'No nest marked. Send up the drone' : 'Send up the drone to look ahead'] : null));
@@ -148,7 +150,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     when(care, c ? `${c.me} ${hits.map((g) => `${g.animal}${g.def.form}`).join()}` : '', () => (c ? [icon('worse'), h('span', '', 'This hits'), ...hits.map((g) => face(g.species, g.def.form)), c.me ? h('b', '', hits.length ? 'and you' : 'you') : null] : [])); setClass(care, 'on', !!c);
     const near = drone.flying ? null : mode.near();
     if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
-      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
+      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.nest ? [`n${near.nest.id}`, near.nest.nest.pos, near.nest.captive?.captive === 'held' ? `Free the ${near.nest.captive.card.name} quietly` : 'Take a heartstone quietly', true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
       const e = point(id, [at[0], at[1] + 1.7, at[2]], () => tapped('KeyE', h('div', 'do', h('kbd', '', 'E'), h('span')))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
     }
   }, { tagged });
@@ -171,6 +173,9 @@ export function tripWords(e, db, say) {
   else if (e.what === 'evolved') say(e.cards > 1 ? `${e.name}, stronger than before` : e.name, 2.2);
   else if (e.what === 'plainCards') say(`${e.name} catches its breath`, 2);
   else if (e.what === 'awake') say(`${e.name} is back on its feet`, 2);
+  else if (e.what === 'stolen') say(e.got === 'creature' ? `The ${e.name} is free. Quick, before they notice` : 'A heartstone. Quick, before they notice', 2.6);
+  else if (e.what === 'stirred') say('The nest wakes up!', 2);
+  else if (e.what === 'ability' && e.id === 'thief') say('It brings you something from the nest', 2);
   else if (e.what === 'rescued') say(`${e.name} hops into the sack`, 1.8);
   else if (e.what === 'noRoom') say(e.needs > 1 ? `${e.name} needs ${e.needs} free places. Throw something, or drop it with X` : 'The sack is full', 2.2);
   else if (e.what === 'droneBack' && e.why === 'hit') say('Something hit you', 1.6);

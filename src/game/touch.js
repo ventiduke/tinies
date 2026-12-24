@@ -65,7 +65,7 @@ export function createTouch(root, { input, canvas, onSlot, lookable }) {
       cls(B.attack, 'none', !s.trip); cls(B.toss, 'none', !s.item); cls(B.focus, 'none', !s.foe); cls(B.focus, 'lit', s.focus); cls(map, 'none', !s.trip); cls(pause, 'none', !s.trip); cls(change, 'on', s.change); cls(pet, 'on', s.pet); cls(turnIt, 'on', s.carry); cls(back, 'on', s.carry);
       if (gift !== (s.gift?.id || null)) { gift = s.gift?.id || null; if (gift) B.gift.replaceChild(icon(gift), B.gift.firstChild); cls(B.gift, 'none', !gift); }
       const g = s.player.gift; if (g && s.gift) { B.gift.style.setProperty('--k', g.left ? '0' : Math.max(0, g.wait / s.gift.every).toFixed(3)); cls(B.gift, 'waits', !g.left); }
-      const n = s.near, words = s.carry ? 'Put it down' : s.home ? (s.hint.match(/^E ([^·]*)/)?.[1] || '').trim() : n ? (n.creature ? 'Take it along' : n.find ? 'Pick it up' : 'Wake it') : ''; setText(use, words); cls(use, 'on', !!words);
+      const n = s.near, words = s.carry ? 'Put it down' : s.home ? (s.hint.match(/^E ([^·]*)/)?.[1] || '').trim() : n ? (n.creature ? 'Take it along' : n.find ? 'Pick it up' : n.nest ? 'Take it quietly' : 'Wake it') : ''; setText(use, words); cls(use, 'on', !!words);
     },
   };
 }

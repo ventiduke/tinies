@@ -106,6 +106,38 @@ test('bell: it rings with what the friend puts on, shields it, and takes its fea
   const a = out('emberMite', 'bell', { way: 'answer' }); a.foe('brute', 0, 2.5); a.F.cooldowns.special = 5; a.mode.abilities.attack(); assert.ok(a.F.cooldowns.special < 5);
 });
 
+test('sneaking: they notice much later, later still from behind, and friends leave them alone', () => {
+  const seen = (setup) => { const w = out('emberMite'); w.F.foes.length = 0; const f = w.foe('shard', 0, 6, { hp: 500, max: 500 }); f.hunt = false; f.yaw = 3.14; setup(w, f); w.run(1.2); return f.hunt; };
+  assert.ok(seen(() => {})); assert.ok(seen((w) => w.mode.act.sneak()), 'right before its nose'); assert.ok(!seen((w, f) => { w.mode.act.sneak(); f.yaw = 0; f.pos[2] += 0.5; }), 'behind its back');
+  const w = out('emberMite'); w.mode.act.sneak(); assert.ok(w.p.sneak); w.run(0.5, { forward: 1 }); const v = Math.hypot(w.p.vel[0], w.p.vel[2]); assert.ok(v < db.tuning.player.walkSpeed * 0.7); w.run(0.3, { forward: 1, sprint: true }); assert.ok(!w.p.sneak, 'nobody runs quietly');
+});
+
+/** A trip beside the nest in the tall grass, its guards far off and looking away. */
+function atNest(species, staff = 'oak', id = 'tallGrass') {
+  const camp = C.createCamp(db); camp.animals = [{ ...camp.animals[0], id: 1, species, start: 5 }]; camp.party = [1]; camp.staffs = { [staff]: 3 }; camp.staff = staff;
+  const sim = createSim(db, { seed: 4, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, { time: 'day' }), F = mode.field, site = mode.sites.find((s) => s.id === id), p = sim.player, n = site.nest; mode.raidIn = 1e9;
+  F.foes = [n, F.addFoe('shard', [n.pos[0], 0, n.pos[2] + 10])]; F.foes[1].yaw = 0; p.pos = [n.pos[0], 0, n.pos[2] - n.radius - 1.3]; for (const u of F.units) u.pos = [p.pos[0] - 1, 0, p.pos[2] - 1]; mode.act.sneak();
+  return { sim, mode, F, site, p, n, guard: F.foes[1], run: (s) => { for (let t = 0; t < s; t += STEP) sim.step(STEP, { yaw: p.yaw, pitch: p.pitch }); } };
+}
+test('a sleeping nest: whoever it holds can be freed without a fight, once, and then it wakes', () => {
+  const w = atNest('emberMite'); w.run(0.3); const near = w.mode.near(); assert.equal(near.nest, w.site); assert.equal(w.mode.sneak.sleeping(w.site), true); w.mode.act.gather(); assert.equal(w.site.captive.captive, 'free'); assert.ok(!w.n.dead);
+  assert.ok(!w.mode.near()?.nest, 'only once'); w.run(3); assert.ok(w.n.roused > 0 && w.guard.hunt, 'it woke them'); w.F.hurtFoe(w.n, 1e6, {}); assert.notEqual(w.site.captive.captive, 'held');
+  const v = atNest('emberMite', 'oak', 'sunlitClearing'), hearts = v.site.hearts; v.run(0.3); v.mode.act.gather(); assert.equal(v.site.hearts, hearts - 1); assert.equal(v.mode.bag.items.find((i) => i.id === 'heartstone')?.n, 1);
+  const awake = atNest('emberMite'); awake.p.sneak = false; awake.run(0.3); assert.ok(!awake.mode.near()?.nest, 'not when it is awake');
+});
+
+test('finder: shows finds, digs one more, brings something from a nest that sleeps, and snatches', () => {
+  const w = atNest('fox', 'oak', 'sunlitClearing'), hearts = w.site.hearts; w.run(1.2); assert.equal(w.site.hearts, hearts - 1); assert.ok(!(w.n.roused > 0), 'and nobody noticed'); assert.ok(w.F.finds.some((f) => f.id === 'heartstone')); assert.ok(w.mode.drone.longer > 1);
+  const v = out('fox'), f = { id: 'ash', n: 2, pos: v.p.pos.slice(), taken: false, seed: 999 }; v.F.finds = [f]; v.run(0.4); assert.ok(f.tagged); v.mode.act.gather(); assert.equal(v.mode.bag.items.find((i) => i.id === 'ash').n, 3);
+  const b = v.foe('brute', 0, 4, { hp: 900, max: 900 }), n = v.F.finds.length; v.F.command('special'); v.run(1.1); assert.ok(v.F.finds.length > n && b.robbed); assert.ok(b.hp < 900);
+});
+
+test('veil: hidden until one strikes, smoke shakes them off, and it goes deep in prey', () => {
+  const w = out('emberMite', 'veil'), l = crowd(w, 4, 5); w.F.command('hide'); w.run(1.2); assert.ok(w.mode.sneak.hidden > 0); assert.ok(l.every((f) => !f.target), 'they lost you'); w.mode.act.attack(); w.run(0.1); assert.equal(w.mode.sneak.hidden, 0);
+  const s = out('emberMite', 'veil'), m = crowd(s, 4, 4); s.F.command('smoke'); s.run(0.4); assert.ok(m.filter((f) => !f.hunt && f.stun > 0).length >= 3);
+  const stab = (stun) => { const v = out('puddleSlug', 'veil'), f = v.foe('brute', 0, 2, { hp: 2000, max: 2000 }); f.hunt = true; f.def = { ...f.def, guard: 0 }; f.stun = stun; const hp = f.hp; v.mode.act.attack(); return hp - f.hp; }; assert.ok(stab(3) > stab(0) * 1.5);
+});
+
 test('a way changes the staff at the highest level only', () => {
   assert.equal(staffAt(db, 'rod', 2, 'lance').way, null); assert.equal(staffAt(db, 'rod', 3, 'lance').strike.damage > staffAt(db, 'rod', 3, 'fork').strike.damage, true);
   const camp = C.createCamp(db); camp.staffs.horn = 3; assert.equal(C.staffWay(db, camp, 'horn'), 'deep'); C.chooseWay(db, camp, 'horn', 'tide'); assert.equal(C.staffWay(db, camp, 'horn'), 'tide');

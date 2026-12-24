@@ -424,7 +424,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : 0x000000);
-    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, ...sackState(db, sim) });
+    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, ...sackState(db, sim) });
     strides.sync(p, time, dt);
     const F = sim.mode?.field, item = F && !sim.mode.line ? sim.mode.item || sim.mode.def.item : null; // the line needs both hands free
     staff.hold(item);

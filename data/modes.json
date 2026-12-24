@@ -116,7 +116,8 @@
     { "id": "sickle", "name": "Harvest sickle", "does": "Quick short cuts. Twice the food from what it fells", "color": "#d9e2e8", "kind": "sweep", "damage": 5, "every": 0.36, "range": 2.1, "arc": 0.9, "knock": 1.5, "harvest": 2 },
     { "id": "torch", "name": "Torch", "does": "A short burst of flame", "color": "#ff8a2e", "kind": "sweep", "damage": 6, "every": 0.6, "range": 4, "arc": 0.6, "status": "burning", "gain": 0.4 },
     { "id": "sling", "name": "Sling", "does": "A stone from afar", "color": "#d8bd86", "kind": "splash", "damage": 9, "every": 0.85, "range": 18, "radius": 1, "gain": 0 },
-    { "id": "bell", "name": "Bell staff", "does": "A ring that pushes them off", "color": "#e8c46a", "kind": "sweep", "damage": 5, "every": 0.9, "range": 4.4, "arc": 3.2, "knock": 3.5 }
+    { "id": "bell", "name": "Bell staff", "does": "A ring that pushes them off", "color": "#e8c46a", "kind": "sweep", "damage": 5, "every": 0.9, "range": 4.4, "arc": 3.2, "knock": 3.5 },
+    { "id": "veil", "name": "Veil", "does": "A short stab", "color": "#b7a8ff", "kind": "sweep", "damage": 7, "every": 0.5, "range": 2.3, "arc": 0.7, "knock": 1 }
   ],
 
   "friends": [
