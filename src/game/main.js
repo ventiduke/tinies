@@ -28,6 +28,9 @@ import { giftOf } from '../core/trip/walk.js';
 import { createBetween } from './between.js';
 import { baseCard } from '../ui/parts.js';
 import { createTestArea } from '../ui/testArea.js';
+import { createSound } from './sound/engine.js';
+import { createCues } from './sound/cues.js';
+import { createSoundButton } from '../ui/soundView.js';
 import { deserialize } from '../core/home.js';
 import { pet } from '../core/yard.js';
 import * as C from '../core/trip/camp.js';
@@ -139,13 +142,14 @@ async function boot() {
     unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; const k = M.kindOf(db, a.species); if (!k) continue; k.pures.slice(1).forEach((key) => { a.known[key] = { pure: true }; }); for (const key of [...k.floors[0], ...k.gems, ...k.floors.slice(1, 5).flatMap((l) => l.slice(0, 5))]) if (!C.knows(db, a, key)) a.known[key] = { from: k.pures[0], find: 'ash' }; } for (const s of db.trip.staffs) camp.staffs[s.id] = db.builds.staff[s.id].costs.length + 1; camp.hearth = db.trip.hearth.length; H.haveEverything(db, camp); campChanged(); campView.render(); },
   };
 
+  const sound = createSound(), speaker = createSoundButton(document.body, sound);
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
   const campView = createCampView(document.body, {
     db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut,
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
     getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onPins: setPins,
-    look: (to) => { if (to) input.keep(to); return { speed: input.state.speed, invert: input.state.invert }; }, onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
+    look: (to) => { if (to) input.keep(to); return { speed: input.state.speed, invert: input.state.invert }; }, sound, onSound: () => speaker.update(), onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
       camp = newCamp(db);
       for (const k of Object.keys(journal)) delete journal[k];
@@ -308,6 +312,7 @@ async function boot() {
     return 1;
   }
 
+  const cues = createCues(sound, { db, sim, view });
   const touch = createTouch(document.body, { input, canvas, onSlot: (i) => { slot = i; }, lookable: () => !uiOpen() });
   const follow = createFollow(db.trip.eye.follow), between = createBetween(sim);
   let last = performance.now(), acc = 0, wasUp = false;
@@ -389,7 +394,7 @@ async function boot() {
     if (steps) input.stepped();
 
     for (const e of sim.drainEvents()) {
-      view.onEvent(e); hud.onEvent(e); modeHud.onEvent(e); world.onEvent(e);
+      view.onEvent(e); hud.onEvent(e); modeHud.onEvent(e); world.onEvent(e); cues.onEvent(e);
       if (e.type === 'fuse' || e.type === 'reaction' || e.type === 'field') moment(e);
       if (e.type === 'check' && e.fired) lab.viewer.addEvent(e.composition, db.effects[e.fired].color);
       if (e.type === 'runEnd') onRunEnd(e);
@@ -410,6 +415,7 @@ async function boot() {
       chargeFraction: held != null ? Math.min(1, held / P.throwChargeTime) : null,
       locked: input.state.locked, uiOpen: !(playing || atHome || fighting), homeHint, selected,
     });
+    cues.update(dt, { mode, paused: panelOpen() || journalView.open });
     modeHud.update({ turn: input.state.ring, slot, quiet: panelOpen() });
     if (touch.on) touch.update({ on: (atHome || fighting || playing) && !up, drone: up && fighting, trip: fighting && out, home: atHome, hint: homeHint, near: fighting && out && !up ? sim.mode.near() : null, pet: atHome && !!pettable(db, sim), carry: !!sim.yard?.carry, gift: atHome || out ? giftOf(sim) : null, player: sim.player, foe: out && sim.mode.act.canFocus?.(), focus: !!sim.focus, change: fighting && out && campView.canChoose(), item: out && db.trip.throwOf[sim.mode.bag.items[slot]?.id] ? sim.mode.bag.items[slot].id : null });
     between.back();
@@ -428,7 +434,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // For poking at from the console.
-  globalThis.tinies = { db, sim, view, journal, journalView, campView, modesView, modeHud, tuning, debug, lab, hud, game, input, touch, get camp() { return camp; }, get mode() { return mode; }, variants };
+  globalThis.tinies = { sound, db, sim, view, journal, journalView, campView, modesView, modeHud, tuning, debug, lab, hud, game, input, touch, get camp() { return camp; }, get mode() { return mode; }, variants };
 }
 
 boot().catch((err) => {

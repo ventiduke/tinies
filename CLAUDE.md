@@ -33,6 +33,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/fx/`, `effects.html` | **125 more effects**: hits, fire, water, storm, earth, light, dark, machines, finds. `trip/shows.js` plays some of them on trips. `EFFECTS.md` says how to play one or make one |
 | `src/game/creatures/`, `player.js`, `cape.js` | Bodies made in code, and how everything moves. The player is a robot on one ball |
 | `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
+| `src/game/sound/`, `src/ui/soundView.js` | **Sound**, all of it made in code: `recipes.js` what each is made of, `cues.js` what makes which, `engine.js` how it is played. `SOUND.md` says how to add one |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
 | `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, the drone and what is known (`drone.js`), camp and its save. `TRIP.md` says what each part is for |

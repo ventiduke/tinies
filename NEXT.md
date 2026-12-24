@@ -21,7 +21,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 From the designer, after playing: "getting better", but it is hard to see the reach of the staff, who does the damage and when one is hurt; the fox and quiet play do not work yet; there is no sound; what are we out there to find; and whole forests and ruined cities to walk through. Four releases:
 
 1. **Clear fights and quiet play (done).** B136 to B141.
-2. **Sound**, made in code.
+2. **Sound (done)**, made in code: `SOUND.md`. B142 to B144.
 3. **Goals:** things worth finding, and more to win the longer one stays out.
 4. **A whole forest and a large ruined city.**
 

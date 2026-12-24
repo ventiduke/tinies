@@ -131,7 +131,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (world) wild.load(renderer, camera, scene); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(eyes.pos, sim.player.pos, dt, steady, sim.mode?.wilds?.gates);
       if (world && ((skyIn -= dt) <= 0 || shownSky !== world)) { skyIn = 0.12; first = shownSky !== world; if (first) chance = sim.rng.getState() % 100003; shownSky = world; // the hour and the weather of this trip (wild/hours.js)
         const here = world.regions.at(eyes.pos[0], eyes.pos[2]), t = sim.mode.time, { a, b, k } = held?.hour ? { a: held.hour, b: held.hour, k: 0 } : hourAt(chance, t, tod); sky = weatherAt(chance, t, here.list, { hour: k < 0.5 ? a : b, ...(held?.front != null ? { front: held.front } : {}) });
-        air.hour(HOURS[a], HOURS[b], k, { cloud: sky.cloud, thick: thicken(sky), storm: sky.storm }); air.country(here.list, 1 - Math.min(1, Math.max(0, (here.inland - 40) / 240))); turnSun(air.toSun);
+        sky.hour = k < 0.5 ? a : b; air.hour(HOURS[a], HOURS[b], k, { cloud: sky.cloud, thick: thicken(sky), storm: sky.storm }); air.country(here.list, 1 - Math.min(1, Math.max(0, (here.inland - 40) / 240))); turnSun(air.toSun);
         wild.scare([[sim.player.pos[0], sim.player.pos[2], 0], ...sim.agents.filter((a) => a.state === 'active' && !a.captive).map((a) => [a.pos[0], a.pos[2], -4]), ...(sim.mode.field?.foes || []).filter((f) => f.pos && f.kind !== 'nest').map((f) => [f.pos[0], f.pos[2], -3])]); } else if (!world && shownSky) { shownSky = sky = null; air.set(tod); air.country(null); wild.airOf(null); }
       if (world) { air.shadowSpan = 34; wild.airOf(sky, camera, dt, eyes.pos, first, sim.solids); }
       const list = wild.lampsAt(sim.player.pos, tod, dt); if (list) setLamps(list);
@@ -524,6 +524,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     set sky(to) { held = to; skyIn = 0; shownSky = null; },
     foesReady: () => !trip || trip.foes.ready,
     pictures: createPortraits(renderer, db, bodiesOf, materials, wearForm), staff,
+    /** The hour and the weather of a trip, or null: { hour, wind, rain, storm, gale, dust, lightning, ... }. */
+    get weather() { return sky; },
     get animals() { return wild.animals.living; },
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },

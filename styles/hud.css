@@ -164,3 +164,7 @@ body[data-mode=home] #hand { transform: translateX(-50%) scale(.82); transform-o
 .floater.mine { font-size: 23px; -webkit-text-stroke: .6px rgba(20, 12, 4, .6); } .floater.mine.big { font-size: 31px; } .floater.theirs { font-size: 16px; } .floater.theirs.big { font-size: 21px; } .floater.ouch { font-size: 27px; -webkit-text-stroke: .7px #3a0603; }
 .nametag.tiny .tag-name, .nametag.tiny .marks, .nametag.tiny .tag-who { display: none !important; } .nametag.tiny .hp { width: 34px; }
 @media (prefers-reduced-motion: reduce) { .hurt-low.on { animation: none; opacity: .35; } #status-line.struck .life { animation: none; } }
+
+/* The speaker (ui/soundView.js) */
+#sound-toggle { position: fixed; top: 6px; right: 74px; z-index: 6; width: 30px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: rgba(13,30,35,.42); color: #e9e2d0; font-size: 15px; cursor: pointer; opacity: .75; } #sound-toggle:hover, #sound-toggle:focus-visible { opacity: 1; }
+body[data-touch] #sound-toggle { right: 12px; top: 8px; width: 40px; height: 36px; font-size: 19px; }
