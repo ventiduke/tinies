@@ -161,6 +161,7 @@ export function tripWords(e, db, say) {
   else if (e.what === 'restOver') say('The rest has worn off', 1.8);
   else if (e.what === 'coldRing') say('The stones are cold', 1.6);
   else if (e.what === 'oldGate') say('An old gate. It could be woken', 2.6);
+  else if (e.what === 'haven') say(`${e.name}. You are safe here`, 3);
   else if (e.what === 'shaken') say('They lost your trail', 1.8);
   else if (e.what === 'waking') say('It wakes. They heard it, and come to stop it', 3);
   else if (e.what === 'wakingLost') say('It fell asleep again', 2);

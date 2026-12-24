@@ -1,32 +1,55 @@
 {
-  "version": 2,
+  "version": 3,
   "cell": 60,
   "relief": {
-    "base": 7, "near": 0.4, "calm": [70, 230], "blend": 46, "lake": 1.2, "heat": 190,
-    "hill": [6, 92], "big": [14, 230], "ridge": [46, 260], "range": [1, 560], "fine": [0.5, 17],
+    "near": 0.4, "calm": [70, 230], "blend": 46, "lake": 1.2,
+    "hill": [6, 92], "big": [14, 230], "fine": [0.5, 17],
     "middle": { "gate": 7.5, "sunlitClearing": 2.6, "tallGrass": 4.2, "marsh": 1, "ashField": 5.2, "shadedRocks": 9.5, "ring": 4 },
     "river": { "beside": 92, "apart": 330, "lean": 0.3, "half": 6, "deep": 1.05, "ford": 24, "valley": 46, "bends": [[34, 71], [15, 31]] },
     "pad": 16, "slope": 0.3, "steep": 1.15, "climb": { "up": 0.6, "down": 0.14, "least": 0.42, "water": 0.5, "deep": 0.75 }, "step": 1.5
   },
   "look": { "every": 3, "high": [9, 15], "top": 5.5, "band": [11, 25], "sees": 150 },
   "map": { "walk": 26, "fly": 34, "there": 7 },
-  "woods": [
-    { "id": "pine", "name": "Pine wood", "color": "#2f6440" },
-    { "id": "oak", "name": "Oak wood", "color": "#4a8038" },
-    { "id": "birch", "name": "Birch wood", "color": "#86ad45" },
-    { "id": "maple", "name": "Red wood", "color": "#c8552c" },
-    { "id": "blossom", "name": "Blossom wood", "color": "#e79ab8" }
+  "regions": {
+    "size": 380, "net": 8, "jitter": 0.16, "shift": 0.3, "warp": [84, 230, 20, 58], "blend": 110, "shore": 396, "bays": [78, 260], "belt": [96, 176], "calm": [170, 0.05, 0.4],
+    "table": [
+      ["snow", "snow", "snow", "snow", "ash"],
+      ["pine", "autumn", "pine", "ash", "desert"],
+      ["marsh", "forest", "meadow", "desert", "desert"],
+      ["forest", "marsh", "forest", "desert", "ash"]
+    ],
+    "cold": ["snow", "snow", "pine", "ash"], "hot": ["desert", "desert", "ash", "meadow"], "green": ["forest", "marsh", "autumn", "meadow", "pine"]
+  },
+  "biomes": [
+    { "id": "meadow", "name": "Meadow", "color": "#9dbb5c", "nests": 0.2, "wild": 0.7, "trees": 9, "grove": 0.55, "bushes": 5, "lands": { "tallGrass": 1, "sunlitClearing": 1 }, "finds": ["bitterroot", "glowResin"] },
+    { "id": "forest", "name": "Forest", "color": "#4f8440", "nests": 0.22, "wild": 1, "trees": 35, "bushes": 12, "lands": { "sunlitClearing": 1, "tallGrass": 0.8, "shadedRocks": 0.4 }, "finds": ["glowResin", "shadeMoss", "bitterroot"] },
+    { "id": "autumn", "name": "Autumn wood", "color": "#c98a3c", "nests": 0.22, "wild": 1.1, "trees": 32, "bushes": 9, "lands": { "sunlitClearing": 0.8, "shadedRocks": 0.8, "tallGrass": 0.4 }, "finds": ["bitterroot", "glowResin", "stoneDust"] },
+    { "id": "pine", "name": "Pine highlands", "color": "#3c6a4a", "nests": 0.22, "wild": 1.1, "trees": 38, "grove": 0.9, "bushes": 6, "lands": { "shadedRocks": 1.4, "sunlitClearing": 0.4 }, "finds": ["shadeMoss", "stoneDust", "glowResin"] },
+    { "id": "snow", "name": "Snow country", "color": "#e6eef5", "nests": 0.2, "wild": 1.2, "trees": 17, "grove": 0.5, "line": 46, "bushes": 3, "lands": { "shadedRocks": 1 }, "finds": ["stoneDust", "shadeMoss"] },
+    { "id": "coast", "name": "Coast", "color": "#e3cf9a", "nests": 0.12, "wild": 0.6, "trees": 5, "grove": 0.5, "shore": 1.5, "bushes": 4, "lands": { "sunlitClearing": 0.7, "tallGrass": 0.7 }, "finds": ["marshWater", "stoneDust", "bitterroot"] },
+    { "id": "desert", "name": "Desert", "color": "#dcae72", "nests": 0.18, "wild": 0.9, "trees": 6, "bushes": 6, "lands": { "ashField": 0.8, "shadedRocks": 0.7, "sunlitClearing": 0.4 }, "finds": ["stoneDust", "ash", "bitterroot"] },
+    { "id": "marsh", "name": "Marsh", "color": "#7f9a68", "nests": 0.22, "wild": 1, "trees": 13, "grove": 0.6, "bushes": 8, "lands": { "marsh": 1.4, "tallGrass": 0.4 }, "finds": ["marshWater", "shadeMoss"] },
+    { "id": "ash", "name": "Ash country", "color": "#7a6b66", "nests": 0.26, "wild": 1.5, "trees": 13, "grove": 0.6, "bushes": 4, "lands": { "ashField": 1.4, "shadedRocks": 0.3 }, "finds": ["ash", "stoneDust"] }
   ],
-  "names": { "middle": "The first gate", "gate": "Old gate", "bank": "The river", "look": "Lookout" },
+  "quiet": { "nests": 0.85, "meets": 0.85, "finds": 1, "clock": 0.6 },
+  "town": { "shore": 16, "mend": 0.05, "you": 3, "finds": 3, "food": 4, "keep": 70 },
+  "roads": { "net": 10, "margin": 5, "uphill": 9, "water": 26, "most": 900, "step": 4, "even": 4, "wide": 1.9, "bank": 6.5, "share": 0.72, "shareFirst": 0.95, "trail": 0.6, "toLair": 0.4, "trailMost": 115, "beside": { "share": 0.7, "off": 3.1, "r": 0.4, "ids": ["signpost1", "cairn1", "lamppost2", "cairn1", "signpost1", "lamp1"] } },
+  "middleTrails": [
+    [[0, -58], [0.4, -50], [-0.4, -44], [0.1, -38]],
+    [[0, -45.5], [-7, -40], [-14, -31], [-17, -20], [-21, -9]],
+    [[0, -45.5], [7, -40], [14, -31], [17, -20], [21, -9]],
+    [[-14, 7], [-6, 14], [1, 20]], [[14, 8], [8, 15], [4, 21]]
+  ],
+  "names": { "middle": "The first gate", "gate": "Old gate", "bank": "The river", "look": "Lookout", "sea": "The sea" },
   "gates": { "every": 6, "inner": 4, "clear": 11, "start": 8, "reach": 3.4 },
-  "share": { "mark": 0.28, "woods": 0.55 },
-  "nest": 0.72,
+  "share": { "mark": 0.17, "nook": 0.5 },
+  "nest": 0.9,
   "jitter": 12,
   "radius": [11.5, 15],
-  "trees": { "land": [7, 15], "mark": [8, 16], "gate": [8, 14], "bank": [7, 14], "look": [6, 12], "woods": [30, 42], "apart": 3.2, "size": [0.85, 1.6], "trunk": 0.34, "groves": [2, 4], "spread": 9 },
-  "bushes": { "land": [4, 9], "mark": [4, 9], "gate": [3, 7], "bank": [6, 12], "look": [4, 8], "woods": [9, 16], "size": [0.8, 1.6] },
+  "trees": { "most": 62, "apart": 3.2, "size": [0.85, 1.6], "trunk": 0.34 },
+  "bushes": { "most": 20, "size": [0.8, 1.6] },
   "food": [2, 4],
-  "finds": { "land": 2, "mark": 1, "woods": 2, "bank": 2, "look": 1, "woodsOf": ["glowResin", "bitterroot", "shadeMoss", "stoneDust"] },
+  "finds": { "land": 2, "mark": 1, "woods": 1, "bank": 2, "look": 1, "nookHeart": 0.2 },
   "meets": [
     { "id": "nobody", "share": [4, 2, 1] },
     { "id": "patrol", "share": [2, 2, 2], "walks": true, "who": { "shard": 5 } },
@@ -91,7 +114,7 @@
   ],
   "marks": [
     {
-      "id": "greatTree", "name": "The great tree", "radius": 10, "cache": [0, 4.6], "guards": { "shard": 5 },
+      "id": "greatTree", "in": ["forest", "meadow"], "name": "The great tree", "radius": 10, "cache": [0, 4.6], "guards": { "shard": 5 },
       "pieces": [{ "id": "giant1", "at": [0, 0], "turn": 0, "size": 1 }],
       "solids": [
         { "kind": "body", "at": [0, 0.2], "r": 1.75, "top": 11 },
@@ -105,7 +128,7 @@
       ]
     },
     {
-      "id": "arch", "name": "The stone arch", "radius": 10, "cache": [0, 0], "guards": { "shard": 3, "wolf": 1 },
+      "id": "arch", "in": ["desert", "coast", "pine", "snow"], "name": "The stone arch", "radius": 10, "cache": [0, 0], "guards": { "shard": 3, "wolf": 1 },
       "pieces": [{ "id": "arch1", "at": [0, 0], "turn": 0, "size": 1.25 }, { "id": "boulder1", "at": [7.6, 4.2], "turn": 1, "size": 0.9 }],
       "solids": [
         { "kind": "body", "at": [-4.9, -0.2], "r": 1.85, "top": 5 },
@@ -114,7 +137,7 @@
       ]
     },
     {
-      "id": "tower", "name": "The broken tower", "radius": 10, "cache": [1, -2.4], "guards": { "shard": 3, "watcher": 1 },
+      "id": "tower", "in": ["meadow", "forest", "autumn", "pine", "coast"], "name": "The broken tower", "radius": 10, "cache": [1, -2.4], "guards": { "shard": 3, "watcher": 1 },
       "pieces": [{ "id": "tower1", "at": [0, 0], "turn": 0, "size": 1.15 }, { "id": "wall1", "at": [5.6, -4.4], "turn": 1.2, "size": 1 }, { "id": "wall2", "at": [-4.6, 5.2], "turn": 0.5, "size": 1 }],
       "solids": [
         { "kind": "body", "at": [-2.4, -2.4], "half": [0.55, 2.6], "turn": 0, "top": 9 },
@@ -124,7 +147,7 @@
       ]
     },
     {
-      "id": "giantLog", "name": "The fallen giant", "radius": 10, "cache": [1.5, 3.2], "guards": { "shard": 3, "spinner": 1 },
+      "id": "giantLog", "in": ["forest", "pine", "marsh", "autumn"], "name": "The fallen giant", "radius": 10, "cache": [1.5, 3.2], "guards": { "shard": 3, "spinner": 1 },
       "solids": [
         { "kind": "log", "at": [0, 0], "half": [7.2, 1.15], "turn": 0, "size": [14.4, 2.1], "top": 2.05 },
         { "kind": "boulder", "id": 12, "at": [-8.6, 1.5], "size": [0.8, 0.65], "r": 0.74, "top": 0.58 },
@@ -133,7 +156,7 @@
       ]
     },
     {
-      "id": "bridge", "name": "The old bridge", "radius": 11, "cache": [-4.2, 0], "guards": { "shard": 3, "watcher": 1 },
+      "id": "bridge", "in": ["meadow", "autumn", "desert", "marsh", "forest"], "name": "The old bridge", "radius": 11, "cache": [-4.2, 0], "guards": { "shard": 3, "watcher": 1 },
       "pieces": [{ "id": "overpass1", "at": [-4.2, 0], "turn": 0, "size": 1 }, { "id": "overpass2", "at": [3.8, 0], "turn": 0, "size": 1 }, { "id": "rubble1", "at": [-6.5, 4.6], "turn": 0.7, "size": 1 }],
       "solids": [
         { "kind": "body", "at": [-7.2, 0], "r": 0.85, "top": 5 },
@@ -144,7 +167,7 @@
       ]
     },
     {
-      "id": "standingStones", "name": "The standing stones", "radius": 10, "cache": [0, 0], "guards": { "shard": 4, "howler": 1 },
+      "id": "standingStones", "in": ["meadow", "snow", "pine", "coast", "autumn"], "name": "The standing stones", "radius": 10, "cache": [0, 0], "guards": { "shard": 4, "howler": 1 },
       "solids": [
         { "kind": "menhir", "id": 1, "at": [0, 6.4], "size": [0.75, 3.3], "r": 0.8, "top": 3.3 },
         { "kind": "menhir", "id": 2, "at": [5.1, 3.9], "size": [0.7, 2.7], "r": 0.75, "top": 2.7 },

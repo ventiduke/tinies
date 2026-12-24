@@ -54,7 +54,13 @@ nest holds, so you can choose the walk that is worth it.
 **The map** (Tab) fills in where you walk and where the drone flies, and keeps it even if you fall. Put your flag on it to have
 a marker to walk to. At home it hangs in the map room.
 
-**The land** goes up and down: hills, bare ridges, a river to follow. Uphill is slow, steep rock stops everyone, deep water slows you down.
+**The land** lies in big regions: meadow, forest, autumn wood, highlands, snow, coast, desert, marsh and ash, each a few hundred metres wide,
+and each running slowly into the next. In most of them stands a town or an old ruin, and roads lead from one to another. In a **town you are safe**:
+nobody hunts there, the fire mends you and your friends, and time runs slower. Some country is quiet, with small finds instead of nests.
+
+![Eight of the regions, with towns, ruins and roads](art/look/land.jpg)
+
+It goes up and down: hills, bare ridges, a river to follow. Uphill is slow, steep rock stops everyone, deep water slows you down.
 On top of a high hill is a **lookout**: you see 150 metres around, and the nests in sight get their markers. Each kind of land has its own ground, trees and
 finds, so you learn what to expect there. *Who* is about is new on every trip: a patrol, hunters, a sleeping brute, howlers, or a feast nobody guards.
 
@@ -203,5 +209,6 @@ Kinds of move: `circle`, `ring`, `cone`, `lane`, `beam`, `dash`, `leap`, `lobs`,
 - **A find:** one line in `materials.json` and one in `throws`. Give it both uses, or it does not belong.
 - **A pure:** one line in `forms`, a `wears` from `src/game/creatures/forms.js`, one of the knacks in `src/core/trip/friends.js`, and its corner in `kinds` in `data/mountain.json`. Everything between the corners follows by itself.
 - **A site:** one line in `sites`: where, how tough, who guards, who is held by day and by night.
-- **A landmark:** one entry in `marks` in `data/lands.json`: what blocks the way (`solids`), pieces of the nature library (`pieces`), who guards it.
+- **A landmark, a town or a small find:** one entry in `marks`, `towns` or `nooks` in `data/towns.json`: pieces of the nature library, the kinds of country it stands `in`, who guards it. Then `node tools/towns.js` works out what blocks the way.
+- **A kind of country:** one entry in `biomes` and its place in `regions.table` in `data/lands.json`, how high it is in `relief.js`, how it looks in `src/game/wild/country.js`.
 - Check with `node tools/trip.js games=4 trips=4 nests=3`. Two nests should be safe, four a gamble, and careless play worse than careful.

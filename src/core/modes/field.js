@@ -459,7 +459,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (own && !f.def.big && !f.def.still) chase(f, dt);
     if ((f.think -= dt) <= 0) {
       f.think = 0.3; let best = null, bd = f.weary > 0 ? T.chase.close : f.hunt ? (own && !f.raider && !f.def.big ? f.def.sees * T.chase.sees : 60) : f.def.sees;
-      for (const o of folk) { if (f.def.leash && d2(o.pos, f.home) > f.def.leash) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
+      for (const o of folk) { if ((f.def.leash && d2(o.pos, f.home) > f.def.leash) || F.safe?.(o.pos)) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
       if (f.def.big && !!best !== !!f.engaged) { f.engaged = !!best; say(best ? 'bigFight' : 'bigLeft', { id: f.id, name: f.def.name, pos: f.pos.slice() }); } f.target = best; if (best && !(f.weary > 0)) f.hunt = !f.def.leash && (f.hunt || bd < f.def.sees * 0.7);
     }
     const o = f.target && !f.target.dead ? f.target : null;

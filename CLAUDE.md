@@ -8,7 +8,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 
 ## Commands
 
-- `npm test`: Node 22+, about 2 seconds. Must pass before a merge.
+- `npm test`: Node 22+, about half a minute. Must pass before a merge.
 - `node tools/balance.js`: the usual scripted trips, about half a minute, with what each is meant to be.
 - `node tools/page.js [OUTDIR]`: plays through the real page and reports what broke. After any change to menus, controls or saving.
 - `npm run serve`: http://localhost:8080
@@ -26,7 +26,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `data/*.json` | Every gameplay number, position and size |
 | `src/game/render.js` | Keeps the drawing in step with the state, turns events into effects |
 | `src/game/yardScene.js`, `yard/` | Home. `yard/homeland.js` draws the fence and the land that grows, `yard/buildings.js` each building |
-| `src/game/wild/` | The wild: `land.js` its hand-made middle, `squares.js` the endless land around it, built a little at a time, `pieces.js` rocks and gates for both, materials, lantern |
+| `src/game/wild/` | The wild: `squares.js` the endless land, built a little at a time, `country.js` how each kind of country looks, `land.js` the hand-made middle and the air, `pieces.js` rocks and gates for both, materials, lantern |
 | `src/game/scenery/` | Kit, light, ground and plants for both places |
 | `src/game/nature/`, `assets/nature/`, `nature.html` | **The nature library**: 253 trees, plants, rocks, ruins, homes, village things, relics, lairs and sky pieces, weather, water, seventeen places. The big wild is made of it. `NATURE.md` says how to use it. Shapes: `art/blender/nature/`, built with `tools/art/nature.js` |
 | `src/game/beasts/`, `assets/beasts/`, `creatures.html` | **38 more creatures, monsters and machines** that walk, fight, sleep and cheer by themselves. Ten are foes on trips. `CREATURES.md` says how to use one or put it in |
@@ -38,6 +38,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, the drone and what is known (`drone.js`), camp and its save. `TRIP.md` says what each part is for |
 | `src/core/trip/mountain.js`, `data/mountain.json` | Evolution: the 84 evolutions of each kind on seven floors, what a find can teach, what each is worth. `camp.js` keeps what is known and the pack, `friends.js` deals the cards on a trip, `src/ui/mountainView.js` shows all of it |
 | `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`). `map.js` remembers which squares were seen, `src/ui/mapView.js` draws them |
+| `src/core/trip/regions.js`, `roads.js`, `data/towns.json`, `tools/towns.js` | Big regions of one kind of country each, the towns and ruins in them, roads and small finds. Run `tools/towns.js` after changing pieces: it works out what blocks the way |
 | `src/core/trip/relief.js`, `ground.js`, `src/game/heights.js` | Hills, ridges and rivers: how high the land is, how hard it is to walk, what hides what. `heights.js` lifts everything that is drawn onto it |
 | `src/core/trip/homeland.js`, `yard.js`, `data/buildings.json` | The home the player builds: land, lots, buildings, who loves what (`homeland.js`); walking around, carrying, visiting (`yard.js`) |
 | `src/core/modes/foeMoves.js`, `src/game/trip/foesView.js` | Foes with moves of their own, small ones and the three big ones: warning, strike, rest, falling over (rules); their bodies, the warnings and what the attacks look like (drawing). Numbers: `foes` in `data/modes.json`. Lairs: `src/core/trip/world.js` and `data/lands.json` |
