@@ -7,6 +7,7 @@ import { createSim } from '../src/core/sim.js';
 import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
 import { staffAt, learnedAt } from '../src/core/trip/abilities.js';
+import { inside } from '../src/core/solids.js';
 import { loadDb } from './helpers.js';
 
 const db = loadDb(), B = db.builds, STEP = 1 / 60;
@@ -108,7 +109,7 @@ test('bell: it rings with what the friend puts on, shields it, and takes its fea
 
 test('sneaking: they notice much later, later still from behind, and friends leave them alone', () => {
   const seen = (setup) => { const w = out('emberMite'); w.F.foes.length = 0; const f = w.foe('shard', 0, 6, { hp: 500, max: 500 }); f.hunt = false; f.yaw = 3.14; setup(w, f); w.run(1.2); return f.hunt; };
-  assert.ok(seen(() => {})); assert.ok(seen((w) => w.mode.act.sneak()), 'right before its nose'); assert.ok(!seen((w, f) => { w.mode.act.sneak(); f.yaw = 0; f.pos[2] += 0.5; }), 'behind its back');
+  assert.ok(seen(() => {})); assert.ok(seen((w, f) => { w.mode.act.sneak(); f.pos[2] = w.p.pos[2] + 3; }), 'right before its nose'); assert.ok(!seen((w, f) => { w.mode.act.sneak(); f.yaw = 0; f.pos[2] = w.p.pos[2] + 3; f.home = f.pos.slice(); for (const u of w.F.units) u.pos = [w.p.pos[0], 0, w.p.pos[2] - 1.5]; }), 'behind its back');
   const w = out('emberMite'); w.mode.act.sneak(); assert.ok(w.p.sneak); w.run(0.5, { forward: 1 }); const v = Math.hypot(w.p.vel[0], w.p.vel[2]); assert.ok(v < db.tuning.player.walkSpeed * 0.7); w.run(0.3, { forward: 1, sprint: true }); assert.ok(!w.p.sneak, 'nobody runs quietly');
 });
 
@@ -119,12 +120,37 @@ function atNest(species, staff = 'oak', id = 'tallGrass') {
   F.foes = [n, F.addFoe('shard', [n.pos[0], 0, n.pos[2] + 10])]; F.foes[1].yaw = 0; p.pos = [n.pos[0], 0, n.pos[2] - n.radius - 1.3]; for (const u of F.units) u.pos = [p.pos[0] - 1, 0, p.pos[2] - 1]; mode.act.sneak();
   return { sim, mode, F, site, p, n, guard: F.foes[1], run: (s) => { for (let t = 0; t < s; t += STEP) sim.step(STEP, { yaw: p.yaw, pitch: p.pitch }); } };
 }
+/** The way to a nest that nobody can see, as places to walk to, or null. Looked for on a grid around it. */
+function unseenWay(sim, mode, site) {
+  const n = site.nest, G = 0.8, N = 32, S = db.trip.sneak, at = (i, j) => [n.pos[0] + i * G, 0, n.pos[2] + j * G], off = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), from = new Map(), line = [];
+  const guards = mode.field.foes.filter((f) => !f.dead && !f.def.still && !f.asleep && off(f.pos, n.pos) < 32), free = (i, j) => { const q = at(i, j); return !inside(sim.solids, q, 0.35) && guards.every((f) => off(f.pos, q) > f.def.sees * mode.sneak.share(f, q) + 0.35); };
+  const add = (i, j, k) => { const key = `${i},${j}`; if (Math.abs(i) > N || Math.abs(j) > N || from.has(key) || !free(i, j)) return; from.set(key, k); line.push([i, j]); };
+  for (let i = -N; i <= N; i++) for (const e of [-N, N]) { add(i, e, null); add(e, i, null); }
+  for (let h = 0; h < line.length; h++) { const [i, j] = line[h]; if (off(at(i, j), n.pos) - n.radius < S.reach - 0.1) { const way = []; for (let k = `${i},${j}`; k; k = from.get(k)) way.unshift(at(...k.split(',').map(Number))); return way; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(i + a, j + b, `${i},${j}`); }
+  return null;
+}
+test('there is a way to most nests that nobody sees, and it can be walked with a friend', () => {
+  let ways = 0, all = 0, taken = 0, walked = 0;
+  for (const time of ['day', 'night']) for (const seed of [1, 2]) {
+    const start = () => { const camp = C.createCamp(db), sim = createSim(db, { seed, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, { time }); mode.raidIn = 1e9; for (let i = 0; i < 20; i++) sim.step(STEP, { yaw: 0, pitch: 0 }); sim.player.sneak = true; mode.field.sinceAttack = 99; return { sim, mode }; };
+    for (let k = 0; k < 5; k++) {
+      const { sim, mode } = start(), site = mode.sites[k], p = sim.player, way = unseenWay(sim, mode, site); all += 1; if (!way) continue; ways += 1; walked += 1;
+      p.pos = [way[0][0], 0, way[0][2]]; for (const u of mode.field.units) u.pos = [p.pos[0], 0, p.pos[2]]; let i = 1;
+      for (let t = 0; t < 60 && i < way.length; t += STEP) { const yaw = Math.atan2(way[i][0] - p.pos[0], way[i][2] - p.pos[2]); sim.step(STEP, { forward: 1, yaw, pitch: 0 }); if (!p.sneak && p.onGround) mode.act.sneak(); if (Math.hypot(way[i][0] - p.pos[0], way[i][2] - p.pos[2]) < 0.35) i += 1; }
+      if (mode.near()?.nest === site && !mode.field.foes.some((f) => f.hunt && !f.dead)) { mode.act.gather(); taken += 1; }
+    }
+  }
+  assert.ok(ways >= all * 0.8, `${ways} of ${all}`); assert.ok(taken >= walked * 0.7, `${taken} of ${walked} walked unseen`); console.log(`      ${ways} of ${all} nests have a way, ${taken} walked unseen`);
+});
+
 test('a sleeping nest: whoever it holds can be freed without a fight, once, and then it wakes', () => {
   const w = atNest('emberMite'); w.run(0.3); const near = w.mode.near(); assert.equal(near.nest, w.site); assert.equal(w.mode.sneak.sleeping(w.site), true); w.mode.act.gather(); assert.equal(w.site.captive.captive, 'free'); assert.ok(!w.n.dead);
   assert.ok(!w.mode.near()?.nest, 'only once'); w.run(3); assert.ok(w.n.roused > 0 && w.guard.hunt, 'it woke them'); w.F.hurtFoe(w.n, 1e6, {}); assert.notEqual(w.site.captive.captive, 'held');
   const v = atNest('emberMite', 'oak', 'sunlitClearing'), hearts = v.site.hearts; v.run(0.3); v.mode.act.gather(); assert.equal(v.site.hearts, hearts - 1); assert.equal(v.mode.bag.items.find((i) => i.id === 'heartstone')?.n, 1);
   const awake = atNest('emberMite'); awake.p.sneak = false; awake.run(0.3); assert.ok(!awake.mode.near()?.nest, 'not when it is awake');
 });
+
+test('friends without evolutions get by without them', () => { for (const species of ['bee', 'fox']) assert.deepEqual(C.library(db, { species, known: {} }), []); });
 
 test('finder: shows finds, digs one more, brings something from a nest that sleeps, and snatches', () => {
   const w = atNest('fox', 'oak', 'sunlitClearing'), hearts = w.site.hearts; w.run(1.2); assert.equal(w.site.hearts, hearts - 1); assert.ok(!(w.n.roused > 0), 'and nobody noticed'); assert.ok(w.F.finds.some((f) => f.id === 'heartstone')); assert.ok(w.mode.drone.longer > 1);

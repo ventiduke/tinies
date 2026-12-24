@@ -48,7 +48,7 @@ export function startTrip(sim, kit) {
   /** A nest like one of data/trip.json: in the middle where it stands there, elsewhere where a land of its kind lies. */
   function addSite(s, at, rng, square, tier = L.tiers[0]) {
     const tough = s.tough * tier.tough, nest = F.addFoe('nest', flat(at), { scale: s.scale * tier.tough, tough, square }), all = s[kit.time] || [], unmet = all.filter((id) => !kit.known?.includes(id)), folk = unmet.length ? unmet : all; // nests hold kinds the player does not have yet, where they can
-    for (const [kind, count] of Object.entries(s.guards)) for (let i = 0; i < count; i++) { const a = rng.range(0, 6.283), r = rng.range(2.4, 6.5); guard(kind, [at[0] + Math.sin(a) * r, 0, at[1] + Math.cos(a) * r], s.tough, tier, square, kind === 'shard' ? { nest: nest.id } : {}); }
+    for (const [kind, count] of Object.entries(s.guards)) for (let i = 0; i < count; i++) { const a = nest.id * 2.4 + T.sneak.gap + (rng.range(0, 6.283) / 6.283) * (6.283 - 2 * T.sneak.gap), r = rng.range(2.4, 6.5); /* one side stays open, for whoever looks for it */ guard(kind, [at[0] + Math.sin(a) * r, 0, at[1] + Math.cos(a) * r], s.tough, tier, square, kind === 'shard' ? { nest: nest.id } : {}); }
     let captive = null;
     if (folk.length) { captive = sim.spawn(folk[Math.floor(rng.next() * folk.length)], { faction: 'neutral', pos: [nest.pos[0], nest.size + 0.25, nest.pos[2]] }); captive.captive = 'held'; captive.yaw = rng.range(0, 6.283); }
     const site = { id: square === 'middle' ? s.id : `${s.id} ${square}`, land: s.id, square, nest, captive, hearts: s.hearts + tier.hearts + (night && folk.length ? T.nightHearts : 0), known: false };

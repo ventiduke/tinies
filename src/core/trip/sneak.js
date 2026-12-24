@@ -24,9 +24,11 @@ export function createSneak(sim, mode) {
   /** What the field asks before a foe turns on somebody: does it notice them? Whoever is after them already does, unless they are hidden. */
   F.notice = (f, o) => {
     if (o.bait || !Q.quiet() || ((f.hunt || f.def.big) && !(Q.hidden > 0))) return true;
-    const d = d2(o.pos, f.pos); if (d > f.def.sees * Q.share(f, o.pos)) return false;
+    const d = d2(o.pos, f.pos); if (!o.player) return d < S.friends; // the player leads: friends only give themselves away right beside a foe
+    if (d > f.def.sees * Q.share(f, o.pos)) return false;
     return Q.hidden > 0 || d < 3 || inSight(sim.solids, [f.pos[0], f.size * 0.8, f.pos[2]], [o.pos[0], 0.9, o.pos[2]], sim.ground);
   };
+  F.quietTrail = S.trail;
   /** Friends leave those alone who have not noticed anybody. */
   F.spares = (f) => F.mark !== f && (Q.hidden > 0 || (Q.quiet() && !f.hunt));
 

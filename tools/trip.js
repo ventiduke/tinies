@@ -32,14 +32,14 @@ export function spend(db, camp) {
   if (C.strengthen(db, camp, camp.staff)) news.push(`${camp.staff} leads ${C.leads(db, camp)}`);
   if (C.guests(camp).length && C.buildStall(db, camp)) news.push('stall');
   for (const id of camp.party) if (C.leads(db, camp) > 1 && C.train(db, camp, id)) news.push('trained');
-  for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (!Object.values(a.known).some((k) => k.pure) && C.leads(db, camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
-  learn(db, camp, news);
+  if (db.trip.evolution) for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (!Object.values(a.known).some((k) => k.pure) && C.leads(db, camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
+  if (db.trip.evolution) learn(db, camp, news); // the changing stones sleep
   if (C.widenSack(db, camp)) news.push('sack');
   const l = C.leads(db, camp) > 1 && C.feedHearth(db, camp); if (l) news.push(`hearth ${l.level}`);
   const want = camp.animals.filter(C.canGo).sort((a, b) => b.start - a.start || Object.keys(b.known).length - Object.keys(a.known).length || a.trips - b.trips), team = [];
   for (const a of want) if (team.length < C.leads(db, camp) && !team.some((b) => b.species === a.species)) team.push(a);
   if (team.length) camp.party = team.map((a) => a.id);
-  packBest(db, camp);
+  if (db.trip.evolution) packBest(db, camp);
   for (const id of ['marshWater', 'ash', 'stoneDust', 'shadeMoss', 'basket']) if ((camp.stores[id] || 0) > (id === 'basket' ? 0 : 3)) C.pack(db, camp, id, 1);
   return news;
 }
@@ -48,7 +48,7 @@ const good = (db, a, key) => { const e = M.evolution(db, `${a.species}/${key}`);
 /** Shows finds to those who come along, from the best it knows, and lifts one with spare heartstones. */
 function learn(db, camp, news) {
   for (const id of camp.party) {
-    const a = C.animalOf(camp, id); if (!a || a.guest) continue;
+    const a = C.animalOf(camp, id); if (!a || a.guest || !M.kindOf(db, a.species)) continue;
     const best = () => C.library(db, a).sort((x, y) => good(db, a, y) - good(db, a, x));
     for (const find of Object.keys(camp.stores)) while ((camp.stores[find] || 0) > 3 && find !== db.mountain.lift) { const got = C.showIt(db, camp, id, best()[camp.learn.rolls % 2] || best()[0], find); if (!got) break; for (const r of got) if (r?.isNew) news.push(M.evolution(db, `${a.species}/${r.key}`).name); }
     const up = C.showCost(db, a, best()[0], db.mountain.lift)?.[db.mountain.lift]; if (up && C.leads(db, camp) > 1 && camp.stores[db.mountain.lift] >= up + 1) C.showIt(db, camp, id, best()[0], db.mountain.lift);
