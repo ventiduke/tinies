@@ -20,7 +20,7 @@ export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) =>
 
 /**
  * `seed` is the land's, `gates` the keys of old gates that are awake, `from` the one to start at.
- * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], pack: [evolutions], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, flag: [x, z] or null }
+ * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], pack: [evolutions], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, pins: what the player put on it }
  */
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, L = db.lands, night = kit.time === 'night';
