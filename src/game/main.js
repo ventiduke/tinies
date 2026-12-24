@@ -124,6 +124,11 @@ async function boot() {
     /** Leaving a trip this way counts as a fall. Anything else from the test area just ends. */
     goHome() { if (sim.mode?.id === 'trip') { sim.mode.finish(false); return; } if (sim.mode) endMode(sim); goHome(); },
     startTrip: (time) => goOut(time),
+    /** Debug: out on a trip, right at the lair of one of the big foes, with friends who have eaten a little. */
+    bigFight(who, time = 'day') {
+      goOut(time); const W = sim.mode.world, p = sim.player; let lair = null; for (let r = 0; r < 12 && !lair; r++) lair = W.lairsNear(r * 300, 0).find((l) => l.def.boss === who); if (!lair) return;
+      p.pos = [lair.at[0], 0, lair.at[1] - 17]; p.yaw = input.state.yaw = 0; for (const u of sim.mode.field.units) u.pos = [p.pos[0] + 1.5, 0, p.pos[2] - 1]; sim.mode.raidIn = 90; for (const g of sim.mode.friends.groups) while (g.level < 3) sim.mode.friends.feed(1);
+    },
     clearCreatures() { sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0; },
     packDefaultSack: () => packDefaultSack(sim),
     campChanged: () => campChanged(),
@@ -285,6 +290,7 @@ async function boot() {
   function moment(e) {
     if (!game.slowMoments || mode !== 'run' || !e.pos || Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]) > 16) return;
     if (e.type === 'fuse' && sinceSlow > 4) { slow = 0.75; sinceSlow = 0; }
+    if (e.type === 'field') { if (e.what === 'dodged' && e.big && sinceSlow > 2) { slow = 0.55; sinceSlow = 0; } else if (e.what === 'toppled') { stop = Math.max(stop, 0.12); slow = 0.5; } else if (e.what === 'bigFelled') { stop = 0.16; slow = 1.1; } return; }
     if (e.type === 'reaction') stop = Math.max(stop, slow > 0 ? 0.09 : 0.04);
   }
   function pace(dt) {
@@ -375,7 +381,7 @@ async function boot() {
 
     for (const e of sim.drainEvents()) {
       view.onEvent(e); hud.onEvent(e); modeHud.onEvent(e); world.onEvent(e);
-      if (e.type === 'fuse' || e.type === 'reaction') moment(e);
+      if (e.type === 'fuse' || e.type === 'reaction' || e.type === 'field') moment(e);
       if (e.type === 'check' && e.fired) lab.viewer.addEvent(e.composition, db.effects[e.fired].color);
       if (e.type === 'runEnd') onRunEnd(e);
       if (e.type === 'journal') persist();

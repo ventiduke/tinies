@@ -27,6 +27,7 @@ export function createWilds(sim, mode, world, luck, make) {
       if (like && r.chance(L.nest)) make.site(like, c, r, tier);
       const rules = db.world.materials.filter((m) => m.terrain === c.land.id && (!m.time || m.time === 'any' || m.time === time)), ids = rules.length ? rules.map((m) => m.material) : T.early.ids;
       for (let k = L.finds.land + tier.more; k > 0; k--) make.find(r.pick(ids), near(0.92));
+    } else if (c.mark?.boss) { const f = make.guard(c.mark.boss, [x, 0, z], 1, tier, c.key); f.asleep = true; f.lair = c.mark.id; f.yaw = c.turn + Math.PI; f.hearts = L.lair.hearts + tier.hearts; for (let k = 2; k > 0; k--) make.food(near(0.8)); return;
     } else if (c.mark) { // something always waits at a landmark, and farther out it is worth more
       const at = placed(c, c.mark.cache); guards(c.mark.guards, null, at);
       if (tier.cache) make.find('heartstone', [at[0], 0, at[1]], tier.cache); else make.find(r.pick(T.early.ids), [at[0], 0, at[1]], T.findCount + 1);
@@ -39,9 +40,9 @@ export function createWilds(sim, mode, world, luck, make) {
   }
   /** Who else is about in a square: a pack on its rounds, somebody asleep on something, or nobody. It is new on every trip, and more often bad news farther out. */
   function meet(c, r, tier, open) {
-    if (c.gate) return; const at = L.tiers.indexOf(tier); let q = r.next() * L.meets.reduce((n, m) => n + m.share[at], 0); const m = L.meets.find((x) => (q -= x.share[at]) < 0) || L.meets[0];
+    if (c.gate) return; const at = L.tiers.indexOf(tier), list = L.meets.filter((m) => !m.time || m.time === time); let q = r.next() * list.reduce((n, m) => n + m.share[at], 0); const m = list.find((x) => (q -= x.share[at]) < 0) || list[0];
     const spot = open(8), route = m.walks ? [spot, open(6), open(6), open(6)] : null;
-    for (const [kind, n] of Object.entries(m.who || {})) for (let k = 0; k < n; k++) { const a = r.range(0, 6.283), d = r.range(0.4, 2.2), f = make.guard(kind, [spot[0] + Math.sin(a) * d, 0, spot[2] + Math.cos(a) * d], m.tough || 1, tier, c.key); if (route) f.route = route.map((v) => [v[0] + Math.sin(a) * d, 0, v[2] + Math.cos(a) * d]); if (m.tough) f.old = true; }
+    for (const [kind, n] of Object.entries(m.who || {})) for (let k = 0; k < n; k++) { const a = r.range(0, 6.283), d = r.range(0.4, 2.2), f = make.guard(kind, [spot[0] + Math.sin(a) * d, 0, spot[2] + Math.cos(a) * d], m.tough || 1, tier, c.key); if (route) f.route = route.map((v) => [v[0] + Math.sin(a) * d, 0, v[2] + Math.cos(a) * d]); if (m.tough) f.old = true; if (m.waits) f.asleep = true; }
     for (let k = m.finds || 0; k > 0; k--) make.find(r.pick(L.finds.woodsOf), [spot[0] + r.range(-2, 2), 0, spot[2] + r.range(-2, 2)]);
     if (m.hearts) make.find('heartstone', spot.slice(), m.hearts); for (let k = m.food || 0; k > 0; k--) make.food([spot[0] + r.range(-2.5, 2.5), 0, spot[2] + r.range(-2.5, 2.5)]);
   }

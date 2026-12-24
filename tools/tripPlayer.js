@@ -2,6 +2,7 @@
 
 import { free } from '../src/core/trip/bag.js';
 import { floorOf } from '../src/core/trip/mountain.js';
+import { evade } from './dodge.js';
 
 const STEP = 1 / 60, d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const face = (p, to) => { p.yaw = Math.atan2(to[0] - p.pos[0], to[2] - p.pos[2]); };
@@ -21,7 +22,8 @@ function fartherOut(sim, mode, reach, m) {
 /** What the player presses this step. `m` remembers. */
 export function press(sim, mode, { style, nests, reach = 'near' }, m) {
   const F = mode.field, p = sim.player, db = sim.db, T = db.trip, now = sim.time;
-  const near = nearest(F.foes, p.pos), d = near ? d2(near.pos, p.pos) - near.radius : 99;
+  if (style === 'lead') { const out = evade(sim, F, { slow: 0.35 }); if (out) return out; }
+  const near = nearest(F.foes.filter((f) => !f.asleep && !f.under), p.pos), d = near ? d2(near.pos, p.pos) - near.radius : 99;
   // Farther out, only the nests out there count: the ones broken on the way are extra.
   const there = reach === 'near' ? mode.goal.done : mode.sites.filter((s) => s.nest.dead && s.square !== 'middle' && mode.world.tierAt(...mode.world.cell(...s.square.split(',').map(Number)).at).id === reach).length;
   const done = there >= nests || p.rt.hp < p.rt.maxHp * 0.3 || mode.friends.groups.every((g) => !mode.friends.bodies(g).length);
@@ -41,7 +43,7 @@ export function press(sim, mode, { style, nests, reach = 'near' }, m) {
     if (howl) mode.act.command('brave');
     if (slam && F.order.id !== 'spread') mode.act.command('spread');
     else if (d < 12 && !slam) {
-      const rank = { howler: 0, spitter: 1, brute: 2, nest: 3, shard: 4 }, top = F.foes.filter((f) => d2(f.pos, p.pos) < 14).sort((a, b) => rank[a.kind] - rank[b.kind])[0];
+      const rank = { howler: 0, spitter: 1, brute: 2, nest: 3, shard: 4 }, top = F.foes.filter((f) => !f.asleep && !f.under && d2(f.pos, p.pos) < 14).sort((a, b) => (rank[a.kind] ?? 1.5) - (rank[b.kind] ?? 1.5))[0];
       if (top && F.mark !== top) { if (mode.act.command('attack')) m.want = top; } else if (top) mode.act.command('wind');
     }
     if (m.want && F.order.id === 'attack' && !m.want.dead) F.mark = m.want;

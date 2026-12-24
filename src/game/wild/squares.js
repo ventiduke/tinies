@@ -126,7 +126,7 @@ export function createSquares(mats, sky = null) {
   const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   let nature = null;
   /** The library comes after the rest, so the game starts as fast as before. */
-  const ready = loadNature(['trees', 'plants', 'rocks', 'ruins']).then((lib) => { nature = lib; }).catch((err) => console.warn(`The wild has no plants: ${err.message}`));
+  const ready = loadNature(['trees', 'plants', 'rocks', 'ruins', 'lairs']).then((lib) => { nature = lib; }).catch((err) => console.warn(`The wild has no plants: ${err.message}`));
   const group = new THREE.Group(), drawn = new Map(), queue = [];
   // Everything flat of a square is one mesh: later facets cover earlier ones, as paint would.
   const flat = matt(), paint = matt({ lay: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(); // the marks on a gate that sleeps, and on one that is awake

@@ -56,6 +56,17 @@
   "matchups": {
     "strong": 1.5, "weak": 0.6, "wetSlow": 0.3,
     "foes": {
+      "wolf": { "weak": ["burning", "charged"], "tough": ["frozen"] },
+      "ooze": { "weak": ["frozen", "charged"], "tough": ["toxic", "smash"] },
+      "oozelet": { "weak": ["frozen", "charged"], "tough": ["toxic", "smash"] },
+      "flitter": { "weak": ["charged", "frozen"], "tough": ["smash"] },
+      "spinner": { "weak": ["burning", "smash"], "tough": ["toxic"] },
+      "burrower": { "weak": ["wet", "frozen"], "tough": ["burning"] },
+      "mimic": { "weak": ["burning", "oiled"], "tough": ["toxic"] },
+      "watcher": { "weak": ["charged", "wet"], "tough": ["toxic", "burning"] },
+      "giant": { "weak": ["smash", "wet"], "tough": ["toxic", "burning"] },
+      "wyvern": { "weak": ["frozen", "wet"], "tough": ["burning"] },
+      "guardian": { "weak": ["charged", "oiled"], "tough": ["toxic", "frozen"] },
       "shard": { "weak": ["burning"], "tough": ["smash"] },
       "spitter": { "weak": ["charged", "smash"], "tough": ["wet", "toxic"] },
       "brute": { "weak": ["toxic", "oiled"], "tough": ["burning", "charged"] },
@@ -106,9 +117,9 @@
   "danger": {
     "stages": [
       { "id": "quiet", "name": "Quiet", "from": 0, "raidEvery": 80, "tough": 1, "bite": 1, "raid": { "shard": 5 } },
-      { "id": "stirring", "name": "Something stirs", "from": 100, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 8, "spitter": 1 } },
-      { "id": "hunted", "name": "They hunt you", "from": 210, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 11, "spitter": 1, "brute": 1 } },
-      { "id": "gloom", "name": "The Gloom", "from": 350, "raidEvery": 28, "tough": 3, "bite": 2, "raid": { "shard": 14, "spitter": 2, "brute": 2 } }
+      { "id": "stirring", "name": "Something stirs", "from": 100, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 7, "wolf": 1 }, "night": { "shard": 7, "flitter": 3 } },
+      { "id": "hunted", "name": "They hunt you", "from": 210, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 9, "wolf": 2, "brute": 1 }, "night": { "shard": 9, "flitter": 4, "brute": 1 } },
+      { "id": "gloom", "name": "The Gloom", "from": 350, "raidEvery": 28, "tough": 3, "bite": 2, "raid": { "shard": 8, "wolf": 3, "spitter": 1, "brute": 2 }, "night": { "shard": 7, "flitter": 5, "wolf": 1, "spitter": 1, "brute": 2 } }
     ],
     "full": 430, "nest": 30, "nightStart": 110, "from": 24, "wake": 0.3
   },

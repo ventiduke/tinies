@@ -11,7 +11,7 @@ const CAP = 96, TAU = Math.PI * 2;
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), WHITE = new THREE.Color('#ffffff');
 const clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k);
 
-export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }) {
+export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, elsewhere = null }) {
   const defs = db.modes, group = new THREE.Group(), sets = new Map(), rand = seeded(777);
   group.visible = false; scene.add(group);
   const ownMat = matt({ rim: true }), foeMat = matt({ rim: true }), plain = matt();
@@ -57,6 +57,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
   const body = { x: 0, y: 0, z: 0, r: 0.5, h: 1, f: 0.4, yaw: 0, seed: 0, spots: [[0, 0]], held: false };
   let sim_ = null;
   function foe(f, t) {
+    if (f.def.body && (sim_.mode?.id === 'trip')) { if (!elsewhere?.has(f) && !f.under) { C.copy(WHITE); if (f.hurt > 0) C.setRGB(3.4, 3, 3); put(f.def.like, f.pos[0], (f.hop || 0) + (f.aloft ? 1.6 : 0), f.pos[2], f.yaw, 0, 0, f.size, f.size, C); } return; } // foesView.js draws it, warnings and all
     const def = f.def, speed = Math.hypot(f.vel[0], f.vel[2]), run = clamp(speed / 2.4), beat = t * (def.heavy ? 6 : 11) + f.seed, s = f.size;
     let hop = Math.abs(Math.sin(beat)) * (def.heavy ? 0.05 : 0.16) * run * s, sy = 1 + 0.025 * Math.sin(t * 2 + f.seed), sx = 1, lean = run * 0.12, roll = Math.sin(beat) * 0.1 * run, y = 0, shake = 0;
     if (f.fresh > 0) { const k = 1 - f.fresh / 0.6; sy *= k; sx *= k; }
@@ -95,7 +96,11 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
       // Between two heights a shot flies straight, whatever the land does below it.
       const over = real.lift ? real.lift[0] + (real.lift[1] - real.lift[0]) * clamp(1 - real.left / real.flight) - surface(real.pos[0], real.pos[2]) : 0, s = over ? { ...real, pos: [real.pos[0], Math.max(0.05, real.pos[1] + over), real.pos[2]] } : real;
       const v = s.arc ? s.vel : s.dir ? [s.dir[0] * s.speed, s.dir[1] * s.speed, s.dir[2] * s.speed] : [0, 0, 0], back = s.arc ? 0.06 : 0.035, tail = [s.pos[0] - v[0] * back, s.pos[1] - v[1] * back, s.pos[2] - v[2] * back];
-      if (s.side === 'foe') {
+      if (s.side === 'foe' && s.look) {
+        const [x, y, z] = s.pos; if (s.look === 'rock') D.draw('chunk', x, y, z, [s.size * 2, s.size * 1.8, s.size * 2], s.color, [t * 5, s.id, t * 4]); else if (s.look === 'fire') { D.sprite('flame', x, y, z, s.size * 1.2, s.size * 1.9, '#ffffff', { seed: s.id }); D.streak('spark', tail, s.pos, s.size, '#ff9a3c', 0.8); D.glow(x, y, z, 1.1, '#ff7a2a', 0.6); }
+        else if (s.look === 'web') { for (let i = 0; i < 3; i++) { const a = t * 7 + i * 1.047, r = s.size * 1.6; D.streak('spark', [x - Math.sin(a) * r, y - Math.cos(a) * r, z], [x + Math.sin(a) * r, y + Math.cos(a) * r, z], 0.05, '#ffffff', 0.95); } D.sprite('bubble', x, y, z, s.size, s.size, '#f0ecff', { seed: s.id }); } else { D.sprite('ember', x, y, z, s.size, s.size, '#ffffff'); D.glow(x, y, z, 0.9, s.color, 0.8); D.streak('spark', tail, s.pos, s.size * 0.7, s.color, 0.9); }
+        floor.circle(s.to[0], s.to[2], s.radius, clamp(1 - s.left / s.total), '#ff4a30', 1);
+      } else if (s.side === 'foe') {
         D.sprite('bubble', s.pos[0], s.pos[1], s.pos[2], 0.26, 0.26, '#d45bf0', { seed: s.id }); D.glow(s.pos[0], s.pos[1], s.pos[2], 0.6, '#c04bd8', 0.5); D.streak('jet', tail, s.pos, 0.12, '#d88af0', 0.8);
         floor.circle(s.to[0], s.to[2], s.radius, clamp(1 - s.left / s.total), '#ff4a30', 1);
       } else if (s.status === 'wet') { D.sprite('drop', s.pos[0], s.pos[1], s.pos[2], s.size, s.size * 1.2, '#6fbdf5', { pull: 0.1 }); D.streak('jet', tail, s.pos, s.size * 0.6, '#8fd0ff', 0.7); }
@@ -197,7 +202,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
         case 'slam': bursts.dust(e.pos, 20, 1.5); bursts.hoop(e.pos, e.radius, '#ffb08a', 0.35); bursts.spray(14, 'chunk', [e.pos[0], 0.1, e.pos[2]], 4.2, 5, () => ({ from: 0.05 + rand() * 0.09, to: 0.03, life: 0.8, pull: 14, spin: 9, floor: true, color: '#7d6a52' }), 0.8); jolt(0.6 * Math.max(0, 1 - Math.hypot(e.pos[0] - p[0], e.pos[2] - p[2]) / 16)); break;
         case 'howl': for (let i = 0; i < 3; i++) bursts.spray(1, 'smoke', e.pos, 0, 0, { from: 0.1, to: 0.1, life: 0.01 }), bursts.hoop(e.pos, e.radius * (0.6 + i * 0.2), e.calm ? '#ffe2a0' : '#a06bff', 0.45 + i * 0.12); bursts.spray(16, 'wisp', e.pos, 6, 0.6, { from: 0.25, to: 0.7, life: 0.8, drag: 1.4, color: '#7a52d8', fade: e.calm ? 0.35 : 0.9 }); break;
         case 'broken': bursts.strong(e.pos); break;
-        case 'burst': bursts.hoop(e.pos, e.radius, '#e08af5', 0.3); bursts.spray(12, 'jet', [e.pos[0], 0.1, e.pos[2]], 2.6, 3, () => ({ from: 0.03, to: 0.012, life: 0.42, pull: 10, color: '#d88af0', tail: 0.05 }), 0.2); bursts.spray(7, 'bubble', [e.pos[0], 0.15, e.pos[2]], 1.6, 1.6, () => ({ from: 0.05, to: 0.13, life: 0.5, drag: 1.5, color: '#d45bf0' }), 0.3); break;
+        case 'burst': if (e.look) break; bursts.hoop(e.pos, e.radius, '#e08af5', 0.3); bursts.spray(12, 'jet', [e.pos[0], 0.1, e.pos[2]], 2.6, 3, () => ({ from: 0.03, to: 0.012, life: 0.42, pull: 10, color: '#d88af0', tail: 0.05 }), 0.2); bursts.spray(7, 'bubble', [e.pos[0], 0.15, e.pos[2]], 1.6, 1.6, () => ({ from: 0.05, to: 0.13, life: 0.5, drag: 1.5, color: '#d45bf0' }), 0.3); break;
         case 'splash': bursts.hoop(e.pos, e.radius, '#a8dcff', 0.35); bursts.spray(22, 'jet', [e.pos[0], 0.1, e.pos[2]], 3, 4.4, () => ({ from: 0.02 + rand() * 0.025, to: 0.01, life: 0.4 + rand() * 0.25, pull: 12, color: '#8fd0ff', tail: 0.05 }), 0.4); bursts.spray(8, 'drop', [e.pos[0], 0.2, e.pos[2]], 2, 3.6, () => ({ from: 0.05, to: 0.02, life: 0.5, pull: 12, color: '#6fbdf5' }), 0.3); break;
         case 'swing': swings.push({ at: [e.pos[0], 0.85, e.pos[2]], yaw: e.yaw, range: e.range, arc: e.arc, side: swings.side = -(swings.side || 1), color: defs.item[e.item].color, t: 0 }); if (e.hits) jolt(0.12); break;
         case 'bolt': bursts.bolt(e.from, e.to, e.color, 1.3); bursts.hit(e.to, '#6a5a80', 9); break;

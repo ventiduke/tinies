@@ -45,7 +45,7 @@ test('every square keeps its things inside, with room to walk between them, and 
       if (c.land) lands.add(c.land.id); if (c.mark) marks.add(c.mark.id);
       for (const [a, b] of [[1, 0], [0, 1]]) { const n = w.cell(c.i + a, c.j + b); if (c.land && n.land) { assert.notEqual(n.land.id, c.land.id); } if (c.mark && n.mark) { pairs += 1; if (n.mark.id === c.mark.id) same += 1; } }
     });
-    assert.equal(lands.size, db.world.terrains.length); assert.equal(marks.size, L.marks.length); assert.equal(same, 0, `${pairs} landmarks side by side`);
+    assert.equal(lands.size, db.world.terrains.length); assert.equal(marks.size, L.marks.length + L.lairs.length, "every landmark and every lair"); assert.equal(same, 0, `${pairs} landmarks side by side`);
     assert.ok(kinds.land > kinds.mark && kinds.mark > kinds.gate && kinds.woods > 0, JSON.stringify(kinds));
   }
 });

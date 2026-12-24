@@ -407,7 +407,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     if (input.pitch != null) p.pitch = input.pitch;
 
     const sm = speedMultiplier(db, p.rt);
-    if (sim.yard || sim.mode?.free) { stepWalk(sim, p, dt, input, { slow: sm * speedFactor(db, sim.sack), slides: statusStrength(p.rt, 'oiled') > 0 || sim.mode?.field?.on.oiled > 0 }); clampToArena(p); return; } // trips and home (trip/walk.js)
+    if (sim.yard || sim.mode?.free) { stepWalk(sim, p, dt, input, { slow: sm * speedFactor(db, sim.sack) * (sim.mode?.field?.web > 0 ? 0.35 : 1), slides: statusStrength(p.rt, 'oiled') > 0 || sim.mode?.field?.on.oiled > 0 }); clampToArena(p); return; } // trips and home (trip/walk.js)
     p.face = null;
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     let mx = fx * (input.forward || 0) + -fz * (input.strafe || 0);

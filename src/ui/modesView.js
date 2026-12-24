@@ -24,6 +24,7 @@ export function createModesView(root, { db, pictures, onStart, onHome }) {
 
   const isCreature = (id) => !!db.species[id];
   function picture(id, from = null) {
+    if (db.modes.foe[id]?.body) return h('span', 'portrait foe-face', icon('fear')); // its body lives in the creature library
     if (isCreature(id)) return portraitOf(pictures.creature, id, baseCard(db, id));
     const url = from === 'items' ? pictures.item(id) : pictures.shape(id), box = h('span', 'portrait'), color = (M.item[id] || M.kind[id])?.color || '#8a7aa0';
     box.style.setProperty('--dom', color);

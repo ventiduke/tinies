@@ -62,6 +62,19 @@ export function createWorld(db, seed = 1) {
   const K = L.look.every, isLook = (i, j) => { const a = Math.floor(i / K), b = Math.floor(j / K), q = mix(seed, a, b, 13); return mod(i, K) === q % K && mod(j, K) === (q >>> 8) % K; };
   /** Woods only lie in every second square each way, so nobody walks through two of them in a row. */
   const what = (i, j) => { const q = mix(seed, i, j, 5) / 4294967296; return isLook(i, j) ? 'look' : !mod(i, 2) && !mod(j, 2) && mix(seed, i, j, 6) / 4294967296 < L.share.woods ? 'woods' : q < L.share.mark ? 'mark' : 'land'; };
+  /** One lair in every block of five by five squares, with a big foe in it. The first is a walk from the gate, not a journey. */
+  const Y = L.lair.every, lairs = new Map();
+  function lairOf(a, b) {
+    const k = key(a, b); if (lairs.has(k)) return lairs.get(k); const half = (Y - 1) / 2, list = []; let found = null;
+    for (let i = a * Y - half; i <= a * Y + half; i++) for (let j = b * Y - half; j <= b * Y + half; j++) list.push([mix(seed, i, j, 41), i, j]);
+    for (const [, i, j] of list.sort((p, q) => p[0] - q[0])) {
+      const x = (i + 0.5) * S, z = (j + 0.5) * S, d = Math.hypot(x - first.at[0], z - first.at[1]), r = relief.river(x, z);
+      if (isMiddle(i, j) || isLook(i, j) || r.d - r.half < 30 || gateOf(...blockAt(x, z)).key === key(i, j) || (!a && !b && (d < L.lair.first[0] + 12 || d > L.lair.first[1] - 16))) continue; // it may still move 12 metres each way inside its square
+      found = { key: key(i, j), i, j, at: [x, z], def: L.lairs[mod(a + 2 * b + (mix(seed, 17) % 97), L.lairs.length)] }; break;
+    }
+    lairs.set(k, found); return found;
+  }
+  const lairIn = (i, j) => { const q = lairOf(Math.floor((i + (Y - 1) / 2) / Y), Math.floor((j + (Y - 1) / 2) / Y)); return q?.key === key(i, j) ? q.def : null; };
   const markOf = (i, j) => L.marks[mod(i + 2 * j + (mix(seed, 9) % 97), L.marks.length)]; // they take turns, so neighbours differ
 
   /** Where the thing of a square stands and how much room it has, without what grows around it. The shape of the land needs no more than this. */
@@ -72,13 +85,14 @@ export function createWorld(db, seed = 1) {
     c = { key: k, i, j, mid, box: [i * S, j * S, (i + 1) * S, (j + 1) * S], middle: isMiddle(i, j), kind: 'woods', at: mid, radius: 0, turn: 0, flip: false, land: null, mark: null, gate: null, wood: null, bank: null, look: null, high: 0, solids: [], trees: [], bushes: [] };
     plans.set(k, c); if (c.middle) { c.kind = 'middle'; return c; }
     const gate = gateOf(...blockAt(...mid));
-    c.kind = gate.key === k ? 'gate' : what(i, j); c.turn = r.range(0, 6.283); c.flip = r.chance(0.5);
+    const lair = gate.key === k ? null : lairIn(i, j);
+    c.kind = gate.key === k ? 'gate' : lair ? 'mark' : what(i, j); c.turn = r.range(0, 6.283); c.flip = r.chance(0.5);
     const J = L.jitter;
     /** Somewhere near the middle of its square, and out of the river. False if there is no such place. */
     const move = (room) => { const most = Math.min(J, S / 2 - room - 1); for (let n = 0; n < 8; n++) { c.at = [mid[0] + r.range(-most, most), mid[1] + r.range(-most, most)]; if (!wet(...c.at, room + 3)) return true; } return false; };
     if (c.kind === 'gate') { c.gate = gate; c.radius = L.gates.clear; }
     else if (c.kind === 'look') { c.radius = 7; if (move(20)) { c.look = { name: L.names.look }; c.high = r.range(...L.look.high); c.steep = r.range(0, 6.283); c.long = r.range(0.6, 1); } }
-    else if (c.kind === 'mark') { c.mark = markOf(i, j); c.flip = false; c.radius = c.mark.radius; if (!move(c.radius + 2.5)) c.mark = null; else c.solids = placePiece(c.mark.solids, c.at, c.turn, c.flip); }
+    else if (c.kind === 'mark') { c.mark = lair || markOf(i, j); c.flip = false; c.radius = c.mark.radius; if (!move(c.radius + 2.5)) c.mark = null; else c.solids = placePiece(c.mark.solids, c.at, c.turn, c.flip); }
     else if (c.kind === 'land') {
       const id = landId(i, j), t = db.terrains[id], own = W.solids.filter((s) => s.kind !== 'stone' && Math.hypot(s.at[0] - t.center[0], s.at[1] - t.center[1]) < t.radius + 3).map((s) => ({ ...s, at: [s.at[0] - t.center[0], s.at[1] - t.center[1]] }));
       // A land that brings rocks or trunks keeps the size they were set out for.
@@ -150,6 +164,8 @@ export function createWorld(db, seed = 1) {
   function around(x, z, reach) { const [i0, j0] = square(x - reach, z - reach), [i1, j1] = square(x + reach, z + reach), out = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out.push(cell(i, j)); return out; }
 
   const world = {
+    /** The lairs around a point, the closest first: { key, at, def }. */
+    lairsNear(x, z) { const a = Math.round((x / S - 0.5) / Y), b = Math.round((z / S - 0.5) / Y), out = []; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const q = lairOf(i, j); if (q) out.push({ ...q, at: plan(q.i, q.j).at }); } return out.sort((p, q) => Math.hypot(p.at[0] - x, p.at[1] - z) - Math.hypot(q.at[0] - x, q.at[1] - z)); },
     seed, size: S, middle: { half, lands, solids: W.solids }, first, cell, plan, relief, heightAt, steepAt, shape, square, around, gatesNear, nearestGate, tierAt,
     /** How far a point is outside a square. */
     away: (c, x, z) => { const b = c.middle ? [-half, -half, half, half] : c.box; return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])); },

@@ -38,7 +38,7 @@ export function startTrip(sim, kit) {
   const mode = sim.mode = {
     id: 'trip', free: true, world, def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
     bag: createBag(kit.slots), throwCd: 0, clock: night ? T.danger.nightStart : 0, stage: 0, raidIn: T.danger.stages[0].raidEvery,
-    sites: [], goal: { done: 0, all: 0, what: 'nests' }, ringOpen: !!perk('ring', false), waking: null, picked: {}, freed: [], woke: [], farthest: 0,
+    sites: [], goal: { done: 0, all: 0, what: 'nests' }, ringOpen: !!perk('ring', false), waking: null, picked: {}, freed: [], woke: [], beaten: [], farthest: 0,
   };
   for (const [id, n] of Object.entries(kit.things || {})) put(T, mode.bag, id, n);
 
@@ -65,7 +65,7 @@ export function startTrip(sim, kit) {
   }
   for (const at of T.morsels) food(flat(at));
   const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
-  const map = mode.map = createMap(db, world, kit.seen, kit.flag); map.look(p.pos); let glance = 0;
+  const map = mode.map = createMap(db, world, kit.seen, kit.flag); map.look(p.pos); let glance = 0; { const near = world.lairsNear(...world.first.at)[0]; if (near) map.seen.add(near.key); } // everybody has heard of the first lair
 
   F.dropsOf = (f) => (f.fresh !== undefined && f.nest ? (sim.rng.chance(T.levels.brood) ? f.def.drops : 0) : f.def.drops); // what a nest keeps hatching is no meal
   const drone = mode.drone = createDrone(sim, mode);
@@ -77,6 +77,12 @@ export function startTrip(sim, kit) {
     if (res.changed) sim.emit({ type: 'journal', kind: 'reaction', id: r.id, tier: res.tier });
   };
   F.onFelled = (f) => {
+    if (f.def.big) { // its hoard is worth the fight
+      mode.beaten.push(f.kind); mode.raidIn = Math.max(mode.raidIn, 20); F.say('bigFelled', { id: f.id, foe: f.kind, name: f.def.name, pos: f.pos.slice() });
+      for (let i = 0; i < f.hearts; i++) { const a = (i / f.hearts) * 6.283; find('heartstone', [f.pos[0] + Math.sin(a) * 2.6, 0, f.pos[2] + Math.cos(a) * 2.6], 1); }
+      return;
+    }
+    if (f.def.gives) { for (let i = 0; i < f.def.gives; i++) find(T.early.ids[Math.floor(sim.rng.next() * T.early.ids.length)], [f.pos[0] + sim.rng.range(-1.2, 1.2), 0, f.pos[2] + sim.rng.range(-1.2, 1.2)]); return; }
     const site = mode.sites.find((s) => s.nest === f);
     if (!site) { if (f.def.size > 1 && sim.rng.chance(T.loot)) { const t = sim.terrainAt(f.pos), rules = W.materials.filter((q) => (!t || q.terrain === t.id) && (!q.time || q.time === 'any' || q.time === kit.time)); if (rules.length) find(rules[Math.floor(sim.rng.next() * rules.length)].material, [f.pos[0], 0, f.pos[2]], 1); } return; }
     mode.goal.done += 1; mode.clock += T.danger.nest;
@@ -155,7 +161,9 @@ export function startTrip(sim, kit) {
     },
   };
 
-  const bigNear = () => F.foes.find((f) => f.def.big && !f.dead && d2(f.pos, p.pos) < T.focus.reach) || null;
+  /** The big foe that is fighting right now, or null. */
+  mode.big = () => F.foes.find((f) => f.def.big && !f.asleep && !f.dead && f.engaged) || null;
+  const bigNear = () => F.foes.find((f) => f.def.big && !f.dead && !f.asleep && d2(f.pos, p.pos) < T.focus.reach) || null;
 
   /** Who of ours a throw out of a place in the sack would hit, landing there: { units, me }, or null for nobody. */
   mode.caught = (index, land) => { const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null; if (!def || def.food) return null; const c = F.caught(land, def.radius, def.status); return c.me || c.units.length ? c : null; };
@@ -176,7 +184,8 @@ export function startTrip(sim, kit) {
     const hurry = mode.hurry = tierHere().hurry; mode.clock += dt * pace * hurry; mode.raidIn -= dt * hurry; // deeper in, everything notices sooner
     const list = T.danger.stages; let at = 0; while (at + 1 < list.length && mode.clock >= list[at + 1].from) at += 1;
     if (at !== mode.stage) { const later = at > mode.stage; mode.stage = at; mode.raidIn = Math.min(mode.raidIn, 8); if (later) F.say('stage', { id: list[at].id, name: list[at].name, stage: at }); }
-    if (mode.raidIn <= 0) { mode.raidIn = list[at].raidEvery; raid(list[at].raid); }
+    if (mode.big()) mode.raidIn = Math.max(mode.raidIn, 6); // nobody else comes while a big one fights
+    if (mode.raidIn <= 0) { mode.raidIn = list[at].raidEvery; raid((night && list[at].night) || list[at].raid); }
   }
   /** How far the light is gone, 0 to 1. */
   mode.gloom = () => Math.min(1, mode.clock / T.danger.full);
@@ -184,7 +193,7 @@ export function startTrip(sim, kit) {
   function end(outcome, way = null) {
     if (mode.state !== 'play') return;
     drone.back('over'); mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
-    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out, form: g.def.form })), time: kit.time, woke: mode.woke, places: map.fresh, farthest: Math.round(mode.farthest) };
+    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out, form: g.def.form })), time: kit.time, woke: mode.woke, beaten: mode.beaten, places: map.fresh, farthest: Math.round(mode.farthest) };
     sim.emit({ type: 'tripEnd', outcome });
   }
   mode.finish = (won) => end(won ? 'home' : 'fell');

@@ -12,6 +12,9 @@ const NS = 'http://www.w3.org/2000/svg';
 const TREES = { sunlitClearing: '#7f9f45', tallGrass: '#5d8a3e', marsh: '#6d9a63', ashField: '#6b5f58', shadedRocks: '#3f6b4c' };
 /** How a landmark looks from the side, on a field of 24 with its foot at 21: pairs of points and colour. */
 const MARKS = {
+  quarry: ['1,21 5,10 9,15 12,3 16,13 20,8 23,21 #5a5a70', '12,3 16,13 12,21 9,15 #8a8aa6', '6,17 9,16 9,18 #ff5a3a', '15,16 18,17 15,18 #ff5a3a'],
+  burntNest: ['1,15 23,15 20,21 4,21 #5a3a2c', '3,15 12,9 21,15 12,17 #7a5238', '5,12 2,3 8,9 #3a2a30', '19,12 22,3 16,9 #3a2a30', '9,13 11,12.500 11,14 #ff5a3a', '13,12.500 15,13 13,14 #ff5a3a'],
+  silentCourt: ['3,21 3,6 7,6 7,21 #8f8b7c', '17,21 17,6 21,6 21,21 #8f8b7c', '2,3 22,3 22,7 2,7 #a8a390', '9,21 9,11 15,11 15,21 #4a4a4c', '10.500,14 13.500,14 12,16.500 #ff5a3a'],
   greatTree: ['10,21 14,21 13.4,11 10.6,11 #5b3a26', '2,11 6,4 12,1 18,4 22,11 17,14 7,14 #3f7a3a', '6,4 12,1 18,4 12,8 #5c9a48'],
   arch: ['2,21 3.500,9 9,3 15,3 20.500,9 22,21 16.500,21 15,12 12,9 9,12 7.500,21 #77736c', '3.500,9 9,3 15,3 20.500,9 15,7 9,7 #6f9a48'],
   tower: ['7,21 7.500,2 13,4 15.500,9 16,21 #8e8b84', '13,4 15.500,9 16,21 13,21 #6d6a66', '9,6 11,6 11,9 9,9 #3c4142', '9,12 11,12 11,15 9,15 #3c4142', '18,21 18,15 22,17 22,21 #8e8b84'],
@@ -75,7 +78,7 @@ export function createMapView(get) {
     const edge = (c, by, fill) => `<rect x="${c.box[0] - by}" y="${c.box[1] - by}" width="${S + by * 2}" height="${S + by * 2}" rx="${by}" fill="${fill}"/>`;
     let s = all.map((c) => edge(c, 9, '#e2d3ae')).join('') + all.map((c) => edge(c, 4, '#c5b27f')).join('') + all.map(groundOf).join('') + w.middle.lands.map(land).join('');
     if (picked) s += `<rect x="${picked.box[0] + 1}" y="${picked.box[1] + 1}" width="${picked.box[2] - picked.box[0] - 2}" height="${picked.box[3] - picked.box[1] - 2}" rx="3" fill="#fff6d8" fill-opacity=".18" stroke="#14282e" stroke-width="${n1(2.5 * k)}"/>`;
-    for (const c of cells) if (c.mark) s += spot(c.at, Math.max(0.95, 1.7 * k), `<g transform="translate(-12 -16)">${(MARKS[c.mark.id] || MARKS.standingStones).map((q) => { const at = q.lastIndexOf(' '); return poly(q.slice(0, at), q.slice(at + 1)); }).join('')}</g>`);
+    for (const c of cells) if (c.mark) s += spot(c.at, Math.max(0.95, 1.7 * k), `${c.mark.boss ? '<circle r="15" cy="-4" fill="#e2543c" stroke="#3a1a16" stroke-width="1.6"/>' : ''}<g transform="translate(-12 -16)">${(MARKS[c.mark.id] || MARKS.standingStones).map((q) => { const at = q.lastIndexOf(' '); return poly(q.slice(0, at), q.slice(at + 1)); }).join('')}</g>`);
     for (const c of cells) if (c.look) s += spot(c.at, k * 0.85, sign('hill', '#f7f1e3', '#4d5a3a'));
     s += spot(w.first.at, k, sign('home', '#ffc35c', '#4a2f12'));
     for (const c of cells) if (c.gate) s += spot(c.at, k, awake.has(c.key) ? sign('gate', '#ffc35c', '#4a2f12') : sign('gate', '#8b8f98', '#eceef2'));
@@ -104,6 +107,7 @@ export function createMapView(get) {
     if (picked) {
       const c = picked.cell, there = picked.seen || seen.has(c.key), a = about(w, c), flag = flagNow(), flagged = flag && flag[0] === picked.at[0] && flag[1] === picked.at[1];
       el.append(h('h3', '', there ? picked.name || a.name : 'Not seen yet'), h('p', '', picked.first ? 'Where every way begins.' : c.middle ? 'In the middle, close to the first gate.' : c.gate && there ? `${Math.round(Math.hypot(c.at[0] - w.first.at[0], c.at[1] - w.first.at[1]))} m from the first gate.` : `${a.metres} m from the nearest gate.${a.tier.from ? ` ${a.tier.name}: tougher foes, better finds.` : ''}`));
+      const who = there && c.mark?.boss && db.modes.foe[c.mark.boss], won = who ? camp.wild.beaten?.[who.id] || 0 : 0; if (who) el.append(h('p', 'big-word', icon('fear'), h('b', '', who.name), ` lives here, on every trip. Its hoard: ${db.lands.lair.hearts + a.tier.hearts} heartstones.${won ? ` Beaten ${won === 1 ? 'once' : `${won} times`}.` : ''}`));
       const key = picked.first ? null : picked.key, woken = key == null || camp.wild.gates.includes(key);
       if (there && (picked.first || c.gate)) {
         if (!woken) el.append(h('p', 'hint', m?.woke.includes(key) ? 'It is awake.' : 'It sleeps. Go there and wake it.'));
