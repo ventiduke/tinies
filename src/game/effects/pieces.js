@@ -2,6 +2,7 @@
 // draw call and reflects the sky. The flat ones that face the camera are in sprites.js. Nothing is kept
 // between frames: whoever wants a flame or a drop asks for it again each frame.
 
+import { surface } from '../heights.js';
 import * as THREE from 'three';
 import { createKit, shade } from '../scenery/kit.js';
 import { BLEND, GLSL, lampPower, light } from './air.js';
@@ -68,13 +69,13 @@ export function createPieces(scene) {
       const s = all[name]; if (s.n >= s.cap) return;
       if (typeof size === 'number') S.setScalar(size); else S.set(size[0], size[1], size[2]);
       if (turn) Q.setFromEuler(E.set(turn[0], turn[1], turn[2], 'YXZ')); else Q.identity();
-      s.mesh.setMatrixAt(s.n, M.compose(P.set(x, y, z), Q, S)); s.mesh.setColorAt(s.n, C.set(color).convertLinearToSRGB()); s.fade.array[s.n] = fade; s.n += 1;
+      s.mesh.setMatrixAt(s.n, M.compose(P.set(x, y + surface(x, z), z), Q, S)); s.mesh.setColorAt(s.n, C.set(color).convertLinearToSRGB()); s.fade.array[s.n] = fade; s.n += 1;
     },
-    sprite: flat.sprite, streak: flat.streak,
+    sprite: flat.sprite, streak: flat.streak, // these lift by themselves (sprites.js)
     /** Light of a colour at a strength. */
     glow(x, y, z, size, color, strength = 1) { flat.sprite('glow', x, y, z, size, size, color, { fade: strength }); },
     /** Lights the ground and whoever is near. */
-    shine(x, y, z, color, power) { if (power <= best) return; best = power; lamp.position.set(x, y, z); lamp.color.set(color); },
+    shine(x, y, z, color, power) { if (power <= best) return; best = power; lamp.position.set(x, y + surface(x, z), z); lamp.color.set(color); },
     end(camera, dt = 0.016) {
       for (const k in all) { const s = all[k]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (!s.n) continue; s.mesh.instanceMatrix.needsUpdate = s.mesh.instanceColor.needsUpdate = s.fade.needsUpdate = true; }
       flat.end(camera);

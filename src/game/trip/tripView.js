@@ -6,6 +6,7 @@ import { createKit, matt, seeded, speck } from '../scenery/kit.js';
 import { ringStones } from '../../core/trip/trip.js';
 import { kindOf } from '../../core/trip/mountain.js';
 import { FUNDS, FUND_COLORS } from '../../core/vec.js';
+import { high } from '../heights.js';
 
 export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const T = db.trip, rand = seeded(909), group = new THREE.Group(), [rx, rz] = T.ring.at; group.visible = false; scene.add(group);
@@ -38,7 +39,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   }
 
   const show = { sync(sim, t) {
-    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; if (!mode) { beams.length = 0; return; }
+    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; group.position.y = mode ? high(rx, rz) : 0; if (!mode) { beams.length = 0; return; }
     for (let i = beams.length - 1; i >= 0; i--) if (!beam(beams[i], t)) beams.splice(i, 1);
     const w = mode.waking, wake = w && !w.gate ? w.t / T.ring.seconds : 0, open = mode.ringOpen, me = mode.drone.eyes().pos;
     glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;

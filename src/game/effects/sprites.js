@@ -1,6 +1,7 @@
 // Flames, smoke, sparks, lightning, drops and bubbles: flat pieces that face the camera, each worked
 // out per pixel. All of them are one draw call, drawn from back to front.
 
+import { surface, LAND, landUniforms } from '../heights.js';
 import * as THREE from 'three';
 import { BLEND, GLSL, light } from './air.js';
 
@@ -15,8 +16,8 @@ export function createSprites(scene) {
   const at = lane(3), to = lane(3), tint = lane(3), form = lane(4), more = lane(4);
   geo.setAttribute('aAt', at); geo.setAttribute('aTo', to); geo.setAttribute('aTint', tint); geo.setAttribute('aForm', form); geo.setAttribute('aMore', more);
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    ...BLEND, uniforms: light,
-    vertexShader: `
+    ...BLEND, uniforms: { ...light, ...landUniforms },
+    vertexShader: `${LAND}
       attribute vec3 aAt, aTo, aTint; attribute vec4 aForm, aMore; // width, height, turn, kind; strength, age, seed, pull towards the camera
       varying vec2 vP; varying vec3 vC; varying vec4 vM; varying vec3 vK;
       void main() {
@@ -33,7 +34,7 @@ export function createSprites(scene) {
           else p.xy += mat2( c, s, -s, c ) * ( position.xy * aForm.xy );
           vK = vec3( aForm.w, 0.0, 1.0 );
           float y = aAt.y + ( transpose( viewMatrix ) * vec4( p - ( viewMatrix * vec4( aAt, 1.0 ) ).xyz, 0.0 ) ).y;
-          vK.z = aForm.w > 0.5 && aForm.w < 2.5 || aForm.w > 6.5 ? y / max( 0.12, aForm.y * 0.5 ) : 1.0; // clouds thin out where they meet the ground
+          vK.z = aForm.w > 0.5 && aForm.w < 2.5 || aForm.w > 6.5 ? ( y - landAt( aAt.xz ) ) / max( 0.12, aForm.y * 0.5 ) : 1.0; // clouds thin out where they meet the ground
         }
         p += normalize( -p ) * aMore.w; gl_Position = projectionMatrix * vec4( p, 1.0 );
       }`,
@@ -92,7 +93,7 @@ export function createSprites(scene) {
   const put = (kind, x, y, z, tx, ty, tz, w, h, turn, color, fade, age, seed, pull) => {
     if (n >= CAP) return;
     const v = all[n++].v; C.set(color).convertLinearToSRGB();
-    v[0] = x; v[1] = y; v[2] = z; v[3] = tx; v[4] = ty; v[5] = tz; v[6] = C.r; v[7] = C.g; v[8] = C.b; v[9] = w; v[10] = h; v[11] = turn; v[12] = KINDS[kind]; v[13] = fade; v[14] = age; v[15] = seed; v[16] = pull;
+    v[0] = x; v[1] = y + surface(x, z); v[2] = z; v[3] = tx; v[4] = ty; if (KINDS[kind] >= LINES) v[4] += surface(tx, tz); v[5] = tz; v[6] = C.r; v[7] = C.g; v[8] = C.b; v[9] = w; v[10] = h; v[11] = turn; v[12] = KINDS[kind]; v[13] = fade; v[14] = age; v[15] = seed; v[16] = pull;
   };
   return {
     begin() { n = 0; },

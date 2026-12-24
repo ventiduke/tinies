@@ -27,14 +27,14 @@ export function startTrip(sim, kit) {
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.yard = null; sim.lantern = null; sim.eye = T.eye;
   sim.resetPlayer();
-  const world = createWorld(db, kit.seed ?? 1), luck = sim.rng.getState(); sim.solids = world.solids(ringStones(T));
+  const world = createWorld(db, kit.seed ?? 1), luck = sim.rng.getState(); sim.ground = world; sim.solids = world.solids(ringStones(T));
   sim.wild = { time: kit.time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
   const p = sim.player, perks = T.hearth.filter((l) => l.level <= kit.hearth), perk = (key, otherwise) => perks.reduce((v, l) => l[key] ?? v, otherwise);
   const from = kit.from && (kit.gates || []).includes(kit.from) ? world.cell(...kit.from.split(',').map(Number)).at : null;
   p.pos = from ? [from[0], 0, from[1] + L.gates.start] : flat(T.place.start); p.yaw = T.place.yaw; p.pitch = sim.eye.pitch;
   p.rt.maxHp += perk('health', 0); p.rt.hp = p.rt.maxHp;
 
-  const F = createField(sim, { reactions: T.reactions, patches: { every: T.throwing.patchEvery, gain: T.throwing.patchGain, damage: T.throwing.patchDamage } });
+  const F = createField(sim, { reactions: T.reactions, patches: { every: T.throwing.patchEvery, gain: T.throwing.patchGain, damage: T.throwing.patchDamage }, matchups: T.matchups, own: T.throwing.own });
   const mode = sim.mode = {
     id: 'trip', free: true, world, def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
     bag: createBag(kit.slots), throwCd: 0, clock: night ? T.danger.nightStart : 0, stage: 0, raidIn: T.danger.stages[0].raidEvery,
@@ -52,7 +52,7 @@ export function startTrip(sim, kit) {
     const site = { id: square === 'middle' ? s.id : `${s.id} ${square}`, land: s.id, square, nest, captive, hearts: s.hearts + tier.hearts + (night && folk.length ? T.nightHearts : 0), known: false };
     mode.sites.push(site); return site;
   }
-  function guard(kind, pos, tough, tier, square, more = {}) { return F.addFoe(kind, pos, { scale: tough * tier.tough, damage: db.modes.foe[kind].damage * tier.bite, square, ...more }); }
+  function guard(kind, pos, tough, tier, square, more = {}) { return F.addFoe(kind, pos, { scale: tough * tier.tough * (1 + T.danger.wake * mode.stage), damage: db.modes.foe[kind].damage * tier.bite, square, ...more }); } // the later it is, the tougher is whoever you come across
   for (const s of T.sites) addSite(s, s.at, sim.rng, 'middle');
   let finds = 0;
   const find = (id, pos, n = T.findCount) => { keepOut(sim.solids, pos, 0.8); F.finds.push({ id, n, pos, taken: false, seed: finds++ }); };
@@ -67,6 +67,7 @@ export function startTrip(sim, kit) {
   const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
   const map = mode.map = createMap(db, world, kit.seen, kit.flag); map.look(p.pos); let glance = 0;
 
+  F.dropsOf = (f) => (f.fresh !== undefined && f.nest ? (sim.rng.chance(T.levels.brood) ? f.def.drops : 0) : f.def.drops); // what a nest keeps hatching is no meal
   const drone = mode.drone = createDrone(sim, mode);
   const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest, kit.pack);
   F.onMorsel = () => friends.feed(1);
@@ -139,13 +140,17 @@ export function startTrip(sim, kit) {
       F.lob([p.pos[0], 1.6, p.pos[2]], sim.throwLanding(1), T.throwing.flight, { side: 'own', thing: def.id, status: def.status, color: def.color, size: 0.24, land: (q) => {
         F.say('tossed', { id: def.id, pos: q, radius: def.radius, status: def.status, smash: !!def.smash });
         if (def.food) { friends.feed(def.food); return; } // everyone eats, wherever they are
-        if (def.status && F.setOff(def.status, q, def.radius, name)) return; // it met an area it reacts with
+        if (def.status && F.setOff(def.status, q, def.radius, name, true)) return; // it met an area it reacts with
         for (const f of F.foes) if (!f.dead && d2(f.pos, q) - f.radius <= def.radius) F.hurtFoe(f, def.damage, { from: q, status: def.status, gain: def.gain, smash: def.smash, knock: def.knock || 0, who: name });
-        if (def.status) F.addPatch({ status: def.status, radius: def.radius, seconds: def.seconds, who: name }, q);
+        F.hurtOwn(q, def.radius, { status: def.status, damage: def.damage, knock: def.knock || 0 }); // and whoever of ours stands there
+        if (def.status) F.addPatch({ status: def.status, radius: def.radius, seconds: def.seconds, who: name, all: true }, q);
       } });
       return true;
     },
   };
+
+  /** Who of ours a throw out of a place in the sack would hit, landing there: { units, me }, or null for nobody. */
+  mode.caught = (index, land) => { const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null; if (!def || def.food) return null; const c = F.caught(land, def.radius, def.status); return c.me || c.units.length ? c : null; };
 
   // Whoever flies the drone does nothing else.
   mode.act.choose = (g, i) => friends.take(g, i);
@@ -160,7 +165,7 @@ export function startTrip(sim, kit) {
   }
   const pace = perk('slow', 1);
   function danger(dt) {
-    mode.clock += dt * pace; mode.raidIn -= dt;
+    const hurry = mode.hurry = tierHere().hurry; mode.clock += dt * pace * hurry; mode.raidIn -= dt * hurry; // deeper in, everything notices sooner
     const list = T.danger.stages; let at = 0; while (at + 1 < list.length && mode.clock >= list[at + 1].from) at += 1;
     if (at !== mode.stage) { const later = at > mode.stage; mode.stage = at; mode.raidIn = Math.min(mode.raidIn, 8); if (later) F.say('stage', { id: list[at].id, name: list[at].name, stage: at }); }
     if (mode.raidIn <= 0) { mode.raidIn = list[at].raidEvery; raid(list[at].raid); }
@@ -183,13 +188,23 @@ export function startTrip(sim, kit) {
     if (d2(p.pos, w.at) > w.reach) { w.t = Math.max(0, w.t - dt * 0.5); if (w.t <= 0) mode.waking = null; } else if ((w.t += dt) >= T.ring.seconds) { if (w.gate) { w.gate.awake = true; mode.woke.push(w.gate.key); } end('home', w.gate ? 'oldGate' : 'ring'); }
   }
 
+  /** On top of a lookout one sees far: the map fills in, and every nest in sight is known. Once a trip for each. */
+  mode.looks = new Set();
+  function lookOut() {
+    const c = world.cell(...world.square(p.pos[0], p.pos[2])); if (!c.look || mode.looks.has(c.key) || d2(p.pos, flat(c.at)) > L.look.top || !p.onGround) return;
+    mode.looks.add(c.key); const before = map.fresh; map.look(p.pos, 'far'); wilds.scout(L.look.sees); let n = 0;
+    for (const s of mode.sites) if (!s.known && !s.nest.dead && d2(s.nest.pos, p.pos) < L.look.sees) { s.known = true; n += 1; }
+    for (const g of wilds.gates) if (d2(g.pos, p.pos) < L.look.sees) g.known = true;
+    F.say('lookout', { pos: p.pos.slice(), nests: n, places: map.fresh - before });
+  }
+
   mode.step = (dt, input) => {
     if (mode.state !== 'play') { mode.after += dt; sim.stepPlayer(dt, {}); return; }
     mode.time += dt; mode.throwCd = Math.max(0, mode.throwCd - dt);
     sim.stepPlayer(dt, drone.flying ? {} : input);
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
-    wilds.step(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

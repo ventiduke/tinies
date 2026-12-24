@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { matt, seeded } from '../scenery/kit.js';
 import { drawStatus } from '../effects/statuses.js';
+import { afloat, surface } from '../heights.js';
 import { OWN, FOES, shapeOf } from './shapes.js';
 
 const CAP = 96, TAU = Math.PI * 2;
@@ -29,7 +30,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
   }
   const put = (id, x, y, z, yaw, lean, roll, sx, sy, color = WHITE) => {
     const s = setOf(id); if (s.n >= CAP) return;
-    s.mesh.setMatrixAt(s.n, M.compose(P.set(x, y, z), Q.setFromEuler(E.set(lean, yaw, roll)), S.set(sx, sy, sx))); s.mesh.setColorAt(s.n, color); s.n += 1;
+    s.mesh.setMatrixAt(s.n, M.compose(P.set(x, y + afloat(x, z, sy * 0.45), z), Q.setFromEuler(E.set(lean, yaw, roll)), S.set(sx, sy, sx))); s.mesh.setColorAt(s.n, color); s.n += 1;
   };
 
   // Pieces that live for a moment: things flying from our units to a foe, arcs of a swing, a closed loop.
@@ -86,7 +87,9 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
   }
 
   function shots(F, t) {
-    for (const s of F.shots) {
+    for (const real of F.shots) {
+      // Between two heights a shot flies straight, whatever the land does below it.
+      const over = real.lift ? real.lift[0] + (real.lift[1] - real.lift[0]) * clamp(1 - real.left / real.flight) - surface(real.pos[0], real.pos[2]) : 0, s = over ? { ...real, pos: [real.pos[0], Math.max(0.05, real.pos[1] + over), real.pos[2]] } : real;
       const v = s.arc ? s.vel : s.dir ? [s.dir[0] * s.speed, s.dir[1] * s.speed, s.dir[2] * s.speed] : [0, 0, 0], back = s.arc ? 0.06 : 0.035, tail = [s.pos[0] - v[0] * back, s.pos[1] - v[1] * back, s.pos[2] - v[2] * back];
       if (s.side === 'foe') {
         D.sprite('bubble', s.pos[0], s.pos[1], s.pos[2], 0.26, 0.26, '#d45bf0', { seed: s.id }); D.glow(s.pos[0], s.pos[1], s.pos[2], 0.6, '#c04bd8', 0.5); D.streak('jet', tail, s.pos, 0.12, '#d88af0', 0.8);
@@ -161,7 +164,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
         if (!v && !f.taken) { v = materials.make(f.id); v.scale.setScalar(1.7); finds.set(f, v); group.add(v); }
         if (!v) continue;
         v.visible = !f.taken; if (f.taken) continue;
-        v.position.set(f.pos[0], 0.12 + 0.07 * Math.sin(t * 1.8 + f.seed), f.pos[2]); v.rotation.y = t * 0.5 + f.seed;
+        v.position.set(f.pos[0], 0.12 + 0.07 * Math.sin(t * 1.8 + f.seed) + surface(f.pos[0], f.pos[2]), f.pos[2]); v.rotation.y = t * 0.5 + f.seed;
         D.glow(f.pos[0], 0.6, f.pos[2], 0.95, dear ? '#ff7aa0' : '#fff0b8', dear ? 0.55 : 0.3); floor.mark('ring', f.pos[0], f.pos[2], 0.85 + 0.08 * Math.sin(t * 2.4), '#ffe9a8', { strength: 0.6 });
         for (let i = 0; i < 3; i++) { const q = (t * 0.35 + i / 3 + f.seed * 0.3) % 1; D.sprite('ember', f.pos[0] + Math.sin(i * 2.1 + t * 0.4) * 0.42, 0.2 + q * 1.8, f.pos[2] + Math.cos(i * 2.1 + t * 0.4) * 0.42, 0.045, 0.045, '#ffe9a8', { fade: Math.sin(q * 3.14) }); }
       }

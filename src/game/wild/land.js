@@ -9,8 +9,9 @@ import * as plant from '../scenery/plants.js';
 import { addGate } from '../yard/furniture.js';
 import { GRASS, PATH, GOLD, POOL, ASH, SLATE, LEAVES, FLOOR, TINT, layFloor, addBoulder, addTrunk, sunShafts } from './pieces.js';
 import { createSquares, grassTile, SEEN } from './squares.js';
+import { drape, high, followLand } from '../heights.js';
 
-export function createWildLand(db) {
+export function createWildLand(db, sky = null) {
   const half = db.tuning.world.arenaHalfSize, group = new THREE.Group(), rand = seeded(9090), W = db.world;
   const T = Object.fromEntries(W.terrains.map((t) => [t.id, { x: t.center[0], z: t.center[1], r: t.radius }]));
   const gate = [W.gate[0], W.gate[2] - 1.5], outside = (x, z) => Math.max(Math.abs(x), Math.abs(z)) - half;
@@ -21,7 +22,7 @@ export function createWildLand(db) {
   const spot = (t, from = 0, to = 1) => { const a = rand() * 6.283, r = Math.sqrt(from * from + rand() * (to * to - from * from)) * t.r; return [t.x + Math.sin(a) * r, t.z + Math.cos(a) * r]; };
 
   const mats = {
-    land: matt(), under: matt({ depthTest: false, depthWrite: false, side: THREE.DoubleSide }), patch: matt({ depthTest: false, depthWrite: false, side: THREE.DoubleSide }), gold: matt({ sway: 0.05, leafy: true, part: true }), tall: matt({ sway: 0.09, leafy: true, part: true }),
+    land: matt(), under: matt({ lay: true }), patch: matt({ lay: true }), gold: matt({ sway: 0.05, leafy: true, part: true }), tall: matt({ sway: 0.09, leafy: true, part: true }),
     leaf: matt({ sway: 0.035, leafy: true, part: true }), solid: matt({ clear: true }), stone: matt({ clear: true }), moss: matt({ clear: true }), tree: matt({ sway: 0.008, clear: true }), petal: matt({ sway: 0.04, leafy: true }),
   };
 
@@ -44,13 +45,13 @@ export function createWildLand(db) {
   for (let i = 0; i < 9; i++) { const [x, z] = spot(T.shadedRocks, 0, 0.8); P.blob(x, z, rand.range(1, 2.2), i % 3 ? shade(SLATE, -0.1) : '#6d8a72', { sides: 10, wonk: 0.3 }); }
   const under = G.mesh(), land = P.mesh(); under.material = mats.under; land.material = mats.patch; under.renderOrder = -9.1; group.add(under, land);
 
-  const pools = [], V = groundPatches(), waterMat = matt({ depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const pools = [], V = groundPatches(), waterMat = matt({ lay: true });
   for (const [a, k, r] of [[0.4, 0.62, 3.6], [1.75, 0.6, 2.7], [2.9, 0.66, 3.3], [4.1, 0.6, 3.0], [5.35, 0.66, 2.8], [3.4, 0.1, 2.9]]) pools.push([T.marsh.x + Math.sin(a) * k * T.marsh.r, T.marsh.z + Math.cos(a) * k * T.marsh.r, r]);
   for (const [x, z, r] of pools) { V.blob(x, z, r + 0.45, '#49695f', { sides: 18, wonk: 0.16 }); V.blob(x, z, r, POOL, { sides: 18, wonk: 0.14, vary: 0.16 }); V.blob(x - r * 0.2, z + r * 0.15, r * 0.5, shade(POOL, 0.16), { sides: 12, wonk: 0.2, vary: 0.1 }); }
   const water = V.mesh(); water.material = waterMat; water.renderOrder = -8.9; group.add(water);
 
   // Cracks with light in them.
-  const C = groundPatches(), cracks = [], crackMat = matt({ depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const C = groundPatches(), cracks = [], crackMat = matt({ lay: true });
   for (let i = 0; i < 9; i++) {
     let [x, z] = spot(T.ashField, 0.1, 0.72), a = rand() * 6.283; const line = [[x, z]];
     for (let k = 0; k < 4; k++) { a += rand.range(-0.8, 0.8); x += Math.sin(a) * 1.5; z += Math.cos(a) * 1.5; line.push([x, z]); }
@@ -141,14 +142,17 @@ export function createWildLand(db) {
   group.add(beams);
 
   Object.assign(mats, { water: waterMat, crack: crackMat });
-  const squares = createSquares(mats), all = new THREE.Group(), spots = [], still = {}; all.add(group, edge, open, squares.group);
-  let world = null, where = null, wait = 0;
+  const squares = createSquares(mats, sky), all = new THREE.Group(), spots = [], still = {}; all.add(group, edge, open, squares.group);
+  let world = null, where = null, wait = 0, shaped = null;
   // The lamps of places, by night and by day. Out in the squares the closest places get them.
   const GLOW = { ashField: { night: ['#ff7a3a', 34, 17], day: ['#ff8a4a', 10, 12] }, shadedRocks: { night: ['#9a86f0', 16, 17] } };
   return {
     group: all, squares,
     /** On a trip the land goes on around the middle: `next` is its world, null where the wild has an edge. */
-    enter(next, tod) { world = next; edge.visible = !next; open.visible = !!next; group.visible = true; where = null; squares.use(next, tod); },
+    enter(next, tod) { world = next; edge.visible = !next; open.visible = !!next; group.visible = true; where = null; squares.use(next, tod);
+      if (shaped === (next?.seed ?? null)) return; shaped = next?.seed ?? null; followLand(next, 0, 0); // the middle was built flat, and is laid over the hills of this world
+      if (next) { open.geometry.dispose(); open.geometry = grassTile([-half, -half, half], 2, next); }
+      for (const o of group.children) drape(o, high, { flat: o.isMesh && o.material.depthWrite === false && o.renderOrder < 0 }); },
     /** Keeps the land in step with where the player is and what the camera sees. `now` builds what is close at once. */
     follow(at, eye, dt, now, gates = []) {
       close.visible = true; if (!world) return;

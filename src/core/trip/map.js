@@ -7,7 +7,7 @@ export function createMap(db, world, seen = [], flag = null) {
   const M = db.lands.map, map = { seen: new Set(seen), fresh: 0, flag };
   /** Look around from a point: every square that close is on the map from now on. */
   map.look = ([x, , z], flying = false) => {
-    const reach = flying ? M.fly : M.walk;
+    const reach = flying === 'far' ? db.lands.look.sees : flying ? M.fly : M.walk;
     for (const c of world.around(x, z, reach)) if (!c.middle && !map.seen.has(c.key) && world.away(c, x, z) <= reach) { map.seen.add(c.key); map.fresh += 1; }
     if (map.flag && !flying && Math.hypot(map.flag[0] - x, map.flag[1] - z) < M.there) map.flag = null;
   };

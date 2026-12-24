@@ -15,6 +15,7 @@ import { startRun, stepWild, gather, feedSources, sourceSimilarity, terrainAt } 
 import { stepYard } from './yard.js';
 import { witnessReaction } from './journal.js';
 import { keepOut, floorUnder, inside, wayOut } from './solids.js';
+import { goingAt, heldBySlope } from './trip/ground.js';
 import { createRng } from './rng.js';
 
 export const FIXED_DT = 1 / 60;
@@ -420,12 +421,17 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
       const want = p.aiming ? p.yaw : p.hold > 0 ? p.holdYaw : ml > 0.1 ? Math.atan2(mx, mz) : p.face, off = Math.atan2(Math.sin(want - p.face), Math.cos(want - p.face));
       p.face += off * Math.min(1, P.turnRate * dt);
     } else p.face = null;
-    p.vel[0] += (mx * speed - p.vel[0]) * k;
-    p.vel[2] += (mz * speed - p.vel[2]) * k;
+    // Out on a trip the land goes up and down (trip/ground.js). Heights count from the ground, so on the way up a slope `pos[1]` stays 0.
+    const land = sim.ground, C = land && db.lands.relief, going = land && ml > 0.05 ? goingAt(land, C.climb, p.pos[0], p.pos[2], mx / Math.max(ml, 0.05), mz / Math.max(ml, 0.05)) : 1;
+    p.vel[0] += (mx * speed * going - p.vel[0]) * k;
+    p.vel[2] += (mz * speed * going - p.vel[2]) * k;
+    if (land) heldBySlope(land, C.steep, p.pos[0], p.pos[2], p.vel);
+    const stood = land ? land.heightAt(p.pos[0], p.pos[2]) : 0, x0 = p.pos[0], z0 = p.pos[2];
     if (input.jump && p.onGround && sm > 0) { p.vel[1] = P.jumpSpeed; p.onGround = false; }
     p.vel[1] -= P.gravity * dt;
     const from = p.pos[1];
     for (let i = 0; i < 3; i++) p.pos[i] += p.vel[i] * dt;
+    if (land) { const fell = stood - land.heightAt(p.pos[0], p.pos[2]), way = Math.hypot(p.pos[0] - x0, p.pos[2] - z0); if (!p.onGround || fell > way * C.steep * 1.15 + 0.002) p.pos[1] += fell; } // over an edge, or in the air: the ground falls away
     const floor = floorUnder(sim.solids, p.pos, from);
     if (p.pos[1] <= floor) { p.pos[1] = floor; p.vel[1] = 0; p.onGround = true; } else if (p.pos[1] > floor + 0.1) p.onGround = false;
     keepOut(sim.solids, p.pos, p.radius, { vel: p.vel, bed: true });
@@ -483,6 +489,11 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
     const p = sim.player, P = T.player, C = T.combat;
     const aim = sim.aimDirection();
     if (sim.eye) { // seen from higher up, a throw goes to the spot under the reticle
+      if (sim.ground) { // down along the look until it meets the land
+        const E = sim.eye, G = sim.ground, h0 = G.heightAt(p.pos[0], p.pos[2]) + p.pos[1], from = [p.pos[0] - Math.cos(p.yaw) * E.side, h0 + E.height, p.pos[2] + Math.sin(p.yaw) * E.side], flat = Math.hypot(aim[0], aim[2]) || 1; let d = 0.3; const most = E.far / flat;
+        while (d < most && from[1] + aim[1] * d > G.heightAt(from[0] + aim[0] * d, from[2] + aim[2] * d)) d += 0.35;
+        d = Math.max(E.near / flat, Math.min(d, most)); const q = [from[0] + aim[0] * d, 0, from[2] + aim[2] * d]; keepOut(sim.solids, q, 0.4); q[1] = 0; return q;
+      }
       const E = sim.eye, d = Math.min(E.far, aim[1] < -0.01 ? (E.height * Math.cos(p.pitch)) / -aim[1] : E.far), s = E.side;
       const v = [Math.sin(p.yaw) * d - Math.cos(p.yaw) * s, Math.cos(p.yaw) * d + Math.sin(p.yaw) * s], k = Math.max(1, E.near / Math.hypot(...v));
       const q = [p.pos[0] + v[0] * k, 0, p.pos[2] + v[1] * k]; keepOut(sim.solids, q, 0.4); q[1] = 0; return q;
@@ -676,7 +687,7 @@ export function createSim(db, { seed = 1, variants = {}, journal = null } = {}) 
   /** Begin a run in the wild area by day or by night (chosen at the gate). */
   sim.startRun = (opts) => startRun(sim, opts);
   /** A fresh player and an empty sack, for the start of a run. */
-  sim.resetPlayer = () => { sim.player = makePlayer(); sim.sack = newSack(); sim.pendingShuffles = 0; sim.pending = []; sim.droppedSack = null; };
+  sim.resetPlayer = () => { sim.ground = null; sim.player = makePlayer(); sim.sack = newSack(); sim.pendingShuffles = 0; sim.pending = []; sim.droppedSack = null; };
   /** Empty the sack in place (at home it mirrors the packed loadout). */
   sim.clearSack = () => { sim.sack = newSack(); };
   sim.terrainAt = (pos) => (sim.mode?.world ? sim.mode.world.landAt(pos) : terrainAt(db, pos));

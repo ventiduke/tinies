@@ -3,21 +3,19 @@
 // was seen on foot or tagged gets a marker, and it keeps it for the rest of the trip.
 // Numbers are in data/trip.json ("drone"). Nothing here uses the game's chance, so it cannot shift a trip.
 
-import { inside, keepOut } from '../solids.js';
+import { keepOut } from '../solids.js';
+import { clearView } from './ground.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
-/** Is there nothing solid between two points? */
-export function inSight(solids, from, to) {
-  const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / 0.8);
-  for (let i = 1; i < n; i++) { const k = i / n; if (inside(solids, from.map((a, j) => a + (to[j] - a) * k))) return false; }
-  return true;
-}
+/** Is there nothing solid between two points, and no hill? */
+export const inSight = (solids, from, to, ground = null) => clearView(ground, solids, from, to);
 
 /** `mode` is the trip, with its sites and its field. */
 export function createDrone(sim, mode) {
   const T = sim.db.trip, R = T.drone, F = mode.field, ring = [T.ring.at[0], 1, T.ring.at[1]];
   const drone = { flying: false, pos: null, vel: [0, 0, 0], yaw: 0, pitch: 0, left: 0, wait: 0, waits: 1, health: 0, ringKnown: false };
+  const up = (pos) => (sim.ground ? sim.ground.heightAt(pos[0], pos[2]) : 0);
   const health = () => sim.player.rt.hp + (sim.player.rt.shield || 0);
 
   // What a trip starts with: on the very first one the way to the nearest nest, later only what the map room marks.
@@ -33,7 +31,7 @@ export function createDrone(sim, mode) {
   drone.launch = () => {
     if (!drone.ready()) return false;
     const p = sim.player;
-    Object.assign(drone, { flying: true, pos: [p.pos[0], p.pos[1] + R.start, p.pos[2]], vel: [0, 0, 0], yaw: p.yaw, pitch: R.pitch, left: R.seconds, health: health() });
+    Object.assign(drone, { flying: true, pos: [p.pos[0], p.pos[1] + R.start, p.pos[2]], vel: [0, 0, 0], yaw: p.yaw, pitch: R.pitch, left: R.seconds, health: health(), from: up(p.pos) });
     F.say('droneUp'); return true;
   };
   /** `why`: 'called', 'empty', 'hit', or 'over' when the trip ends. A short flight charges faster. */
@@ -59,10 +57,10 @@ export function createDrone(sim, mode) {
     if (!drone.flying) return null;
     const cp = Math.cos(drone.pitch), aim = [Math.sin(drone.yaw) * cp, Math.sin(drone.pitch), Math.cos(drone.yaw) * cp]; let best = null, least = R.cone;
     for (const t of things()) {
-      const v = t.at.map((a, i) => a - drone.pos[i]), d = Math.hypot(...v); if (d > R.sees || d < 0.1) continue;
+      const v = t.at.map((a, i) => a - drone.pos[i]); v[1] += up(t.at) - up(drone.pos); const d = Math.hypot(...v); if (d > R.sees || d < 0.1) continue;
       const off = Math.acos(clamp((v[0] * aim[0] + v[1] * aim[1] + v[2] * aim[2]) / d, -1, 1)) - Math.atan2(t.size, d); if (off >= R.cone) continue;
       const score = off + (t.tagged ? R.cone : 0) - (t.what === 'nest' ? R.cone : 0);
-      if (score < least && inSight(sim.solids, drone.pos, t.at)) { least = score; best = t; }
+      if (score < least && inSight(sim.solids, drone.pos, t.at, sim.ground)) { least = score; best = t; }
     }
     return best;
   };
@@ -76,7 +74,7 @@ export function createDrone(sim, mode) {
   /** On foot: a nest or the woken ring that comes into view is known from then on, and one close by in any case. */
   function seeOnFoot() {
     const p = sim.player, W = R.onFoot, eye = [p.pos[0], p.pos[1] + 1.8, p.pos[2]];
-    const sees = (at) => { const dx = at[0] - p.pos[0], dz = at[2] - p.pos[2], d = Math.hypot(dx, dz); return d < W.near || (d < W.far && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d > W.ahead && inSight(sim.solids, eye, at)); };
+    const sees = (at) => { const dx = at[0] - p.pos[0], dz = at[2] - p.pos[2], d = Math.hypot(dx, dz); return d < W.near || (d < W.far && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d > W.ahead && inSight(sim.solids, eye, at, sim.ground)); };
     for (const s of mode.sites) if (!s.known && sees([s.nest.pos[0], s.nest.size, s.nest.pos[2]])) s.known = true;
     for (const g of mode.wilds.gates) if (!g.known && sees([g.pos[0], 2, g.pos[2]])) { g.known = true; F.say('oldGate', { pos: g.pos }); }
     if (mode.ringOpen && !drone.ringKnown && sees(ring)) drone.ringKnown = true;
@@ -92,9 +90,10 @@ export function createDrone(sim, mode) {
     if (input.pitch != null) drone.pitch = clamp(input.pitch, R.lowest, R.highest);
     // It flies to where it looks. Jump lifts it straight up.
     const sy = Math.sin(drone.yaw), cy = Math.cos(drone.yaw), f = input.forward || 0, s = input.strafe || 0, cp = Math.cos(drone.pitch);
-    const want = [sy * cp * f - cy * s, Math.sin(drone.pitch) * f + (input.jump ? 1 : 0), cy * cp * f + sy * s], l = Math.max(1, Math.hypot(...want)), k = 1 - Math.exp(-R.ease * dt);
+    const want = [sy * cp * f - cy * s, Math.sin(drone.pitch) * f + (input.jump ? 1 : 0), cy * cp * f + sy * s], l = Math.max(1, Math.hypot(...want)), k = 1 - Math.exp(-R.ease * dt), was = up(drone.pos);
     for (let i = 0; i < 3; i++) { drone.vel[i] += ((want[i] / l) * R.speed - drone.vel[i]) * k; drone.pos[i] += drone.vel[i] * dt; }
-    drone.pos[1] = clamp(drone.pos[1], R.height[0], R.height[1]);
+    // It keeps its height while the land goes up and down below it, and never flies much higher than where it started.
+    const now = up(drone.pos); drone.pos[1] = Math.max(R.height[0], Math.min(drone.pos[1] + was - now, Math.max(R.height[1] + drone.from - now, R.height[0])));
     keepOut(sim.solids, drone.pos, 0.5, { vel: drone.vel });
     // The end of its reach.
     const p = sim.player.pos, d = d2(drone.pos, p);

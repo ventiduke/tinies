@@ -17,19 +17,19 @@
     { "name": "Floor 1", "strength": 1.18, "stones": 1, "learn": 0.72, "hard": "Likely" },
     { "name": "Floor 2", "strength": 1.27, "stones": 2, "learn": 0.55, "hard": "A good chance" },
     { "name": "Floor 3", "strength": 1.37, "stones": 3, "learn": 0.4, "hard": "Hard" },
-    { "name": "Floor 4", "strength": 1.48, "stones": 4, "learn": 0.28, "hard": "Very hard" },
-    { "name": "Floor 5", "strength": 1.6, "stones": 5, "learn": 0.19, "hard": "Hardly ever" },
-    { "name": "The peak", "strength": 1.8, "stones": 6, "learn": 0.08, "hard": "Almost never" }
+    { "name": "Floor 4", "strength": 1.48, "stones": 4, "learn": 0.36, "hard": "Very hard" },
+    { "name": "Floor 5", "strength": 1.6, "stones": 5, "learn": 0.3, "hard": "Hardly ever" },
+    { "name": "The peak", "strength": 1.8, "stones": 6, "learn": 0.2, "hard": "Almost never" }
   ],
   "climb": { "from": 0.75, "to": 1.3, "noise": 0.09 },
   "worth": [
-    { "name": "A bit worse", "share": 0.24, "floor": -0.045, "gain": 0.88 },
+    { "name": "A bit worse", "share": 0.24, "floor": -0.045, "gain": 0.94 },
     { "name": "As expected", "share": 0.44, "floor": -0.02, "gain": 1 },
-    { "name": "Better", "share": 0.24, "floor": 0.02, "gain": 1.1 },
-    { "name": "Far better", "gain": 1.2 },
-    { "name": "Best of all three", "gain": 1.2 }
+    { "name": "Better", "share": 0.24, "floor": 0.02, "gain": 1.06 },
+    { "name": "Far better", "gain": 1.12 },
+    { "name": "Best of all three", "gain": 1.12 }
   ],
-  "trick": { "some": 0.33, "all": 0.65, "lendSome": 2, "lendAll": 4 },
+  "trick": { "some": 0.16, "all": 0.65, "lendSome": 2, "lendAll": 4 },
   "tricks": {
     "burst": { "does": "Every few blows, a blast", "all": { "every": 4, "radius": 2.4, "damage": 1.2 }, "some": { "every": 5, "radius": 2, "damage": 0.7 } },
     "chain": { "does": "Its blows jump on to others", "all": { "jumps": 2, "reach": 4, "damage": 0.55 }, "some": { "jumps": 1, "reach": 3.5, "damage": 0.4 } },
@@ -38,7 +38,7 @@
     "mend": { "does": "Mends you and its friends", "all": { "every": 3.5, "radius": 6, "heal": 0.06, "you": 2.5 }, "some": { "every": 5, "radius": 5, "heal": 0.04, "you": 1.5 } },
     "guard": { "does": "Foes go for it first, and hardly dent it", "all": { "lure": 5, "armor": 0.4 }, "some": { "lure": 3, "armor": 0.25 } }
   },
-  "pack": { "cards": 10, "same": 3, "shown": 3, "every": 2, "again": 1.2 },
+  "pack": { "cards": 10, "same": 3, "shown": 3, "from": 2, "every": 1, "again": 1.12 },
   "words": {
     "one": { "N": ["Dim", "Hollow", "Void"], "L": ["Glinting", "Bright", "Sunlit"], "M": ["Firm", "Stout", "Massive"], "S": ["Lively", "Wild", "Spirited"] },
     "two": {

@@ -180,6 +180,8 @@ export function createAtmosphere(scene, renderer) {
     /** Which way the sun or the moon is. */
     toSun: dir,
     get mood() { return mood; },
+    /** The colours of the sky as it is now, for water that mirrors them (nature/water.js). */
+    uniforms: { ...u, farShade: u.hill, moon: u.night, near: { value: 40 }, far: { value: 150 }, flash: { value: 0 } },
     /** `k` from 0 to 1: how far the light has gone. Only the wild has it. */
     gloom(k) {
       const G = GLOOM[place]; if (!G || Math.abs(k - dim) < 0.004) return;
@@ -189,6 +191,8 @@ export function createAtmosphere(scene, renderer) {
       sun.color.set(mood.sun).lerp(mixed.set(G.sun), e); sun.intensity = mood.sunPower + (G.sunPower - mood.sunPower) * e;
       fill.color.set(mood.up).lerp(mixed.set(G.up), e); fill.groundColor.set(mood.down).lerp(mixed.set(G.down), e); fill.intensity = mood.fill + (G.fill - mood.fill) * e;
     },
+    /** How far one sees. Out on a trip the land goes on behind the next hill, so it is further. */
+    reach(k) { scene.fog.near = mood.near * (k > 1 ? 1.15 : 1); scene.fog.far = mood.far * k; this.uniforms.near.value = scene.fog.near; this.uniforms.far.value = scene.fog.far; },
     set(name) {
       mood = MOODS[name]; place = name; dim = 0;
       for (const k of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[k].value.copy(screen(mood[k]));
@@ -209,8 +213,8 @@ export function createAtmosphere(scene, renderer) {
       moon.position.set(dir.x, dir.y * 0.55, dir.z).normalize().multiplyScalar(230).add(camera.position); moon.rotation.y = Math.atan2(-dir.x, -dir.z);
       // The hills stay behind a little as the player walks, but nobody ever gets there.
       const out = Math.hypot(camera.position.x, camera.position.z), lag = 45 * Math.tanh(out / 110) / Math.max(out, 0.001);
-      hills.position.set(camera.position.x * (1 - lag), 0, camera.position.z * (1 - lag));
-      clouds.position.set(camera.position.x * (1 - lag / 2), 0, camera.position.z * (1 - lag / 2));
+      const lift = Math.max(0, camera.position.y - 4) * 0.85; hills.position.set(camera.position.x * (1 - lag), lift, camera.position.z * (1 - lag));
+      clouds.position.set(camera.position.x * (1 - lag / 2), lift, camera.position.z * (1 - lag / 2));
       // Move in whole shadow pixels, or every edge would crawl as the player walks.
       const step = (SHADOW_SPAN * 2) / 2048;
       spot.copy(focus).applyQuaternion(turn);

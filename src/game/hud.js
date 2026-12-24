@@ -62,6 +62,12 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
   const api = {
     toggleHeldCard() { fullCard.classList.toggle('off'); shownFull = ''; },
     toggleHelp() { helpOff = !helpOff; helpShown = null; try { localStorage.setItem('tinies.help', helpOff ? '1' : '0'); } catch { /* ignore */ } },
+    /** The number of a hit, adding up while it goes on. `mark` is a small icon in front of it. */
+    number(id, pos, amount, { color = '#ffffff', big = false, mark = null } = {}) {
+      const last = floaters.find((f) => f.sum != null && f.id === id && f.age < 0.7 && f.mark === mark);
+      if (last) { last.sum += amount; last.age = Math.min(last.age, 0.12); last.el.lastChild.textContent = String(Math.round(last.sum)); last.el.classList.toggle('big', big || last.sum >= 60); return; }
+      if (amount >= 0.5) floater(over(pos, 0.35), String(Math.round(amount)), color, big, mark, { id, sum: amount, mark, aside: id % 2 ? 34 : -34 });
+    },
     setShowDrives(on) { showDrives = on; },
     toast(text, seconds = 1.6) { setText(toast, text); toast.classList.add('on'); toastTimer = seconds; },
 

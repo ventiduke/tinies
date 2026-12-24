@@ -84,7 +84,7 @@ test('two minutes in any direction, and there is always something worth stopping
     const w = createWorld(db, seed), a = k * 0.785; let last = 0;
     for (let s = 0; s < 720; s += 10) {
       const x = Math.sin(a) * s, z = -49 + Math.cos(a) * s;
-      if (w.around(x, z, 45).some((c) => c.middle || ((c.kind === 'land' || c.kind === 'mark' || c.kind === 'gate') && d2(c.at, [x, z]) < 45))) last = s;
+      if (w.around(x, z, 45).some((c) => c.middle || ((['land', 'mark', 'gate', 'look', 'bank'].includes(c.kind)) && d2(c.at, [x, z]) < 45))) last = s;
       assert.ok(s - last <= 80, `seed ${seed}, way ${k}: nothing from ${last} to ${s} metres`);
     }
   }
@@ -149,4 +149,37 @@ test('the map fills in where the player or the drone goes, and is kept after a f
   C.beginTrip(db, camp, sim); assert.ok(sim.mode.map.seen.has('0,8') && sim.mode.map.fresh === 0, 'nothing here is new');
   const w = createWorld(db, 4), c = w.cell(0, 3), a = M.about(w, c); assert.ok(a.name && a.tier.name && a.metres > 0); assert.equal(M.known(w, camp.wild.seen).squares, seen);
   delete camp.wild.seen; delete camp.wild.flag; camp.wild.gates.push('4,-1'); assert.deepEqual(C.loadCamp(C.saveCamp(camp, createJournal()), db).camp.wild.seen, ['4,-1'], 'an older save knows its gates');
+});
+
+test('the land goes up and down, water runs through it, and every place can be reached on foot', () => {
+  const R = db.lands.relief;
+  for (const seed of [1, 2, 3, 8]) {
+    const w = createWorld(db, seed), q = 1.5, ext = 330, n = Math.round((ext * 2) / q), h = new Float32Array(n * n), seen = new Uint8Array(n * n), at = (x, z) => Math.round((z + ext) / q) * n + Math.round((x + ext) / q); let high = 0, wet = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = h[j * n + i] = w.heightAt(i * q - ext, j * q - ext); high = Math.max(high, v); if (v < 0) wet += 1; }
+    assert.ok(high > 25 && high < 90, `seed ${seed} rises to ${high}`); assert.ok(wet / n / n > 0.02 && wet / n / n < 0.1, 'rivers, not a sea');
+    const list = [at(...T.place.start)]; seen[list[0]] = 1; // walk everywhere that is not too steep, starting at the gate
+    while (list.length) { const k = list.pop(), i = k % n, j = (k - i) / n; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, z = j + b, m = z * n + x; if (x < 0 || z < 0 || x >= n || z >= n || seen[m] || (h[m] - h[k]) / q > R.steep * 0.97) continue; seen[m] = 1; list.push(m); } }
+    every(w, 5, (c) => { if (!c.middle) assert.ok(seen[at(...c.at)], `seed ${seed}: nobody gets to ${c.kind} ${c.key}`); if (c.look) assert.ok(w.heightAt(...c.at) > 8, 'a lookout is high up'); });
+  }
+});
+
+test('places are level enough to fight on, stay out of the water, and the hand-made middle is the same for everybody', () => {
+  const a = createWorld(db, 1), b = createWorld(db, 2);
+  for (const t of db.world.terrains) assert.ok(Math.abs(a.heightAt(...t.center) - b.heightAt(...t.center)) < 0.2);
+  every(a, 7, (c) => { if (!c.land && !c.mark && !c.gate) return; assert.ok(a.heightAt(...c.at) > 0.5, `${c.key} is dry`); for (let k = 0; k < 8; k++) { const r = c.radius * 0.7, x = c.at[0] + Math.sin(k) * r, z = c.at[1] + Math.cos(k) * r; assert.ok(Math.abs(a.heightAt(x, z) - a.heightAt(...c.at)) < 3.2, `${c.kind} ${c.key} is level`); } });
+});
+
+test('uphill is slow, a wall of rock cannot be climbed, and water holds back', async () => {
+  const { goingAt, heldBySlope, waterAt, clearView } = await import('../src/core/trip/ground.js'), C = db.lands.relief.climb, tilt = (k) => ({ heightAt: (x) => x * k });
+  assert.equal(goingAt(null, C, 0, 0, 1, 0), 1); assert.ok(goingAt(tilt(0.5), C, 0, 0, 1, 0) < 0.75); assert.ok(goingAt(tilt(0.5), C, 0, 0, -1, 0) > 1);
+  const vel = [3, 0, 1]; assert.ok(heldBySlope(tilt(2), 1.15, 0, 0, vel)); assert.ok(Math.abs(vel[0]) < 1e-6 && vel[2] === 1, 'along the wall it still goes'); assert.ok(!heldBySlope(tilt(0.6), 1.15, 0, 0, [3, 0, 0]));
+  const pool = { heightAt: () => -1 }; assert.equal(waterAt(pool, 0, 0), 1); assert.ok(goingAt(pool, C, 0, 0, 1, 0) < 0.6);
+  const ridge = { heightAt: (x) => Math.max(0, 6 - Math.abs(x - 10)) }; assert.ok(!clearView(ridge, [], [0, 1.8, 0], [20, 1.8, 0]), 'a hill hides what is behind it'); assert.ok(clearView(ridge, [], [0, 9, 0], [20, 9, 0]));
+});
+
+test('from a lookout one sees far, once a trip', () => {
+  const w = out({ seed: 3 }); let c = null; every(w.mode.world, 6, (x) => { if (x.look && (!c || d2(x.at, [0, 0]) < d2(c.at, [0, 0]))) c = x; });
+  const before = w.mode.map.seen.size; w.go(...c.at); w.F.foes.length = 0; w.mode.raidIn = 1e9; w.run(0.1);
+  assert.ok(w.mode.looks.has(c.key)); assert.ok(w.mode.map.seen.size > before + 8, 'the map fills in');
+  for (const s of w.mode.sites) if (d2([s.nest.pos[0], s.nest.pos[2]], c.at) < L.look.sees - 2 && !s.nest.dead) assert.ok(s.known, s.id);
 });
