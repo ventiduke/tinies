@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves,land,wild,map,evolve] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,evolve] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -178,6 +178,29 @@ async function touch() {
   await press('[data-key=Digit2]'); await until(p, 'a tap gives a command', () => tinies.sim.mode.field.order.id === 'spread'); await press('.tb-menu [data-press=Tab]'); await until(p, 'the map opens', () => tinies.campView.kind === 'map'); await shot(p, 'touch-map'); await p.context().close();
 }
 
+/** A big foe: its lair is on the map, it wakes, warns before it strikes, falls over, and leaves its hoard. */
+async function big() {
+  const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.debug.show('modes'); tinies.debug.setOpen(true); }); await p.click('[data-big=giant]'); await until(p, 'the test area starts a trip at a lair', () => tinies.sim.mode?.id === 'trip' && !!tinies.sim.mode.field.foes.find((f) => f.kind === 'giant' && f.asleep));
+  await p.evaluate(() => { const { game, sim, camp } = tinies; game.godMode = true; const F = sim.mode.field; globalThis.foe = F.foes.filter((f) => f.kind === 'giant').sort((a, b) => Math.hypot(a.pos[0] - sim.player.pos[0], a.pos[2] - sim.player.pos[2]) - Math.hypot(b.pos[0] - sim.player.pos[0], b.pos[2] - sim.player.pos[2]))[0]; F.foes = [foe]; void camp; }); await until(p, 'its body is there', () => tinies.view.foesReady());
+  await p.keyboard.down('KeyW'); await until(p, 'it wakes when somebody comes close', () => !foe.asleep); await p.keyboard.up('KeyW'); await until(p, 'its health is on the screen', () => document.querySelector('.big-bar.on .big-name b')?.textContent === foe.def.name); await key(p, 'KeyZ'); await until(p, 'Z keeps it in view', () => tinies.sim.focus === foe);
+  await until(p, 'it shows where it will strike', () => foe.act?.phase === 'windup'); await shot(p, 'big-warning'); await until(p, 'and strikes', () => foe.act?.phase === 'go' || foe.act?.phase === 'rest'); await p.evaluate(() => tinies.sim.mode.field.shake(foe, 9999)); await until(p, 'shaken enough, it goes down', () => foe.down > 0 && document.querySelector('.big-bar.down')); await shot(p, 'big-down');
+  await p.evaluate(() => tinies.sim.mode.field.hurtFoe(foe, 99999)); await until(p, 'beaten, it leaves its hoard', () => tinies.sim.mode.field.finds.filter((f) => f.id === 'heartstone').length >= 4 && tinies.sim.mode.beaten[0] === 'giant' && !document.querySelector('.big-bar.on')); await shot(p, 'big-beaten');
+  await key(p, 'Tab'); await until(p, 'and its lair is on the map', () => tinies.campView.kind === 'map' && tinies.sim.mode.map.seen.size > 0); await shot(p, 'big-map'); await key(p, 'Tab'); await p.evaluate(() => tinies.sim.mode.finish(true)); await until(p, 'home remembers it', () => tinies.camp.wild.beaten?.giant === 1); await p.context().close();
+}
+
+/** Every attack of every foe with moves, drawn for real: one of each kind at a time, all of them at once. */
+async function attacks() {
+  const p = await open('?fresh&seed=1&trip=day'); await until(p, 'the bodies of the foes are there', () => tinies.view.foesReady());
+  const rounds = await p.evaluate(() => { const { game, sim, db } = tinies, m = sim.mode; game.godMode = true; m.raidIn = 1e9; globalThis.kinds = db.modes.foes.filter((f) => f.moves); return Math.max(...kinds.map((k) => k.moves.length)); });
+  for (let i = 0; i < rounds; i++) {
+    await p.evaluate((i) => { const { sim } = tinies, F = sim.mode.field, q = sim.player; q.pos = [0, 0, -30]; F.foes.length = 0; globalThis.went = new Set(); globalThis.due = []; globalThis.from = sim.time;
+      kinds.forEach((k, n) => { const m = k.moves[i]; if (!m) return; const a = (n / kinds.length) * 6.283, f = F.addFoe(k.id, [Math.sin(a) * 9, 0, -30 + Math.cos(a) * 9], { hunt: true, scale: 99 }); f.asleep = false; f.def = { ...k, circles: 0, pack: false, leash: 0, moves: k.moves.map((x) => (x === m ? { ...x, near: 0, far: 99, only: false, stage: 1, weight: 1 } : { ...x, only: true })) }; due.push([f, m.id]); });
+      const look = () => { for (const [f, id] of due) if (f.act?.id === id && f.act.phase !== 'windup') went.add(f); if (went.size < due.length) requestAnimationFrame(look); }; look(); }, i);
+    await until(p, `attack ${i + 1} of each foe`, () => went.size === due.length); await p.waitForTimeout(500); // and what it leaves behind
+  }
+  const t = await p.evaluate(() => tinies.sim.time); await p.waitForTimeout(400); say('and the game goes on', (await p.evaluate(() => tinies.sim.time)) > t); await p.context().close();
+}
+
 async function saves() {
   const journal = { reactions: {}, species: {}, materials: {}, pockets: [] }, first = JSON.stringify({ version: 1, home: { storage: { creatures: { frostSnail: 2, puddleSlug: 1 }, materials: {} }, loadout: ['sparkMoth'], plots: [], patches: [], unlocked: [], variants: {}, runs: 3, loadoutMaterials: {} }, journal });
   const p = await open('', ['tinies.save.v1', first]); await until(p, 'a save of the first game moves in', () => ['frostSnail', 'puddleSlug', 'sparkMoth'].every((s) => tinies.camp.animals.some((a) => a.species === s))); say('and is left alone', await p.evaluate((t) => localStorage['tinies.save.v1'] === t, first)); await p.context().close();
@@ -186,7 +209,7 @@ async function saves() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, touch, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, touch, big, attacks, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

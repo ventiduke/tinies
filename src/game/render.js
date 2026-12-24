@@ -120,7 +120,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       wildGroup.visible = !atHome;
       yard.group.visible = atHome;
       air.set(tod);
-      setLight(tod, air.toSun); trip?.shows.light(tod, air.toSun); if (!atHome) trip?.shows.load(renderer, camera);
+      setLight(tod, air.toSun); trip?.shows.light(tod, air.toSun); if (!atHome) { trip?.shows.load(renderer, camera); trip?.foes.load(renderer, camera); }
       setLamps(atHome ? yard.lamps : wild.lamps[tod]);
       if (!atHome) wild.set(tod);
     }
@@ -142,7 +142,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   // ---- Player -----------------------------------------------------------------------------
   const traveller = createPlayer(), playerView = traveller.view, staff = createStaff(traveller);
   scene.add(playerView);
-  const field = db.modes ? createFieldView(scene, db, { D, floor, bursts, materials, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
+  const field = db.modes ? createFieldView(scene, db, { D, floor, bursts, materials, elsewhere: { has: (f) => !!trip?.foes.has(f) }, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
   const trip = db.trip ? createTripView(scene, db, { D, floor, bursts, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
 
   // ---- Agents -----------------------------------------------------------------------------
@@ -480,7 +480,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > 1e-6) tmp.normalize();
     tmp.multiplyScalar(fixed ? 10 : 11).add(fixed ? camera.position : shared.focus.value); air.follow(camera, tmp.setY(Math.max(0, high(tmp.x, tmp.z))), time);
     syncAgents(time, dt);
-    field?.sync(sim, time, dt); trip?.sync(sim, time);
+    field?.sync(sim, time, dt); trip?.sync(sim, time, dt);
     if (item) staff.draw(D, F.twirl ? db.modes.order[F.twirl.id].color : db.modes.item[item].color, dt, !!F.twirl || F.sinceAttack < 0.3);
     syncPlayerMarks(time, dt);
     syncWarnings(time);
@@ -512,6 +512,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   return {
     /** The plants of the big wild have come in. */
     wildReady: wild.squares.ready,
+    foesReady: () => !trip || trip.foes.ready,
     pictures: createPortraits(renderer, db, bodiesOf, materials, wearForm), staff,
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },

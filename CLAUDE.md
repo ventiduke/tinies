@@ -29,7 +29,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/wild/` | The wild: `land.js` its hand-made middle, `squares.js` the endless land around it, built a little at a time, `pieces.js` rocks and gates for both, materials, lantern |
 | `src/game/scenery/` | Kit, light, ground and plants for both places |
 | `src/game/nature/`, `assets/nature/`, `nature.html` | **The nature library**: 253 trees, plants, rocks, ruins, homes, village things, relics, lairs and sky pieces, weather, water, seventeen places. The big wild is made of it. `NATURE.md` says how to use it. Shapes: `art/blender/nature/`, built with `tools/art/nature.js` |
-| `src/game/beasts/`, `assets/beasts/`, `creatures.html` | **38 more creatures, monsters and machines** that walk, fight, sleep and cheer by themselves. Not in the game yet. `CREATURES.md` says how to use one or put it in |
+| `src/game/beasts/`, `assets/beasts/`, `creatures.html` | **38 more creatures, monsters and machines** that walk, fight, sleep and cheer by themselves. Ten are foes on trips. `CREATURES.md` says how to use one or put it in |
 | `src/game/fx/`, `effects.html` | **125 more effects**: hits, fire, water, storm, earth, light, dark, machines, finds. `trip/shows.js` plays some of them on trips. `EFFECTS.md` says how to play one or make one |
 | `src/game/creatures/`, `player.js`, `cape.js` | Bodies made in code, and how everything moves. The player is a robot on one ball |
 | `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
@@ -40,6 +40,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`). `map.js` remembers which squares were seen, `src/ui/mapView.js` draws them |
 | `src/core/trip/relief.js`, `ground.js`, `src/game/heights.js` | Hills, ridges and rivers: how high the land is, how hard it is to walk, what hides what. `heights.js` lifts everything that is drawn onto it |
 | `src/core/trip/homeland.js`, `yard.js`, `data/buildings.json` | The home the player builds: land, lots, buildings, who loves what (`homeland.js`); walking around, carrying, visiting (`yard.js`) |
+| `src/core/modes/foeMoves.js`, `src/game/trip/foesView.js` | Foes with moves of their own, small ones and the three big ones: warning, strike, rest, falling over (rules); their bodies, the warnings and what the attacks look like (drawing). Numbers: `foes` in `data/modes.json`. Lairs: `src/core/trip/world.js` and `data/lands.json` |
 | `src/core/trip/walk.js`, `src/game/strides.js` | How the player walks, jumps, dodges, and the move of each staff (rules); how that looks (drawing) |
 | `src/game/input.js`, `touch.js`, `follow.js`, `styles/touch.css` | Keys and mouse, two thumbs, and how the camera follows. All feed the same `input.state` |
 | `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
@@ -48,6 +49,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/modes/`, `data/modes.json` | The five test modes (debug panel, "Test area"): rules and numbers. They leave the save alone. `field.js` also runs the trip |
 | `src/game/modes/`, `src/ui/modesView.js`, `modeHud.js` | How they look: small bodies, foes, the staff, their menu and what is on screen |
 | `tools/modes.js` | Scripted players for them: `node tools/modes.js mode=swarm games=4 style=lead`. Leading (`lead`) should beat the simplest play (`lazy`) |
+| `tools/big.js`, `tools/dodge.js` | Scripted fights with the big foes, careful against careless: `node tools/big.js games=16 who=giant`. Careful should mostly win in one to two minutes, careless mostly lose |
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 

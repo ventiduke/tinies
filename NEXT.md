@@ -29,7 +29,9 @@ What was found, and what was done about it. The reasons are in `DECISIONS.md`, B
 | Menus and screen | Empty panels, small text, the list of keys always there | One frame for all, what to do next, keys on H |
 | Materials | Sound: each has its own land, its own throw and several uses | Only the effects and the warnings are new |
 
-**Still open:** creatures from the library as new foes, sound, a boss for the far wild, whether a height should help in a fight.
+**Still open:** sound, whether a height should help in a fight.
+
+**Since then:** walking with weight, a calmer camera, a move for every staff, touch (B84 to B90), and ten new foes, three of them big, each with a lair (B91 to B96).
 
 ## 1. Drone
 

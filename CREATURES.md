@@ -1,7 +1,7 @@
 # The creature library
 
 38 bodies that move: 16 gentle creatures, 14 monsters and 8 old machines. A shelf to take from, like `NATURE.md`.
-**The game does not use them yet.** Its own creatures are in `src/game/creatures/`.
+**Ten of them are foes on trips** (`body` in `data/modes.json`, drawn by `src/game/trip/foesView.js`). The rest wait. The game's own creatures are in `src/game/creatures/`.
 
 **Look first:** https://ventiduke.github.io/tinies/creatures.html (or `npm run serve` and `/creatures.html`).
 The buttons make them stand, walk, attack, get hurt, cheer, fly and sleep, and change their coat. Click one for its size and code.
@@ -38,6 +38,9 @@ life.update(dt, time);                                              // every fra
 `beasts.kind('fox')` has the form in which `creatures/index.js` keeps the game's own creatures (`material`, `build`, `pose`),
 so all status colours and hits work. What is needed: load its group before the game starts, add the kind to the list there, and a
 species with numbers in `data/`. **New species and numbers are the designer's choice.** The hit area comes from the data: pick `size` to fit it.
+
+**As a foe:** one entry in `foes` in `data/modes.json`: `body`, `coat`, `scaleBody`, `like` (the plain shape that stands in until the body has loaded)
+and its `moves`. `TRIP.md`, "Foes with moves", lists the kinds of move. Then a line in the match-ups of `data/trip.json`, and a place to meet it in `data/lands.json`.
 
 ## How they move
 

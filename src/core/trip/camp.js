@@ -205,6 +205,7 @@ export function endTrip(db, camp, sim) {
   }
   camp.party = camp.party.filter((id) => canGo(animalOf(camp, id))); if (!camp.party.length) camp.party = [camp.animals.find(canGo).id];
   for (const key of r.woke || []) if (!camp.wild.gates.includes(key)) camp.wild.gates.push(key);
+  for (const id of r.beaten || []) camp.wild.beaten = { ...camp.wild.beaten, [id]: (camp.wild.beaten?.[id] || 0) + 1 };
   if (mode.map) { camp.wild.seen = [...mode.map.seen]; camp.wild.flag = mode.map.flag; } // what was seen stays known, after a fall too
   if (safe) {
     for (const [id, n] of Object.entries(r.bag.things)) { store(camp, id, n); if (M.canShow(db, id)) camp.learn.fresh = true; }

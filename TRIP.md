@@ -60,6 +60,11 @@ finds, so you learn what to expect there. *Who* is about is new on every trip: a
 
 ![A river, the view from a peak, the river by night, and a throw that would hit two friends](art/look/hills.jpg)
 
+**Lairs.** Here and there in the wild sleeps one of three big foes, and the first lair is on the map from the start. It is always at the same place and
+back on every trip, and its hoard is the best one there is. Nobody has to fight it: walk past and it sleeps on, run far enough and it goes home.
+
+![The three big foes](art/look/bigfoes.jpg)
+
 **Getting about.** Everyone can jump and dodge. The staff adds one move, so choosing it is about more than its status:
 oak rushes, the tide horn jumps a second time on water, the rod blinks past what is in the way, the sickle sails under a big leaf.
 None of them hurts anything. Numbers: `walk` and `staffs` in `data/trip.json`.
@@ -149,7 +154,35 @@ Numbers: `data/mountain.json`. Rules: `src/core/trip/mountain.js` (the map), `ca
 - **A deep nest** that only opens in the Gloom, for those who stay too long on purpose.
 - **Lost sacks:** the one you dropped lies where you fell, for one trip.
 
+## Foes with moves
+
+Every attack has three parts: a **warning** on the ground, the **strike**, and a **rest** in which the foe is open. Getting out of the way is the player's part,
+striking is mostly the friends' part. So: call them back or away while it winds up, send them in while it rests.
+
+| Small | What to watch |
+|---|---|
+| Dusk wolf | Circles you with its pack, and they leap in turns |
+| Ooze | Flops onto its mark, and splits in two |
+| Flitter | Swoops along a line, at night, several at once |
+| Web spinner | Throws webs that slow you and your friends |
+| Burrower | Goes under, comes up beneath somebody |
+| Snap chest | Looks like a chest. Its prize is real |
+| Watcher | Stands still and shoots a ray along a line |
+
+| Big | Its attacks |
+|---|---|
+| Stone giant | Slam, sweep, a wave to jump over, thrown rocks, a charge |
+| Ash wyvern | Bite, tail, a cone of fire, a dive from the air, a rain of fire |
+| Old guardian | Fist, stomp to jump over, a ray that turns, a volley, a charge |
+
+A big foe has a second bar: how shaken it is. Hits fill it, and so does a dodge at the last moment, or a charge into something solid. When it is full, the foe **falls over** for a few seconds and
+takes half as much damage again. At half its health it gets angry, faster, and adds something new.
+
+Kinds of move: `circle`, `ring`, `cone`, `lane`, `beam`, `dash`, `leap`, `lobs`, `burrow`, `summon`, `roar`. Try the big ones in the debug panel, "Test area".
+
 ## Adding things
+
+- **A foe with moves:** one entry in `foes` in `data/modes.json`, see `CREATURES.md`. `node tools/page.js only=attacks` plays every attack of every foe.
 
 - **A find:** one line in `materials.json` and one in `throws`. Give it both uses, or it does not belong.
 - **A pure:** one line in `forms`, a `wears` from `src/game/creatures/forms.js`, one of the knacks in `src/core/trip/friends.js`, and its corner in `kinds` in `data/mountain.json`. Everything between the corners follows by itself.

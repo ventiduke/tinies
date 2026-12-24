@@ -108,6 +108,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   function overFoes(F) {
     const seen = new Set(), p = (sim.mode?.drone?.eyes() || sim.player).pos;
     for (const f of F ? F.foes : []) {
+      if (f.def.big && f === sim.mode.big?.() || f.asleep || f.under) continue;
       if (f.size < 1 && f !== F.mark && f !== sim.focus) continue;
       if (Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) > 34 || (f.hp >= f.max && f !== F.sight && f !== F.mark && f !== sim.focus && !f.move)) continue;
       const at = view.project([f.pos[0], f.size * 1.08 + 0.35, f.pos[2]]); if (!at) continue;

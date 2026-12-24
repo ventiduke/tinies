@@ -53,11 +53,12 @@ export function createFloor(scene) {
     vertexShader: `${LAND} attribute vec4 say; varying vec2 vP, vS; varying vec3 vC; varying vec4 vM; void main() { vP = position.xz; vC = instanceColor; vM = say; vS = vec2( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 ); w.y += landAt( w.xz ); gl_Position = projectionMatrix * laid( viewMatrix * w, 0.45 ); }`,
     fragmentShader: `varying vec2 vP, vS; varying vec3 vC; varying vec4 vM;
       void main() {
-        vec2 m = vP * vS; float in_ = vM.x > 0.5 ? min( vS.x - abs( m.x ), vS.y - abs( m.y ) ) : vS.x * ( 1.0 - length( vP ) ); // metres to the edge
+        vec2 m = vP * vS; float far_ = length( vP ), in_ = vM.x > 2.5 ? 0.42 - abs( vS.x * ( far_ - vM.y ) ) : vM.x > 1.5 ? min( vS.x * ( 1.0 - far_ ), ( vM.w - abs( atan( m.x, m.y ) ) ) * max( length( m ), 0.4 ) ) : vM.x > 0.5 ? min( vS.x - abs( m.x ), vS.y - abs( m.y ) ) : vS.x * ( 1.0 - length( vP ) ); // metres to the edge
         if ( in_ < 0.0 ) discard;
-        float w = max( fwidth( in_ ), 0.004 ), reach = vM.x > 0.5 ? ( vP.y + 1.0 ) * 0.5 : length( vP );
+        float w = max( fwidth( in_ ), 0.004 ), reach = vM.x > 0.5 && vM.x < 1.5 ? ( vP.y + 1.0 ) * 0.5 : far_;
         float line = 1.0 - smoothstep( 0.05, 0.05 + w * 1.5, in_ ), front = 1.0 - smoothstep( 0.0, w / max( vS.x, vS.y ) * 1.5, reach - vM.y );
         float lead = front * smoothstep( vM.y - 0.1, vM.y, reach );
+        if ( vM.x > 2.5 ) { gl_FragColor = vec4( mix( vC, vec3( 1.0 ), 0.4 * line ), vM.z * ( 0.45 + 0.5 * line ) ); return; }
         gl_FragColor = vec4( mix( vC, vec3( 1.0 ), 0.35 * max( line, lead ) ), vM.z * max( line, front * 0.26 + lead * 0.5 + 0.07 ) );
         #include <colorspace_fragment>
       }`,
@@ -65,9 +66,9 @@ export function createFloor(scene) {
   warn.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(WARN * 3), 3);
   warn.frustumCulled = false; warn.renderOrder = -8.2; warn.count = 0; scene.add(warn);
   let nw = 0;
-  const mark = (x, z, sx, sz, yaw, lane, k, color, strength) => {
+  const mark = (x, z, sx, sz, yaw, lane, k, color, strength, arc = 0) => {
     if (nw >= WARN) return;
-    warn.setMatrixAt(nw, M.compose(P.set(x, 0.035, z), Q.setFromEuler(E.set(0, yaw, 0)), S.set(sx, 1, sz))); warn.setColorAt(nw, C.set(color)); say.setXYZW(nw, lane, k, strength, 0); nw += 1;
+    warn.setMatrixAt(nw, M.compose(P.set(x, 0.035, z), Q.setFromEuler(E.set(0, yaw, 0)), S.set(sx, 1, sz))); warn.setColorAt(nw, C.set(color)); say.setXYZW(nw, lane, k, strength, arc); nw += 1;
   };
 
   return {
@@ -76,6 +77,10 @@ export function createFloor(scene) {
     circle(x, z, radius, k, color, strength = 1) { mark(x, z, radius, radius, 0, 0, k, color, strength); },
     /** A lane from (x, z), `length` metres along `yaw`. */
     lane(x, z, yaw, length, half, k, color, strength = 1) { mark(x + (Math.sin(yaw) * length) / 2, z + (Math.cos(yaw) * length) / 2, half, length / 2, yaw, 1, k, color, strength); },
+    /** A slice of a circle along `yaw`, `arc` radians to each side. */
+    cone(x, z, yaw, reach, arc, k, color, strength = 1) { mark(x, z, reach, reach, yaw, 2, k, color, strength, arc); },
+    /** A ring that runs outwards: `k` is how much of `reach` it has covered. */
+    band(x, z, reach, k, color, strength = 1) { mark(x, z, reach + 0.45, reach + 0.45, 0, 3, (k * reach) / (reach + 0.45), color, strength); },
     side(faction, x, z, radius, turn) { const s = sides[faction]; if (!s || s.n >= 64) return; s.m.setMatrixAt(s.n++, M.compose(P.set(x, 0.01, z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(Math.max(0.42, radius)))); },
     /** Something on the ground itself: a puddle, ice, a ring of pressure. The kinds are in marks.js. */
     mark: marks.mark,

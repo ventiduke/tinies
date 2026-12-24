@@ -45,7 +45,7 @@ test('every square keeps its things inside, with room to walk between them, and 
       if (c.land) lands.add(c.land.id); if (c.mark) marks.add(c.mark.id);
       for (const [a, b] of [[1, 0], [0, 1]]) { const n = w.cell(c.i + a, c.j + b); if (c.land && n.land) { assert.notEqual(n.land.id, c.land.id); } if (c.mark && n.mark) { pairs += 1; if (n.mark.id === c.mark.id) same += 1; } }
     });
-    assert.equal(lands.size, db.world.terrains.length); assert.equal(marks.size, L.marks.length); assert.equal(same, 0, `${pairs} landmarks side by side`);
+    assert.equal(lands.size, db.world.terrains.length); assert.equal(marks.size, L.marks.length + L.lairs.length, "every landmark and every lair"); assert.equal(same, 0, `${pairs} landmarks side by side`);
     assert.ok(kinds.land > kinds.mark && kinds.mark > kinds.gate && kinds.woods > 0, JSON.stringify(kinds));
   }
 });
@@ -144,7 +144,7 @@ test('the map fills in where the player or the drone goes, and is kept after a f
   assert.ok(mode.map.seen.has('0,3') && !mode.map.seen.has('0,9') && mode.map.seen.size > before); assert.ok(![...mode.map.seen].some((k) => mode.world.cell(...k.split(',').map(Number)).middle), 'the middle is always known');
   mode.map.look([0, 6, size * 8.5], true); assert.ok(mode.map.seen.has('0,8'), 'the drone sees too');
   mode.map.flag = [0, size * 3.5]; mode.map.look(sim.player.pos); assert.equal(mode.map.flag, null, 'a flag is gone once one is there'); mode.map.flag = [500, 20];
-  const seen = mode.map.seen.size; mode.finish(false); const r = C.endTrip(db, camp, sim); assert.equal(r.places, seen); assert.equal(camp.wild.seen.length, seen); assert.deepEqual(camp.wild.flag, [500, 20]);
+  const seen = mode.map.seen.size; mode.finish(false); const r = C.endTrip(db, camp, sim); assert.equal(r.places, seen - 1, 'the first lair is known from the start, so it is not new'); assert.equal(camp.wild.seen.length, seen); assert.deepEqual(camp.wild.flag, [500, 20]);
   const back = C.loadCamp(C.saveCamp(camp, createJournal()), db); assert.deepEqual(back.camp.wild, camp.wild);
   C.beginTrip(db, camp, sim); assert.ok(sim.mode.map.seen.has('0,8') && sim.mode.map.fresh === 0, 'nothing here is new');
   const w = createWorld(db, 4), c = w.cell(0, 3), a = M.about(w, c); assert.ok(a.name && a.tier.name && a.metres > 0); assert.equal(M.known(w, camp.wild.seen).squares, seen);
