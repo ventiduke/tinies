@@ -10,7 +10,7 @@
 //   learn:   { rolls: how many finds were shown so far, which decides the next result, fresh: came something home since the last look }
 //   party:   the ids that come along, as many as the staff can lead
 //   wild:    { seed, gates: keys of old gates that were woken, from: the one trips start at, or null for the first,
-//            land: which version of the land it is from, seen: keys of the squares on the map, flag: where the player put one, [x, z] or null }
+//            land: which version of the land it is from, seen: keys of the squares on the map, pins: what the player put on it, [{ kind, at: [x, z] }] }
 //   lands, buildings: what was cleared and built around the yard (homeland.js)
 
 import { startTrip } from './trip.js';
@@ -23,7 +23,7 @@ export const CAMP_VERSION = 1;
 
 /** `seed` is the wild's: the land stays the same for a save (world.js). */
 export function createCamp(db, seed = 1) {
-  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], pack: [], learn: { rolls: 0, fresh: false }, wild: { seed, gates: [], from: null, land: db.lands?.version, seen: [], flag: null } };
+  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], pack: [], learn: { rolls: 0, fresh: false }, wild: { seed, gates: [], from: null, land: db.lands?.version, seen: [], pins: [] } };
   for (const species of S.friends) unlock(db, camp, species);
   camp.party = [camp.animals[0].id];
   return camp;
@@ -191,7 +191,7 @@ export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { seed: camp.wild.seed, gates: camp.wild.gates, from: camp.wild.from, seen: camp.wild.seen, flag: camp.wild.flag, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), form: null, love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), pack: camp.pack.filter((x) => camp.party.some((id) => x.startsWith(`${animalOf(camp, id).species}/`))), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
+  return startTrip(sim, { seed: camp.wild.seed, gates: camp.wild.gates, from: camp.wild.from, seen: camp.wild.seen, pins: camp.wild.pins, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), form: null, love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), pack: camp.pack.filter((x) => camp.party.some((id) => x.startsWith(`${animalOf(camp, id).species}/`))), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
 }
 
 /** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */
@@ -206,7 +206,7 @@ export function endTrip(db, camp, sim) {
   camp.party = camp.party.filter((id) => canGo(animalOf(camp, id))); if (!camp.party.length) camp.party = [camp.animals.find(canGo).id];
   for (const key of r.woke || []) if (!camp.wild.gates.includes(key)) camp.wild.gates.push(key);
   for (const id of r.beaten || []) camp.wild.beaten = { ...camp.wild.beaten, [id]: (camp.wild.beaten?.[id] || 0) + 1 };
-  if (mode.map) { camp.wild.seen = [...mode.map.seen]; camp.wild.flag = mode.map.flag; } // what was seen stays known, after a fall too
+  if (mode.map) { camp.wild.seen = [...mode.map.seen]; camp.wild.pins = mode.map.pins; } // what was seen stays known, after a fall too
   if (safe) {
     for (const [id, n] of Object.entries(r.bag.things)) { store(camp, id, n); if (M.canShow(db, id)) camp.learn.fresh = true; }
     for (const species of r.bag.creatures) { // one of a kind that is known already goes its own way, and leaves something
@@ -234,14 +234,14 @@ export function leaveTrip(sim) {
 // ---- Saving ------------------------------------------------------------------------------------------------
 export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSION, camp, journal });
 export function loadCamp(text, db = null) {
-  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null, land: db?.lands.version }; d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.wild.flag ??= null; if (db) { toLibrary(db, d.camp); toHills(db, d.camp); } return { camp: d.camp, journal: d.journal }; } catch { return null; }
+  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null, land: db?.lands.version }; d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.wild.pins ??= d.camp.wild.flag ? [{ kind: 'go', at: d.camp.wild.flag }] : []; delete d.camp.wild.flag; if (db) { toLibrary(db, d.camp); toHills(db, d.camp); } return { camp: d.camp, journal: d.journal }; } catch { return null; }
 }
 /** Saves from before the land changed: a gate that was woken counts for the closest one of the new land, and training beyond what there is now is paid back. */
 function toHills(db, camp) {
   const most = db.trip.training.length + 1, W = camp.wild;
   for (const a of camp.animals) if (a.start > most) { store(camp, 'heartstone', 3 * (a.start - most)); a.start = most; }
   if (W.land === db.lands.version) return;
-  const w = createWorld(db, W.seed); const S = db.lands.cell, moved = (k) => { const [i, j] = k.split(',').map(Number), q = w.nearestGate((i + 0.5) * S, (j + 0.5) * S, (g) => g.key); return q.gate && q.d < 420 ? q.gate.key : null; }; W.gates = [...new Set(W.gates.map(moved).filter(Boolean))]; W.from = W.from && moved(W.from); if (!W.gates.includes(W.from)) W.from = null; W.flag = null; W.land = db.lands.version;
+  const w = createWorld(db, W.seed); const S = db.lands.cell, moved = (k) => { const [i, j] = k.split(',').map(Number), q = w.nearestGate((i + 0.5) * S, (j + 0.5) * S, (g) => g.key); return q.gate && q.d < 420 ? q.gate.key : null; }; W.gates = [...new Set(W.gates.map(moved).filter(Boolean))]; W.from = W.from && moved(W.from); if (!W.gates.includes(W.from)) W.from = null; W.seen = [...new Set([...(W.seen || []), ...W.gates])]; W.pins = []; W.land = db.lands.version;
 }
 /** Saves from before the mountain: forms that were bought are pures in the library, and those that were worn come along in the pack. */
 function toLibrary(db, camp) {

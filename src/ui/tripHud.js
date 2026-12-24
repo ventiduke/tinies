@@ -7,6 +7,7 @@ import { free } from '../core/trip/bag.js';
 import { inReach } from '../core/modes/foeMoves.js';
 import { icon, badge } from './icons.js';
 import { h, setText, materialPicture, baseCard } from './parts.js';
+import { createCompass } from './compass.js';
 
 const an = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 const tapped = (key, e) => { e.dataset.key = key; return e; };
@@ -47,7 +48,7 @@ function droneScreen(db, { setClass, setVar, when }) {
 export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
   const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), care = h('div', 'care'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
   side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', care, name, sack))); mid.append(wake);
-  const scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', word, dusk, deep, scout); side.append(top);
+  const compass = createCompass({ setClass }), scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', word, dusk, deep, scout); side.append(top, compass.el);
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el);
   // The one big foe that fights: its health, and below it how close it is to falling over.
   const bigHp = h('i'), bigWas = h('em'), bigPoise = h('i'), bigName = h('b'), bigSay = h('span'), bigBar = h('div', 'big-bar', h('div', 'big-name', bigName, bigSay), h('div', 'big-hp', bigWas, bigHp), h('div', 'big-poise', bigPoise)); side.append(bigBar); let lastHp = 1; cmd.row.prepend(fly); let flown = false; fly.dataset.key = 'KeyR';
@@ -81,6 +82,13 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   /** How far it is. The marker of a thing just tagged pops up. */
   const metres = (e, pos, kind, p) => { if (!e) return; setText(e.lastChild, `${Math.round(Math.hypot(pos[0] - p[0], pos[2] - p[2]))} m`); if (fresh?.kind === kind && performance.now() < fresh.until && Math.hypot(pos[0] - fresh.pos[0], pos[2] - fresh.pos[2]) < 3) { fresh = null; e.prepend(h('i', 'ping')); e.classList.add('new'); } };
 
+  const PIN = Object.fromEntries(db.lands.map.pins.map((q) => [q.id, q])); let townAt = null, lookAgain = 0;
+  /** The closest town or ruin that is on the map, looked up now and then. */
+  function townNear(mode, p) {
+    if (performance.now() < lookAgain) return townAt; lookAgain = performance.now() + 700; const w = mode.world, S = w.size, i = Math.floor(p[0] / S), j = Math.floor(p[2] / S); let least = 420; townAt = null;
+    for (const k of mode.map.seen) { const [a, b] = k.split(',').map(Number); if (Math.abs(a - i) > 7 || Math.abs(b - j) > 7) continue; const c = w.plan(a, b), d = c.town ? Math.hypot(c.at[0] - p[0], c.at[1] - p[2]) : 1e9; if (d < least) { least = d; townAt = c; } } return townAt;
+  }
+
   return Object.assign((mode, { turn, slot }) => {
     const F = mode.field, p = sim.player.pos;
     // Friends: level, how full the next one is, how many there are, and how they are doing.
@@ -101,7 +109,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     cmd.update(F, turn); setClass(cmd.row.querySelector('[data-key=Digit1]'), 'now', heavyComing(F));
     // How dark it has got.
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
-    const here = mode.tierHere(); setText(deep.lastChild, here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = here.id;
+    const here = mode.tierHere(); setText(deep.lastChild, mode.haven ? 'In town: safe' : here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = mode.haven ? 'haven' : here.id;
     setClass(wake, 'on', !!mode.waking); if (mode.waking) { const w = mode.waking, k = w.t / T.ring.seconds; setVar(wake, '--k', k.toFixed(3)); setText(wake.lastChild, w.away ? 'Too far away: it falls asleep again' : w.by ? `Held by a ${w.by.def.name}. Drive it off!` : w.foes ? `${w.foes} on it, slowing it down` : `The way home wakes: ${Math.floor(k * 100)}%`); wake.dataset.how = w.by || w.away ? 'held' : w.foes ? 'slow' : ''; }
 
     // The drone: how far it has charged, and a word about it when nothing is marked.
@@ -116,17 +124,24 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const far = (pos) => Math.hypot(pos[0] - p[0], pos[2] - p[2]);
     for (const s of mode.sites) {
       const c = s.captive;
-      if (!s.nest.dead) { if (s.known && (drone.flying || far(s.nest.pos) > 13)) metres(point(`n${s.nest.id}`, [s.nest.pos[0], 4, s.nest.pos[2]], () => h('div', 'far', c ? face(c.speciesId, null) : icon('nest'), h('span')), true), s.nest.pos, 'nest', p); }
+      if (!s.nest.dead) { if (s.known && (drone.flying || far(s.nest.pos) > 13)) metres(point(`n${s.nest.id}`, [s.nest.pos[0], 4, s.nest.pos[2]], () => h('div', 'far', c ? face(c.speciesId, null) : icon('nest'), h('span'))), s.nest.pos, 'nest', p); }
       else if (c?.captive === 'free' && far(c.pos) > 8) metres(point(`c${c.id}`, [c.pos[0], 2.4, c.pos[2]], () => h('div', 'far kind', face(c.speciesId, null), h('span')), true), c.pos, '', p);
     }
     for (const f of mode.field.foes) if (f.tagged && far(f.pos) > 7) metres(point(`t${f.id}`, [f.pos[0], f.size + 1.3, f.pos[2]], () => h('div', 'far', picture(f.kind), h('span')), true), f.pos, 'foe', p);
     for (const f of mode.field.finds) if (f.tagged && !f.taken && far(f.pos) > 4) metres(point(`g${f.seed}`, [f.pos[0], 2, f.pos[2]], () => h('div', 'far thing', materialPicture(view.pictures, f.id), h('span')), true), f.pos, 'find', p);
     const gate = mode.wilds.home(), ring = [T.ring.at[0], 0, T.ring.at[1]];
-    if (sim.wild.leftGate && far(gate) > 9) metres(point('gate', [gate[0], 4, gate[2]], () => h('div', 'far home', icon('home'), h('span')), true), gate, '', p);
-    if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring, 'ring', p);
-    for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span')), true), g.pos, 'gate', p);
+    if (sim.wild.leftGate && far(gate) > 9) metres(point('gate', [gate[0], 4, gate[2]], () => h('div', 'far home', icon('home'), h('span'))), gate, '', p);
+    if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span'))), ring, 'ring', p);
+    for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span'))), g.pos, 'gate', p);
     for (const f of mode.field.foes) if (f.def.big && f.asleep && far(f.pos) > 16 && far(f.pos) < 95) metres(point(`b${f.id}`, [f.pos[0], f.size + 1.5, f.pos[2]], () => h('div', 'far big', icon('fear'), h('span')), true), f.pos, '', p);
-    const flag = mode.map.flag; if (flag) metres(point('flag', [flag[0], 4, flag[1]], () => h('div', 'far flag', icon('flag'), h('span')), true), [flag[0], 0, flag[1]], '', p);
+    for (const q of mode.map.pins) { const def = PIN[q.kind] || PIN.go, id = `${q.kind}${q.at}`; if (far([q.at[0], 0, q.at[1]]) < 3) continue; const e = point(`p${id}`, [q.at[0], 3.4, q.at[1]], () => { const el = h('div', 'far pinned', icon(def.icon), h('span')); el.style.color = def.color; return el; }); metres(e, [q.at[0], 0, q.at[1]], '', p); }
+    // The same on the compass, where what lies behind can be found too.
+    const eyes = drone.eyes(), sure = [...mode.map.pins.map((q) => ({ id: `p${q.kind}${q.at}`, what: 'pin', pos: q.at, icon: (PIN[q.kind] || PIN.go).icon, color: (PIN[q.kind] || PIN.go).color, near: 3 }))], flat = (pos) => [pos[0], pos[2]];
+    if (sim.wild.leftGate) sure.push({ id: 'home', what: 'home', pos: flat(gate), icon: 'home', color: '#ffe2a0' }); if (mode.ringOpen && drone.ringKnown) sure.push({ id: 'ring', what: 'home', pos: flat(ring), icon: 'ring', color: '#ffe2a0' });
+    for (const s of mode.sites.filter((s) => s.known && !s.nest.dead && far(s.nest.pos) < 220).sort((a, b) => far(a.nest.pos) - far(b.nest.pos)).slice(0, 3)) sure.push({ id: `n${s.nest.id}`, what: 'nest', pos: flat(s.nest.pos), icon: 'nest', color: '#ff8a76', near: 13 });
+    for (const g of mode.wilds.gates) if (g.known && !g.awake) sure.push({ id: `o${g.key}`, what: 'gate', pos: flat(g.pos), icon: 'gate', color: '#c8d4dc' });
+    const town = townNear(mode, p); if (town) sure.push({ id: `t${town.key}`, what: 'town', pos: town.at, icon: 'town', color: '#f4e6c4', near: 24 });
+    compass.update(eyes.pos, eyes.yaw, sure);
     // A throw that would hit our own turns its ring red, and says who above the sack, where it covers nothing.
     const land = sim.player.aiming ? sim.throwLanding(1) : null, c = land && mode.caught(slot, land); mode.careless = !!c;
     const hits = c ? [...new Map(c.units.map((u) => [u.group?.animal, u.group])).values()].filter(Boolean) : [];

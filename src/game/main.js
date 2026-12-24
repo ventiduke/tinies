@@ -30,6 +30,7 @@ import { createTestArea } from '../ui/testArea.js';
 import { deserialize } from '../core/home.js';
 import { pet } from '../core/yard.js';
 import * as C from '../core/trip/camp.js';
+import { groundAhead, pinAt, withPin } from '../core/trip/map.js';
 import * as H from '../core/trip/homeland.js';
 import * as M from '../core/trip/mountain.js';
 import { enterCamp, refreshCamp, nearStation, pettable, carry, hold, putDown, letGo } from '../core/trip/yard.js';
@@ -142,7 +143,7 @@ async function boot() {
     db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut,
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
-    getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onFlag: (at) => { camp.wild.flag = at; if (sim.mode?.map) sim.mode.map.flag = at; campChanged(); },
+    getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onPins: setPins,
     look: (to) => { if (to) input.keep(to); return { speed: input.state.speed, invert: input.state.invert }; }, onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
       camp = newCamp(db);
@@ -151,6 +152,13 @@ async function boot() {
       goHome();
     },
   });
+
+  function setPins(pins) { camp.wild.pins = pins; if (sim.mode?.map) sim.mode.map.pins = pins; campChanged(); }
+  /** G: a pin where the player looks. Looking at one of theirs takes it away. */
+  function pinAhead() {
+    const m = sim.mode, cam = view.camera, eye = cam.position.toArray(), dir = cam.getWorldDirection(cam.position.clone()).toArray(), at = groundAhead(m.world, eye, dir, db.lands.map.far), old = pinAt(m.map.pins, at, Math.max(db.lands.map.apart, Math.hypot(at[0] - eye[0], at[1] - eye[2]) * 0.09));
+    setPins(old ? m.map.pins.filter((p) => p !== old) : withPin(db, m.map.pins, 'go', at)); if (!old) view.pinged(m.map.pins.at(-1));
+  }
 
   const modesView = createModesView(document.body, { db, pictures: view.pictures, onStart: playTest, onHome: () => game.goHome() });
   const modeHud = createModeHud(document.getElementById('hud'), document.getElementById('tags'), { db, sim, hud, view, picture: modesView.picture });
@@ -319,6 +327,7 @@ async function boot() {
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
     if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying && campView.canChoose()) { campView.show('choose'); input.releaseLock(); }
     if (fighting && out && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
+    if (fighting && out && pressed.has('KeyG')) pinAhead();
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
     if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }
     // At home: walk up to things and use them with E.

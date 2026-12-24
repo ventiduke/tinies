@@ -38,3 +38,5 @@ body[data-touch] .over { padding: 10px; } body[data-touch] .sheet { padding: 13p
 body[data-touch] .btn.way { height: 68px; } body[data-touch] .step-well { padding: 9px 13px 11px; gap: 8px; } body[data-touch] .step-well:last-child > header { display: none; } body[data-touch] .btn, body[data-touch] .chip { min-height: 40px; } body[data-touch] .shut { min-width: 64px; min-height: 44px; }
 .look-row { align-items: center; gap: 14px; } .look-row input[type=range] { width: 190px; accent-color: var(--amber); }
 body[data-touch] .keys.all { display: none; }
+/* The compass stands between the clock and the small buttons. */
+body[data-touch] .compass { left: 43%; transform: translateX(-50%) scale(.78); transform-origin: 50% 0; }

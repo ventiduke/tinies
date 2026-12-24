@@ -44,6 +44,11 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     foes.sync(sim, t, dt);
     const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; group.position.y = mode ? high(rx, rz) : 0; if (mode !== was) { was = mode; shows.clear(); } if (!mode) { beams.length = 0; return; }
     for (let i = beams.length - 1; i >= 0; i--) if (!beam(beams[i], t)) beams.splice(i, 1);
+    // The player's pins: a thin light, wider and taller the farther off it is, so it can be made out over the hills.
+    const seer = mode.drone.eyes().pos; for (const q of mode.map.pins) {
+      const [x, z] = q.at, d = Math.hypot(x - seer[0], z - seer[2]), def = db.lands.map.pins.find((a) => a.id === q.kind); if (d > 420 || !def) continue; const w = 0.05 + d * 0.0042, up = 9 + d * 0.16, k = Math.min(1, d / 14), beat = 0.8 + 0.2 * Math.sin(t * 2.4 + x);
+      D.streak('spark', [x, 0, z], [x, up, z], w * 2.6, def.color, 0.85 * k * beat); D.streak('spark', [x, 0, z], [x, up * 0.8, z], w * 0.5, '#ffffff', 0.22 * k); if (d < 70) floor.mark('ring', x, z, 1.1 + 0.12 * Math.sin(t * 2.4), def.color, { strength: 0.75 });
+    }
     const w = mode.waking, wake = w && !w.gate ? w.t / T.ring.seconds : 0, open = mode.ringOpen, me = mode.drone.eyes().pos;
     glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;
     if (open) {
@@ -64,6 +69,8 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
       } else { floor.mark('ring', x, z, r + 0.35 + 0.08 * Math.sin(t * 4), '#8ff0b8', { strength: 0.9 }); D.glow(x, y + 0.5, z, 1.3, '#a8ffcc', 0.3); D.draw('marker', x, y + c.radius * 2 + 0.75 + Math.sin(t * 5) * 0.12, z, [0.42, 0.34, 0.42], '#8ff0b8', [Math.PI, t * 2, 0]); }
     }
   },
+  /** A pin that was just set by looking there. */
+  pinged(pin) { const p = [pin.at[0], 0, pin.at[1]], color = db.lands.map.pins.find((a) => a.id === pin.kind).color; bursts.hoop(p, 3.2, color, 0.7); bursts.hoop(p, 1.6, '#ffffff', 0.45); },
   onEvent(e, sim) {
     foes.onEvent(e, sim);
     if (e.type !== 'field' || sim.mode?.id !== 'trip') return;

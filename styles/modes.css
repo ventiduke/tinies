@@ -163,7 +163,7 @@ body[data-touch] .big-bar { top: 14px; width: 400px; } body[data-drone=on] .big-
 body[data-rules=trip] .nametag.player .tag-name { display: none !important; }
 .floater .icon { font-size: 1em; }
 .mode-keys.away > div:not(:last-child) { display: none; }
-.deep { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; } .deep .icon { font-size: 17px; } .deep[data-tier=middle] { color: #ffc98a; } .deep[data-tier=far] { color: #ff9f94; }
+.deep { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; } .deep .icon { font-size: 17px; } .deep[data-tier=middle] { color: #ffc98a; } .deep[data-tier=far] { color: #ff9f94; } .deep[data-tier=haven] { color: #a8ffcc; }
 body[data-rules=trip] #click-to-play { top: 46px; padding: 4px 12px 5px; border-radius: 10px; background: rgba(13, 30, 35, .72); }
 body[data-rules=trip] #status-line { width: 172px; }
 .trip-top { padding: 9px 13px 11px; margin: -6px 0 0 -8px; border-radius: 13px; background: rgba(13, 30, 35, .62); }
@@ -172,3 +172,14 @@ body[data-rules=trip] #status-line { width: 172px; }
 .nametag .tag-name .icon { display: none; font-size: 14px; margin-right: 4px; vertical-align: -2px; } .nametag.guarded .tag-name .icon { display: inline-block; color: #a9bac2; } .nametag.guarded .hp i { background: #8d6f6b; }
 .nametag.bare .tag-name { color: #ffd75e; } .nametag.bare .hp { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #ffd75e; }
 .order.now .order-icon { animation: call .4s ease-in-out infinite alternate; box-shadow: 0 0 0 3px #ff5a40, 0 0 18px 5px rgba(255, 90, 64, .7); } .order.now b { color: #ffb0a0; }
+
+/* The compass of a trip (ui/compass.js), with the map and the quick pin beside it. */
+.compass { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: flex-start; gap: 12px; pointer-events: none; }
+.compass-strip { position: relative; width: 452px; height: 34px; border-radius: 17px; background: linear-gradient(90deg, transparent, rgba(12, 26, 31, .62) 12%, rgba(12, 26, 31, .62) 88%, transparent); } .compass-strip::after { content: ''; position: absolute; left: 50%; top: 31px; margin-left: -5px; border: 5px solid transparent; border-bottom-color: #fff; border-top: 0; }
+.compass-strip > * { position: absolute; left: 50%; } .compass-strip > i { top: 13px; width: 2px; height: 8px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, .5); } .compass-strip > i.half { top: 11px; height: 12px; }
+.compass-strip > i.way { top: 7px; width: 20px; height: 20px; margin-left: -10px; background: none; font: 700 17px/20px var(--display); font-style: normal; text-align: center; color: #fff; }
+.compass-item { top: 3px; width: 28px; margin-left: -14px; display: grid; justify-items: center; color: var(--c); } .compass-item .icon { width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: #14282e; box-shadow: 0 0 0 2px var(--c); } .compass-item span { margin-top: 9px; font-size: 13px; font-weight: 700; white-space: nowrap; opacity: 0; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, .7); }
+.compass-item[data-what=pin] span, .compass-item.mid span { opacity: 1; } .compass-item.out { opacity: .72; } .compass-item.out .icon { transform: scale(.78); } .compass-item.out span { opacity: 0; }
+.compass-key { position: relative; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(12, 26, 31, .72); } .compass-key .icon { width: 19px; height: 19px; } .compass-key kbd { position: absolute; top: 24px; font-size: 11px; }
+body[data-touch] .compass-key { display: none; } .mode-goal:has(~ .mode-left .compass) { top: 76px; font-size: 15px; } body[data-big=on] .compass { visibility: hidden; } .far.pinned .icon { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+body:has(.compass) .drone-top { top: 78px; } body[data-rules=trip]:has(.compass) #click-to-play { top: 104px; }

@@ -51,8 +51,12 @@ the best nests are the farthest from the gate. The clock runs a third faster fro
 from **the drone** (R): eighty seconds of flying ahead, up to 240 metres out and faster with Shift, while you stand still, and foes do not wait. It also shows who a
 nest holds, so you can choose the walk that is worth it.
 
-**The map** (Tab) fills in where you walk and where the drone flies, and keeps it even if you fall. Put your flag on it to have
-a marker to walk to. At home it hangs in the map room.
+**The map** (Tab) fills in where you walk and where the drone flies, and keeps it even if you fall: the country and its names, roads, towns,
+landmarks, gates. What you have not seen is blank paper. Put **pins** on it: go here, danger, something good, look later. Out there a pin is a thin
+light over the hills and a sign on the **compass** at the top. G sets one where you look, also from the drone. A place to go to is done with once
+you are there, the other pins stay. At home the map hangs in the map room.
+
+![The map after a long journey, a pin, and pins at night and on the compass](art/look/map.jpg)
 
 **The land** lies in big regions: meadow, forest, autumn wood, highlands, snow, coast, desert, marsh and ash, each a few hundred metres wide,
 and each running slowly into the next. In most of them stands a town or an old ruin, and roads lead from one to another. In a **town you are safe**:

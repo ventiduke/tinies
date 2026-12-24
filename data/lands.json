@@ -9,7 +9,9 @@
     "pad": 16, "slope": 0.3, "steep": 1.15, "climb": { "up": 0.6, "down": 0.14, "least": 0.42, "water": 0.5, "deep": 0.75 }, "step": 1.5
   },
   "look": { "every": 3, "high": [9, 15], "top": 5.5, "band": [11, 25], "sees": 150 },
-  "map": { "walk": 26, "fly": 34, "there": 7 },
+  "map": { "walk": 26, "fly": 34, "there": 7, "apart": 6, "most": 16, "far": 170, "pins": [
+    { "id": "go", "name": "Go here", "icon": "flag", "color": "#ff4f94" }, { "id": "danger", "name": "Danger", "icon": "fear", "color": "#ff6a3c" },
+    { "id": "good", "name": "Something good", "icon": "star", "color": "#ffc53d" }, { "id": "look", "name": "Look later", "icon": "eye", "color": "#4fc3f0" }] },
   "regions": {
     "size": 380, "net": 8, "jitter": 0.16, "shift": 0.3, "warp": [84, 230, 20, 58], "blend": 110, "shore": 396, "bays": [78, 260], "belt": [96, 176], "calm": [170, 0.05, 0.4],
     "table": [

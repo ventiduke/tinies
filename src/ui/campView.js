@@ -260,7 +260,7 @@ export function createCampView(parent, ctx) {
   }
 
   /** The map. In the map room there is also a way to change what stands on the lot. */
-  const paper = createMapView({ db, camp, trip: ctx.getTrip, player: ctx.getPlayer, onFlag: ctx.onFlag, onStart: (key) => { C.startAt(camp(), key); ctx.onChange(); }, note: () => render() });
+  const paper = createMapView({ db, camp, trip: ctx.getTrip, player: ctx.getPlayer, onPins: ctx.onPins, onStart: (key) => { C.startAt(camp(), key); ctx.onChange(); }, note: () => render() });
   const map = () => paper.panel(close, spot && !ctx.getTrip() ? h('div', 'map-foot', button('Change this lot', () => { current = { kind: 'lot' }; render(); }, 'quiet', { lot: '' })) : null);
 
   // ---- Evolution (mountainView.js) ---------------------------------------------------------------------------
