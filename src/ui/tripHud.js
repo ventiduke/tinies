@@ -109,7 +109,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     cmd.update(F, turn); setClass(cmd.row.querySelector('[data-key=Digit1]'), 'now', heavyComing(F));
     // How dark it has got.
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
-    const here = mode.tierHere(); setText(deep.lastChild, here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = here.id;
+    const here = mode.tierHere(); setText(deep.lastChild, mode.haven ? 'In town: safe' : here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = mode.haven ? 'haven' : here.id;
     setClass(wake, 'on', !!mode.waking); if (mode.waking) { const w = mode.waking, k = w.t / T.ring.seconds; setVar(wake, '--k', k.toFixed(3)); setText(wake.lastChild, w.away ? 'Too far away: it falls asleep again' : w.by ? `Held by a ${w.by.def.name}. Drive it off!` : w.foes ? `${w.foes} on it, slowing it down` : `The way home wakes: ${Math.floor(k * 100)}%`); wake.dataset.how = w.by || w.away ? 'held' : w.foes ? 'slow' : ''; }
 
     // The drone: how far it has charged, and a word about it when nothing is marked.
