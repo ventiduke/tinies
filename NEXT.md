@@ -10,9 +10,26 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 | ~~3~~ | A big, open wild, with a map. **Done**, walk on past the edge, wake an old gate, press Tab | Large | Speed still to be checked by the designer |
 | **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
-| **6** | Evolution as discovery | Design first | The options are in `EVOLUTION.md`, the designer picks |
+| ~~6~~ | Evolution as discovery. **Done**, at the changing stones | Design first | |
+| ~~7~~ | The big review: hills and rivers, slower growth, clearer fights, careful throws. **Done**, see below | Large | |
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
+
+## 7. The big review (2026-12-23)
+
+What was found, and what was done about it. The reasons are in `DECISIONS.md`, B67 to B81.
+
+| Part | Found | Done |
+|---|---|---|
+| Expedition | Level 5 after 90 seconds, danger hardly ever past its first stage | Half the speed, danger by time and distance |
+| Open world | Flat, the same view everywhere | Hills, ridges, rivers, lookouts, a map that shows them, changing company |
+| Combat | Nothing said why a friend won or lost. Throws were free | Match-ups with words and colours. Throws hit friends and you |
+| Evolution | 84 looked like four, high floors not worth it | Coats, gems, a star, better odds, a choice with every level |
+| Effects | 125 good ones on the shelf, unused | The important moments of a trip use them |
+| Menus and screen | Empty panels, small text, the list of keys always there | One frame for all, what to do next, keys on H |
+| Materials | Sound: each has its own land, its own throw and several uses | Only the effects and the warnings are new |
+
+**Still open:** creatures from the library as new foes, sound, a boss for the far wild, whether a height should help in a fight.
 
 ## 1. Drone
 

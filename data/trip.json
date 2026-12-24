@@ -27,7 +27,7 @@
   ],
 
   "levels": {
-    "first": 11, "step": 10, "most": 7, "share": [1, 0.62, 0.48],
+    "first": 14, "step": 12, "most": 7, "share": [1, 0.62, 0.48],
     "grow": { "hp": 0.55, "damage": 0.52, "size": 0.15 }, "split": { "hp": 0.06, "damage": 0.08 }, "firmAt": 3,
     "nova": { "radius": 3.2, "damage": 10, "knock": 6 },
     "sturdy": 2.1, "healCost": 0.35, "keepHealth": 0.75, "keepFood": 0.5, "safe": 0.9, "wake": 6, "wakeShare": 0.6, "brood": 0.3
@@ -98,11 +98,11 @@
   "danger": {
     "stages": [
       { "id": "quiet", "name": "Quiet", "from": 0, "raidEvery": 80, "tough": 1, "bite": 1, "raid": { "shard": 5 } },
-      { "id": "stirring", "name": "Something stirs", "from": 170, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 8, "spitter": 1 } },
-      { "id": "hunted", "name": "They hunt you", "from": 360, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 11, "spitter": 1, "brute": 1 } },
-      { "id": "gloom", "name": "The Gloom", "from": 580, "raidEvery": 28, "tough": 3, "bite": 2, "raid": { "shard": 14, "spitter": 2, "brute": 2 } }
+      { "id": "stirring", "name": "Something stirs", "from": 100, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 8, "spitter": 1 } },
+      { "id": "hunted", "name": "They hunt you", "from": 210, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 11, "spitter": 1, "brute": 1 } },
+      { "id": "gloom", "name": "The Gloom", "from": 350, "raidEvery": 28, "tough": 3, "bite": 2, "raid": { "shard": 14, "spitter": 2, "brute": 2 } }
     ],
-    "full": 680, "nest": 30, "nightStart": 110, "from": 24, "wake": 0.2
+    "full": 430, "nest": 30, "nightStart": 110, "from": 24, "wake": 0.3
   },
 
   "eye": { "height": 2.75, "side": 0, "back": 6.6, "pitch": -0.3, "near": 2.2, "far": 17, "lowest": -1.1, "highest": 0.45,
