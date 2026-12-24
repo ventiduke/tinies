@@ -19,7 +19,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   const M = db.modes, el = h('div'); el.id = 'mode-hud'; el.hidden = true; root.append(el);
   const goal = h('div', 'mode-goal'), keys = h('div', 'mode-keys'), low = h('div', 'mode-low'), mid = h('div', 'mode-mid'), ring = h('div', 'mode-ring'), side = h('div', 'mode-left'), marks = h('div', 'mode-marks');
   el.append(goal, keys, side, low, mid, ring, marks);
-  let shown = null, parts = {};
+  let shown = null, parts = {}, keysOn = false;
   const bars = new Map(), points = new Map();
 
   // ---- Pieces -------------------------------------------------------------------------------
@@ -138,6 +138,8 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   const spokeOf = (turn) => { if (Math.hypot(turn.x, turn.y) < 22) return -1; let a = Math.atan2(turn.x, -turn.y); if (a < 0) a += Math.PI * 2; return Math.round((a / (Math.PI * 2)) * M.orders.length) % M.orders.length; };
 
   return {
+    /** Show the list of keys, or put it away. */
+    toggleKeys() { keysOn = keys.classList.contains('away'); if (!keysOn && sim.mode) sim.mode.keysSeen = true; },
     /** Which command the ring points at, or null. */
     orderOf(turn) { const i = spokeOf(turn); return i < 0 ? null : M.orders[i].id; },
     update({ turn = null, slot = 0, quiet = false } = {}) {
@@ -145,10 +147,11 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (mode !== shown) {
         shown = mode; document.body.dataset.rules = mode ? mode.id : ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
         for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
-        if (mode) { parts.update = LAYOUT[mode.id](); parts.tagged = parts.update.tagged; keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
+        if (mode) { parts.update = LAYOUT[mode.id](); parts.tagged = parts.update.tagged; keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu'], ...(mode.id === 'trip' ? [['H', 'keys']] : [])].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
       }
       if (!mode) { overFoes(null); return; }
       sim.frameMark = (sim.frameMark || 0) + 1;
+      const away = mode.id === 'trip' && !keysOn && (mode.time > 25 || mode.keysSeen); setClass(keys, 'away', away); // the list of keys goes once they had a look at it
       const g = mode.goal, s = Math.floor(mode.time);
       when(goal, `${g.done}/${g.all}`, () => [icon(g.what === 'nests' ? 'nest' : 'stun'), h('b', '', g.what === 'nests' ? (g.all ? `Nests ${g.done} of ${g.all}` : `Nests broken: ${g.done}`) : `Wave ${Math.min(g.all, g.done + 1)} of ${g.all}`), h('span', 'clock')]);
       setText(goal.lastChild, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);

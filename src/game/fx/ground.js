@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { BLEND, GLSL, light } from '../effects/air.js';
 import { CAPS, MARKS } from './kinds.js';
 import { MORE, detail } from './volume.js';
+import { LAND, landUniforms } from '../heights.js';
 
 const CAP = CAPS.marks;
 export function createGround(scene) {
-  const quad = new THREE.PlaneGeometry(2, 2); quad.rotateX(-Math.PI / 2); const lane = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * n), n); a.setUsage(THREE.DynamicDrawUsage); quad.setAttribute(name, a); return a; };
+  const quad = new THREE.PlaneGeometry(2, 2, 8, 8); quad.rotateX(-Math.PI / 2); const lane = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * n), n); a.setUsage(THREE.DynamicDrawUsage); quad.setAttribute(name, a); return a; };
   const say = lane('say', 4), tint = lane('tone', 4), mesh = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({
-    ...BLEND, transparent: false, depthTest: false, uniforms: { ...light, ...detail() }, // see effects/marks.js for why
-    vertexShader: 'attribute vec4 say, tone; varying vec2 vP, vW, vR; varying vec3 vV; varying vec4 vM, vC; void main() { vP = position.xz; vC = tone; vM = say; vR = vec2( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); vec4 w = instanceMatrix * vec4( position, 1.0 ); vW = w.xz; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    ...BLEND, transparent: false, uniforms: { ...light, ...detail(), ...landUniforms }, // see effects/marks.js for why
+    vertexShader: LAND + ' attribute vec4 say, tone; varying vec2 vP, vW, vR; varying vec3 vV; varying vec4 vM, vC; void main() { vP = position.xz; vC = tone; vM = say; vR = vec2( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); vec4 w = instanceMatrix * vec4( position, 1.0 ); w.y += landAt( w.xz ); vW = w.xz; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * laid( viewMatrix * w, 0.4 ); }',
     fragmentShader: `varying vec2 vP, vW, vR; varying vec3 vV; varying vec4 vM, vC; ${GLSL} ${MORE}
       float band( float x, float at, float w, float px ) { return smoothstep( w + px, w, abs( x - at ) ); }
       float cut( vec2 p, vec2 a, vec2 b, float w, float px ) { vec2 d = b - a; float h = clamp( dot( p - a, d ) / dot( d, d ), 0.0, 1.0 ); return smoothstep( w + px, w, length( p - a - d * h ) ); }

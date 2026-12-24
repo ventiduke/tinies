@@ -44,7 +44,7 @@ function droneScreen(db, { setClass, setVar, when }) {
 export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
   const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
   side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', name, sack))); mid.append(wake);
-  const scout = h('div', 'scout'), top = h('div', 'trip-top', word, dusk, scout); side.append(top);
+  const scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', word, dusk, deep, scout); side.append(top);
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false;
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
@@ -57,7 +57,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const scared = list.find((u) => u.fear > 0); if (scared) return ['bad', `Scared by ${an(M.foe[scared.scare]?.name || 'howl')}`, 'fear'];
     const f = list.map((u) => u.target).find((t) => t && !t.dead), why = list.map((u) => u.why).filter((w) => w && F.time - w.at < 1.6 && M.foe[w.what]).sort((a, b) => b.sum - a.sum)[0], m = f ? F.matchOf(f.kind, F.typeOf(list[0])) : 0;
     if (why && (left < 0.45 || why.sum > list[0].max * 0.3)) return ['bad', `Hurt by ${an(M.foe[why.what].name)}`, 'worse'];
-    if (f) return m > 0 ? ['good', `Strong against ${an(f.def.name)}`, 'better'] : m < 0 ? ['weak', `Weak against ${an(f.def.name)}`, 'worse'] : ['', `Fights ${an(f.def.name)}`];
+    if (f) return m > 0 ? ['good', `Strong against ${an(f.def.name)}`, 'better'] : m < 0 ? ['weak', `Weak against ${an(f.def.name)}`, 'worse'] : ['', ''];
     return left < 0.4 ? ['bad', 'Badly hurt: find food', 'heal'] : ['', ''];
   }
 
@@ -92,6 +92,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     cmd.update(F, turn);
     // How dark it has got.
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
+    const here = mode.tierHere(); setText(deep.lastChild, here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = here.id;
     setClass(wake, 'on', !!mode.waking); if (mode.waking) setVar(wake, '--k', (mode.waking.t / T.ring.seconds).toFixed(3));
 
     // The drone: how far it has charged, and a word about it when nothing is marked.

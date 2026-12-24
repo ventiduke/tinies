@@ -85,6 +85,7 @@ export function startTrip(sim, kit) {
   };
 
   // ---- What the player can do ---------------------------------------------------------------------
+  mode.tierHere = () => world.tierAt(p.pos[0], p.pos[2]);
   const tierHere = () => world.tierAt(p.pos[0], p.pos[2]);
   const nearest = (list, reach) => { let best = null, bd = reach; for (const o of list) { const d = d2(o.pos, p.pos); if (d <= bd) { bd = d; best = o; } } return best; };
   const loose = () => mode.sites.filter((s) => s.captive?.captive === 'free').map((s) => s.captive);

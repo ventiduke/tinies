@@ -117,7 +117,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       wildGroup.visible = !atHome;
       yard.group.visible = atHome;
       air.set(tod);
-      setLight(tod, air.toSun);
+      setLight(tod, air.toSun); trip?.shows.light(tod, air.toSun); if (!atHome) trip?.shows.load(renderer, camera);
       setLamps(atHome ? yard.lamps : wild.lamps[tod]);
       if (!atHome) wild.set(tod);
     }
@@ -323,7 +323,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const near = Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]);
       jolt = Math.max(jolt, (SHAKE[e.id] || 0) * Math.max(0, 1 - near / 14));
       const P = db.effects[e.id].params;
-      bursts.react(e.id, e.pos, { reach: P.blast ? P.blast.radius : 2, chain: e.chain });
+      if (!(sim.mode?.id === 'trip' && trip.shows.react(e.id, e.pos, P.blast ? P.blast.radius : 2))) bursts.react(e.id, e.pos, { reach: P.blast ? P.blast.radius : 2, chain: e.chain });
     } else if (e.type === 'hit') {
       if (!e.sourceId || !e.pos) return;
       const v = views.get(e.targetId), from = sim.byId(e.sourceId) || (e.sourceId === sim.player.id ? sim.player : null);
@@ -460,6 +460,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     syncShots(time, dt);
     bursts.draw(D, floor, dt);
     camera.updateMatrixWorld(); turnLight(camera);
+    if (trip) jolt = Math.max(jolt, trip.shows.step(dt, camera) * 0.5);
     D.end(camera, dt); floor.end();
     renderer.render(scene, camera);
   }
