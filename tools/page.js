@@ -47,7 +47,9 @@ async function open(query, save, phone = false) {
 
 async function trips() {
   const p = await open('?seed=2');
+  await until(p, 'sound waits for the first key', () => !tinies.sound.state.on);
   await p.evaluate(() => { tinies.sim.player.pos = [0, 0, 13.6]; }); await frames(p, 5); await key(p, 'KeyE');
+  await until(p, 'and then it is made and played', () => tinies.sound.state.on && tinies.sound.state.ready > 20 && tinies.sound.state.loops.some(([id]) => id === 'wind'));
   await until(p, 'E at the gate opens it', () => tinies.campView.kind === 'gate'); await shot(p, 'gate');
   await p.click('[data-pack=marshWater]'); await p.click('#go-day');
   await until(p, 'out on a trip, with what was packed', () => tinies.sim.mode?.id === 'trip' && tinies.sim.mode.bag.items.length === 1 && tinies.sim.mode.time > 0.2); await shot(p, 'trip-day');

@@ -325,3 +325,6 @@ em.gift { flex-wrap: wrap; } em.gift > span { display: inline-flex; align-items:
 
 /* A low screen, such as a phone on its side: the lists of the gate get the room. */
 @media (max-height: 600px) { .sheet:has(.set-out) { padding-top: 12px; padding-bottom: 12px; gap: 9px; } .sheet:has(.set-out) .head-words p { display: none; } .set-out { gap: 9px; } .set-out .step-well { padding: 8px 14px 10px; gap: 7px; } .set-out .ways > * { min-height: 0; height: 62px; } .set-out .ways > * svg.scene { height: 100%; } }
+
+/* The pause menu: keys in two columns, so that "Go on" is always in view */
+.sheet.pause { width: min(900px, 94vw); } .sheet.pause .keys.all { grid-template-columns: 1fr 1fr; gap: 7px 26px; } .look-row { flex-wrap: wrap; } .look-row > .icon { font-size: 18px; margin-left: 14px; }
