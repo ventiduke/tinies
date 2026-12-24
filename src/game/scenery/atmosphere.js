@@ -28,7 +28,7 @@ export const GLOOM = {
 const AIR = {
   forest: { haze: ['#E2EFD8', '#2E7A80'], hill: ['#86B3BE', '#2A6478'], far: 0.94 }, autumn: { haze: ['#FBE3BC', '#4A6C86'], hill: ['#B9A9A8', '#3E5674'], far: 0.96 }, pine: { haze: ['#DDEBEA', '#2C6E8C'], hill: ['#7FA9BC', '#28587A'], far: 1 },
   snow: { haze: ['#EFF5FB', '#5C84B4'], hill: ['#B4CCE4', '#4A6CA0'], far: 0.86 }, coast: { haze: ['#F2F4E8', '#348CA2'], hill: ['#9CCBE4', '#2E7694'], far: 1.05 }, desert: { haze: ['#FBDDB0', '#5E5C7C'], hill: ['#D8A98C', '#544C70'], far: 1 },
-  marsh: { haze: ['#D3E0BE', '#3A8272'], hill: ['#8FB0A0', '#2F6A66'], far: 0.76 }, ash: { haze: ['#C4B4B0', '#5A4C62'], hill: ['#8C7F8C', '#463C56'], far: 0.8 },
+  marsh: { haze: ['#D3E0BE', '#3A8272'], hill: ['#8FB0A0', '#2F6A66'], far: 0.76 }, ash: { haze: ['#C4B4B0', '#5A4C62'], hill: ['#8C7F8C', '#463C56'], far: 0.8 }, city: { haze: ['#E6E8D6', '#3C6C80'], hill: ['#9DB2B4', '#34586E'], far: 1.05 },
 };
 const SHADOW_SPAN = 21; // metres each way from the middle that have shadows
 

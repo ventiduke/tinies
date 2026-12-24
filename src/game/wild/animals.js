@@ -17,7 +17,7 @@ import { inside } from '../../core/solids.js';
 const LIVE = {
   meadow: [['bunny', null, 0.8], ['stag', null, 1], ['bunny', 'sand', 0.8], ['tortoise', null, 0.7], ['mouse', null, 1, true]], forest: [['stag', null, 1, true], ['bunny', null, 0.8], ['mouse', null, 1.1, true], ['stag', null, 0.8]],
   autumn: [['stag', null, 1, true], ['crow', null, 1], ['bunny', 'rust', 0.8], ['crow', null, 1]], pine: [['stag', null, 1.05, true], ['bear', null, 1], ['ram', null, 1]], snow: [['ram', 'snow', 1.1, true], ['bunny', 'snow', 0.8, true], ['ram', null, 1.1]],
-  coast: [['tortoise', null, 0.55], ['duck', null, 1], ['duck', null, 1]], marsh: [['frog', null, 0.9, true], ['duck', null, 1], ['newt', null, 1, true], ['frog', 'teal', 0.9, true]], desert: [['tortoise', 'sand', 0.8], ['newt', 'rust', 0.9, true], ['ram', 'sand', 1]], ash: [['crow', null, 1], ['newt', 'ember', 0.8, true]],
+  coast: [['tortoise', null, 0.55], ['duck', null, 1], ['duck', null, 1]], marsh: [['frog', null, 0.9, true], ['duck', null, 1], ['newt', null, 1, true], ['frog', 'teal', 0.9, true]], desert: [['tortoise', 'sand', 0.8], ['newt', 'rust', 0.9, true], ['ram', 'sand', 1]], ash: [['crow', null, 1], ['newt', 'ember', 0.8, true]], city: [['crow', null, 1, true], ['stag', null, 1, true], ['crow', null, 1], ['mouse', null, 1.1, true], ['bunny', null, 0.8]],
 };
 const MOST = 9, FROM = 24, SEEN = 48, TO = 66, GONE = 84, HEAR = 8.5; // how many at once, how far away they come in (behind your back, or beyond SEEN), and are forgotten again, and at how many metres they run
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -67,7 +67,7 @@ export function createAnimals() {
     /** `at` is where the player or the drone is. `solids` as the rules have them. */
     follow(world, at, dt, { night = false, wet = false, first = false, solids = null, look = null } = {}) {
       if (!asked) start(); if (first) { while (living.length) drop(living[0]); nest = null; }
-      const { top } = world.regions.at(at[0], at[2]), warm = ['meadow', 'forest', 'autumn', 'coast', 'marsh'].includes(top);
+      const { top } = world.regions.at(at[0], at[2]), warm = ['meadow', 'forest', 'autumn', 'coast', 'marsh', 'city'].includes(top);
       birds.visible = !night && !wet && top !== 'ash'; if (!nest || Math.hypot(nest[0] - at[0], nest[1] - at[2]) > 90) nest = [at[0] + (rand() - 0.5) * 60, at[2] - 40 * rand()]; birds.position.set(nest[0], Math.max(0, high(nest[0], nest[1])) + 30, nest[1]);
       flutter.forEach((f, i) => { // each on its own flowers, until they are far behind
         const [x, z] = [f.position.x - at[0], f.position.z - at[2]]; if (Math.hypot(x, z) > 34 || !f.userData.set) { const a = rand() * 6.283, r = f.userData.set ? 27 : 10; f.position.set(at[0] + Math.sin(a) * r, 0, at[2] + Math.cos(a) * r); f.position.y = Math.max(0.2, high(f.position.x, f.position.z)) + 0.2; f.userData.set = true; } f.visible = warm && !night && !wet && high(f.position.x, f.position.z) > 0.3 && i < (top === 'meadow' ? 2 : 1); });

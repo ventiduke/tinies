@@ -44,7 +44,7 @@ export function hourAt(seed, seconds, time) {
 const CLIMATE = {
   meadow: { more: 0, rain: 1, mist: 0.12, always: { pollen: 0.8 } }, forest: { more: 0.03, rain: 1, mist: 0.3, always: { pollen: 0.8 } }, autumn: { more: 0.02, rain: 0.8, mist: 0.25, always: { leaves: 0.7 } },
   pine: { more: 0.03, rain: 0.8, mist: 0.35, always: {} }, snow: { more: 0.08, flakes: 1, gale: 1, mist: 0.3, always: { flakes: 0.16 } }, coast: { more: 0, rain: 1, mist: 0.15, always: {} },
-  desert: { more: -0.05, dust: 1, mist: 0.1, always: { dust: 0.22 } }, marsh: { more: 0.08, rain: 1, mist: 0.65, always: {} }, ash: { more: 0.04, ash: 1, mist: 0.25, always: { ash: 0.45 } },
+  desert: { more: -0.05, dust: 1, mist: 0.1, always: { dust: 0.22 } }, marsh: { more: 0.08, rain: 1, mist: 0.65, always: {} }, ash: { more: 0.04, ash: 1, mist: 0.25, always: { ash: 0.45 } }, city: { more: 0.03, rain: 1, mist: 0.45, always: { pollen: 0.6 } },
 };
 const FRONT = 85; // seconds from one weather to the next
 const soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

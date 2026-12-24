@@ -1,6 +1,6 @@
 # The nature library
 
-253 pieces of scenery and everything in the air around them: trees, plants, rocks, ruins, homes, villages, relics,
+277 pieces of scenery and everything in the air around them: trees, plants, rocks, ruins, homes, villages, relics,
 lairs, mountains, skies, weather, water, and seventeen ready-made places. The 38 creatures that can live in them are in
 `CREATURES.md`, effects in `EFFECTS.md`. It is a shelf to take things from. **The big wild uses it** (`src/game/wild/squares.js`): trees, plants,
 rocks, ruins, homes, village things, relics and lairs. How each kind of country looks is in `src/game/wild/country.js`, its towns in `data/towns.json`.
@@ -34,10 +34,11 @@ nature.find('forest', 'small');                                    // ids of all
 
 | Group | Pieces | File | For example |
 |---|---|---|---|
-| `trees` | 35 | 0.8 MB | `oak1-3`, `pine1-3`, `birch1-2`, `willow1-2`, `blossom1-2`, `giant1`, `dead1-2`, `glowcap1-2`, `stump1-2`, `log1-2` |
+| `trees` | 40 | 1.0 MB | `beech1-3` (10 to 14 m, for thick woods), `oldoak1`, `fallen1`, `oak1-3`, `pine1-3`, `birch1-2`, `willow1-2`, `blossom1-2`, `giant1`, `dead1-2`, `glowcap1-2`, `stump1-2`, `log1-2` |
 | `plants` | 50 | 0.4 MB | grasses, flowers, bushes, ferns, ivy, mushrooms, reeds, water lilies, cactus, crops |
 | `rocks` | 38 | 0.3 MB | boulders, `cliff1-3` (4 m wide, side by side), `cave1`, `arch1`, crystals, ice, snowdrifts, dunes, `crater1`, `moonrock1-2`, `island1` |
 | `ruins` | 26 | 0.7 MB | `overpass1-2`, `tower1`, walls, `pylon1`, `dish1`, `car1`, lamp posts, road, rails, rubble. All overgrown |
+| `city` | 19 | 1.0 MB | `block1-4`, `highrise1-2` (45 m), `shell1-2` and `hall1` to walk into, `rowhouse1-3`, `clocktower1`, `heap1-2`, `bus1`, street things. What blocks the way: `data/city.json` |
 | `homes` | 17 | 0.6 MB | `cottage1-3`, `cabin1`, `hut1`, `treehouse1`, `burrow1`, `stilthouse1`, `containerhome1`, `tent1-2`, `caravan1`, `tower2`, `houseboat1` |
 | `village` | 34 | 0.6 MB | `windmill1`, `watermill1`, `well1`, `stall1-2`, `bridge1-2`, `dock1`, boats, fences, `campfire1`, lamps, `greenhouse1`, `forge1`, `fountain1` |
 | `relics` | 15 | 0.6 MB | `bighead1`, `hand1`, `gatering1`, `rocket1`, `biodome1`, `monorail1`, `windturbine1`, `antenna1`, `shrine1`, `obelisk1`, `vault1` |

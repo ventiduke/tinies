@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { HOURS, LATEST, hourAt, frontAt, weatherAt } from '../src/game/wild/hours.js';
 
 const light = ({ a, b, k }, key = 'sunPower') => HOURS[a][key] + (HOURS[b][key] - HOURS[a][key]) * k;
-const COUNTRIES = ['meadow', 'forest', 'autumn', 'pine', 'snow', 'coast', 'desert', 'marsh', 'ash'];
+const COUNTRIES = ['meadow', 'forest', 'autumn', 'pine', 'snow', 'coast', 'desert', 'marsh', 'ash', 'city'];
 
 test('the same trip has the same sky, another one starts at another hour', () => {
   assert.deepEqual(hourAt(5, 120, 'day'), hourAt(5, 120, 'day')); assert.deepEqual(weatherAt(5, 120, [['meadow', 1]]), weatherAt(5, 120, [['meadow', 1]]));
@@ -20,7 +20,7 @@ test('a day goes from light to dark, a night stays a night, and neither jumps', 
 });
 
 test('weather drifts: in two hours every country has clear skies and its own bad ones', () => {
-  const bad = { meadow: 'rain', forest: 'rain', autumn: 'rain', pine: 'rain', snow: 'flakes', coast: 'rain', desert: 'dust', marsh: 'rain', ash: 'ash' };
+  const bad = { meadow: 'rain', forest: 'rain', autumn: 'rain', pine: 'rain', snow: 'flakes', coast: 'rain', desert: 'dust', marsh: 'rain', ash: 'ash', city: 'rain' };
   for (const id of COUNTRIES) {
     let clear = 0, wild = 0; for (let t = 0; t < 7200; t += 10) {
       const w = weatherAt(9, t, [[id, 1]]); for (const [key, v] of Object.entries(w)) if (key !== 'lightning') assert.ok(v >= 0 && v <= (key === 'wind' ? 3.1 : 1.0001), `${id} ${key} ${v}`);

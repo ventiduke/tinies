@@ -44,6 +44,7 @@ export function createRelief(db, seed, first = [0, -57]) {
     snow: (x, z, h, g) => 21 + 7 * h + 10 * g + 34 * crest(x, z, 260, 3.2),
     ash: (x, z, h, g) => 8 + 3 * h + 4 * g + 21 * crest(x, z, 170, 4.5),
     desert: (x, z, h, g) => { const w = x * 0.8 + z * 0.6 + 14 * hill(x / 70, z / 70), dune = Math.abs(Math.sin(w / 19)); return 5.5 + 2 * h + 4 * g + 3.2 * (1 - dune) ** 1.5 * smooth(-0.5, 0.3, big(x / 130, z / 130)) + 13 * mesa(x, z); },
+    city: (x, z, h, g) => 6.5 + 0.9 * h + 2.2 * g,
     marsh: (x, z, h, g) => 0.72 + 0.6 * g + 1.7 * hill(x / 26, z / 26) + 0.5 * fine(x / 9, z / 9),
     coast: (x, z, h, g, sea) => (sea < 0 ? Math.max(-3.4, sea * 0.075) : 1.5 * smooth(0, 26, sea) + 3.4 * smooth(34, 80, sea) * (0.8 + 0.5 * h) + 1.1 * Math.max(0, hill(x / 26, z / 20)) * smooth(20, 40, sea)),
   };

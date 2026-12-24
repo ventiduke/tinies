@@ -17,10 +17,10 @@ export const COUNTRY = {
     trees: ['oak1', 'oak3', 'birch1', 'oak1', 'poplar1', 'oak2', 'blossom1', 'oak3', 'birch2', 'oak1', 'blossom2', 'poplar1'], bushes: ['bush1', 'bush2', 'berrybush1'],
     low: [{ ids: ['tallgrass1', 'feathergrass1'], n: 110, size: [0.7, 1.15], clump: 0.9 }, { ids: ['daisy1', 'poppy1', 'lavender1', 'flowerpatch1'], n: 250, size: [1, 1.5], clump: 0.86 }, { ids: ['clover1', 'stones1'], n: 18, size: [0.8, 1.4], clump: 0.3 }] },
   forest: { ground: ['#789c4a', '#8ba753', '#668945'], rock: ['#85877c', '#6c6f68', '#9a9a88'], trail: '#ad9264', grass: ['#79a24b', '#6d9848', '#86a551', '#628c42'], tufts: 0.7, season: 'summer', own: 0,
-    trees: ['oak1', 'oak2', 'oak3', 'birch2', 'oak2', 'oak1', 'birch1', 'oak1', 'oak2', 'oak3', 'oak2', 'birch2'], bushes: ['bush1', 'berrybush1', 'bush2'],
-    low: [{ ids: ['fern1', 'fern2'], n: 84, size: [0.8, 1.3], clump: 0.7 }, { ids: ['bluebell1', 'foxglove1'], n: 120, size: [0.9, 1.4], clump: 0.92 }, { ids: ['clover1', 'moss1', 'stones1', 'sapling1'], n: 22, size: [0.8, 1.4], clump: 0.3 }, { ids: ['mushroom2', 'log2', 'stump1'], n: 7, size: [0.9, 1.3], clump: 0 }] },
+    trees: ['beech1', 'beech2', 'beech1', 'beech3', 'oak2', 'beech2', 'beech1', 'birch2', 'beech3', 'oak1', 'beech1', 'beech2', 'oldoak1'], bushes: ['bush1', 'sapling1', 'bush1'],
+    low: [{ ids: ['fern1', 'fern2', 'fern1'], n: 210, size: [0.8, 1.6], clump: 0.35 }, { ids: ['bluebell1', 'foxglove1'], n: 130, size: [0.9, 1.4], clump: 0.88 }, { ids: ['clover1', 'moss1', 'stones1', 'sapling1', 'leafpile1'], n: 60, size: [0.8, 1.5], clump: 0.1 }, { ids: ['mushroom2', 'log2', 'stump1', 'mushroom1'], n: 14, size: [0.9, 1.4], clump: 0 }] },
   autumn: { ground: ['#b8a65a', '#c69a52', '#9f9a52'], rock: ['#8f8577', '#75695f', '#a89a84'], trail: '#c9a06a', grass: ['#b5ad55', '#a39c4b', '#c6b862', '#c09a48'], tufts: 0.75, season: 'autumn', own: 0.35,
-    trees: ['maple1', 'maple2', 'birch1', 'maple2', 'maple1', 'oak1', 'maple2', 'birch2', 'maple1', 'maple2', 'pine1', 'maple1'], bushes: ['bush2', 'bush1', 'bush2'],
+    trees: ['maple1', 'maple2', 'birch1', 'maple2', 'maple1', 'oak1', 'maple2', 'birch2', 'maple1', 'maple2', 'pine1', 'maple1', 'oldoak1'], bushes: ['bush2', 'bush1', 'bush2'],
     low: [{ ids: ['leafpile1'], n: 84, size: [0.8, 1.7], clump: 0.55 }, { ids: ['drygrass1'], n: 80, size: [0.8, 1.3], clump: 0.7 }, { ids: ['mushroom2', 'mushroom1', 'stump2', 'log2', 'stones1'], n: 16, size: [0.8, 1.2], clump: 0 }] },
   pine: { ground: ['#6b8d50', '#7d9955', '#5c7c4a'], rock: ['#858a88', '#6b7072', '#9ba09a'], trail: '#a58a5f', grass: ['#668f49', '#5b8444', '#769b50', '#6f8c4a'], tufts: 0.6, season: 'summer', own: 0,
     trees: ['pine1', 'pine2', 'tallpine1', 'pine2', 'pine1', 'tallpine2', 'pine3', 'pine2', 'tallpine1', 'pine1', 'birch1', 'pine2'], bushes: ['sapling2', 'bush1', 'pine3'],
@@ -40,6 +40,9 @@ export const COUNTRY = {
   ash: { ground: ['#88828b', '#99919a', '#716b78'], rock: ['#5d5861', '#4a4650', '#746d74'], trail: '#978d83', grass: ['#8a8276', '#777068', '#9a9184', '#827a70'], tufts: 0.05, season: null, own: 0.9, stain: '#8a8088',
     trees: ['burnt1', 'burnt1', 'dead1', 'burnt2', 'burnt1', 'dead2', 'burnt1', 'dead1', 'burnt2', 'burnt1', 'dead1', 'burnt1'], bushes: ['burnt2', 'agave1', 'stump1'],
     low: [{ ids: ['frostgrass1'], n: 60, size: [0.8, 1.3], clump: 0.9 }, { ids: ['moonrock2', 'stones1', 'pebbles1'], n: 34, size: [0.6, 1.3], clump: 0.2 }, { ids: ['crystal2', 'crystal1', 'burnt2'], n: 5, size: [0.6, 1], clump: 0 }] },
+  city: { ground: ['#8f9f78', '#a6a893', '#7d9466'], rock: ['#9a978c', '#7f7d76', '#b4b0a2'], trail: '#aaa596', grass: ['#7f9e4c', '#8fae55', '#739447', '#a0b35a'], tufts: 0.55, season: 'summer', own: 0.2,
+    trees: ['birch1', 'oak3', 'birch2', 'oak1', 'poplar1', 'birch1', 'oak3', 'blossom2', 'birch2', 'oak1', 'poplar1', 'oak2'], bushes: ['bush1', 'bush2', 'berrybush1'],
+    low: [{ ids: ['tallgrass1', 'feathergrass1'], n: 90, size: [0.7, 1.1], clump: 0.7 }, { ids: ['poppy1', 'daisy1', 'flowerpatch1'], n: 110, size: [0.9, 1.4], clump: 0.88 }, { ids: ['stones1', 'moss1', 'fern1'], n: 44, size: [0.8, 1.5], clump: 0.1 }] },
 };
 /** The ground inside each of the five lands. They look the same in every country, or nobody could tell them apart. */
 export const LANDS = { sunlitClearing: GOLD, tallGrass: DEEP, marsh: MUD, ashField: ASH, shadedRocks: SLATE };
@@ -47,7 +50,7 @@ export const LANDS = { sunlitClearing: GOLD, tallGrass: DEEP, marsh: MUD, ashFie
 const FLOORS = { dirt: '#c2a474', sand: '#dcc792', trodden: '#a78d63', mud: '#8c7d58', stone: '#a3a293', grass: null, ash: '#6a6468', dark: '#66705c' };
 
 const linear = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }, look = Object.fromEntries(Object.entries(COUNTRY).map(([id, c]) => [id, { ground: c.ground.map(linear).map((v) => (id === 'snow' ? v.map((n) => n * 1.24) : v)), rock: c.rock.map(linear), own: c.own, inland: c.inland && linear(c.inland) }])), LAND = Object.fromEntries(Object.entries(LANDS).map(([id, c]) => [id, linear(c)])), FLOOR = Object.fromEntries(Object.entries(FLOORS).map(([id, c]) => [id, c && linear(c)]));
-const SNOW = linear('#f4f8fd').map((v) => v * 1.05), SAND = linear('#d2c08e'), WETSAND = linear('#b8a47a'), BED = linear('#5f8378'), DARKBED = linear('#4b4a52'), SEABED = linear('#79a08c'), LUSH = linear('#7dab52'), worn = new Map();
+const SNOW = linear('#f4f8fd').map((v) => v * 1.05), SAND = linear('#d2c08e'), WETSAND = linear('#b8a47a'), BED = linear('#5f8378'), DARKBED = linear('#4b4a52'), SEABED = linear('#79a08c'), LUSH = linear('#7dab52'), LITTER = { forest: linear('#7d7a44'), autumn: linear('#b5713a'), pine: linear('#7a7046') }, worn = new Map();
 /** By night the land is tinted blue. What has a colour of its own gets that tint taken out again, or snow would shine like a lamp and rock turn black. */
 const keeps = (tod) => { const a = linear(TINT[tod].patch), b = linear(TINT[tod].land); return a.map((v, i) => v / b[i]); }, KEEP = { day: keeps('day'), night: keeps('night') };
 const soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, clamp = (x) => Math.max(0, Math.min(1, x));
@@ -68,6 +71,7 @@ export function groundColor(world, out, x, z, h, steep, chance, dark, places = n
   }
   r /= all; g /= all; b /= all; own /= all; cold /= all; ashen /= all;
   const to = (c, k, keeps = 1) => { if (k <= 0) return; k = Math.min(1, k); r += (c[0] - r) * k; g += (c[1] - g) * k; b += (c[2] - b) * k; own += (keeps - own) * k; };
+  const leafy = world.canopyAt?.(x, z) || 0; if (leafy > 0.12) { const k = soft(0.12, 0.8, leafy + small * 0.12), c = LITTER[here.top]; if (c) to(c, k * (small + q * 0.4 > 0.1 ? 0.5 : 0.24), own); r *= 1 - 0.2 * k; g *= 1 - 0.18 * k; b *= 1 - 0.12 * k; } // under thick leaves it is darker, and brown with old ones
   if (own < 0.4) to(LUSH, (1 - soft(1, 4.5, h)) * 0.35, 0);
   // Places with a floor of their own. Their edge wanders, as a meadow's does.
   if (places) for (const l of places) {
@@ -89,6 +93,7 @@ export function countryAt(world, x, z, k) { const list = world.regions.at(x, z).
 /** What shows of a tree from far away: [how high, how wide, its colour, how low its leaves start, round or a cone]. */
 export const FAR_TREE = {
   oak1: [6, 2.7, '#6c9a4a', 0.24, 1], oak2: [6.8, 3, '#5f8f4d', 0.24, 1], oak3: [4.9, 2.4, '#7ba552', 0.24, 1], birch1: [6.2, 1.7, '#8fb452', 0.26, 1], birch2: [7.4, 1.8, '#9db457', 0.26, 1], poplar1: [7.6, 0.9, '#7ba552', 0.1, 1], blossom1: [4.2, 2, '#f0a9c6', 0.3, 1], blossom2: [4, 1.7, '#f6b3cf', 0.3, 1],
+  beech1: [12.1, 3.7, '#6c9a4a', 0.48, 1], beech2: [13.6, 3.9, '#5f8f4d', 0.48, 1], beech3: [10.2, 2.8, '#8fb452', 0.46, 1], oldoak1: [13.2, 5.6, '#668f48', 0.42, 1],
   maple1: [5, 2.1, '#d9592b', 0.26, 1], maple2: [5.8, 2.6, '#e08a34', 0.26, 1], pine1: [5.6, 1.8, '#4f8248', 0.1, 0], pine2: [7.6, 2, '#47784a', 0.1, 0], pine3: [3.4, 1.4, '#5a8c4c', 0.06, 0], tallpine1: [9.1, 1.9, '#47784a', 0.3, 0], tallpine2: [7.6, 2, '#4f8248', 0.3, 0],
   palm1: [5.6, 2.1, '#7ba552', 0.72, 1], palm2: [4.2, 2.1, '#7ba552', 0.66, 1], cactus1: [2.6, 0.5, '#6f9a55', 0, 1], acacia1: [4.5, 2.7, '#93a04e', 0.6, 1], willow1: [5.4, 2.3, '#8fae52', 0.14, 1], willow2: [4.4, 1.9, '#84ab4e', 0.14, 1], twisted1: [4.2, 2, '#6a5aa8', 0.4, 1],
   dead1: [5.8, 0.7, '#8b7b6b', 0, 0], dead2: [5.7, 0.8, '#7d6d60', 0, 0], burnt1: [5.5, 0.7, '#4c403c', 0, 0], burnt2: [2.5, 0.3, '#4c403c', 0, 0],

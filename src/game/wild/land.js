@@ -151,7 +151,7 @@ export function createWildLand(db, sky = null) {
   const ahead = new THREE.Vector3();
   // What falls and drifts through the air (hours.js says how much), the mountains and clouds far off, and the animals.
   const weather = createWeather(), animals = createAnimals(); let soaked = 0, far = null, placed = false; all.add(weather.group, animals.group); weather.group.visible = false;
-  if (sky) squares.ready.then(() => loadNature(['sky', 'land'])).then((nature) => { far = createHorizon(nature, sky.uniforms); far.group.visible = false; all.add(far.group); }).catch((err) => console.warn(`Horizon: ${err.message}`)); // until then the plain hills and clouds stay
+  if (sky) squares.ready.then(() => loadNature(['sky', 'land', 'city'])).then((nature) => { far = createHorizon(nature, sky.uniforms); far.group.visible = false; all.add(far.group); }).catch((err) => console.warn(`Horizon: ${err.message}`)); // until then the plain hills and clouds stay
   // The fire of the closest town.
   const flames = createFlames(7, 0.24), fireOf = (c) => { const [x, z] = c.town.fire, k = Math.cos(c.turn), n = Math.sin(c.turn); return [c.at[0] + x * k + z * n, c.at[1] - x * n + z * k]; }; flames.mesh.visible = false; all.add(flames.mesh);
   function fires(at) {
@@ -159,7 +159,7 @@ export function createWildLand(db, sky = null) {
     flames.mesh.visible = !!best; if (best) { flames.mesh.position.set(best[0], high(...best) + 0.12, best[1]); flames.sync(shared.time.value, 0.9); }
   }
   // The lamps of places, by night and by day. Out in the squares the closest places get them.
-  const GLOW = { ashField: { night: ['#ff7a3a', 34, 17], day: ['#ff8a4a', 10, 12] }, shadedRocks: { night: ['#9a86f0', 16, 17] } };
+  const was = [0, 0, 0], GLOW = { ashField: { night: ['#ff7a3a', 34, 17], day: ['#ff8a4a', 10, 12] }, shadedRocks: { night: ['#9a86f0', 16, 17] } };
   return {
     group: all, squares,
     /** On a trip the land goes on around the middle: `next` is its world, null where the wild has an edge. */
@@ -168,7 +168,7 @@ export function createWildLand(db, sky = null) {
       for (const o of group.children) drape(o, high, { flat: o.isMesh && o.material.depthWrite === false && o.renderOrder < 0 }); },
     /** Keeps the land in step with where the player is and what the camera sees. `now` builds what is close at once. */
     follow(at, eye, dt, now, gates = []) {
-      close.visible = true; if (!world) return;
+      close.visible = true; if (!world) return; if (Math.hypot(at[0] - was[0], at[2] - was[2]) > 70) now = true; was[0] = at[0]; was[2] = at[2]; // brought somewhere else in one go
       squares.sync(at, eye, now ? 1e9 : eye && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > 20 ? 5 : 2.5, now, eye); // the drone is fast, and nobody fights while it flies
       group.visible = world.away({ middle: true }, at[0], at[2]) < SEEN; close.visible = world.away({ middle: true }, at[0], at[2]) < 32;
       squares.wake(gates, shared.time.value); fires(at);

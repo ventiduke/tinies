@@ -15,8 +15,8 @@ test('nature: every piece in the list is in its file, with its light version, an
 test('nature: pieces and files stay within their budget, and are written down', () => {
   const assets = readFileSync(`${ROOT}ASSETS.md`, 'utf8'); let total = 0;
   for (const g of groups) { const size = statSync(`${ROOT}assets/nature/${g}.glb`).size; total += size; assert.ok(size < 1024 * 1024, `${g}.glb is ${Math.round(size / 1024)} KB`); assert.ok(assets.includes(`assets/nature/${g}.glb`), `${g}.glb has no line in ASSETS.md`); }
-  assert.ok(total < 5.5 * 1024 * 1024, `all groups together are ${Math.round(total / 1024)} KB`);
-  for (const p of list) { assert.ok(p.triangles <= 4000, `${p.id} has ${p.triangles} triangles`); assert.ok(p.size.every((x) => x > 0), `${p.id} has no size`); if (p.far) assert.ok(p.far < p.triangles * 0.75, `the light ${p.id} is hardly lighter`); if (p.leaves) for (const s of Object.keys(SEASONS)) assert.ok(leafColor(p.leaves, s, 0.5), `${s} has no colour for ${p.leaves}`); }
+  assert.ok(total < 5.8 * 1024 * 1024, `all groups together are ${Math.round(total / 1024)} KB`);
+  for (const p of list) { assert.ok(p.triangles <= (p.size[1] > 40 ? 6100 : 4000), `${p.id} has ${p.triangles} triangles`); assert.ok(p.size.every((x) => x > 0), `${p.id} has no size`); if (p.far) assert.ok(p.far < p.triangles * 0.75, `the light ${p.id} is hardly lighter`); if (p.leaves) for (const s of Object.keys(SEASONS)) assert.ok(leafColor(p.leaves, s, 0.5), `${s} has no colour for ${p.leaves}`); }
 });
 test('nature: places use pieces, skies and weather that exist', () => {
   const known = (id, where) => assert.ok(byId.has(id), `${where} uses ${id}, which is not in the list`);

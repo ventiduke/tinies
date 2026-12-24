@@ -3,7 +3,7 @@
 // Numbers come from data/modes.json. The renderer reads this state and never changes it.
 
 import { keepOut } from '../solids.js';
-import { goingAt } from '../trip/ground.js';
+import { clearView, goingAt } from '../trip/ground.js';
 import { createFoeMoves, inReach, wayOut } from './foeMoves.js';
 
 const TAU = Math.PI * 2, GOLD = 2.399963;
@@ -431,6 +431,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     const bad = u.fear > 0 ? null : hazard(u, u.pos, u.radius * 0.6); if (bad) { let l = d2(u.pos, bad.pos), x = u.pos[0] - bad.pos[0], z = u.pos[2] - bad.pos[2]; if (l < 0.3) { x = p.pos[0] - bad.pos[0] || Math.sin(u.seed); z = p.pos[2] - bad.pos[2] || Math.cos(u.seed); l = Math.hypot(x, z) || 1; } goal = [bad.pos[0] + (x / l) * (bad.radius + 1.6), 0, bad.pos[2] + (z / l) * (bad.radius + 1.6)]; close = 0.15; } // out of there
     const flee = u.fear > 0 ? null : warned(u); if (flee) { goal = flee; close = 0.1; speed *= 1.3; }
     let wx = 0, wz = 0;
+    if (goal && own) goal = around(u, goal, dt);
     if (goal) { const dx = goal[0] - u.pos[0], dz = goal[2] - u.pos[2], d = Math.hypot(dx, dz); if (d > close) { const s = speed * Math.min(1, d / 0.6) * going(u.pos, dx, dz); wx = (dx / d) * s; wz = (dz / d) * s; turnTo(u, dx, dz, dt); } }
     const k = Math.min(1, (T.accel / Math.max(speed, 1)) * dt);
     u.vel[0] += (wx - u.vel[0]) * k; u.vel[2] += (wz - u.vel[2]) * k;
@@ -521,13 +522,24 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     } else { if (f.route && d2(f.home, f.pos) < 2.5) { f.step = ((f.step || 0) + 1) % f.route.length; f.home = f.route[f.step]; } const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { const pace = f.weary > 0 || f.leaves || f.holds ? 1 : 0.6; gx = (dx / d) * pace; gz = (dz / d) * pace; turnTo(f, dx, dz, dt, 4); } }
     const on = going(f.pos, gx, gz); slide(f, gx * f.speed * slow * on, gz * f.speed * slow * on, dt);
   }
+  /** The way to a goal behind a building: along where the player walked, as far along it as one can see. In the open the goal itself. */
+  const crumbs = [];
+  function around(u, goal, dt) {
+    const p = sim.player.pos, last = crumbs[crumbs.length - 1]; if (!last || d2(last, p) > 1.3) { if (last && d2(last, p) > 12) crumbs.length = 0; crumbs.push([p[0], 0, p[2]]); if (crumbs.length > 60) crumbs.shift(); }
+    if ((u.look = (u.look ?? (u.seed || 0) % 0.4) - dt) <= 0) {
+      u.look = 0.4; u.way = null; const free = (to) => clearView(null, sim.solids, [u.pos[0], 0.45, u.pos[2]], [to[0], 0.45, to[2]]);
+      if (d2(u.pos, p) > 3.5 && !free(goal)) for (let k = crumbs.length - 1, n = 0; k >= 0 && n < 14; k -= k > crumbs.length - 6 ? 1 : 4, n++) if (d2(crumbs[k], u.pos) < 30 && d2(crumbs[k], u.pos) > 1 && free(crumbs[k])) { u.way = crumbs[k]; break; }
+    }
+    if (u.way && d2(u.way, u.pos) < 0.9) { u.way = null; u.look = 0; } return u.way || goal;
+  }
   /** Nobody follows for ever. Who lives here turns back when it is too far from home, or when it has seen nobody for a while. Those that came hunting lose the trail, and leave. */
   function chase(f, dt) {
     const C = T.chase; f.sinceHurt = (f.sinceHurt ?? 99) + dt; if (f.riled > 0) f.riled -= dt;
     if (f.weary > 0) { f.weary -= dt; f.hp = Math.min(f.max, f.hp + f.max * C.mend * dt); if (d2(f.pos, f.home) > 3) f.weary = Math.max(f.weary, 0.5); return; }
     const o = f.target && !f.target.dead ? f.target : null, d = o ? d2(o.player ? sim.player.pos : o.pos, f.pos) : 99;
     if (f.search > 0 && !f.hunt && (f.search -= dt) <= 0) { f.leaves = true; const p = sim.player.pos, l = d2(p, f.pos) || 1; f.route = null; f.home = [f.pos[0] + ((f.pos[0] - p[0]) / l) * 60, 0, f.pos[2] + ((f.pos[2] - p[2]) / l) * 60]; } // they looked, and found nobody
-    f.lost = !f.hunt || (o && d < (f.raider ? C.trail : f.def.sees)) || f.sinceHurt < 2 ? 0 : (f.lost || 0) + dt;
+    if (o && f.hunt && (f.peek = (f.peek || 0) - dt) <= 0) { f.peek = 0.5; const at = o.player ? sim.player.pos : o.pos; f.blind = d > 5 && !clearView(null, sim.solids, [f.pos[0], 1.4, f.pos[2]], [at[0], 1.4, at[2]]); } // round a corner is as good as far away
+    f.lost = !f.hunt || (o && !f.blind && d < (f.raider ? C.trail : f.def.sees)) || f.sinceHurt < 2 ? 0 : (f.lost || 0) + dt;
     if (!f.hunt || f.act || f.move) return; const strays = !f.raider && !f.leaves && f.sinceHurt > 3 && d2(f.pos, f.home) > C.far && d > 2.5;
     if (!strays && f.lost < C.lose) return;
     f.hunt = false; f.target = null; f.lost = 0; f.weary = C.weary; f.step = f.step || 0; say('gaveUp', { id: f.id, pos: mid(f), raider: !!f.raider });

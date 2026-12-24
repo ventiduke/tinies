@@ -402,3 +402,53 @@ def log(P, L, r, moss, shrooms):
 
 piece("log1", "forest small wood", leafy=True)(lambda P: log(P, 2.6, 0.38, True, [(-0.8, -0.3, 0.55, 0.3), (-0.55, -0.32, 0.45, 0.2), (0.75, -0.25, 0.62, 0.26), (0.2, 0.28, 0.6, 0.24)]))
 piece("log2", "forest marsh small wood", leafy=True)(lambda P: log(P, 1.7, 0.28, False, []))
+
+
+def canopy(P, h, spread, color, bare=0.5, bark=GREY, r=0.42, blob=1.7, clusters=7, lean=0.3):
+    """A tree of the deep forest: a tall bare trunk, and all its leaves high up, where the light is."""
+    top = V((P.u(-lean, lean), P.u(-lean, lean), h * 0.74))
+    line = trunk(P, [(0, 0, 0), (P.u(-lean, lean) * 0.5, P.u(-lean, lean) * 0.5, h * 0.36), top], (r, r * 0.5), bark, roots=6, flare=1.8, bend=0.1)
+    for i in range(3 if not kit.FAR else 0):  # a few dead stubs on the way up
+        a, q = i * 2.3 + P.u(0, 1), line[2 + i]
+        P.tube([q, q + V((math.cos(a) * 0.9, math.sin(a) * 0.9, 0.3))], [0.07, 0.03], shade(bark, -0.15), sides=4)
+    P.leaves_blob(top + V((0, 0, h * 0.14)), (blob * 1.35, blob * 1.3, blob * 0.85), color, n=34, bend=0.4)
+    for i in range(clusters):
+        a = TAU * i / clusters + P.u(-0.25, 0.25)
+        d, z = spread * (P.u(0.8, 1.0) if i % 2 else P.u(0.5, 0.72)), h * (bare + (0.14 if i % 2 else 0.24) + P.u(-0.03, 0.05))
+        end = V((math.cos(a) * d, math.sin(a) * d, z))
+        branch(P, V((0, 0, 0)).lerp(top, P.u(0.66, 0.92)), end, r * 0.34, bark, lift=0.1)
+        s = blob * P.u(0.66, 0.92)
+        P.leaves_blob(end + V((0, 0, s * 0.2)), (s, s * P.u(0.88, 1.1), s * 0.58), color, n=26, bend=0.6, flat=-0.4)
+
+
+piece("beech1", "forest tall tree", leaves="green", wind=0.12, far=True, note="12 m, bare for the first six")(lambda P: canopy(P, 12.0, 3.1, "#6c9a4a"))
+piece("beech2", "forest tall tree", leaves="green", wind=0.12, far=True, note="14 m")(lambda P: canopy(P, 14.0, 3.5, "#5f8f4d", clusters=8, r=0.5, bark="#75695c"))
+piece("beech3", "forest tall tree", leaves="light", wind=0.13, far=True, note="10 m, slender")(lambda P: canopy(P, 10.2, 2.2, "#8fb452", clusters=6, r=0.26, blob=1.35, bark="#cfc8ba"))
+
+
+@piece("oldoak1", "forest tall tree landmark", leaves="green", wind=0.1, far=True, note="Older than the city: 13 m high, and as wide")
+def _(P):
+    line = trunk(P, [(0, 0, 0), (0.25, 0, 2.2), (-0.1, 0.2, 5.0)], (1.05, 0.7), "#6b4d38", roots=8, flare=1.7, sides=9, bend=0.05)
+    P.leaves_blob((0, 0, 11.0), (3.4, 3.3, 2.1), "#5f8f4d", n=44, bend=0.4)
+    for i in range(8):
+        a = TAU * i / 8 + P.u(-0.2, 0.2)
+        d, z = (P.u(4.6, 5.8), P.u(6.6, 7.6)) if i % 2 else (P.u(3.0, 3.8), P.u(8.6, 9.6))
+        end = V((math.cos(a) * d, math.sin(a) * d, z))
+        P.tube(bend_line([line[-1] * 0.9, line[-1].lerp(end, 0.55) + V((0, 0, 0.4)), end], 2), [0.42, 0.14], "#6b4d38", sides=6, bend=(0.05, 0.2), caps=False)
+        P.leaves_blob(end + V((0, 0, 0.4)), (2.1, 2.0, 1.25), "#6c9a4a", n=30, bend=0.55, flat=-0.4)
+    for x in range(10 if not kit.FAR else 0):
+        a = x * 0.63
+        P.vine((math.cos(a) * 4.2, math.sin(a) * 4.2, P.u(6.6, 7.6)), P.u(1.2, 2.8), leaf=0.24)
+    P.ivy(90, ((-1.6, -1.6, 0), (1.6, 1.6, 4.6)), size=0.3)
+
+
+@piece("fallen1", "forest dead landmark", leaves="green", far=True, note="A giant that fell, 9 m long, with a garden on it")
+def _(P):
+    P.tube([(-4.6, 0, 0.75), (-1.5, 0.15, 0.85), (1.8, 0, 0.72), (4.4, -0.3, 0.5)], [1.0, 0.86, 0.72, 0.5], lambda m, t, i: "#739a4a" if m.z > 1.15 else shade("#6b4d38", -0.1 + 0.05 * (i % 3)), sides=9, cap="#c39a6a", wonk=0.05)
+    for i in range(9):  # the torn roots
+        a = TAU * i / 9
+        P.tube([(-4.5, math.cos(a) * 0.5, 0.85 + math.sin(a) * 0.5), (-5.0, math.cos(a) * 1.3, 0.95 + math.sin(a) * 1.2), (-5.3, math.cos(a) * 1.8, 1.0 + math.sin(a) * 1.7)], [0.22, 0.13, 0.03], "#5a4030", sides=4)
+    for x in (-2.6, -0.6, 1.2, 2.9):
+        P.tuft(x, P.u(-0.2, 0.2), 6, 0.5, "#7ba552", 0.12, 0.12, z=1.45 - 0.09 * x)
+    P.leaves_blob((0.4, 0.1, 1.9), (0.6, 0.5, 0.4), "#7ba552", n=14)
+    P.ivy(60, ((-3.4, -1, 0), (3.6, 1, 1.6)), size=0.24)
