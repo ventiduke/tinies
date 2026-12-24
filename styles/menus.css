@@ -188,6 +188,7 @@ body[data-mode=carried] #carried { display: grid; }
 .step-well > header { display: flex; align-items: center; gap: 10px; min-height: 28px; } .step-well h3 { flex: none; } .step-well .aside { margin-left: auto; min-width: 0; color: var(--mist); }
 .num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-weight: 700; font-size: 15px; color: #3a2400; background: var(--amber); }
 .set-out .tiles { grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 11px; overflow: visible; } .set-out .tile .portrait { height: 70px; } .set-out .many .portrait { height: 48px; }
+.set-out .tiles.crowd { grid-template-columns: repeat(5, 1fr); gap: 9px; } .set-out .crowd .portrait { height: 44px; } .set-out .crowd .tile-words { padding: 4px 6px 5px; } .set-out .crowd .tile-words b, .set-out .crowd .tile-words span { font-size: 12px; } .set-out .crowd .tile-words b { white-space: normal; line-height: 1.1; }
 .step-well > .evo-strip { margin-top: auto; } .evo-strip { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 11px; border-top: 2px solid var(--rim); } .evo-strip b { display: block; margin-bottom: 5px; } .evo-strip .btn { flex: none; }
 .strip { display: flex; flex-wrap: wrap; gap: 5px; } .strip .portrait { width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 0 0 2px #0b181c; }
 .staff-picks, .thing-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 9px; } .staff-picks { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); }
@@ -321,3 +322,6 @@ body[data-mode=home] .nametag .marks { display: none; }
 .two-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .way-pick { display: grid; gap: 2px; padding: 7px 10px 8px; border: 0; border-radius: 10px; text-align: left; font: 400 12.5px/1.2 var(--display); color: var(--mist); background: #0f2329; cursor: pointer; } .way-pick b { font-size: 14px; color: var(--ivory); } .way-pick.on { color: #4a5d60; background: var(--ivory); box-shadow: 0 0 0 3px var(--amber); } .way-pick.on b { color: var(--ink); }
 em.gift { flex-wrap: wrap; } em.gift > span { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
 @media (max-width: 760px) { .about-side > .skills { grid-template-columns: 1fr; } }
+
+/* A low screen, such as a phone on its side: the lists of the gate get the room. */
+@media (max-height: 600px) { .sheet:has(.set-out) { padding-top: 12px; padding-bottom: 12px; gap: 9px; } .sheet:has(.set-out) .head-words p { display: none; } .set-out { gap: 9px; } .set-out .step-well { padding: 8px 14px 10px; gap: 7px; } .set-out .ways > * { min-height: 0; height: 62px; } .set-out .ways > * svg.scene { height: 100%; } }

@@ -74,6 +74,7 @@ async function home() {
 
 /** One creature, one staff: a staff gets better and takes a way, and out there both do what they learned. */
 async function builds() {
+  { const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.campView.hideWelcome(); tinies.game.unlockAll(); }); await until(p, '"have everything" gives every kind and every staff at its best', () => { const { camp, db } = tinies; return db.trip.friends.every((f) => camp.animals.some((a) => a.species === f.id && a.best === 5 && !a.guest)) && db.trip.staffs.every((s) => camp.staffs[s.id] === 3); }); await p.evaluate(() => tinies.campView.show('gate')); await shot(p, 'builds-everything'); await p.context().close(); }
   const p = await open('?fresh&seed=1'); await p.evaluate(() => { const { game, camp, campView } = tinies; for (let i = 0; i < 4; i++) game.giveMaterials(); campView.hideWelcome(); camp.animals[0].start = 3; campView.show('stables', 1); });
   await until(p, 'the stables say what it can do', () => document.querySelectorAll('.about-side .skill').length === 4 && document.querySelectorAll('.about-side .skill.later').length === 1); await shot(p, 'builds-stables');
   await p.evaluate(() => tinies.campView.show('bench')); for (const n of [2, 3]) { await p.click('[data-staff=horn]'); await until(p, `the horn at level ${n}`, (n) => tinies.camp.staffs.horn === n, n); }
