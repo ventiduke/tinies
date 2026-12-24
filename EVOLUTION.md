@@ -1,7 +1,7 @@
 # Evolution as discovery: six ways to do it
 
-Step 6a of `NEXT.md`. **Nothing here is built. The designer picks one, or a mix.** The suggestion is **F**,
-the designer's own: three pures for each creature, everything in between to discover, and a pack of ten.
+Step 6a of `NEXT.md`. **The designer picked F, the mountain, and it is built:** `TRIP.md`, "Evolution", says how it works now and has the
+numbers. This page is what was compared before, with the numbers of then. "Today" below means before that.
 
 **Today:** each of the seven friends has two fixed forms. You see both, reach level 3 once, pay at the changing
 stones, and can switch back and forth. It is clear, but there is nothing to find out: it is a shop.
@@ -87,7 +87,7 @@ and they broke 3.2 to 3.8 nests (3.0 without). So none is a trap, and all help a
 - **New to draw:** almost nothing. Colour, size and all ten signs exist. A first, faint sign (a few sparks, a few drops) would help, since the first small step is hard to see.
 - **Weak side:** more rules than today, and a creature one likes just as it is may change. So the stones can also **hold it still**, for free.
 
-## F. The mountain (suggested)
+## F. The mountain (picked, and built)
 
 The designer's idea, worked out. **Each creature has three pures. Everything in between is there to be discovered. What you find becomes a card.**
 
@@ -286,6 +286,8 @@ Its three steps, each playable:
 3. **The higher floors:** what makes them special, and the best of each creature.
 
 ## To decide
+
+*Decided: 1 to 4 as suggested. 5: every floor is harder and stronger, from floor 2 with a borrowed trick, and the peak can be reached, barely.*
 
 1. **Build step 1?**
 2. **How does a player get the two other pures?** Suggestion: with heartstones, as today. The shop sells the corners, and the middle must be discovered. Bought ones are kept.

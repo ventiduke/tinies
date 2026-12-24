@@ -102,7 +102,7 @@ test('a save with a stock of creatures becomes one of each kind, and nothing the
   const camp = C.createCamp(db); camp.animals = [['emberMite', null, 2], ['emberMite', 'furnaceMite', 5], ['puddleSlug', null, 3], ['emberMite', 'cinderBrood', 1], ['frostSnail', null, 1], ['frostSnail', null, 1]].map(([species, form, best], i) => ({ id: i + 1, species, form, best, trips: 1, tired: false }));
   camp.party = [2, 3]; camp.nextId = 7; camp.stables = 1; camp.stores = {};
   const c = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp;
-  assert.deepEqual(c.animals.map((a) => a.species), ['emberMite', 'puddleSlug', 'frostSnail']); assert.deepEqual(c.animals[0].forms, ['furnaceMite', 'cinderBrood']); assert.equal(c.animals[0].best, 5);
+  assert.deepEqual(c.animals.map((a) => a.species), ['emberMite', 'puddleSlug', 'frostSnail']); assert.deepEqual(Object.keys(c.animals[0].known).sort(), ['0060', '6000']); assert.equal(c.animals[0].form, 'emberMite/0060'); assert.equal(c.animals[0].best, 5);
   assert.deepEqual(c.party, [1, 3]); assert.equal(c.stores.heartstone, 3 * T.thanks.heartstone); assert.equal(C.guests(c).length, 0); assert.ok(C.rooms(db, c) >= 3);
 });
 
@@ -182,7 +182,7 @@ test('at home: a stronger staff leads one more, forms need a level and what was 
   C.togglePlace(camp, a.id); assert.deepEqual(camp.party, [b.id, a.id]); assert.equal(C.togglePlace(camp, a.id), 'out'); assert.equal(C.togglePlace(camp, b.id), 'last');
   C.store(camp, 'ash', 5); assert.equal(C.whyNotEvolve(db, camp, a.id, 'cinderBrood'), 'level');
   a.best = 3; assert.ok(C.evolveTo(db, camp, a.id, 'cinderBrood')); assert.equal(C.whyNotEvolve(db, camp, a.id, 'cinderBrood'), 'done');
-  assert.equal(C.whyNotEvolve(db, camp, a.id, 'furnaceMite'), 'needs', 'it can learn the other one too'); assert.ok(C.wear(camp, a.id)); assert.equal(a.form, null); assert.ok(!C.wear(camp, a.id, 'furnaceMite')); assert.ok(C.wear(camp, a.id, 'cinderBrood'));
+  assert.equal(C.whyNotEvolve(db, camp, a.id, 'furnaceMite'), 'needs', 'it can learn the other one too'); assert.equal(a.form, null); assert.ok(!C.wear(db, camp, a.id, '0060')); assert.ok(C.wear(db, camp, a.id, '6000')); assert.equal(a.form, 'emberMite/6000'); assert.ok(C.wear(db, camp, a.id)); assert.equal(a.form, null);
   assert.ok(C.pack(db, camp, 'ash', 1)); assert.equal(C.pack(db, camp, 'heartstone', 1), false, 'not for throwing');
   const back = C.loadCamp(C.saveCamp(camp, createJournal())); assert.deepEqual(back.camp, camp); assert.equal(C.loadCamp('nonsense'), null);
 });
@@ -206,9 +206,9 @@ test('a whole first trip can be won, and is the same every time', () => {
 });
 
 test('at home everyone roams, and every station can be reached', () => {
-  const camp = C.createCamp(db); camp.stables = 3; for (const f of T.friends) C.unlock(db, camp, f.id); camp.animals[0].form = 'furnaceMite'; assert.equal(C.guests(camp).length, 2);
+  const camp = C.createCamp(db); camp.stables = 3; for (const f of T.friends) C.unlock(db, camp, f.id); camp.animals[0].form = 'emberMite/0060'; assert.equal(C.guests(camp).length, 2);
   const sim = createSim(db, { seed: 2, journal: createJournal() }); enterCamp(db, camp, sim);
-  assert.equal(sim.agents.length, camp.animals.length); assert.ok(sim.agents.some((a) => a.form === 'furnaceMite'));
+  assert.equal(sim.agents.length, camp.animals.length); assert.ok(sim.agents.some((a) => a.form === 'emberMite/0060'));
   assert.equal(inside(campSolids(db), sim.player.pos, 0.6), null);
   const all = sim.agents; sim.agents = [];
   for (const s of T.home.stations) {

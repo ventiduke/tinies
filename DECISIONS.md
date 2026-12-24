@@ -350,6 +350,13 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B74 | **The map fills in where the player walks and where the drone flies, and keeps it after a fall.** Tab opens it out there, and the world waits. | A trip that goes wrong still gave something. Scouting counts twice. |
 | B75 | **At home the map hangs in the map room.** One can choose a gate there to start from. | A reason to build it. Without one, the gate still lists the old gates that are awake. |
 | B76 | **One flag, put on the map, with a marker out there.** It goes away once the player reaches it. It can also stand on blank paper. Nests are only on the map during a trip. | One goal is easy to follow, many markers are not. Nests are new on every trip, so an old one would be a lie. |
+| B77 | **Evolution is a map to discover, not a shop** (the designer's idea, option F). Three pures stand on the corners. Two of them are still bought. The 81 fields between them are only found by showing finds. | A find worth telling, and one that others can repeat: the map is the same for everybody. |
+| B78 | **Every floor is harder to reach and stronger** (the designer's rule). Heartstones: 1 to 6 a time. A try works 72% of the time on the first floor and 8% at the peak, and there are three. Strength: 1.1 to 1.8 times. | Scripted players need about 1, 3, 6, 12, 20 and 48 heartstones in all to reach floors 1 to 6. The same fight takes 77 seconds with three cards from the ground, 66 from floor 4, 47 from the peak. |
+| B79 | **Nobody loses anything by trying.** A creature learns or it does not. It keeps all it knew, until the player lets something go. | The designer: change or learn, never survive. |
+| B80 | **The best of all three lies on every floor, in the same place for everybody, and the fields beside it glimmer.** | Something to look for on each floor, not only at the top. The glimmer turns luck into a search. |
+| B81 | **Everyone sets out plain. A pack of ten decides what they can become:** at levels 2, 4 and 6 three cards, take one. At most three the same, plain ones fill up. | Building the pack is a choice at home, playing it is a choice out there. Few cards for one friend come up more often, many for three less. |
+| B82 | **Choosing waits for the player.** The friend shows C, the world stops while the cards are open, and nothing is lost by waiting. | Level-ups come in the middle of a fight. |
+| B83 | **From floor 2, an evolution borrows a trick from another kind.** | What is higher should be different as well as stronger. |
 
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.

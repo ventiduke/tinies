@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { createKit, matt, seeded, speck } from '../scenery/kit.js';
 import { ringStones } from '../../core/trip/trip.js';
+import { kindOf } from '../../core/trip/mountain.js';
+import { FUNDS, FUND_COLORS } from '../../core/vec.js';
 
 export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const T = db.trip, rand = seeded(909), group = new THREE.Group(), [rx, rz] = T.ring.at; group.visible = false; scene.add(group);
@@ -62,8 +64,11 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     else if (e.what === 'level') {
       bursts.hoop(p, e.radius, '#fff0b0', 0.42); bursts.hoop(p, e.radius * 0.6, color, 0.5); bursts.strong([p[0], 0.7, p[2]]); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
       bursts.spray(26, 'ember', [p[0], 0.2, p[2]], 1.6, 5.5, () => ({ from: 0.05 + rand() * 0.07, to: 0.01, life: 0.7 + rand() * 0.6, drag: 1.6, pull: 1, color: rand() > 0.5 ? '#ffe28a' : color }), 0.5); jolt(0.25 * close);
+    } else if (e.what === 'evolved') { // higher floors make a bigger moment of it
+      const up = FUND_COLORS[FUNDS[kindOf(db, e.species).up]], much = 1 + e.floor * 0.3; bursts.hoop(p, e.radius * 0.7, '#ffffff', 0.35); bursts.hoop(p, e.radius * 1.2, color, 0.6); bursts.strong([p[0], 0.7, p[2]]); bursts.twinkle(p, '#fff4c8'); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
+      bursts.spray(Math.round(24 * much), 'ember', [p[0], 0.3, p[2]], 1.4 * much, 6.5, () => ({ from: 0.05 + rand() * 0.08, to: 0.01, life: 0.8 + rand() * 0.7, drag: 1.5, pull: 1, color: e.floor && rand() > 0.5 ? up : rand() > 0.5 ? '#fff0b8' : color }), 0.5); jolt(0.3 * close);
     } else if (e.what === 'knack') {
-      bursts.hoop(p, e.radius, color, 0.34); bursts.status(e.status, [p[0], 0.5, p[2]]); landing(e.status, false, p, e.radius * 0.75); jolt(0.2 * close);
+      bursts.hoop(p, e.radius, color, 0.34); if (e.status) bursts.status(e.status, [p[0], 0.5, p[2]]); landing(e.status, !e.status, p, e.radius * 0.75); jolt(0.2 * close);
     } else if (e.what === 'tossed') { bursts.hoop(p, e.radius, color, 0.36); landing(e.status, e.smash, p, e.radius); jolt((e.smash ? 0.5 : 0.25) * close); }
     else if (e.what === 'levelLost') { bursts.hoop(p, 1.3, '#ff8a7a', 0.36); bursts.spray(12, 'ember', [p[0], 0.6, p[2]], 2.2, 2.6, () => ({ from: 0.07, to: 0.01, life: 0.5 + rand() * 0.3, drag: 1.5, pull: 5, color: rand() > 0.5 ? '#ff8a7a' : '#ffd28a' }), 0.3); bursts.spray(5, 'smoke', [p[0], 0.4, p[2]], 1, 0.7, { from: 0.15, to: 0.5, life: 0.5, drag: 3, color: '#e8d8c8', fade: 0.6 }); jolt(0.25 * close); }
     else if (e.what === 'outCold') { bursts.hoop(p, 2, '#ff8a7a', 0.5); bursts.spray(12, 'smoke', [p[0], 0.4, p[2]], 1.6, 1, { from: 0.2, to: 0.8, life: 0.8, drag: 3, color: '#b8a8a0', fade: 0.7 }); jolt(0.45 * close); }

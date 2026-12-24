@@ -63,7 +63,7 @@ Read `LOOK.md` first: its numbered checks are what a picture is judged by. Nearl
 | To change | Look in |
 |---|---|
 | A creature | `src/game/creatures/`, one file each, built from `parts.js`. The four with a model are in `assets/models/` |
-| What an evolution wears | `src/game/creatures/forms.js` |
+| What an evolution wears | `src/game/creatures/forms.js`. In between the pures it is mixed by itself |
 | Plants, ground, sky and light | `src/game/scenery/`. More to choose from in the nature library: `NATURE.md` |
 | Buildings, creatures, monsters, robots | Ready ones: `NATURE.md` and `CREATURES.md` |
 | The wild and its landmarks | `src/game/wild/` |

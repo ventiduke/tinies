@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'mountain'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -27,6 +27,7 @@ export function createDb(raw) {
     modes: modesOf(raw.modes),
     trip: tripOf(raw.trip),
     lands: raw.lands || null,
+    mountain: raw.mountain ? { ...raw.mountain, kind: byId(raw.mountain.kinds) } : null,
     buildings: raw.buildings ? { ...raw.buildings, land_: byId(raw.buildings.lands), building: byId(raw.buildings.buildings) } : null,
   };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
@@ -109,6 +110,13 @@ export function validate(db) {
     for (const s of T.staffs) if (!db.modes.item[s.id]) problems.push(`trip: staff ${s.id} has no attack`);
     for (const r of T.reactions) if (!db.effects[r.id]) problems.push(`trip: unknown reaction ${r.id}`);
     for (const id of T.drone.first) if (!T.sites.some((s) => s.id === id)) problems.push(`trip: the first trip knows an unknown site ${id}`);
+    if (db.mountain) {
+      const M = db.mountain, F = M.floors;
+      for (const f of T.friends) { const k = M.kind[f.id]; if (!k || new Set(k.at).size !== 3 || k.forms.some((id) => T.form[id]?.of !== f.id)) problems.push(`mountain: ${f.id} needs three corners and its two forms`); }
+      if (F.length !== M.parts + 1 || F.some((f, i) => i && (f.strength <= F[i - 1].strength || (i > 1 && (f.learn >= F[i - 1].learn || f.stones <= F[i - 1].stones))))) problems.push('mountain: every floor must be harder to reach than the one below, and stronger');
+      if (!db.materials[M.lift]) problems.push('mountain: nothing lifts');
+      for (const f of T.forms) if (f.knack && !M.tricks[f.knack.kind]) problems.push(`mountain: the knack of ${f.id} is not known`);
+    }
     if (!(T.drone.fuzzy < T.drone.range)) problems.push('trip: the picture of the drone must break up before the end of its reach');
     for (const s of T.sites) { if (!db.terrains[s.id]) problems.push(`trip: unknown site ${s.id}`); for (const id of [...(s.day || []), ...(s.night || [])]) if (!T.friend[id]) problems.push(`trip: ${s.id} holds unknown ${id}`); }
   }

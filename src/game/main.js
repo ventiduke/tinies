@@ -29,6 +29,7 @@ import { deserialize } from '../core/home.js';
 import { pet } from '../core/yard.js';
 import * as C from '../core/trip/camp.js';
 import * as H from '../core/trip/homeland.js';
+import * as M from '../core/trip/mountain.js';
 import { enterCamp, refreshCamp, nearStation, pettable, carry, hold, putDown, letGo } from '../core/trip/yard.js';
 
 const SAVE_KEY = 'tinies.trip.v1', OLD_SAVE = 'tinies.save.v1'; // the older game's save is read once and never changed
@@ -87,7 +88,7 @@ async function boot() {
   function carriedScene() {
     const row = carried.querySelector('.carried-scene'), a = C.animalOf(camp, camp.party[0]) || camp.animals[0];
     const picture = (url, cls) => { const i = document.createElement('img'); i.src = url || ''; i.alt = ''; i.className = cls; return i; };
-    const friend = view.pictures.creature(a.species, FUND_COLORS[baseCard(db, a.species).dominant], a.form);
+    const friend = view.pictures.creature(a.species, FUND_COLORS[baseCard(db, a.species).dominant], sim.mode?.friends?.groups.find((g) => g.animal === a.id)?.def.form || null);
     row.replaceChildren(picture(view.pictures.fallen(), 'you'), ...[0, 1, 2, 3].map(() => picture(friend, 'friend')));
   }
   /** Something changed at home: save, and bring the yard in line. */
@@ -126,7 +127,7 @@ async function boot() {
     campChanged: () => campChanged(),
     /** Debug: stock the stores, or have everything, so the menus of home can be tried straight away. */
     giveMaterials() { for (const id of ['heartstone', ...db.trip.throws.map((t) => t.id)]) C.store(camp, id, 6); campChanged(); campView.render(); },
-    unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; a.forms = C.formsOf(db, a.species).map((f) => f.id); } for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; H.haveEverything(db, camp); campChanged(); campView.render(); },
+    unlockAll() { camp.stables = db.trip.stables.upgrades.length; for (const f of db.trip.friends) C.unlock(db, camp, f.id); for (const a of camp.animals) { delete a.guest; delete a.spent; a.best = 5; const k = M.kindOf(db, a.species); k.pures.slice(1).forEach((key) => { a.known[key] = { pure: true }; }); for (const key of [...k.floors[0], ...k.gems, ...k.floors.slice(1, 5).flatMap((l) => l.slice(0, 5))]) if (!C.knows(db, a, key)) a.known[key] = { from: k.pures[0], find: 'ash' }; } for (const s of db.trip.staffs) camp.staffs[s.id] = s.most; camp.hearth = db.trip.hearth.length; H.haveEverything(db, camp); campChanged(); campView.render(); },
   };
 
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
@@ -300,6 +301,7 @@ async function boot() {
     const loose = !!sim.yard || !!sim.mode?.free; const look = sim.mode?.drone?.flying ? db.trip.drone : loose ? db.trip.eye : null; input.state.lowest = look ? look.lowest : -0.6; input.state.highest = look ? look.highest : 1;
     const out = sim.mode?.id === 'trip';
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
+    if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying && campView.canChoose()) { campView.show('choose'); input.releaseLock(); }
     if (fighting && out && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
     if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }

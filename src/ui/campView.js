@@ -1,5 +1,6 @@
 // The panels of home (src/core/trip/camp.js): the gate, the stables, the changing stones, the
-// workbench, the hearth, the cottage, and the land around it (homeland.js). Also what a trip brought, and the pause out in the wild.
+// workbench, the hearth, the cottage, and the land around it (homeland.js). Also what a trip brought, and the pause
+// out in the wild. The stones, the pack and choosing a card are in mountainView.js.
 
 import * as C from '../core/trip/camp.js';
 import * as H from '../core/trip/homeland.js';
@@ -10,6 +11,8 @@ import { h, button, materialPicture, sheet, swap, scroller, baseCard } from './p
 import { icon, badge } from './icons.js';
 import { landscape } from './landscape.js';
 import { createMapView } from './mapView.js';
+import { createMountainView } from './mountainView.js';
+import * as M from '../core/trip/mountain.js';
 
 const PATH = { grow: ['grow', 'Grows bigger with every level'], split: ['multiply', 'One more of them with every level'] };
 
@@ -23,7 +26,7 @@ export function createCampView(parent, ctx) {
   const camp = () => ctx.getCamp(), changed = () => { ctx.onChange(); render(); };
   const close = () => { if (root.hidden) return; root.hidden = true; current = null; ctx.onClose?.(); };
   root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
-  document.addEventListener('keydown', (e) => { if (root.hidden) return; if (e.code === 'Escape') close(); else if (e.code === 'Tab' && current?.kind === 'map') { e.preventDefault(); e.stopPropagation(); close(); } });
+  document.addEventListener('keydown', (e) => { if (root.hidden) return; if (current?.kind === 'choose' && /^(Digit|Numpad)[1-9]$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); evo.take(Number(e.code.at(-1)) - 1); return; } if (e.code === 'Escape' || (e.code === 'KeyC' && current?.kind === 'choose')) close(); else if (e.code === 'Tab' && current?.kind === 'map') { e.preventDefault(); e.stopPropagation(); close(); } });
 
   // ---- Pieces -----------------------------------------------------------------------------------
   /** A creature's picture, in the form it has. */
@@ -34,9 +37,9 @@ export function createCampView(parent, ctx) {
   }
   function itemPic(id) { const url = pictures.item(id), box = h('span', 'portrait'); box.style.setProperty('--dom', db.modes.item[id].color); if (url) { const img = h('img'); img.src = url; img.alt = ''; img.draggable = false; box.append(img); } return box; }
   const tile = (cls, pic, name, sub, ...more) => { const t = h('button', `tile ${cls}`, pic, h('span', 'tile-words', h('b', '', name), sub ? h('span', '', sub) : null), ...more); t.type = 'button'; return t; };
-  function animalTile(a, { chosen = false, sub = null } = {}) {
-    const def = friendDef(db, a.species, a.form);
-    const t = tile(chosen ? 'chosen' : '', face(a.species, a.form), def.name, sub ?? (a.guest ? (a.spent ? 'Needs a stall' : 'One trip only') : `Starts at ${a.start}`), h('span', 'tile-marks', def.status ? badge(db, def.status, { size: 20 }) : null, def.smash ? badge(db, 'smash', { size: 20 }) : null));
+  function animalTile(a, { chosen = false, sub = null, plain = false } = {}) {
+    const form = plain ? null : a.form, def = friendDef(db, a.species, form);
+    const t = tile(chosen ? 'chosen' : '', face(a.species, form), def.name, sub ?? (a.guest ? (a.spent ? 'Needs a stall' : 'One trip only') : `Starts at ${a.start}`), h('span', 'tile-marks', def.status ? badge(db, def.status, { size: 20 }) : null, def.smash ? badge(db, 'smash', { size: 20 }) : null));
     t.dataset.animal = a.id; if (a.guest) t.classList.add('guest'); if (!C.canGo(a)) t.classList.add('weary');
     return t;
   }
@@ -48,7 +51,7 @@ export function createCampView(parent, ctx) {
   // ---- The gate: who comes, what you carry, and when ------------------------------------------------
   function gate() {
     const c = camp(), most = C.power(c), slots = C.sackSlots(db, c), used = C.places(db, c.packed), s = sheet('Set out', 'Break nests, free who they hold, and get home. If you fall, everything in the sack is lost.', close, 'wide');
-    const who = scroller('who', 'tiles', c.animals.slice().sort((a, b) => c.party.includes(b.id) - c.party.includes(a.id) || C.canGo(b) - C.canGo(a)).map((a) => { const t = animalTile(a, { chosen: c.party.includes(a.id) }); t.disabled = !C.canGo(a); t.addEventListener('click', () => { if (C.togglePlace(c, a.id) === 'last') message = 'Somebody has to come along.'; changed(); }); return t; }));
+    const who = scroller('who', 'tiles', c.animals.slice().sort((a, b) => c.party.includes(b.id) - c.party.includes(a.id) || C.canGo(b) - C.canGo(a)).map((a) => { const t = animalTile(a, { chosen: c.party.includes(a.id), plain: true }); t.disabled = !C.canGo(a); t.addEventListener('click', () => { if (C.togglePlace(c, a.id) === 'last') message = 'Somebody has to come along.'; changed(); }); return t; }));
     const staffs = h('div', 'tiles staffs', T.staffs.filter((x) => c.staffs[x.id]).map((x) => { const t = tile(c.staff === x.id ? 'chosen' : '', itemPic(x.id), db.modes.item[x.id].name, `Leads ${C.power(c, x.id)}`); t.dataset.staff = x.id; t.title = db.modes.item[x.id].does; t.addEventListener('click', () => { C.takeStaff(c, x.id); changed(); }); return t; }));
     const bag = h('div', 'bag-slots'); let left = slots;
     for (const [id, n] of Object.entries(c.packed)) for (let k = n; k > 0; k -= T.sack.stack) { const b = h('button', 'bag-slot', materialPicture(pictures, id), h('b', '', `×${Math.min(k, T.sack.stack)}`)); b.type = 'button'; b.title = `Take one ${db.materials[id].name} out`; b.addEventListener('click', () => { C.pack(db, c, id, -1); changed(); }); bag.append(b); left -= 1; }
@@ -56,8 +59,7 @@ export function createCampView(parent, ctx) {
     const things = h('div', 'cost-row', T.throws.filter((t) => (c.stores[t.id] || 0) > (c.packed[t.id] || 0)).map((t) => { const b = h('button', 'need pick', materialPicture(pictures, t.id), `${c.stores[t.id] - (c.packed[t.id] || 0)}`); b.type = 'button'; b.dataset.pack = t.id; b.title = `${db.materials[t.id].name}: ${t.does}`; b.addEventListener('click', () => { if (!C.pack(db, c, t.id, 1)) message = 'The sack is full. Leave room for what you find.'; changed(); }); return b; }));
     const way = (time, name) => { const b = button([landscape(time), h('span', 'way-words', h('b', '', icon(time === 'day' ? 'sun' : 'moon'), name), h('span', '', time === 'day' ? 'Danger grows slowly' : 'More heartstones, more danger'))], () => ctx.onGo(time), `way ${time}`); b.id = `go-${time}`; return b; };
     s.body.classList.add('set-out');
-    const known = c.party.map((id) => C.animalOf(c, id)).filter((a) => a?.forms.length);
-    s.body.append(h('div', 'side', h('h4', '', `Who comes along: ${c.party.length} of ${most}`), who, known.length ? h('div', 'go-as', known.map((a) => wearing(a))) : null),
+    s.body.append(h('div', 'side', h('h4', '', `Who comes along: ${c.party.length} of ${most}`), who, evo.strip()),
       h('div', 'side', h('h4', '', 'You carry'), staffs, h('h4', '', `In the sack: ${used} of ${slots}`), bag, h('h4', '', 'From the stores, to throw'), things.childNodes.length ? things : h('p', 'empty', 'Nothing to throw yet. What you find out there can be thrown, or brought home.')),
       h('div', 'side ways-up', startGates(c), way('day', 'By day'), way('night', 'By night')));
     return s.el;
@@ -69,11 +71,6 @@ export function createCampView(parent, ctx) {
   }
 
   // ---- Stables and stones ---------------------------------------------------------------------------
-  /** Which of the forms it knows a creature goes out in. */
-  function wearing(a) {
-    const c = camp();
-    return h('div', 'wearing', [null, ...a.forms].map((id) => { const b = h('button', `wear ${a.form === id ? 'on' : ''}`, face(a.species, id), h('span', '', id ? T.form[id].name : db.species[a.species].name)); b.type = 'button'; b.dataset.wear = id || 'plain'; b.addEventListener('click', () => { C.wear(c, a.id, id); changed(); }); return b; }));
-  }
   function about(a) {
     const c = camp(), def = friendDef(db, a.species, a.form), out = c.party.includes(a.id), price = a.guest ? null : C.trainCost(db, c, a.id), top = T.training.length + 1;
     const take = button(out ? 'Leave it home' : 'Take it along', () => { if (C.togglePlace(c, a.id) === 'last') message = 'Somebody has to come along.'; changed(); }, out || a.guest ? '' : 'main', { take: a.id }); take.disabled = !C.canGo(a);
@@ -81,16 +78,13 @@ export function createCampView(parent, ctx) {
     return [h('div', 'about', face(a.species, a.form), h('div', '', h('h3', '', def.name), h('p', '', def.does), row2(def), h('div', 'row', take))),
       a.guest ? h('p', 'path weary', icon('home'), a.spent ? 'It has been on its one trip. With a stall of its own it can go again, and learn.' : 'It has no stall yet. From the holding pen it can go on one trip.')
         : h('div', 'train', h('div', '', h('b', '', 'Starting level'), h('div', 'leads', Array.from({ length: top }, (_, i) => h('i', i < a.start ? 'on' : '')))), price ? cost(price) : h('span', 'sewn', 'As high as it gets'), train),
-      ...loves(a), a.forms.length ? h('h4', '', 'Goes out as') : null, a.forms.length ? wearing(a) : null];
+      ...loves(a)];
   }
-  function formsFor(a, buy) {
-    const c = camp(), list = C.formsOf(db, a.species).filter((f) => !a.forms.includes(f.id));
-    if (!list.length) return h('p', 'hint', 'It knows every form.');
-    return h('div', 'forms', list.map((f) => {
-      const no = C.whyNotEvolve(db, c, a.id, f.id), def = friendDef(db, a.species, f.id);
-      const go = button(no === 'level' ? `Needs level ${f.level} on a trip` : no === 'guest' ? 'Needs a stall first' : 'Learn it', () => { if (C.evolveTo(db, c, a.id, f.id)) { ctx.onEvolve?.(a); changed(); } }, no ? '' : 'main', { form: f.id }); go.disabled = !!no;
-      return h('div', 'form-card', face(a.species, f.id), h('div', '', h('b', '', f.name), h('p', '', f.line), row2(def), buy ? cost(f.needs) : null, buy ? go : null));
-    }));
+  /** How far it has come at the stones, floor by floor. */
+  function learned(a) {
+    if (a.guest) return [];
+    const k = M.kindOf(db, a.species), mine = Object.keys(a.known), top = Math.max(0, ...mine.map((key) => M.floorOf(db, a.species, key)));
+    return [h('h4', '', 'What it learned'), h('div', 'train', h('div', '', h('b', '', mine.length ? `${mine.length + 1} of ${k.floors.flat().length} evolutions` : 'Nothing yet'), h('span', 'hint', top ? `Up to ${db.mountain.floors[top].name.toLowerCase()}` : 'The stones let it learn from what you find')), button('To the changing stones', () => { picked = a.id; current = { kind: 'stones' }; render(); }, '', { tostones: '' }))];
   }
   function stables() {
     const c = camp(), a = C.animalOf(c, picked) || C.guests(c)[0] || c.animals[0], most = C.rooms(db, c), next = C.roomCost(db, c), pen = C.guests(c), who = a.guest ? a : pen[0], s = sheet('The stables', `${c.animals.length} of ${T.friends.length} kinds found. Each needs a stall.`, close, 'wide');
@@ -99,14 +93,7 @@ export function createCampView(parent, ctx) {
     const list = h('div', 'tiles', C.residents(c).map(tileOf), Array.from({ length: Math.max(0, most - C.residents(c).length) }, () => h('span', 'tile room', 'Free stall')));
     s.body.classList.add('two-wide');
     s.body.append(scroller('stalls', 'side', h('div', 'room-row', h('div', '', h('b', '', `${most} of ${T.friends.length} stalls`), next ? cost(next) : null), more), list, pen.length ? h('h4', '', 'Holding pen: one trip each, until they have a stall') : null, pen.length ? h('div', 'tiles', pen.map(tileOf)) : null, h('h4', '', 'In the stores'), stores()),
-      scroller('about', 'side about-side', ...about(a), h('h4', '', 'Forms it could learn'), formsFor(a, false), a.guest ? null : button('To the changing stones', () => { picked = a.id; current = { kind: 'stones' }; render(); }, 'quiet')));
-    return s.el;
-  }
-  function stones() {
-    const c = camp(), open = C.residents(c).filter((x) => x.forms.length < C.formsOf(db, x.species).length), a = open.find((x) => x.id === picked) || open.find((x) => C.formsOf(db, x.species).some((f) => !C.whyNotEvolve(db, c, x.id, f.id))) || open[0], s = sheet('Changing stones', 'A creature learns a new form here. At home it can change back and forth.', close, 'wide');
-    s.body.classList.add('two-wide');
-    s.body.append(h('div', 'side', scroller('open', 'tiles', open.map((x) => { const t = animalTile(x, { chosen: x === a }); t.addEventListener('click', () => { picked = x.id; render(); }); return t; })), open.length ? null : h('p', 'empty', 'Everyone here knows every form. Free more kinds in the wild.'), h('h4', '', 'In the stores'), stores()),
-      scroller('forms', 'side about-side', a ? h('h4', '', `${db.species[a.species].name} could learn`) : null, a ? formsFor(a, true) : null));
+      scroller('about', 'side about-side', ...about(a), ...learned(a)));
     return s.el;
   }
 
@@ -183,8 +170,8 @@ export function createCampView(parent, ctx) {
   function cottage() {
     const c = camp(), J = ctx.getJournal(), s = sheet('The cottage', c.trips ? `${c.trips} trip${c.trips === 1 ? '' : 's'} so far.` : 'No trips yet. The gate is at the far end of the yard.', close, 'medium');
     const journal = button([icon('book'), 'Open the journal', h('kbd', '', 'J')], () => ctx.onJournal(), 'main'); journal.id = 'home-journal';
-    const known = db.reactions.filter((r) => reactionTier(db, J, r.id) !== 'unknown').length, kinds = T.friends.filter((f) => c.seen.includes(f.id)).length, forms = T.forms.filter((f) => c.seen.includes(f.id)).length;
-    const facts = h('dl', 'facts', [['Kinds found', `${kinds} of ${T.friends.length}`], ['Forms', `${forms} of ${T.forms.length}`], ['Reactions seen', `${known} of ${db.reactions.length}`], ['Hearth', `${c.hearth} of ${T.hearth.length}`]].map(([k, v]) => h('div', '', h('dt', '', k), h('dd', '', v))));
+    const known = db.reactions.filter((r) => reactionTier(db, J, r.id) !== 'unknown').length, kinds = T.friends.filter((f) => c.seen.includes(f.id)).length, learnt = c.animals.flatMap((a) => Object.keys(a.known).map((key) => M.floorOf(db, a.species, key)));
+    const facts = h('dl', 'facts', [['Kinds found', `${kinds} of ${T.friends.length}`], ['Evolutions', String(learnt.length)], ['Highest floor', learnt.length ? (Math.max(...learnt) === db.mountain.parts ? 'The peak' : String(Math.max(...learnt) || 'Ground')) : 'None yet'], ['Reactions seen', `${known} of ${db.reactions.length}`], ['Hearth', `${c.hearth} of ${T.hearth.length}`]].map(([k, v]) => h('div', '', h('dt', '', k), h('dd', '', v))));
     const reset = erase ? h('div', 'row ask', h('span', '', 'Erase every creature, the stores and the journal?'), button('Erase everything', () => { erase = false; last = null; ctx.onReset(); }, 'danger'), button('Keep it', () => { erase = false; render(); })) : h('div', 'row', button('Start over', () => { erase = true; render(); }, 'quiet'));
     s.body.classList.add('two', 'even'); s.body.append(h('div', 'side', report(), journal), h('div', 'side', facts, reset));
     return s.el;
@@ -196,20 +183,20 @@ export function createCampView(parent, ctx) {
     const m = Math.floor(r.seconds / 60), sec = String(Math.floor(r.seconds % 60)).padStart(2, '0'), todo = C.ideas(db, c), can = [];
     if (todo.bench.length) can.push(['bench', 'Workbench', todo.bench.some((x) => x !== 'sack') ? 'A staff can be made stronger' : 'The sack can be made wider']);
     if (todo.stables.length) can.push(['stables', 'The stables', todo.stables[0] === 'room' ? (C.guests(c).length ? `${db.species[C.guests(c)[0].species].name} could get a stall` : 'There is enough for a stall') : `${db.species[C.animalOf(c, todo.stables[0]).species].name} could start higher`]);
-    if (todo.stones.length) can.push(['stones', 'Changing stones', `${friendDef(db, C.animalOf(c, todo.stones[0]).species).name} can learn a form`]);
+    if (todo.stones.length) can.push(['stones', 'Changing stones', c.learn.fresh ? 'Show somebody what you found' : `${friendDef(db, C.animalOf(c, todo.stones[0]).species).name} can learn a pure form`]);
     if (todo.hearth.length) can.push(['hearth', 'The hearth', 'There is enough to feed the fire']);
     if (todo.land.includes('clear')) can.push(['land', 'The land around', 'There is enough to clear a piece']);
     if (todo.land.some((x) => x !== 'clear')) can.push(['lot', 'A free lot', `There is enough for a ${B.building[todo.land.find((x) => x !== 'clear')].name.toLowerCase()}`]);
-    const back = r.levels.map((l) => ({ a: C.animalOf(c, l.animal), level: l.level })).filter((x) => x.a);
+    const back = r.levels.map((l) => ({ a: C.animalOf(c, l.animal), level: l.level, form: l.form || null })).filter((x) => x.a);
     const s = h('section', 'sheet trip-result', h('header', 'sheet-head', h('h2', '', safe ? 'Home safe' : 'You fell'), h('p', '', safe ? (r.way === 'ring' ? 'The old ring brought you home.' : r.way === 'oldGate' ? 'The old gate is awake. You can start there from now on.' : 'Through the gate, with everything in the sack.') : 'The tiny ones carried you home. The sack is gone.')),
       h('div', 'result-cols', h('div', '', h('h4', '', safe ? 'You brought home' : 'Lost with the sack'), list.length ? h('div', 'tiles minis', list) : h('p', 'empty', 'Nothing this time.')),
-        h('div', '', h('h4', '', 'Your friends'), h('div', 'tiles minis', back.map(({ a, level }) => tile('mini', face(a.species, a.form), friendDef(db, a.species, a.form).name, null, h('span', 'tile-count', String(level))))), h('p', 'hint', `${m}:${sec} out there. ${r.nests} nest${r.nests === 1 ? '' : 's'} broken, ${r.reactions} reactions.${r.places ? ` ${r.places} new place${r.places === 1 ? '' : 's'} on the map.` : ''}`), Object.keys(r.grown || {}).length ? h('div', 'grown', h('h4', '', 'Grown at home'), h('div', 'cost-row', Object.entries(r.grown).map(([id, n]) => h('span', 'need have', materialPicture(pictures, id), `${n} × ${db.materials[id].name}`)))) : null)),
+        h('div', '', h('h4', '', 'Your friends'), h('div', 'tiles minis', back.map(({ a, level, form }) => tile('mini', face(a.species, form), friendDef(db, a.species, form).name, null, h('span', 'tile-count', String(level))))), h('p', 'hint', `${m}:${sec} out there. ${r.nests} nest${r.nests === 1 ? '' : 's'} broken, ${r.reactions} reactions.${r.places ? ` ${r.places} new place${r.places === 1 ? '' : 's'} on the map.` : ''}`), Object.keys(r.grown || {}).length ? h('div', 'grown', h('h4', '', 'Grown at home'), h('div', 'cost-row', Object.entries(r.grown).map(([id, n]) => h('span', 'need have', materialPicture(pictures, id), `${n} × ${db.materials[id].name}`)))) : null)),
       can.length ? h('div', 'todo', can.map(([kind, name, what]) => button([h('b', '', name), h('span', '', what)], () => { current = { kind, any: true }; spot = null; render(); }, '', { todo: kind }))) : null,
       h('div', 'row', button('To the yard', close, 'main', { done: '' })));
     return s;
   }
   function pause() {
-    const s = sheet('Out in the wild', 'The world waits.', close, 'small'), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1 to 5', 'commands. Or hold the right button'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['X', 'drop what is chosen, or let it out'], ['Shift', 'sprint'], ['Tab', 'map'], ['J', 'journal']];
+    const s = sheet('Out in the wild', 'The world waits.', close, 'small'), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1 to 5', 'commands. Or hold the right button'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['C', 'take a card from your pack, when a friend can change'], ['X', 'drop what is chosen, or let it out'], ['Shift', 'sprint'], ['Tab', 'map'], ['J', 'journal']];
     const ask = erase ? h('div', 'row ask', h('span', '', 'Give up? The sack is lost, as in a fall.'), button('Give up', () => { erase = false; close(); ctx.onGiveUp(); }, 'danger'), button('Stay', () => { erase = false; render(); })) : h('div', 'row', button('Go on', close, 'main'), button('Give up', () => { erase = true; render(); }, 'quiet'));
     s.body.append(h('div', 'keys', keys.map(([k, what]) => h('div', '', h('kbd', '', k), what))), ask);
     return s.el;
@@ -219,10 +206,14 @@ export function createCampView(parent, ctx) {
   const paper = createMapView({ db, camp, trip: ctx.getTrip, player: ctx.getPlayer, onFlag: ctx.onFlag, onStart: (key) => { C.startAt(camp(), key); ctx.onChange(); }, note: () => render() });
   const map = () => paper.panel(close, spot && !ctx.getTrip() ? h('div', 'map-foot', button('Change this lot', () => { current = { kind: 'lot' }; render(); }, 'quiet', { lot: '' })) : null);
 
-  const PANELS = { map, land, lot, gate, stables, stones, bench, hearth, cottage, result, pause };
+  // ---- Evolution (mountainView.js) ---------------------------------------------------------------------------
+  const evo = createMountainView({ db, pictures, camp, changed, render: () => render(), close, sheet: (title, sub, cls) => sheet(title, sub, close, cls), face, cost, trip: ctx.getTrip, onEvolve: ctx.onEvolve, pick: (id) => { picked = id; render(); }, go: (kind) => { current = { kind }; render(); } });
+  const stones = () => evo.stones(picked), { pack, choose } = evo;
+
+  const PANELS = { pack, choose, map, land, lot, gate, stables, stones, bench, hearth, cottage, result, pause };
   function render() {
     if (!current) return;
-    const el = PANELS[current.kind]();
+    const el = PANELS[current.kind](); if (!el) { close(); return; }
     if (message) { const note = h('div', 'say', message); note.id = 'home-flash'; el.append(note); message = ''; }
     swap(root, el);
   }
@@ -232,7 +223,7 @@ export function createCampView(parent, ctx) {
     get kind() { return current?.kind ?? null; },
     /** Open a panel: gate, stables (with an animal), stones, bench, hearth, cottage, pause, or land and lot with where it is. */
     show(kind, animal = null) { current = { kind }; if (kind === 'map') paper.fresh(); if (kind === 'land' || kind === 'lot' || kind === 'map') spot = animal; else if (animal != null) picked = animal; erase = false; welcome.hidden = true; root.hidden = false; render(); },
-    hide: close, render,
+    hide: close, render, canChoose: () => evo.canChoose(),
     result(summary) { last = summary; this.show('result'); },
     /** The first thing a new player reads. */
     welcome() {

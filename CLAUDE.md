@@ -36,6 +36,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
 | `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, the drone and what is known (`drone.js`), camp and its save. `TRIP.md` says what each part is for |
+| `src/core/trip/mountain.js`, `data/mountain.json` | Evolution: the 84 evolutions of each kind on seven floors, what a find can teach, what each is worth. `camp.js` keeps what is known and the pack, `friends.js` deals the cards on a trip, `src/ui/mountainView.js` shows all of it |
 | `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`). `map.js` remembers which squares were seen, `src/ui/mapView.js` draws them |
 | `src/core/trip/homeland.js`, `yard.js`, `data/buildings.json` | The home the player builds: land, lots, buildings, who loves what (`homeland.js`); walking around, carrying, visiting (`yard.js`) |
 | `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
@@ -48,7 +49,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
 Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before making a creature and `EFFECTS.md` before making an effect: it may be there already. Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
-`NEXT.md` for what to build next, `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: options, nothing built), and `DECISIONS.md` for why things are as they are.
+`NEXT.md` for what to build next, `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: the options that evolution was picked from), and `DECISIONS.md` for why things are as they are.
 
 ## Rules
 

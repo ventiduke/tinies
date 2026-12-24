@@ -39,18 +39,19 @@ export function createPortraits(renderer, db, bodiesOf, materials, wearForm = nu
       b.rotation.y = 0.55 + (swarm ? rand(-0.3, 0.3) : 0);
       group.add(b);
     });
-    const url = shoot(group);
+    const loose = bodies.map((b) => b.userData.wears?.turning).filter(Boolean), url = shoot(group, 0.26, loose.length ? 1.12 : 1, loose);
     for (const s of skins) s.mat.dispose();
     group.traverse((o) => o.skeleton?.dispose());
     return url;
   }
 
-  /** Photograph anything that fits in a group, from the front and a little above. */
-  function shoot(group, lift = 0.26, room = 1) {
+  /** Photograph anything that fits in a group, from the front and a little above. What is `loose` may stick out of the picture. */
+  function shoot(group, lift = 0.26, room = 1, loose = []) {
     const { scene, camera, target, canvas, pixels } = studio ||= setUp();
     scene.add(group);
     group.updateMatrixWorld(true);
-    box.setFromObject(group); box.getCenter(mid); box.getSize(span);
+    const on = loose.map((m) => m.parent); for (const m of loose) m.removeFromParent();
+    box.setFromObject(group); on.forEach((b, i) => b.add(loose[i])); box.getCenter(mid); box.getSize(span);
     const far = room * (Math.max(span.y, Math.hypot(span.x, span.z) * 0.66) * 0.5) / Math.tan((camera.fov / 360) * Math.PI);
     camera.position.set(mid.x, mid.y + far * lift, mid.z + far); camera.lookAt(mid);
     const before = { target: renderer.getRenderTarget(), shadows: renderer.shadowMap.enabled, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
