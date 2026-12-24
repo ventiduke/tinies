@@ -7,7 +7,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 |---|---|---|---|
 | ~~1~~ | Drone: fly ahead and tag things. **Done**, try it with R | Small | Cloud |
 | ~~2~~ | A home you build yourself. **Done**, try it at the signs along the fence | Medium | Cloud |
-| **3** | A big, open wild. **Walk on past the edge, and wake an old gate.** The map is left | Large | Cloud, speed checked by the designer |
+| ~~3~~ | A big, open wild, with a map. **Done**, walk on past the edge, wake an old gate, press Tab | Large | Speed still to be checked by the designer |
 | **4** | Sky, trees, grass, clouds | Medium | Cloud, speed checked by the designer |
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
 | **6** | Evolution as discovery | Design first | The options are in `EVOLUTION.md`, the designer picks |
@@ -59,8 +59,7 @@ It was one fixed square of 120 metres, five places, one gate. It should feel end
 - [x] 3a. The rules, without pictures: `src/core/trip/world.js` and `wilds.js`, numbers in `data/lands.json`. Same seed, same world. Solids are looked up by square
 - [x] 3b. Draw it in squares around the player, without a jolt: `src/game/wild/squares.js`, out of the nature library (B69 to B73 in `DECISIONS.md`)
 - [x] 3c. Difficulty by distance, with near, middle and far in `tools/balance.js`
-- [x] 3d, first half. Old gates to find and wake, and choosing one at home
-- [ ] 3d, second half. A map that fills in, and the map room showing it. `world.js` knows what lies in each square, and `camp.wild` is saved: add the squares that were seen
+- [x] 3d. Old gates to find and wake, choosing one at home, a map that fills in (`src/core/trip/map.js`, `src/ui/mapView.js`), and the map room showing it (B74 to B76)
 
 *Done when* you can walk two minutes in any direction and keep finding something worth stopping for.
 

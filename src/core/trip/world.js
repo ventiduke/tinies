@@ -59,11 +59,12 @@ export function createWorld(db, seed = 1) {
   function cell(i, j) {
     const k = key(i, j); let c = cells.get(k); if (c) return c;
     const mid = [(i + 0.5) * S, (j + 0.5) * S], r = createRng(mix(seed, i, j, 1));
-    c = { key: k, i, j, mid, box: [i * S, j * S, (i + 1) * S, (j + 1) * S], middle: isMiddle(i, j), kind: 'woods', at: mid, radius: 0, turn: 0, flip: false, land: null, mark: null, gate: null, solids: [], trees: [], bushes: [] };
+    c = { key: k, i, j, mid, box: [i * S, j * S, (i + 1) * S, (j + 1) * S], middle: isMiddle(i, j), kind: 'woods', at: mid, radius: 0, turn: 0, flip: false, land: null, mark: null, gate: null, wood: null, solids: [], trees: [], bushes: [] };
     cells.set(k, c); if (c.middle) { c.kind = 'middle'; return c; }
     const gate = gateOf(...blockAt(...mid));
     c.kind = gate.key === k ? 'gate' : what(i, j); c.turn = r.range(0, 6.283); c.flip = r.chance(0.5);
     const J = L.jitter, move = (room) => { const most = Math.min(J, S / 2 - room - 1); c.at = [mid[0] + r.range(-most, most), mid[1] + r.range(-most, most)]; };
+    if (c.kind === 'woods') c.wood = L.woods[mix(seed, i, j, 22) % L.woods.length];
     if (c.kind === 'gate') { c.gate = gate; c.radius = L.gates.clear; }
     else if (c.kind === 'mark') { c.mark = markOf(i, j); c.flip = false; c.radius = c.mark.radius; move(c.radius + 2.5); c.solids = placePiece(c.mark.solids, c.at, c.turn, c.flip); }
     else if (c.kind === 'land') {
@@ -106,11 +107,13 @@ export function createWorld(db, seed = 1) {
       const c = cell(...square(pos[0], pos[2])); if (c.middle) lands.forEach(see); else see(c.land);
       return best;
     },
+    /** What a whole square is called on the map. */
+    titleOf: (c) => (c.middle ? L.names.middle : c.wood || c.mark || c.land || { name: L.names.gate }).name,
     /** What to call a place, or null in the open. */
     nameAt(pos) {
       const land = world.landAt(pos); if (land) return land.name;
       const c = cell(...square(pos[0], pos[2])), near = Math.hypot(pos[0] - c.at[0], pos[2] - c.at[1]) < c.radius + 3;
-      return c.kind === 'woods' ? L.names.woods : near && c.mark ? c.mark.name : near && c.gate ? L.names.gate : null;
+      return c.wood ? c.wood.name : near && c.mark ? c.mark.name : near && c.gate ? L.names.gate : null;
     },
     /** The solid things of the whole world, looked up by place. `more` are extra ones, like the stones of the old ring. */
     solids(more = []) {

@@ -136,3 +136,17 @@ test('landmarks are made of pieces that exist, and gates to start at come closes
   assert.deepEqual(list.map((g) => g.key), [null, '4,-1', '9,-1']); assert.equal(list[1].way, 'east');
   assert.equal(startAt(camp, '4,-1'), true); assert.equal(startAt(camp, '1,1'), false); assert.equal(camp.wild.from, '4,-1');
 });
+
+test('the map fills in where the player or the drone goes, and is kept after a fall', async () => {
+  const M = await import('../src/core/trip/map.js'), camp = C.createCamp(db, 4), sim = createSim(db, 5, { journal: createJournal() });
+  C.beginTrip(db, camp, sim); const mode = sim.mode, size = db.lands.cell, before = mode.map.seen.size;
+  sim.player.pos = [0, 0, size * 3.5]; for (let k = 0; k < 40; k++) sim.step(1 / 60);
+  assert.ok(mode.map.seen.has('0,3') && !mode.map.seen.has('0,9') && mode.map.seen.size > before); assert.ok(![...mode.map.seen].some((k) => mode.world.cell(...k.split(',').map(Number)).middle), 'the middle is always known');
+  mode.map.look([0, 6, size * 8.5], true); assert.ok(mode.map.seen.has('0,8'), 'the drone sees too');
+  mode.map.flag = [0, size * 3.5]; mode.map.look(sim.player.pos); assert.equal(mode.map.flag, null, 'a flag is gone once one is there'); mode.map.flag = [500, 20];
+  const seen = mode.map.seen.size; mode.finish(false); const r = C.endTrip(db, camp, sim); assert.equal(r.places, seen); assert.equal(camp.wild.seen.length, seen); assert.deepEqual(camp.wild.flag, [500, 20]);
+  const back = C.loadCamp(C.saveCamp(camp, createJournal()), db); assert.deepEqual(back.camp.wild, camp.wild);
+  C.beginTrip(db, camp, sim); assert.ok(sim.mode.map.seen.has('0,8') && sim.mode.map.fresh === 0, 'nothing here is new');
+  const w = createWorld(db, 4), c = w.cell(0, 3), a = M.about(w, c); assert.ok(a.name && a.tier.name && a.metres > 0); assert.equal(M.known(w, camp.wild.seen).squares, seen);
+  delete camp.wild.seen; delete camp.wild.flag; camp.wild.gates.push('4,-1'); assert.deepEqual(C.loadCamp(C.saveCamp(camp, createJournal()), db).camp.wild.seen, ['4,-1'], 'an older save knows its gates');
+});

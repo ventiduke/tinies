@@ -35,7 +35,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
 | `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, the drone and what is known (`drone.js`), camp and its save. `TRIP.md` says what each part is for |
-| `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`) |
+| `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`). `map.js` remembers which squares were seen, `src/ui/mapView.js` draws them |
 | `src/core/trip/homeland.js`, `yard.js`, `data/buildings.json` | The home the player builds: land, lots, buildings, who loves what (`homeland.js`); walking around, carrying, visiting (`yard.js`) |
 | `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
 | `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, four a gamble, `lazy` worse than `lead`. `reach=middle` or `far` goes farther out |

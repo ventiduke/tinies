@@ -1,6 +1,14 @@
 {
   "cell": 60,
-  "names": { "woods": "Woods", "gate": "Old gate" },
+  "map": { "walk": 26, "fly": 34, "there": 7 },
+  "woods": [
+    { "id": "pine", "name": "Pine wood", "color": "#2f6440" },
+    { "id": "oak", "name": "Oak wood", "color": "#4a8038" },
+    { "id": "birch", "name": "Birch wood", "color": "#86ad45" },
+    { "id": "maple", "name": "Red wood", "color": "#c8552c" },
+    { "id": "blossom", "name": "Blossom wood", "color": "#e79ab8" }
+  ],
+  "names": { "middle": "The first gate", "gate": "Old gate" },
   "gates": { "every": 6, "inner": 4, "clear": 11, "start": 8, "reach": 3.4 },
   "share": { "mark": 0.28, "woods": 0.55 },
   "nest": 0.72,

@@ -346,6 +346,9 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B71 | **The big wild is drawn with the nature library.** Each land has its own trees, and there are five kinds of woods: pine, oak, birch, red maple, blossom. It loads after the rest of the game. | They are places to remember: "left at the red wood". The game starts as fast as before. |
 | B72 | **Old gates sleep, about one for every 360 m.** Waking one takes as long as the ring, calls foes, and brings you home. From then on it is a way home and a place to start. | Going far is worth it even without a nest, and the far wild comes within reach. |
 | B73 | **Farther from any gate is harder and pays more,** in three steps (`tiers` in `data/lands.json`): from 120 m, and from 185 m. All gates count, also those that sleep. | Scripted trips for two nests come home nearly always from close by, mostly from farther out, and about half the time from the far wild. |
+| B74 | **The map fills in where the player walks and where the drone flies, and keeps it after a fall.** Tab opens it out there, and the world waits. | A trip that goes wrong still gave something. Scouting counts twice. |
+| B75 | **At home the map hangs in the map room.** One can choose a gate there to start from. | A reason to build it. Without one, the gate still lists the old gates that are awake. |
+| B76 | **One flag, put on the map, with a marker out there.** It goes away once the player reaches it. It can also stand on blank paper. Nests are only on the map during a trip. | One goal is easy to follow, many markers are not. Nests are new on every trip, so an old one would be a lie. |
 
 The numbers below are from before these changes. After them, with 12 trips each: two nests, home every time;
 all five, home 9 times by day and 4 by night, often with every friend back at level 1.

@@ -48,6 +48,7 @@ const PATHS = {
   weight: 'M12 2a3.500 3.500 0 0 1 3.200 5H19l3 14H2L5 7h3.800A3.500 3.500 0 0 1 12 2zm0 2a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z',
   sun: 'M12 6.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11zM11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM3.800 5.200l1.400-1.400 2.100 2.100-1.400 1.400zM16.700 18.100l1.400-1.400 2.100 2.100-1.400 1.400zM18.800 3.800l1.400 1.400-2.100 2.100-1.400-1.400zM5.900 16.700l1.400 1.400-2.100 2.100-1.400-1.400z',
   moon: 'M14.500 2a10 10 0 1 0 7.300 14.800A8.500 8.500 0 0 1 14.500 2z',
+  flag: 'M4 2h2.500v20H4zM8 3l13 4.500L8 12.500z',
   home: 'M12 2 1.500 11.500H5V21h5v-6h4v6h5v-9.500h3.500z',
   book: 'M3 3.500c3.500-1 6.500-.5 8 1.200V21c-1.800-1.500-4.700-1.900-8-1zM21 3.500c-3.500-1-6.500-.5-8 1.200V21c1.800-1.500 4.700-1.900 8-1z',
   stun: 'M12 2l2.500 6.500L21 9l-5 4.300L17.700 20 12 16.300 6.300 20 8 13.300 3 9l6.500-.5z',
@@ -55,6 +56,8 @@ const PATHS = {
 };
 const NS = 'http://www.w3.org/2000/svg';
 
+/** The shape of a filled icon, on a field of 24, to draw it inside another picture. */
+export const iconPath = (id) => PATHS[id] || PATHS.unknown;
 export const hasIcon = (id) => Object.hasOwn(PATHS, id);
 
 /** One icon as an SVG element. It takes the colour of the text around it unless `color` is given. */
