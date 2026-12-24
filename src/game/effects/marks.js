@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { BLEND, GLSL, light } from './air.js';
 import { LAND, landUniforms } from '../heights.js';
 
-export const MARKS = { ring: 0, burning: 1, wet: 2, frozen: 3, oiled: 4, sticky: 5, toxic: 6, charged: 7, glowing: 8, lure: 9, fear: 10, mist: 11, scorch: 12, rime: 13 };
+export const MARKS = { ring: 0, burning: 1, wet: 2, frozen: 3, oiled: 4, sticky: 5, toxic: 6, charged: 7, glowing: 8, lure: 9, fear: 10, mist: 11, scorch: 12, rime: 13, shade: 14 };
 const CAP = 120;
 
 export function createMarks(scene) {
@@ -18,7 +18,8 @@ export function createMarks(scene) {
     vertexShader: `${LAND} attribute vec4 say; varying vec2 vP, vW; varying vec3 vC, vV; varying vec4 vM; varying float vR; void main() { vP = position.xz; vC = instanceColor; vM = say; vR = length( instanceMatrix[ 0 ].xyz ); vec4 w = instanceMatrix * vec4( position, 1.0 ); w.y += landAt( w.xz ); vW = w.xz; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * laid( viewMatrix * w, 0.4 ); }`,
     fragmentShader: `varying vec2 vP, vW; varying vec3 vC, vV; varying vec4 vM; varying float vR; ${GLSL}
       vec2 bend( vec2 p, float d ) { float o = texture2D( uNoise, p ).g; return vec2( texture2D( uNoise, p + vec2( d, 0.0 ) ).g - o, texture2D( uNoise, p + vec2( 0.0, d ) ).g - o ); }
-      void main() {
+      void main() { if ( vM.x > 13.5 ) { float s_ = smoothstep( 1.0, 0.15, length( vP ) ) * vM.z; gl_FragColor = vec4( vec3( 0.01, 0.025, 0.05 ) * s_, s_ ); return; } // the soft shadow right under somebody
+
         float kind = floor( vM.x + 0.5 ), age = vM.y, seed = vM.w, r = length( vP ), px = fwidth( r ) + 0.001; vec2 far = vec2( fract( seed * 0.137 ), fract( seed * 0.291 ) );
         vec4 big = texture2D( uNoise, vW * 0.09 + far ), fine = texture2D( uNoise, vW * 0.31 + far ); vec3 V = normalize( vV ), c = vC; float a = 0.0, solid = 1.0, up = max( 0.0, dot( V, vec3( 0.0, 1.0, 0.0 ) ) );
         // The outline is uneven, but never further than a tenth from the true size.

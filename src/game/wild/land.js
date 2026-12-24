@@ -150,7 +150,7 @@ export function createWildLand(db, sky = null) {
     group: all, squares,
     /** On a trip the land goes on around the middle: `next` is its world, null where the wild has an edge. */
     enter(next, tod) { world = next; edge.visible = !next; open.visible = !!next; group.visible = true; where = null; squares.use(next, tod);
-      if (shaped === (next?.seed ?? null)) return; shaped = next?.seed ?? null; followLand(next, 0, 0); // the middle was built flat, and is laid over the hills of this world
+      const key = next ? `${next.seed} ${tod}` : null; if (shaped === key) return; shaped = key; followLand(next, 0, 0); // the middle was built flat, and is laid over the hills of this world
       if (next) { open.geometry.dispose(); open.geometry = grassTile([-half, -half, half], 2, next); }
       for (const o of group.children) drape(o, high, { flat: o.isMesh && o.material.depthWrite === false && o.renderOrder < 0 }); },
     /** Keeps the land in step with where the player is and what the camera sees. `now` builds what is close at once. */

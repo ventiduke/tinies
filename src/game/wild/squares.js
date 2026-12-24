@@ -43,13 +43,20 @@ function merged(list) {
   return out;
 }
 
-const mixTo = (c, to, k) => { if (k > 0) { k = Math.min(1, k); c[0] += (to.r - c[0]) * k; c[1] += (to.g - c[1]) * k; c[2] += (to.b - c[2]) * k; } }, LAND = Object.fromEntries(Object.entries({ rock: '#8d8a82', cliff: '#75726f', dry: '#b9ae68', lush: '#7dab52', high: '#a3a878', snow: '#f1f5f9', sand: '#cdbb8c', bed: '#5f8378' }).map(([k, v]) => [k, new THREE.Color(v)])), soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mixTo = (c, to, k) => { if (k > 0) { k = Math.min(1, k); c[0] += (to.r - c[0]) * k; c[1] += (to.g - c[1]) * k; c[2] += (to.b - c[2]) * k; } }, LAND = Object.fromEntries(Object.entries({ rock: '#8d8a82', cliff: '#75726f', band: '#a39d8f', mud: '#8c7b5c', dry: '#b9ae68', lush: '#7dab52', high: '#a3a878', snow: '#f1f5f9', sand: '#cdbb8c', bed: '#5f8378' }).map(([k, v]) => [k, new THREE.Color(v)])), soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+LAND.snow.multiplyScalar(1.18); // most of it lies in the shade of its own slope
+const DARK = Object.fromEntries(Object.entries(LAND).map(([k, c]) => [k, k === 'snow' ? new THREE.Color(c.r * 2.1, c.g * 1.2, c.b * 0.64) : new THREE.Color(c.r * 2.5, c.g * 1.45, c.b * 0.78)]));
 /** The colour of the land by its shape: sand by the water, dry where it is hot, stone where it is steep, snow on the tops. `c` is the grass, and is changed. */
 export function landColor(world, c, x, z, h, steep, chance) {
-  const q = (chance - 0.5) * 2, hot = soft(0.05, 0.42, world.relief.heat(x, z)); mixTo(c, LAND.dry, hot * 0.55); mixTo(c, LAND.lush, (1 - soft(1, 5, h)) * 0.6 * (1 - hot)); mixTo(c, LAND.high, soft(13, 26, h + q * 2) * 0.8);
-  mixTo(c, LAND.rock, soft(24, 34, h + q * 4) * 0.75); mixTo(c, LAND.snow, soft(33, 39, h + q * 3) * (1 - soft(0.8, 1.2, steep)));
-  mixTo(c, h > 26 ? LAND.cliff : LAND.rock, soft(0.66, 0.92, steep + q * 0.08)); mixTo(c, LAND.sand, (1 - soft(0.35, 0.95, h + q * 0.12)) * 0.95); mixTo(c, LAND.bed, 1 - soft(-0.5, 0.02, h)); return c;
+  const q = (chance - 0.5) * 2, L = dark ? DARK : LAND, hot = soft(0.05, 0.42, world.relief.heat(x, z)), wave = Math.sin(x * 0.055 + Math.sin(z * 0.04) * 1.7) + Math.sin(z * 0.061 + 2); mixTo(c, LAND.dry, hot * 0.55); mixTo(c, LAND.lush, (1 - soft(1, 5, h)) * 0.6 * (1 - hot)); mixTo(c, LAND.high, soft(13, 26, h + q * 2) * 0.8);
+  mixTo(c, L.rock, soft(24, 34, h + q * 3) * 0.75);
+  // Steep rock lies in layers, so a wall is never one flat colour.
+  const bare = soft(0.66, 0.92, steep + q * 0.05); if (bare > 0) { const layer = Math.sin(h * 1.55 + wave * 1.2 + q * 0.5); mixTo(c, layer > 0.45 ? L.band : layer < -0.5 ? L.cliff : L.rock, bare); }
+  if (h > 27) mixTo(c, L.snow, soft(32, 35, h + wave * 1.8 + q * 0.4) * (1 - soft(0.72, 1, world.steepAt(x, z, 5) + q * 0.05))); // by the lie of the land around, so it stays in one piece
+  mixTo(c, L.sand, (1 - soft(0.2, 0.62, h + q * 0.12)) * 0.95); mixTo(c, L.mud, (1 - soft(0.04, 0.2, h + q * 0.05)) * 0.9); mixTo(c, L.bed, 1 - soft(-0.5, 0.02, h)); return c;
 }
+/** By night the land is tinted blue. What is pale or grey by day gets that tint taken out again, or snow would shine like a lamp and rock turn black. */
+let dark = false; export const landByNight = (on) => { dark = on; };
 
 /** The grass of one square: uneven facets that meet the next square exactly at the rim. With a `world` it goes up and down. */
 export function grassTile([x0, z0, x1], step = 3, world = null) {
@@ -124,7 +131,7 @@ export function createSquares(mats, sky = null) {
   // Everything flat of a square is one mesh: later facets cover earlier ones, as paint would.
   const flat = matt(), paint = matt({ lay: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(); // the marks on a gate that sleeps, and on one that is awake
   // The land beyond the squares: what one sees from a hill, a mountain with its woods, a river that goes on.
-  const far = new THREE.Group(), beyond = new Map(), river = sky && createWater(sky, { real: true, shallow: '#7ccbd6', deep: '#2f86a8', waves: 0.45 }); group.add(far); group.visible = false; // until a trip starts
+  const far = new THREE.Group(), beyond = new Map(), river = sky && createWater(sky, { real: true, shallow: '#62b4c4', deep: '#26718f', waves: 0.45 }); group.add(far); group.visible = false; // until a trip starts
   let world = null, tod = null, tint = TINT.day;
 
   /** Builds a square in small steps. Each `yield` is a place to stop until the next frame. */
@@ -171,6 +178,9 @@ export function createSquares(mats, sky = null) {
     const leaf = (name, x, z) => { const kind = nature.info(name).leaves, color = leafColor(kind, season, speck(x, z, 3)); return color && night && kind === 'light' ? shade(color, -0.42) : color; }; // pale leaves would shine at night
     for (const s of c.trees) { const name = names[{ fir: 0, round: 1, slim: 2 }[s.shape]]; stand.push([name, { at: [s.at[0], root(...s.at, 0.4), s.at[1]], turn: s.turn, size: s.size * ROOM, tint: leaf(name, ...s.at) }]); }
     for (const b of c.bushes) { const name = id === 'ashField' ? 'feathergrass1' : speck(...b.at) < 0.5 ? 'bush1' : speck(...b.at) < 0.8 ? 'bush2' : 'berrybush1'; stand.push([name, { at: [b.at[0], root(...b.at, 0.3) - 0.03, b.at[1]], turn: b.turn, size: b.size * (id === 'ashField' ? 1.1 : 0.9), tint: leaf(name, ...b.at) }]); }
+    // Rocks and slabs that stick out of the steep places.
+    const crag = seeded(1 + (mix(world.seed, c.i, c.j, 33) % 2147483000)); let crags = 0;
+    for (let i = 0; i < 70 && crags < 16; i++) { const x = crag.range(x0 + 2, x1 - 2), z = crag.range(z0 + 2, z1 - 2), s = world.steepAt(x, z, 1.5); if (s < 0.95 || high(x, z) < 0.6) continue; crags += 1; const name = crag.pick(s > 1.3 ? ['clifflow1', 'slab1', 'boulder4'] : ['boulder1', 'boulder2', 'boulder3', 'slab1']), size = crag.range(0.7, 1.25); if (nature.has(name)) stand.push([name, { at: [x, high(x, z) - 0.5 * size * Math.min(1.4, s), z], turn: Math.atan2(high(x - 1.5, z) - high(x + 1.5, z), high(x, z - 1.5) - high(x, z + 1.5)), size }]); }
     if (c.mark?.pieces) { const p = placePiece(c.mark.pieces, c.at, c.turn); for (const s of p) stand.push([s.id, { at: [s.at[0], high(...s.at) - (/^(arch|boulder)/.test(s.id) ? 0.12 : 0), s.at[1]], turn: s.turn + c.turn, size: s.size, tint: leaf(s.id, ...s.at) }]); }
     const plantAll = function* (far) { const list = []; for (const [name, it] of stand) { if (!nature.unpacked(name, far)) yield; list.push([nature.shape(name, far), it, nature.info(name).wind || 0]); } if (own) list.push([own, { at: [0, 0, 0] }, 0]); const m = new THREE.Mesh(yield* planted(list, DIM[tod]), wood); m.castShadow = far; m.receiveShadow = true; return m; };
     if (stand.length || own) { v.far = yield* plantAll(true); v.base.add(v.far); }
@@ -191,6 +201,10 @@ export function createSquares(mats, sky = null) {
     if (kindOf) { under(kindOf.low[0], 26, 0.8, 1.3); under(kindOf.low[1], 14, 0.8, 1.2); under(kindOf.low[2], 6, 0.9, 1.4); under('log2', 2, 0.9, 1.3); }
     else { under('stones1', 5, 0.8, 1.5, outside); under(['lavender1', 'poppy1', 'daisy1'][mix(world.seed, c.i, c.j, 24) % 3], 14, 1, 1.4, outside); under('fern1', 5, 0.8, 1.3, outside); if (c.trees.length > 10) under('stump1', 1, 0.8, 1.1, outside); }
     if (id === 'marsh') { under('cattail1', 26, 0.8, 1.2, () => spot(0.84, 1.04)); pools.forEach(([x, z, r], i) => i % 2 && low.push([nature.shape('lotus1'), { at: [x + r * 0.3, high(x + r * 0.3, z - r * 0.2) + 0.02, z - r * 0.2], turn: i, size: 1.1 }, 0])); }
+    if (wet) for (let x = x0 + 1; x < x1; x += 2.2) for (let z = z0 + 1; z < z1; z += 2.2) { // reeds and stones along the water
+      const px = x + (speck(x, z, 5) - 0.5) * 2, pz = z + (speck(x, z, 6) - 0.5) * 2, h = high(px, pz), q = speck(x, z, 7); if (h < -0.3 || h > 0.4 || q > 0.42) continue;
+      const name = q < 0.26 ? 'cattail1' : h > 0.05 ? 'stones1' : 'boulder1'; if (nature.has(name)) low.push([nature.shape(name), { at: [px, h - 0.05, pz], turn: q * 40, size: name === 'boulder1' ? 0.35 + q * 0.4 : 0.8 + speck(x, z, 8) * 0.5, tint: name === 'cattail1' ? leaf(name, px, pz) : undefined }, nature.info(name).wind || 0]);
+    }
     if (id === 'ashField') under('drygrass1', 26, 0.8, 1.3, () => spot(0.9, 1.15));
     if (low.length) { const m = new THREE.Mesh(yield* planted(low, DIM[tod]), wood); m.receiveShadow = true; v.detail.add(m); } yield;
     if (id === 'sunlitClearing') {
@@ -214,7 +228,7 @@ export function createSquares(mats, sky = null) {
   /** The water in a square, where the land lies lower than 0: loose triangles that know how far the bank is and where it flows. */
   function waterIn(c, step) {
     if (!river) return null; const [x0, z0] = c.box, n = Math.round((c.box[2] - x0) / step), list = [], h = (i, k) => world.heightAt(x0 + i * step, z0 + k * step);
-    const at = (i, k) => { const x = x0 + i * step, z = z0 + k * step, r = world.relief.river(x, z), in_ = r.half - r.d; return in_ > -5 ? [x, z, Math.max(0, in_ + 0.6), r.way[0] * 1.5, r.way[1] * 1.5] : [x, z, Math.max(0, -h(i, k) * 4), 0, 0]; };
+    const at = (i, k) => { const x = x0 + i * step, z = z0 + k * step, r = world.relief.river(x, z), in_ = r.half - r.d; return in_ > -5 ? [x, z, Math.max(0, -h(i, k) * 6), r.way[0] * 1.5, r.way[1] * 1.5] : [x, z, Math.max(0, -h(i, k) * 4), 0, 0]; };
     for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) if (Math.min(h(i, k), h(i + 1, k), h(i, k + 1), h(i + 1, k + 1)) < 0.02) { const a = at(i, k), b = at(i, k + 1), d = at(i + 1, k + 1), e = at(i + 1, k); if ((i + k) % 2) list.push(a, b, d, a, d, e); else list.push(a, b, e, b, d, e); }
     return list.length ? river.pieces(list) : null;
   }
@@ -243,7 +257,7 @@ export function createSquares(mats, sky = null) {
     use(next, time) {
       group.visible = !!next; if (!next) return;
       if (world?.seed === next.seed && tod === time) { world = next; return; }
-      clear(); world = next; tod = time; climate.cool.value = time === 'night' ? 0.35 : 0; tint = TINT[time];
+      clear(); world = next; tod = time; landByNight(time === 'night'); climate.cool.value = time === 'night' ? 0.35 : 0; tint = TINT[time];
     },
     /**
      * Keeps the squares around `at` (the player, or the drone) in step, spending about `budget` milliseconds.

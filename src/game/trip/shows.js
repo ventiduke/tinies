@@ -4,7 +4,7 @@
 import { surface } from '../heights.js';
 
 /** What a throw, a trick or a reaction looks like: the effect, and how far it reaches at size 1. */
-const LANDS = { burning: ['firering', 2.9], wet: ['splash', 1.2], frozen: ['iceshards', 1.9], toxic: ['toxiccloud', 2], charged: ['thunderclap', 2.8], oiled: ['oilsplash', 1.3], smash: ['groundslam', 2.4] };
+const LANDS = { burning: ['firering', 2.9], wet: ['splash', 1.2], frozen: ['iceshards', 2.5], toxic: ['toxiccloud', 2], charged: ['thunderclap', 2.8], oiled: ['oilsplash', 1.3], smash: ['groundslam', 2.4] };
 const REACTS = { explosion: ['explosion', 2.8], steam: ['steam', 1.9], toxicCloud: ['toxiccloud', 2] };
 const FAR = 55, MOST = 14;
 

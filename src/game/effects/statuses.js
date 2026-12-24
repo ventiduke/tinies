@@ -60,7 +60,7 @@ const LOOKS = {
     }
     for (let i = 0; i < count(k, 1, 5); i++) { const q = t * 0.3 + i * 0.29, f = fract(q), [x, z] = at(i + Math.floor(q) * 2, 0.8); D.sprite('smoke', x, b.y + b.h * 0.5 * (1 - f) + 0.12, z, 0.16 + 0.24 * f, 0.1 + 0.12 * f, '#e2f5ff', { fade: 0.32 * Math.sin(f * 3.14), age: f, seed: i + Math.floor(q) }); } // cold air sinking
     for (let i = 0; i < 4; i++) { const g = Math.max(0, Math.sin(t * 2.4 + i * 1.9)) ** 14; if (g > 0.05) { const [x, z] = at(i * 3, 0.85); D.sprite('flash', x, b.y + b.h * (0.3 + 0.6 * speck(i, 7)), z, 0.16 * g, 0.16 * g, '#ffffff', { pull: 0.25, seed: i }); } }
-    if (b.held) for (const s of b.spots) D.draw('block', b.x + s[0], b.y + b.h * 0.42, b.z + s[1], [b.r * 1.45, b.h * 0.82, b.r * 1.45], '#b4e6ff', [0, b.yaw, 0], 0.72);
+    if (b.held) for (const s of b.spots) D.draw('block', b.x + s[0], b.y + b.h * 0.36, b.z + s[1], [b.r * 1.2, b.h * 0.62, b.r * 1.2], '#b4e6ff', [0, b.yaw, 0], 0.42);
   },
   oiled(D, k, b, t, at, floor, on) {
     floor.mark('oiled', b.x, b.z, b.r * (1.15 + 0.5 * k) + 0.2, '#17120e', { seed: b.seed });

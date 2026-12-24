@@ -18,7 +18,9 @@ export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() 
 /** Shadows of clouds, drifting over the land: 0 in the open, 1 in the middle of one. Soft and wide, so they are never taken for a mark on the ground. */
 const CLOUD_SHADOW = `
 uniform float uCloud, uTimeF;
-float puffAt( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); vec4 h = fract( sin( vec4( dot( i, vec2( 12.99, 78.23 ) ), dot( i + vec2( 1.0, 0.0 ), vec2( 12.99, 78.23 ) ), dot( i + vec2( 0.0, 1.0 ), vec2( 12.99, 78.23 ) ), dot( i + 1.0, vec2( 12.99, 78.23 ) ) ) ) * 4375.85 ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y ); }
+// In whole numbers, so that two neighbours agree on their corners however far out they are.
+float dotAt( ivec2 q ) { uint n = uint( q.x ) * 1597334677u ^ uint( q.y ) * 3812015801u; n = ( n ^ ( n >> 15u ) ) * 2246822519u; n ^= n >> 13u; return float( n & 65535u ) / 65535.0; }
+float puffAt( vec2 p ) { ivec2 i = ivec2( floor( p ) ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); vec4 h = vec4( dotAt( i ), dotAt( i + ivec2( 1, 0 ) ), dotAt( i + ivec2( 0, 1 ) ), dotAt( i + 1 ) ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y ); }
 float cloudAt( vec2 p ) { p = p * 0.042 + vec2( 0.045, 0.026 ) * uTimeF; return smoothstep( 0.5, 0.66, 0.7 * puffAt( p ) + 0.3 * puffAt( p * 2.3 + 7.0 ) ); }`;
 
 /**

@@ -206,6 +206,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       v.group.scale.setScalar(sizeMultiplier(a.rt));
       const cloaked = isCloaked(a.rt);
       if (v.side !== a.faction || v.sideHome !== !!sim.yard) { v.side = a.faction; v.sideHome = !!sim.yard; for (const s of v.skins) (s.mat.userData.side ||= { value: new THREE.Color() }).value.set(sim.yard ? 0x000000 : SIDE_EDGE[a.faction] ?? 0x000000); }
+      if (a.state === 'active' && sim.ground && a.pos[1] < 1.2) stands(a.pos, a.radius, time);
       if (a.state === 'active' && !sim.yard) floor.side(a.faction, a.pos[0], a.pos[2], a.radius * 1.15, a.faction === 'player' ? 0 : time * 0.25);
       const alive = sim.unitsAlive(a);
       const moving = Math.hypot(a.vel[0], a.vel[2]) > 0.3;
@@ -240,7 +241,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const b = v.body, grown = v.group.scale.x, cos = Math.cos(a.yaw), sin = Math.sin(a.yaw);
       b.x = px; b.y = py; b.z = v.group.position.z; b.yaw = a.yaw; b.held = frozen; b.spots.length = 0;
       for (let i = 0; i < Math.min(alive, b.all.length); i++) { const [x, z] = b.all[i], w = b.turned[i]; w[0] = (x * cos + z * sin) * grown; w[1] = (-x * sin + z * cos) * grown; b.spots.push(w); }
-      if (b.spots.length && a.on) for (const id in a.on) if (a.on[id] > 0) drawStatus(D, floor, id, 0.9, b, time);
+      if (b.spots.length && a.on) for (const id in a.on) if (a.on[id] > 0) drawStatus(D, floor, id, id === 'frozen' ? 0.5 : a.on.frozen > 0 ? 0.2 : 0.8, b, time); // in the ice nothing else shows much
       if (b.spots.length) for (const q of st) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, b, time);
     }
     for (const id of [...views.keys()]) if (!seen.has(id)) dropAgent(id);
@@ -273,9 +274,16 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   // ---- The player's own statuses, and dust under running feet -------------------------------
   const me = { x: 0, y: 0, z: 0, r: 0.42, h: 1.35, f: 0.42, yaw: 0, seed: 2, spots: [[0, 0]], held: false };
   let run = 0, wasUp = false;
+  /** Where somebody touches the land of a trip: a soft shadow, or rings on the water. */
+  function stands(pos, r, time) {
+    const deep = -high(pos[0], pos[2]);
+    if (deep > 0.08) for (let i = 0; i < 2; i++) { const f = (time * 0.7 + pos[0] * 0.1 + i * 0.5) % 1; floor.mark('ring', pos[0], pos[2], r * 1.1 + f * 0.9, '#e6faff', { strength: 0.75 * (1 - f) }); }
+    else floor.mark('shade', pos[0], pos[2], r * 1.7 + 0.1, '#000000', { strength: sim.wild?.time === 'night' ? 0.62 : 0.34 });
+  }
   function syncPlayerMarks(time, dt) {
     const p = sim.player, up = !p.onGround;
     if (p.state !== 'active') return;
+    if (sim.ground && !up) stands(p.pos, 0.5, time);
     [me.x, me.y, me.z] = p.pos; me.yaw = p.face ?? p.yaw; me.held = p.rt.frozenLock > 0;
     const on = sim.mode?.field?.on; for (const id in on || {}) if (on[id] > 0) drawStatus(D, floor, id, 0.9, me, time);
     for (const q of activeStatuses(p.rt)) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, me, time);

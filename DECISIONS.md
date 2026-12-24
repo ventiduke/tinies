@@ -355,6 +355,7 @@ the main game. `TRIP.md` has the whole frame in plain words.
 | B79 | **An evolution shows its mix in its coat,** and its floor in gems, rings and a star. | They could not be told apart. |
 | B80 | **Trips use the big effects library** for what is rare or important. It loads after the first picture. | The first load stays small, and the older effects stand in if it fails. |
 | B81 | **All menus share one frame:** icon, title, purpose, stores. Setting out has three steps, and the cottage lists what to do next. | Half empty panels and small text. |
+| B82 | **Snow, rock and sand get their own colours by night,** steep rock lies in layers, and foes on a trip have red rings. | A separate reviewer found snow glowing blue, rock nearly black, bare walls, and foes hard to pick out. |
 | B67 | **The sky moves:** clouds of heaped lumps at three heights, each at its own pace, bright at the edge near the sun. A sun disc, a moon with dark seas, a band of small stars, and now and then a falling star. | From the plan, 4a: it should feel alive while you stand still. All clouds are still one draw call. |
 | B68 | **Cloud shadows are wide and soft, strongest by day** (`shade` in `scenery/atmosphere.js`). | They must never look like a mark on the ground or hide a foe at night. |
 | B69 | **The hand-made land is the middle of an endless one.** Around it, a seed lays out squares of 60 m: a land, a landmark, woods or an old gate in each. | A first trip is as clear as before. Every place is made by hand and only put down by rules, so none is empty or broken. |

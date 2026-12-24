@@ -42,8 +42,8 @@ function droneScreen(db, { setClass, setVar, when }) {
 }
 
 export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
-  const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
-  side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', name, sack))); mid.append(wake);
+  const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), care = h('div', 'care'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
+  side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', care, name, sack))); mid.append(wake);
   const scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', word, dusk, deep, scout); side.append(top);
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false;
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
@@ -115,9 +115,10 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring, 'ring', p);
     for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span')), true), g.pos, 'gate', p);
     const flag = mode.map.flag; if (flag) metres(point('flag', [flag[0], 4, flag[1]], () => h('div', 'far flag', icon('flag'), h('span')), true), [flag[0], 0, flag[1]], '', p);
-    // A throw that would hit our own says so, right where it lands.
+    // A throw that would hit our own turns its ring red, and says who above the sack, where it covers nothing.
     const land = sim.player.aiming ? sim.throwLanding(1) : null, c = land && mode.caught(slot, land); mode.careless = !!c;
-    if (c) { const names = [...new Set(c.units.map((u) => u.group?.def.name))].filter(Boolean), e = point('care', [land[0], 1.1, land[2]], () => h('div', 'care', icon('worse'), h('span'))); if (e) setText(e.lastChild, `Hits ${[...(c.me ? ['you'] : []), ...names].join(' and ')}`); }
+    const hits = c ? [...new Map(c.units.map((u) => [u.group?.animal, u.group])).values()].filter(Boolean) : [];
+    when(care, c ? `${c.me} ${hits.map((g) => `${g.animal}${g.def.form}`).join()}` : '', () => (c ? [icon('worse'), h('span', '', 'This hits'), ...hits.map((g) => face(g.species, g.def.form)), c.me ? h('b', '', hits.length ? 'and you' : 'you') : null] : [])); setClass(care, 'on', !!c);
     const near = drone.flying ? null : mode.near();
     if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
       const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];

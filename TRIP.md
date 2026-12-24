@@ -58,6 +58,8 @@ a marker to walk to. At home it hangs in the map room.
 On top of a high hill is a **lookout**: you see 150 metres around, and the nests in sight get their markers. Each kind of land has its own ground, trees and
 finds, so you learn what to expect there. *Who* is about is new on every trip: a patrol, hunters, a sleeping brute, howlers, or a feast nobody guards.
 
+![A river, the view from a peak, the river by night, and a throw that would hit two friends](art/look/hills.jpg)
+
 **Three ways out.** The gate, always open and a long walk. An old gate, if you find one and hold your ground while it wakes:
 from then on it is a way home and a place to start. Or the far ring, deep in the wild, once the hearth has
 woken it: twelve seconds of holding your ground, and everything nearby hears it.

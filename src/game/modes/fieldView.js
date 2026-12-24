@@ -55,6 +55,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
   }
 
   const body = { x: 0, y: 0, z: 0, r: 0.5, h: 1, f: 0.4, yaw: 0, seed: 0, spots: [[0, 0]], held: false };
+  let sim_ = null;
   function foe(f, t) {
     const def = f.def, speed = Math.hypot(f.vel[0], f.vel[2]), run = clamp(speed / 2.4), beat = t * (def.heavy ? 6 : 11) + f.seed, s = f.size;
     let hop = Math.abs(Math.sin(beat)) * (def.heavy ? 0.05 : 0.16) * run * s, sy = 1 + 0.025 * Math.sin(t * 2 + f.seed), sx = 1, lean = run * 0.12, roll = Math.sin(beat) * 0.1 * run, y = 0, shake = 0;
@@ -71,6 +72,9 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
     C.copy(WHITE); if (cold) C.setRGB(1 + cold * 1.2, 1 + cold * 2.2, 1 + cold * 3); if (st.wet) C.multiplyScalar(0.82); if (f.hurt > 0) C.setRGB(3.4, 3, 3);
     put(f.kind, f.pos[0] + Math.sin(t * 60) * shake, y + hop, f.pos[2], f.yaw, lean, roll, s * sx, s * sy, C);
     if (f.kind === 'nest') { const beat2 = 0.5 + 0.5 * Math.sin(t * 2.4 + f.seed); D.glow(f.pos[0], 0.5, f.pos[2], 1.9, '#ff5a3a', 0.24 + 0.16 * beat2); D.shine(f.pos[0], 0.8, f.pos[2], '#ff6a42', 5 + 3 * beat2); floor.mark('ring', f.pos[0], f.pos[2], 1.9 + 0.1 * beat2, '#ff4a30', { strength: 0.35 }); }
+    if (sim_.ground && !def.still) { // whose side it is on, on the ground: points for the big ones, a small red ring in a crowd
+      if (f.size >= 0.8) floor.side('wild', f.pos[0], f.pos[2], f.radius * 0.95, t * 0.25); else floor.mark('ring', f.pos[0], f.pos[2], f.radius + 0.14, '#ff3b2c', { strength: 0.75 });
+    }
     if (def.heavy || f.size > 1) {
       Object.assign(body, { x: f.pos[0], z: f.pos[2], r: f.radius * 0.9, h: s * 0.9, f: Math.min(0.5, 0.18 + s * 0.16), yaw: f.yaw, seed: f.seed });
       for (const id in st) if (st[id].k > 0.12) drawStatus(D, floor, id, st[id].k, body, t);
@@ -145,7 +149,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt }
       return [...(mid ? [{ pos: mid, radius: Math.min(3.2, 0.8 + Math.sqrt(on.length) * 0.4) }] : []), ...F.foes.filter((f) => f.size > 1), ...F.foes.filter((f) => f.size <= 1).slice(0, 3)];
     },
     /** Bodies of all kinds in one draw call each, effects through the shared pieces. */
-    sync(sim, t, dt) {
+    sync(sim, t, dt) { sim_ = sim;
       rounds(sim, t);
       const F = sim.mode?.field; group.visible = !!F;
       if (shown !== F) { shown = F; for (const v of finds.values()) group.remove(v); finds.clear(); flying.length = swings.length = loops.length = 0; }
