@@ -8,6 +8,7 @@ import * as C from '../src/core/trip/camp.js';
 import { inReach, wayOut } from '../src/core/modes/foeMoves.js';
 import { createWorld } from '../src/core/trip/world.js';
 import { fight } from '../tools/big.js';
+import { skirmish } from '../tools/raids.js';
 import { loadDb, ROOT } from './helpers.js';
 
 const db = loadDb(), M = db.modes, STEP = 1 / 60, d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), movers = M.foes.filter((f) => f.moves);
@@ -98,6 +99,32 @@ test('there is a lair within reach of the first gate in every land, with room ar
     for (let k = 0; k < 24; k++) assert.ok(w.steepAt(c.at[0] + Math.sin(k) * 9, c.at[1] + Math.cos(k) * 9) < 0.6, 'flat enough to fight on');
   }
   for (const l of db.lands.lairs) { assert.ok(M.foe[l.boss].big); assert.ok(l.solids.every((s) => Math.hypot(...s.at) > 5), `${l.id} keeps its middle free`); } assert.ok(existsSync(`${ROOT}assets/nature/lairs.glb`));
+});
+
+test('a brute guards itself until it has struck, and its blow throws friends about unless they were called back', () => {
+  const D = out('brute', 6).F.defOf('brute'); assert.ok(D.guard < 0.5 && !D.move && D.moves.every((m) => m.heavy && m.windup >= 1 && m.rest > 1), 'time to see it, and time to use it');
+  const w = only(out('brute', 3), 'slam'), hurt = () => { const hp = w.f.hp; w.F.hurtFoe(w.f, 10); return hp - w.f.hp; };
+  until(w, () => w.f.act?.phase === 'windup'); assert.ok(Math.abs(hurt() - 10 * D.guard) < 1e-6); until(w, () => w.f.act?.phase === 'rest'); assert.ok(hurt() > 10);
+  const stand = (order) => { const v = only(out('brute', 7), 'slam'), u = v.F.addUnit('ember', [0, 0, v.f.pos[2] - 2], {}); v.F.order = u.order = { id: order }; u.hp = u.max = 500; v.p.pos = [0, 0, -36]; until(v, () => v.f.act?.phase === 'rest'); return [u.hp < 500, !!u.toss]; };
+  assert.deepEqual(stand('free'), [true, true]); assert.deepEqual(stand('gather'), [false, false]);
+  const d = only(out('brute', 3), 'slam'); until(d, () => d.f.act?.phase === 'windup' && d.f.act.t < 0.04); d.p.safe = 0.3; d.run(0.1); assert.ok(d.f.stun > 1.4 && d.F.openTo(d.f) > 1, 'a dodge opens it for longer');
+});
+
+test('nobody follows for ever: those who live here go home and mend, those who came hunting lose the trail', () => {
+  const C_ = M.field.chase, w = out('spinner', 6); w.run(0.5); assert.ok(w.f.hunt); w.f.hp *= 0.5; const hp = w.f.hp, home = w.f.home.slice();
+  w.p.pos = [0, 0, -30 - C_.far * 2]; w.run(C_.lose + 1); assert.ok(!w.f.hunt && w.seen.some((e) => e.what === 'gaveUp')); w.run(8); assert.ok(d2(w.f.pos, home) < 4 && w.f.hp > hp);
+  const r = out('shard', 8, { hunt: true, raider: true }); r.run(1); assert.ok(r.f.hunt); r.p.pos = [0, 0, -30 - C_.trail - 15]; r.run(C_.lose + 0.6); assert.ok(r.f.leaves); r.run(9); assert.equal(r.F.foes.length, 0, 'gone');
+  const near = out('shard', 8, { hunt: true, raider: true }); near.f.speed = 0; near.run(6); assert.ok(near.f.hunt, 'close by it stays on them');
+});
+
+test('a howler makes the small ones around it bold, and wolves go for whoever is alone', () => {
+  const w = out('howler', 9), s = w.F.addFoe('shard', [2, 0, w.f.pos[2]]), far = w.F.addFoe('shard', [30, 0, w.f.pos[2]]); w.f.speed = 0; w.run(0.5); assert.ok(w.F.riled(s) && !w.F.riled(far)); w.F.hurtFoe(w.f, 9999); w.run(1); assert.ok(!w.F.riled(s));
+  const v = out('wolf', 9), a = v.F.addUnit('stone', [0.8, 0, -29], {}), b = v.F.addUnit('stone', [7, 0, -28], {}); a.stun = b.stun = 9; v.run(0.4); assert.equal(v.f.target, b);
+});
+
+test('raids: standing still does not do, and leading beats only fighting', () => {
+  const many = (style, stage) => { const st = db.trip.danger.stages[stage]; return [1, 2, 3, 4, 5, 6].map((seed) => skirmish(db, { who: st.raid, tough: st.tough, bite: st.bite, seed, style })).filter((x) => x.won).length; };
+  assert.equal(many('idle', 0), 6, 'the first ones are easy'); assert.ok(many('idle', 2) <= 2); const s = many('silent', 2), c = many('careful', 2); assert.ok(c >= 5 && c > s, `${c} against ${s}`);
 });
 
 test('friends do not beat a big one by themselves', () => {

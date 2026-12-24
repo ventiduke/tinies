@@ -61,14 +61,19 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
     const def = f.def, speed = Math.hypot(f.vel[0], f.vel[2]), run = clamp(speed / 2.4), beat = t * (def.heavy ? 6 : 11) + f.seed, s = f.size;
     let hop = Math.abs(Math.sin(beat)) * (def.heavy ? 0.05 : 0.16) * run * s, sy = 1 + 0.025 * Math.sin(t * 2 + f.seed), sx = 1, lean = run * 0.12, roll = Math.sin(beat) * 0.1 * run, y = 0, shake = 0;
     if (f.fresh > 0) { const k = 1 - f.fresh / 0.6; sy *= k; sx *= k; }
-    if (f.move) {
-      const k = clamp(1 - f.move.t / f.move.total), kind = f.move.kind;
+    const a = f.act, move = f.move || (a?.phase === 'windup' ? { t: a.t, total: a.total, kind: a.def.kind === 'lobs' ? 'lob' : 'slam' } : null);
+    if (a?.phase === 'rest' && def.guard) { lean += 0.26; sy *= 0.9; hop = 0; y += 0.02 * Math.sin(t * 9); } // out of breath: this is the moment
+    if (a?.phase === 'go' && a.def.kind === 'dash') { lean += 0.55; y += 0.1; }
+    if (move) {
+      const k = clamp(1 - move.t / move.total), kind = move.kind;
       if (kind === 'slam') { lean -= 0.42 * ease(k); y += 0.3 * ease(k); sy += 0.1 * k; shake = k * 0.03; }
       else if (kind === 'howl') { sy += 0.14 * ease(k); sx += 0.12 * ease(k); lean -= 0.25 * k; shake = 0.02 + k * 0.05; }
       else { lean -= 0.4 * ease(k); sy -= 0.1 * k; }
     }
     if (f.lunge > 0) { const k = Math.sin(clamp(1 - f.lunge / 0.3) * Math.PI); lean += k * 0.6; if (f.kind === 'brute') { sy -= 0.25 * k; sx += 0.12 * k; } }
     if (f.stun > 0 || f.held > 0) { roll += Math.sin(t * 9 + f.seed) * 0.12; for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; D.sprite('flash', f.pos[0] + Math.sin(a) * f.radius, s * 1.05, f.pos[2] + Math.cos(a) * f.radius, 0.1, 0.1, '#ffe45c', { fade: 0.9 }); } }
+    if (f.riled > 0) { const q = (t * 1.6 + f.seed) % 1; D.sprite('ember', f.pos[0] + Math.sin(f.seed + t * 3) * 0.16, s * 0.6 + q * 0.7, f.pos[2] + Math.cos(f.seed + t * 3) * 0.16, 0.09 * (1 - q), 0.09 * (1 - q), '#c58aff', { fade: 1 - q * q }); }
+    if (def.riles && !f.stun) floor.circle(f.pos[0], f.pos[2], def.riles, 0, '#b07aff', 0.5); // whoever stands in it is bolder
     const st = f.status, cold = st.frozen?.k || 0;
     C.copy(WHITE); if (cold) C.setRGB(1 + cold * 1.2, 1 + cold * 2.2, 1 + cold * 3); if (st.wet) C.multiplyScalar(0.82); if (f.hurt > 0) C.setRGB(3.4, 3, 3);
     put(f.kind, f.pos[0] + Math.sin(t * 60) * shake, y + hop, f.pos[2], f.yaw, lean, roll, s * sx, s * sy, C);

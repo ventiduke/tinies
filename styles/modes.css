@@ -167,3 +167,8 @@ body[data-rules=trip] .nametag.player .tag-name { display: none !important; }
 body[data-rules=trip] #click-to-play { top: 46px; padding: 4px 12px 5px; border-radius: 10px; background: rgba(13, 30, 35, .72); }
 body[data-rules=trip] #status-line { width: 172px; }
 .trip-top { padding: 9px 13px 11px; margin: -6px 0 0 -8px; border-radius: 13px; background: rgba(13, 30, 35, .62); }
+
+/* Foes that guard themselves: a shield while hits hardly get through, gold while it is open. And the order that would save your friends right now */
+.nametag .tag-name .icon { display: none; font-size: 14px; margin-right: 4px; vertical-align: -2px; } .nametag.guarded .tag-name .icon { display: inline-block; color: #a9bac2; } .nametag.guarded .hp i { background: #8d6f6b; }
+.nametag.bare .tag-name { color: #ffd75e; } .nametag.bare .hp { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #ffd75e; }
+.order.now .order-icon { animation: call .4s ease-in-out infinite alternate; box-shadow: 0 0 0 3px #ff5a40, 0 0 18px 5px rgba(255, 90, 64, .7); } .order.now b { color: #ffb0a0; }

@@ -68,7 +68,7 @@ export function createWilds(sim, mode, world, luck, make) {
     for (const s of squares.values()) if (s.awake && world.away(s.cell, p[0], p[2]) > L.asleep) { s.awake = false; slept = true; }
     // A foe rests with its square, unless it is still after somebody close by. Whoever came hunting and was left behind gives up.
     F.foes = F.foes.filter((f) => {
-      const d = d2(f.pos, p); f.far = d > L.awake * 0.6 && !f.hunt;
+      const d = d2(f.pos, p); if (f.leaves && d > 38) return false; f.far = d > L.awake * 0.6 && !f.hunt;
       if (d < L.awake) return true;
       const key = f.square ??= f.nest ? nestSquare(f.nest) : null; if (!key) return d < L.asleep;
       const s = squares.get(key); if (!s || s.awake) return true;

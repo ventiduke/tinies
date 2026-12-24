@@ -33,6 +33,9 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   F.say = say; F.after = after;
   /** How fast one gets on that way: 1 on flat ground (trip/ground.js). */
   const going = (pos, x, z) => { const l = Math.hypot(x, z); return sim.ground && l > 0.05 ? goingAt(sim.ground, sim.db.lands.relief.climb, pos[0], pos[2], x / l, z / l) : 1; };
+  /** On a trip some foes know more than in the test modes: `trip` in data/modes.json is laid over the rest. */
+  const wildDefs = new Map(), defOf = (id) => { const k = M.foe[id]; if (!own || !k.trip) return k; if (!wildDefs.has(id)) wildDefs.set(id, { ...k, ...k.trip }); return wildDefs.get(id); };
+  F.defOf = defOf;
   const mid = (o) => [o.pos[0], o.pos[1] + o.size * 0.5, o.pos[2]];
   const live = (o) => o && !o.dead;
 
@@ -50,7 +53,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     return u;
   };
   F.addFoe = (id, pos, more = {}) => {
-    const k = M.foe[id], scale = more.scale || 1;
+    const k = defOf(id), scale = more.scale || 1;
     const f = {
       id: sim.nextId++, side: 'foe', kind: id, def: k, pos: [pos[0], 0, pos[2]], vel: [0, 0, 0], yaw: rng.range(0, TAU), home: [pos[0], 0, pos[2]],
       hp: k.hp * scale, max: k.hp * scale, damage: k.damage, speed: k.speed, size: k.size * (k.still ? 0.85 + 0.15 * scale : 1), radius: k.radius, cd: rng.range(0, 0.8), think: rng.range(0, 0.3), target: null,
@@ -70,13 +73,14 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   /** What one of ours hits with. */
   F.typeOf = (u) => statusOf(u) || (smashOf(u) ? 'smash' : null);
 
-  /** What gets through to a big foe. Its hide turns most of it while it is on its guard. Open, after a blow, or down, it is another matter. */
-  F.openTo = (f) => (!f.def.big ? (f.down > 0 ? 1.5 : 1) : f.down > 0 ? M.big.down : f.act?.phase === 'rest' ? M.big.open : M.big.hide);
+  /** What gets through to a foe. Those that guard themselves (`guard`) are open while they rest after a blow or stumble.
+   *  To a big foe: Its hide turns most of it while it is on its guard. Open, after a blow, or down, it is another matter. */
+  F.openTo = (f) => (!f.def.big ? (!f.def.guard ? 1 : f.stun > 0 || f.held > 0 || f.act?.phase === 'rest' ? T.open : f.def.guard) : f.down > 0 ? M.big.down : f.act?.phase === 'rest' ? M.big.open : M.big.hide);
   F.hurtFoe = (f, amount, { from = null, status = null, gain = 0, smash = false, knock = 0, quiet = false, harvest = 1, who = null, cloud = null } = {}) => {
     if (!live(f) || f.under) return; if (f.asleep) wakeUp(f);
     const match = quiet && !cloud ? 0 : F.matchOf(f.kind, cloud || status || (smash ? 'smash' : null)), through = F.openTo(f); if (match) amount *= match > 0 ? matchups.strong : matchups.weak;
     const force = amount * (f.status.frozen ? 1.1 : 1) * (F.mark === f ? M.order.attack.power : 1), dealt = force * through; // pointed out: everyone aims for its weak spot
-    f.hp -= dealt; f.hurt = 0.12; f.hunt = true;
+    f.hp -= dealt; f.hurt = 0.12; if (!quiet) { f.hunt = true; f.sinceHurt = 0; f.weary = 0; }
     if (f.def.poise && !quiet) Moves.shake(f, force * (smash ? 1.7 : status ? 1 : 0.8) + (knock || 0) * 2);
     if (f.act?.phase === 'windup' && f.act.def.breaks && (f.act.taken = (f.act.taken || 0) + dealt) >= f.act.def.breaks) { say('broken', { pos: mid(f), id: f.id }); f.act = null; f.aloft = false; f.stun = 1.4; }
     if (f.move && f.def.move.breaks && (f.move.taken += dealt) >= f.def.move.breaks && f.move.phase === 'windup') { say('broken', { pos: mid(f), id: f.id }); f.move = null; f.moveCd = f.def.move.cooldown; f.stun = 1.6; }
@@ -192,10 +196,10 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   }
   /** An area one of ours would rather not stand in, or null. */
   /** Before a blow lands they see it coming and step out of it, unless they were sent at that very foe: then they stay on it.
-   *  A big foe they only watch when they were called back or told to spread out. That call is the player's. */
+   *  Big foes and heavy blows (`heavy`) they only watch for when they were called back or told to spread out. That call is the player's. */
   function warned(u) {
     if (!own) return null;
-    for (const f of F.foes) { const a = f.act; if (!a || a.phase !== 'windup' || F.mark === f || (f.def.big && !['gather', 'spread'].includes(u.order.id)) || a.t > a.total * 0.7 || Math.abs(f.pos[0] - u.pos[0]) > 16 || !inReach(f, a, u.pos, u.radius + 0.25)) continue; const w = wayOut(f, a, u.pos); if (w) return [u.pos[0] + w[0] * 2.5, 0, u.pos[2] + w[1] * 2.5]; }
+    for (const f of F.foes) { const a = f.act; if (!a || a.phase !== 'windup' || F.mark === f || ((f.def.big || a.def.heavy) && !['gather', 'spread'].includes(u.order.id)) || a.t > a.total * 0.7 || Math.abs(f.pos[0] - u.pos[0]) > 16 || !inReach(f, a, u.pos, u.radius + 0.25)) continue; const w = wayOut(f, a, u.pos); if (w) return [u.pos[0] + w[0] * 2.5, 0, u.pos[2] + w[1] * 2.5]; }
     return null;
   }
   function hazard(u, pos, room = 0) { if (own) for (const z of sim.zones) if (z.all && z.ttl > 0 && HOT.includes(z.statusId) && !F.safeFrom(u, z.statusId) && d2(z.pos, pos) < z.radius + room) return z; return null; }
@@ -452,13 +456,14 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       return;
     }
     if (f.fresh > 0) f.fresh -= dt;
+    if (own && !f.def.big && !f.def.still) chase(f, dt);
     if ((f.think -= dt) <= 0) {
-      f.think = 0.3; let best = null, bd = f.hunt ? 60 : f.def.sees;
-      for (const o of folk) { if (f.def.leash && d2(o.pos, f.home) > f.def.leash) continue; const d = d2(o.pos, f.pos) + (o.player ? 1.5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
-      if (f.def.big && !!best !== !!f.engaged) { f.engaged = !!best; say(best ? 'bigFight' : 'bigLeft', { id: f.id, name: f.def.name, pos: f.pos.slice() }); } f.target = best; if (best) f.hunt = !f.def.leash && (f.hunt || bd < f.def.sees * 0.7);
+      f.think = 0.3; let best = null, bd = f.weary > 0 ? T.chase.close : f.hunt ? (own && !f.raider && !f.def.big ? f.def.sees * T.chase.sees : 60) : f.def.sees;
+      for (const o of folk) { if (f.def.leash && d2(o.pos, f.home) > f.def.leash) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
+      if (f.def.big && !!best !== !!f.engaged) { f.engaged = !!best; say(best ? 'bigFight' : 'bigLeft', { id: f.id, name: f.def.name, pos: f.pos.slice() }); } f.target = best; if (best && !(f.weary > 0)) f.hunt = !f.def.leash && (f.hunt || bd < f.def.sees * 0.7);
     }
     const o = f.target && !f.target.dead ? f.target : null;
-    const slow = (f.held > 0 ? 0 : 1) * (1 - T.chillSlow * (f.status.frozen ? f.status.frozen.k : 0)) * (matchups && f.status.wet ? 1 - matchups.wetSlow * f.status.wet.k : 1);
+    const slow = (f.held > 0 ? 0 : f.riled > 0 ? T.riled.speed : 1) * (1 - T.chillSlow * (f.status.frozen ? f.status.frozen.k : 0)) * (matchups && f.status.wet ? 1 - matchups.wetSlow * f.status.wet.k : 1);
     let gx = 0, gz = 0;
     if (o) {
       const at = o.player ? sim.player.pos : o.pos, dx = at[0] - f.pos[0], dz = at[2] - f.pos[2], d = Math.hypot(dx, dz) || 1, gap = d - f.radius - o.radius, mv = f.def.move;
@@ -468,10 +473,25 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       if (keeps && gap < keeps * 0.65) { gx = -dx / d; gz = -dz / d; } else if (gap > (keeps || f.def.range || (mv ? mv.radius * 0.45 : f.def.close ?? 0.5))) { gx = dx / d; gz = dz / d; }
       if (f.def.circles && gap < f.def.circles + 1.5) { const s = f.id % 2 ? 1 : -1, k = Math.max(-1, Math.min(1, (gap - f.def.circles) * 0.8)); gx = (dx / d) * k - (dz / d) * s * 0.75; gz = (dz / d) * k + (dx / d) * s * 0.75; } // round and round, until its turn comes
       turnTo(f, dx, dz, dt, f.def.turn || 7);
-      if (f.def.range && gap <= f.def.range && f.cd <= 0 && slow > 0.2) { f.cd = 1 / (f.def.rate * (0.5 + 0.5 * slow)); f.lunge = 0.2; harm(o, f.damage, f.pos, 0, f.kind); if (!o.player && o.def.prick) F.hurtFoe(f, o.def.prick, { from: o.pos }); }
-    } else { if (f.route && d2(f.home, f.pos) < 2.5) { f.step = ((f.step || 0) + 1) % f.route.length; f.home = f.route[f.step]; } const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { gx = (dx / d) * 0.6; gz = (dz / d) * 0.6; turnTo(f, dx, dz, dt, 4); } }
+      if (f.def.range && gap <= f.def.range && f.cd <= 0 && slow > 0.2) { f.cd = 1 / (f.def.rate * (0.5 + 0.5 * slow)); f.lunge = 0.2; harm(o, f.damage * (f.riled > 0 ? T.riled.bite : 1), f.pos, 0, f.kind); if (!o.player && o.def.prick) F.hurtFoe(f, o.def.prick, { from: o.pos }); }
+    } else { if (f.route && d2(f.home, f.pos) < 2.5) { f.step = ((f.step || 0) + 1) % f.route.length; f.home = f.route[f.step]; } const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { const pace = f.weary > 0 || f.leaves ? 1 : 0.6; gx = (dx / d) * pace; gz = (dz / d) * pace; turnTo(f, dx, dz, dt, 4); } }
     const on = going(f.pos, gx, gz); slide(f, gx * f.speed * slow * on, gz * f.speed * slow * on, dt);
   }
+  /** Nobody follows for ever. Who lives here turns back when it is too far from home, or when it has seen nobody for a while. Those that came hunting lose the trail, and leave. */
+  function chase(f, dt) {
+    const C = T.chase; f.sinceHurt = (f.sinceHurt ?? 99) + dt; if (f.riled > 0) f.riled -= dt;
+    if (f.weary > 0) { f.weary -= dt; f.hp = Math.min(f.max, f.hp + f.max * C.mend * dt); if (d2(f.pos, f.home) > 3) f.weary = Math.max(f.weary, 0.5); return; }
+    const o = f.target && !f.target.dead ? f.target : null, d = o ? d2(o.player ? sim.player.pos : o.pos, f.pos) : 99;
+    f.lost = !f.hunt || (o && d < (f.raider ? C.trail : f.def.sees)) || f.sinceHurt < 2 ? 0 : (f.lost || 0) + dt;
+    if (!f.hunt || f.act || f.move) return; const strays = !f.raider && !f.leaves && f.sinceHurt > 3 && d2(f.pos, f.home) > C.far && d > 2.5;
+    if (!strays && f.lost < C.lose) return;
+    f.hunt = false; f.target = null; f.lost = 0; f.weary = C.weary; f.step = f.step || 0; say('gaveUp', { id: f.id, pos: mid(f), raider: !!f.raider });
+    if (f.raider) { const p = sim.player.pos, l = d2(p, f.pos) || 1; f.leaves = true; f.home = [f.pos[0] + ((f.pos[0] - p[0]) / l) * 60, 0, f.pos[2] + ((f.pos[2] - p[2]) / l) * 60]; }
+  }
+  /** While whoever leads them stands, the small ones around it are quicker and bite harder. */
+  function rile(dt) { if ((F.rileIn = (F.rileIn || 0) - dt) > 0) return; F.rileIn = 0.4; for (const f of F.foes) { const R = f.def.riles; if (!R || f.dead || f.far || f.asleep || f.stun > 0) continue; for (const o of F.foes) if (o !== f && !o.dead && o.def.size < 1 && !o.def.still && d2(o.pos, f.pos) < R) o.riled = 0.6; } }
+  F.riled = (f) => f.riled > 0;
+
   function slide(f, wx, wz, dt) {
     if (f.def.still) return;
     const k = Math.min(1, 7 * dt); f.vel[0] += (wx - f.vel[0]) * k; f.vel[2] += (wz - f.vel[2]) * k;
@@ -542,8 +562,9 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (F.mark && F.mark.dead) F.release();
     const due = F.later; F.later = []; for (const l of due) { l.t -= dt; if (l.t <= 0) l.run(); else F.later.push(l); }
     if (units) F.units.forEach((u, i) => { if (!u.dead) stepUnit(u, i, dt); });
-    const folk = everyone();
+    const folk = everyone(); if (own) rile(dt);
     for (const f of F.foes.slice()) if (!f.dead) stepFoe(f, dt, folk);
+    if (own) for (const f of F.foes) if (f.leaves && !f.hunt && d2(f.pos, sim.player.pos) > T.chase.gone) f.dead = true; // out of sight, and gone
     stepShots(dt); stepMorsels(dt); if (patches) stepPatches(dt); stepOwn(dt);
     F.units = F.units.filter((u) => !u.dead); F.foes = F.foes.filter((f) => !f.dead);
     separate(dt);
