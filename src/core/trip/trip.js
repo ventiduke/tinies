@@ -34,7 +34,7 @@ export function startTrip(sim, kit) {
   p.pos = from ? [from[0], 0, from[1] + L.gates.start] : flat(T.place.start); p.yaw = T.place.yaw; p.pitch = sim.eye.pitch;
   p.rt.maxHp += perk('health', 0); p.rt.hp = p.rt.maxHp;
 
-  const F = createField(sim, { reactions: T.reactions, patches: { every: T.throwing.patchEvery, gain: T.throwing.patchGain, damage: T.throwing.patchDamage } });
+  const F = createField(sim, { reactions: T.reactions, patches: { every: T.throwing.patchEvery, gain: T.throwing.patchGain, damage: T.throwing.patchDamage }, matchups: T.matchups, own: T.throwing.own });
   const mode = sim.mode = {
     id: 'trip', free: true, world, def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
     bag: createBag(kit.slots), throwCd: 0, clock: night ? T.danger.nightStart : 0, stage: 0, raidIn: T.danger.stages[0].raidEvery,
@@ -140,13 +140,17 @@ export function startTrip(sim, kit) {
       F.lob([p.pos[0], 1.6, p.pos[2]], sim.throwLanding(1), T.throwing.flight, { side: 'own', thing: def.id, status: def.status, color: def.color, size: 0.24, land: (q) => {
         F.say('tossed', { id: def.id, pos: q, radius: def.radius, status: def.status, smash: !!def.smash });
         if (def.food) { friends.feed(def.food); return; } // everyone eats, wherever they are
-        if (def.status && F.setOff(def.status, q, def.radius, name)) return; // it met an area it reacts with
+        if (def.status && F.setOff(def.status, q, def.radius, name, true)) return; // it met an area it reacts with
         for (const f of F.foes) if (!f.dead && d2(f.pos, q) - f.radius <= def.radius) F.hurtFoe(f, def.damage, { from: q, status: def.status, gain: def.gain, smash: def.smash, knock: def.knock || 0, who: name });
-        if (def.status) F.addPatch({ status: def.status, radius: def.radius, seconds: def.seconds, who: name }, q);
+        F.hurtOwn(q, def.radius, { status: def.status, damage: def.damage, knock: def.knock || 0 }); // and whoever of ours stands there
+        if (def.status) F.addPatch({ status: def.status, radius: def.radius, seconds: def.seconds, who: name, all: true }, q);
       } });
       return true;
     },
   };
+
+  /** Who of ours a throw out of a place in the sack would hit, landing there: { units, me }, or null for nobody. */
+  mode.caught = (index, land) => { const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null; if (!def || def.food) return null; const c = F.caught(land, def.radius, def.status); return c.me || c.units.length ? c : null; };
 
   // Whoever flies the drone does nothing else.
   mode.act.choose = (g, i) => friends.take(g, i);

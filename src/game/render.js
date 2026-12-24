@@ -220,8 +220,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
         if (u.userData.wing) u.userData.wing.rotation.z = Math.sin(time * 22 + u.userData.phase) * 0.5;
       });
       // Tint: frozen solid goes icy, stunned flickers.
-      const st = activeStatuses(a.rt), wet = st.some((q) => q.id === 'wet' && !q.innate);
-      const frozen = a.rt.frozenLock > 0, struck = v.flash > 0, flash = struck || (!frozen && a.rt.stun > 0 && Math.sin(time * 40) > 0);
+      const st = activeStatuses(a.rt), wet = st.some((q) => q.id === 'wet' && !q.innate) || a.on?.wet > 0;
+      const frozen = a.rt.frozenLock > 0 || a.on?.frozen > 0, struck = v.flash > 0, flash = struck || (!frozen && (a.rt.stun > 0 || a.numb) && Math.sin(time * 40) > 0);
       for (const s of v.skins) {
         s.mat.transparent = cloaked || s.transparent;
         s.mat.opacity = cloaked ? 0.3 : s.opacity;
@@ -240,6 +240,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const b = v.body, grown = v.group.scale.x, cos = Math.cos(a.yaw), sin = Math.sin(a.yaw);
       b.x = px; b.y = py; b.z = v.group.position.z; b.yaw = a.yaw; b.held = frozen; b.spots.length = 0;
       for (let i = 0; i < Math.min(alive, b.all.length); i++) { const [x, z] = b.all[i], w = b.turned[i]; w[0] = (x * cos + z * sin) * grown; w[1] = (-x * sin + z * cos) * grown; b.spots.push(w); }
+      if (b.spots.length && a.on) for (const id in a.on) if (a.on[id] > 0) drawStatus(D, floor, id, 0.9, b, time);
       if (b.spots.length) for (const q of st) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, b, time);
     }
     for (const id of [...views.keys()]) if (!seen.has(id)) dropAgent(id);
@@ -276,6 +277,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const p = sim.player, up = !p.onGround;
     if (p.state !== 'active') return;
     [me.x, me.y, me.z] = p.pos; me.yaw = p.face ?? p.yaw; me.held = p.rt.frozenLock > 0;
+    const on = sim.mode?.field?.on; for (const id in on || {}) if (on[id] > 0) drawStatus(D, floor, id, 0.9, me, time);
     for (const q of activeStatuses(p.rt)) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, me, time);
     run += up ? 0 : Math.hypot(p.vel[0], p.vel[2]) * dt;
     if (run > 1.6) { run = 0; bursts.dust(p.pos, 2, 0.45); }
@@ -431,16 +433,16 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     followLand(sim.yard ? null : sim.mode?.world ?? null, camera.position.x, camera.position.z); D.begin(); floor.begin(); D.eye.copy(camera.position);
     const throws = !sim.mode || !!sim.mode.def.aims || ring != null; if (ring != null) charge = ring;
     const land = sim.throwLanding(charge ?? sim.mode?.def.aims ?? 1);
-    aimed = charge != null ? land : null;
+    aimed = charge != null ? land : null; const careless = !!sim.mode?.careless; // somebody of ours stands there
     const far = Math.hypot(land[0] - camera.position.x, land[2] - camera.position.z);
     floor.landing(throws && !sim.yard && p.state === 'active', land[0], land[2], charge, time, far);
     if (throws && aimed && !sim.yard && p.state === 'active') {
       // A marker hangs over the spot, because from behind the player the ring itself is seen almost edge-on.
       const s = Math.max(0.6, far / 15), y = s * 1.7 + Math.sin(time * 7) * 0.1 * s;
-      D.draw('marker', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], '#ffe24a', [Math.PI, time * 2, 0]);
+      D.draw('marker', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], careless ? '#ff5a3a' : '#ffe24a', [Math.PI, time * 2, 0]);
       D.glow(land[0], y - s * 0.4, land[2], s * 0.9, '#ffd24a', 0.35);
       // How far the chosen creature's entrance will reach.
-      if (reach || throwing?.move?.radius) floor.circle(land[0], land[2], reach || throwing.move.radius, 0, '#ffe24a', 0.9);
+      if (reach || throwing?.move?.radius) floor.circle(land[0], land[2], reach || throwing.move.radius, 0, careless ? '#ff5a3a' : '#ffe24a', 0.9);
     }
 
     shared.time.value = time;

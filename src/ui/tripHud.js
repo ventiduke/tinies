@@ -42,11 +42,24 @@ function droneScreen(db, { setClass, setVar, when }) {
 }
 
 export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
-  const T = db.trip, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
+  const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
   side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', name, sack))); mid.append(wake);
   const scout = h('div', 'scout'), top = h('div', 'trip-top', word, dusk, scout); side.append(top);
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el); cmd.row.prepend(fly); let flown = false;
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
+
+  const FEELS = { burning: 'On fire', toxic: 'Poisoned', frozen: 'Frozen', wet: 'Soaked: slow', oiled: 'Oily: slow' };
+  /** In a few words, what a friend is going through and why: [tone, words, icon]. The worst comes first. */
+  function doing(F, g, list, left) {
+    if (g.out || !list.length) return ['', ''];
+    const on = Object.keys(FEELS).find((id) => list.some((u) => u.on?.[id] > 0)); if (on) return ['bad', FEELS[on], on];
+    if (list.some((u) => u.stun > 0)) return ['bad', 'Dazed', 'stun'];
+    const scared = list.find((u) => u.fear > 0); if (scared) return ['bad', `Scared by ${an(M.foe[scared.scare]?.name || 'howl')}`, 'fear'];
+    const f = list.map((u) => u.target).find((t) => t && !t.dead), why = list.map((u) => u.why).filter((w) => w && F.time - w.at < 1.6 && M.foe[w.what]).sort((a, b) => b.sum - a.sum)[0], m = f ? F.matchOf(f.kind, F.typeOf(list[0])) : 0;
+    if (why && (left < 0.45 || why.sum > list[0].max * 0.3)) return ['bad', `Hurt by ${an(M.foe[why.what].name)}`, 'worse'];
+    if (f) return m > 0 ? ['good', `Strong against ${an(f.def.name)}`, 'better'] : m < 0 ? ['weak', `Weak against ${an(f.def.name)}`, 'worse'] : ['', `Fights ${an(f.def.name)}`];
+    return left < 0.4 ? ['bad', 'Badly hurt: find food', 'heal'] : ['', ''];
+  }
 
   /** What was just tagged, until its marker has shown it. */
   let fresh = null;
@@ -62,11 +75,12 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   return Object.assign((mode, { turn, slot }) => {
     const F = mode.field, p = sim.player.pos;
     // Friends: level, how full the next one is, how many there are, and how they are doing.
-    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'cards', Array.from({ length: g.cards }, () => h('i'))), h('div', 'change', h('kbd', '', 'C'), 'Change'))));
+    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'cards', Array.from({ length: g.cards }, () => h('i'))), h('div', 'change', h('kbd', '', 'C'), 'Change'), h('div', 'doing'))));
     mode.friends.groups.forEach((g, i) => {
       const e = who.children[i], list = mode.friends.bodies(g), hp = list.reduce((n, u) => n + Math.max(0, u.hp), 0), all = list.length * (list[0]?.max || 1), top = !g.out && g.level >= T.levels.most;
       setVar(e, '--k', top ? '1' : (g.out ? g.wake / T.levels.wake : g.xp / foodFor(db, g.level)).toFixed(3)); setText(e.children[1], g.out ? '0' : String(g.level)); setText(e.children[2], g.out ? 'Out cold. Feed it' : list.length > 1 ? `×${list.length}` : ''); setClass(e, 'weak', !g.out && hp / (all || 1) < 0.4);
       if (e.dataset.level && Number(e.dataset.level) > (g.out ? 0 : g.level)) { e.classList.remove('drop'); void e.offsetWidth; e.classList.add('drop'); } e.dataset.level = g.out ? 0 : g.level; setVar(e, '--hp', (hp / (all || 1)).toFixed(3)); setClass(e, 'gone', g.out); setClass(e, 'top', top); setClass(e, 'can', !!g.hand);
+      const [tone, words, ic] = doing(F, g, list, all ? hp / all : 1); when(e.lastChild, `${tone} ${words}`, () => (words ? [ic ? icon(ic) : null, words] : [])); e.lastChild.dataset.tone = tone;
     });
     // The sack. A creature takes two places.
     const B = mode.bag;
@@ -100,6 +114,9 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     if (mode.ringOpen && drone.ringKnown && far(ring) > 9) metres(point('ring', [ring[0], 3, ring[2]], () => h('div', 'far home', icon('ring'), h('span')), true), ring, 'ring', p);
     for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span')), true), g.pos, 'gate', p);
     const flag = mode.map.flag; if (flag) metres(point('flag', [flag[0], 4, flag[1]], () => h('div', 'far flag', icon('flag'), h('span')), true), [flag[0], 0, flag[1]], '', p);
+    // A throw that would hit our own says so, right where it lands.
+    const land = sim.player.aiming ? sim.throwLanding(1) : null, c = land && mode.caught(slot, land); mode.careless = !!c;
+    if (c) { const names = [...new Set(c.units.map((u) => u.group?.def.name))].filter(Boolean), e = point('care', [land[0], 1.1, land[2]], () => h('div', 'care', icon('worse'), h('span'))); if (e) setText(e.lastChild, `Hits ${[...(c.me ? ['you'] : []), ...names].join(' and ')}`); }
     const near = drone.flying ? null : mode.near();
     if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
       const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
@@ -111,11 +128,12 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
 /** Words for the things that happen on a trip. */
 export function tripWords(e, db, say) {
   if (e.what === 'stage') say(e.name, 2.6);
+  else if (e.what === 'lookout') say(e.nests ? `You see far from here. ${e.nests} ${e.nests > 1 ? 'nests' : 'nest'} in sight` : 'You see far from here', 3);
   else if (e.what === 'freed') say(`${e.name} is free`, 2.2);
   else if (e.what === 'outCold') say(`${e.name} is out cold. Food wakes it`, 2.6);
   else if (e.what === 'choose') say(`${e.name} can change. Press C`, 2.4);
   else if (e.what === 'evolved') say(e.cards > 1 ? `${e.name}, stronger than before` : e.name, 2.2);
-  else if (e.what === 'plainCards') say(`Only plain cards for ${e.name} this time`, 2);
+  else if (e.what === 'plainCards') say(`${e.name} catches its breath`, 2);
   else if (e.what === 'awake') say(`${e.name} is back on its feet`, 2);
   else if (e.what === 'rescued') say(`${e.name} hops into the sack`, 1.8);
   else if (e.what === 'noRoom') say(e.needs > 1 ? `${e.name} needs ${e.needs} free places. Throw something, or drop it with X` : 'The sack is full', 2.2);
