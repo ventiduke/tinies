@@ -141,6 +141,11 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 
 C sneaks (`sneak` in `data/trip.json`, rules in `src/core/trip/sneak.js`). Foes notice you much later, later still from behind and in tall grass. The lines on the ground show how far each one sees. Friends do as you do.
 A nest sleeps until somebody notices you. Up close, E takes one thing from it without a fight: whoever it holds, or a heartstone. A moment later everybody around it is after you.
+Going unnoticed slows the danger down, and hunters who come look around and leave. Berries, new places and robbed nests feed your friends, so a trip without a fight works. The fox (`fetch`, `dig`, `thief` in `abilities.js`) does the collecting.
+
+## Seeing what happens in a fight
+
+The ground shows the reach of the staff, gold rings show whom a strike would hit (`F.wouldHit`). Large white numbers are yours, small coloured ones a friend's (`by` in the event `hit`). `meHurt` tells the screen that the player was hurt, how much and from where (`ui/hurtView.js`).
 
 ## Evolution (waiting)
 

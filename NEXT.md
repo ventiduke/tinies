@@ -16,6 +16,15 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
+## 10. Clear fights, sound, goals, a forest and a city (2026-12-24)
+
+From the designer, after playing: "getting better", but it is hard to see the reach of the staff, who does the damage and when one is hurt; the fox and quiet play do not work yet; there is no sound; what are we out there to find; and whole forests and ruined cities to walk through. Four releases:
+
+1. **Clear fights and quiet play (done).** B136 to B141.
+2. **Sound**, made in code.
+3. **Goals:** things worth finding, and more to win the longer one stays out.
+4. **A whole forest and a large ruined city.**
+
 ## 9. Light, weather, and one creature with one staff (2026-12-24)
 
 The designer went out into the big wild: "looking better", but the example places of `nature.html` still look better. They want

@@ -50,7 +50,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
       const [x, z] = q.at, d = Math.hypot(x - seer[0], z - seer[2]), def = db.lands.map.pins.find((a) => a.id === q.kind); if (d > 420 || !def) continue; const w = 0.05 + d * 0.0042, up = 9 + d * 0.16, k = Math.min(1, d / 14), beat = 0.8 + 0.2 * Math.sin(t * 2.4 + x);
       D.streak('spark', [x, 0, z], [x, up, z], w * 2.6, def.color, 0.85 * k * beat); D.streak('spark', [x, 0, z], [x, up * 0.8, z], w * 0.5, '#ffffff', 0.22 * k); if (d < 70) floor.mark('ring', x, z, 1.1 + 0.12 * Math.sin(t * 2.4), def.color, { strength: 0.75 });
     }
-    builds.sync(sim, t);
+    builds.sync(sim, t, dt);
     const w = mode.waking, wake = w && !w.gate ? w.t / T.ring.seconds : 0, open = mode.ringOpen, me = mode.drone.eyes().pos;
     glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;
     if (open) {

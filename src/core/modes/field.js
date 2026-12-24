@@ -28,6 +28,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     on: {},                       // what is on the player, by status: seconds left
     onMorsel: null, onFelled: null, onUnitLost: null, onStrike: null, onReact: null, heals: 0,
     // What abilities change (trip/abilities.js): how much more a blow does, what is left of one that is on its way to one of ours.
+    tally: { you: 0, friend: 0, other: 0 }, // who did how much harm
     favour: null, onHarm: null, onStruck: null, striker: null, wards: [], baits: [], quick: 1, clean: 0,
     orders: M.orders,             // what can be told. On a trip others take their place, and one with a `run` does that when it takes hold
   };
@@ -80,15 +81,16 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   /** What gets through to a foe. Those that guard themselves (`guard`) are open while they rest after a blow or stumble.
    *  To a big foe: Its hide turns most of it while it is on its guard. Open, after a blow, or down, it is another matter. */
   F.openTo = (f) => (!f.def.big ? (!f.def.guard ? 1 : f.stun > 0 || f.held > 0 || f.act?.phase === 'rest' ? T.open : f.def.guard) : f.down > 0 ? M.big.down : f.act?.phase === 'rest' ? M.big.open : M.big.hide);
-  F.hurtFoe = (f, amount, { from = null, status = null, gain = 0, smash = false, knock = 0, quiet = false, harvest = 1, who = null, cloud = null } = {}) => {
+  F.hurtFoe = (f, amount, { from = null, status = null, gain = 0, smash = false, knock = 0, quiet = false, harvest = 1, who = null, cloud = null, mine = false } = {}) => {
     if (!live(f) || f.under || f.turned) return; if (f.asleep) wakeUp(f);
     const match = quiet && !cloud ? 0 : F.matchOf(f.kind, cloud || status || (smash ? 'smash' : null)), through = F.openTo(f); if (match) amount *= match > 0 ? matchups.strong : matchups.weak;
     const force = amount * (own || !f.status.frozen ? 1 : 1.1) * (F.mark === f && who !== F.staffName ? F.orderOf('attack').power : 1) * (F.favour ? F.favour(f, { status, who, quiet }) : 1), dealt = force * through; // pointed out: everyone aims for its weak spot
+    const by = quiet || !who ? null : mine || who === F.staffName ? 'you' : 'friend'; F.tally[by || 'other'] += Math.min(dealt, f.hp); f.seen = F.time || 0;
     f.hp -= dealt; f.hurt = 0.12; F.onDealt?.(f, dealt + Math.min(0, f.hp), who, quiet); if (!quiet) { f.hunt = true; f.sinceHurt = 0; f.weary = 0; }
     if (f.def.poise && !quiet) Moves.shake(f, force * (smash ? 1.7 : status ? 1 : 0.8) + (knock || 0) * 2);
     if (f.act?.phase === 'windup' && f.act.def.breaks && (f.act.taken = (f.act.taken || 0) + dealt) >= f.act.def.breaks) { say('broken', { pos: mid(f), id: f.id }); f.act = null; f.aloft = false; f.stun = 1.4; }
     if (f.move && f.def.move.breaks && (f.move.taken += dealt) >= f.def.move.breaks && f.move.phase === 'windup') { say('broken', { pos: mid(f), id: f.id }); f.move = null; f.moveCd = f.def.move.cooldown; f.stun = 1.6; }
-    if (!quiet) say('hit', { pos: mid(f), damage: dealt, status, foe: f.kind, id: f.id, match, glance: through < 0.7 });
+    if (!quiet) say('hit', { pos: mid(f), damage: dealt, status, foe: f.kind, id: f.id, match, glance: through < 0.7, by, who, size: f.size });
     if (knock && !f.def.heavy && from) { const l = d2(f.pos, from) || 1; f.vel[0] += ((f.pos[0] - from[0]) / l) * knock; f.vel[2] += ((f.pos[2] - from[2]) / l) * knock; f.stun = Math.max(f.stun, 0.35); }
     if (f.hp <= 0) {
       f.dead = true; F.felled += 1;
@@ -178,7 +180,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   F.hurtOwn = (pos, radius, { status = null, damage = 0, knock = 0, who = null } = {}) => {
     if (!own) return; const { units, me } = F.caught(pos, radius, status);
     for (const u of units) { if (damage) F.hurtUnit(u, damage * own.share, pos, knock * 0.6, status || who || 'throw'); if (status && !u.dead) touchOwn(u.on ||= {}, status, u); }
-    if (me) { if (damage) sim.hurtPlayer(damage * own.you); if (knock) sim.knockPlayer(pos, knock * 0.5); if (status) touchOwn(F.on, status, null); }
+    if (me) { if (damage) hurtMe(damage * own.you, pos, status || who || 'throw'); if (knock) sim.knockPlayer(pos, knock * 0.5); if (status) touchOwn(F.on, status, null); }
   };
   /** A status lands on one of ours, or on the player (`u` null). Two that react do so here as well. */
   function touchOwn(on, status, u) {
@@ -186,7 +188,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     const r = reactions.find((q) => q.by === status && on[q.on] > 0), at = u ? mid(u) : [sim.player.pos[0], 0.9, sim.player.pos[2]];
     if (r) {
       delete on[r.on]; sim.emit({ type: 'reaction', power: 0.6, id: r.id, name: sim.db.effects[r.id].name, pos: at, chain: [], field: true });
-      if (u) { F.hurtUnit(u, r.damage * own.share, null, 0, r.id); if (r.stun) u.stun = Math.max(u.stun || 0, r.stun); } else { sim.hurtPlayer(r.damage * own.you); if (r.stun) sim.player.rt.stun = Math.max(sim.player.rt.stun, r.stun * 0.6); }
+      if (u) { F.hurtUnit(u, r.damage * own.share, null, 0, r.id); if (r.stun) u.stun = Math.max(u.stun || 0, r.stun); } else { hurtMe(r.damage * own.you, null, r.id); if (r.stun) sim.player.rt.stun = Math.max(sim.player.rt.stun, r.stun * 0.6); }
       return;
     }
     const was = on[status] || 0, s = own.seconds[status] || 0; if (status === 'frozen' && was < -0.01) return; // just thawed: not again at once
@@ -197,8 +199,16 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   function stepOwn(dt) {
     if (!own) return; const p = sim.player;
     const tick = (on, hurt) => { for (const id in on) { on[id] -= dt; if (on[id] > 0) { if (own.hurt[id]) hurt(own.hurt[id] * dt, id); } else if (id !== 'frozen' || on[id] < -own.thaw) delete on[id]; } };
-    tick(F.on, (n) => { if (p.state === 'active') sim.hurtPlayer(n * own.you); });
+    tick(F.on, (n, id) => { if (p.state === 'active') hurtMe(n * own.you, null, id, true); });
     for (const u of F.units) if (u.on && !u.dead) { tick(u.on, (n, id) => F.hurtUnit(u, n, null, 0, id, true)); }
+  }
+  let ache = 0;
+  /** The player is hurt, or got out of the way. What burns or poisons is said now and then, not all the time. */
+  function hurtMe(amount, from = null, why = null, slow = false) {
+    const had = sim.player.rt.hp + (sim.player.rt.shield || 0), hit = sim.hurtPlayer(amount), damage = had - sim.player.rt.hp - (sim.player.rt.shield || 0); if (!own) return;
+    if (!hit) { if (!slow && amount > 1) say('meMissed', { pos: [sim.player.pos[0], 1.2, sim.player.pos[2]], why }); return; }
+    if (slow) { if ((ache += damage) < 2) return; }
+    const sum = slow ? ache : damage; if (slow) ache = 0; if (sum > 0.05) say('meHurt', { pos: [sim.player.pos[0], 1.2, sim.player.pos[2]], damage: sum, share: sum / sim.player.rt.maxHp, from: from ? [from[0], 0, from[2]] : null, why, slow });
   }
   /** An area one of ours would rather not stand in, or null. */
   /** Before a blow lands they see it coming and step out of it, unless they were sent at that very foe: then they stay on it.
@@ -228,15 +238,17 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   // ---- Orders -------------------------------------------------------------------------------
 
   /** The foe closest to where the player looks, seen from the camera over the shoulder. */
-  F.lookFor = (cone = 0.16, far = 45) => {
+  F.lookFor = (cone = 0.16, far = 45) => F.lookAmong(F.foes, cone, far);
+  /** The same for anything else that has a place: things that lie about, for whoever fetches. */
+  F.lookAmong = (list, cone = 0.16, far = 45) => {
     const p = sim.player, aim = sim.aimDirection(), { side, back, height } = sim.eye;
     const eye = [p.pos[0] - Math.cos(p.yaw) * side - aim[0] * back, p.pos[1] + height - aim[1] * back, p.pos[2] + Math.sin(p.yaw) * side - aim[2] * back];
     let best = null, bestA = cone; const G = sim.ground, h0 = G ? G.heightAt(p.pos[0], p.pos[2]) : 0;
-    for (const f of F.foes) {
-      if (f.dead || f.under || f.turned || (f.asleep && f.def.hides)) continue;
-      const c = mid(f); if (G) c[1] += G.heightAt(f.pos[0], f.pos[2]) - h0; const v = [c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]], d = Math.hypot(...v);
+    for (const f of list) {
+      if (f.dead || f.under || f.turned || f.taken || f.far || (f.asleep && f.def.hides)) continue;
+      const c = f.def ? mid(f) : [f.pos[0], 0.4, f.pos[2]]; if (G) c[1] += G.heightAt(f.pos[0], f.pos[2]) - h0; const v = [c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]], d = Math.hypot(...v);
       if (d2(f.pos, p.pos) > far) continue;
-      const ang = Math.acos(Math.min(1, (v[0] * aim[0] + v[1] * aim[1] + v[2] * aim[2]) / d)) - Math.atan2(Math.max(f.radius, 0.4), d);
+      const ang = Math.acos(Math.min(1, (v[0] * aim[0] + v[1] * aim[1] + v[2] * aim[2]) / d)) - Math.atan2(Math.max(f.radius || 0.5, 0.4), d);
       if (ang < bestA) { best = f; bestA = ang; }
     }
     return best;
@@ -261,6 +273,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     else {
       F.mark = null; F.spot = null;
       if (id === 'attack') {
+        if (F.sendFor?.()) return; // to fetch something, not to fight
         F.mark = F.sight || F.lookFor(0.5);
         if (!F.mark) { const l = sim.throwLanding(0.9); F.spot = [l[0], 0, l[2]]; }
       }
@@ -282,6 +295,14 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     for (const f of F.foes) { const dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.hypot(dx, dz); if (f.dead || d - f.radius > it.range + 0.6) continue; const s = Math.cos(Math.atan2(dx, dz) - p.face) * 1.2 - (d - f.radius) / it.range; if (s > most) { most = s; best = Math.atan2(dx, dz); } }
     return best ?? p.face;
   }
+  const inSweep = (f, it, yaw) => { if (f.dead || f.under || f.aloft) return false; const p = sim.player, dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.hypot(dx, dz); return d - f.radius <= it.range && !(d > 0.6 && Math.acos(Math.max(-1, Math.min(1, (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d))) > it.arc); };
+  const aimedAt = (it) => (F.sight && d2(F.sight.pos, sim.player.pos) <= it.range ? F.sight : F.lookFor(0.22, it.range));
+  /** Whom a strike would hit right now, for the screen: { yaw, foes, at }. `at` is where something thrown would land. */
+  F.wouldHit = (it) => {
+    if (it.kind === 'sweep') { const yaw = sweepYaw(it); return { yaw, foes: F.foes.filter((f) => !f.turned && inSweep(f, it, yaw)), at: null }; }
+    const to = aimedAt(it); if (it.kind === 'bolt') return { yaw: sim.player.yaw, foes: to ? [to] : [], at: null };
+    const at = to ? to.pos : sim.throwLanding(0.8); return { yaw: sim.player.yaw, at, foes: F.foes.filter((f) => !f.dead && !f.under && !f.turned && d2(f.pos, at) - f.radius <= it.radius) };
+  };
   /** `item` is a staff of data/modes.json or, on a trip, one with numbers of its own (abilities.js). */
   F.playerAttack = (item) => {
     const it = typeof item === 'string' ? M.item[item] : item, p = sim.player;
@@ -292,14 +313,12 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (it.kind === 'sweep') {
       let n = 0;
       for (const f of F.foes) {
-        if (f.dead || f.under || f.aloft) continue;
-        const dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.hypot(dx, dz);
-        if (d - f.radius > it.range || (d > 0.6 && Math.acos(Math.max(-1, Math.min(1, (dx * aim[0] + dz * aim[2]) / d))) > it.arc)) continue;
+        if (!inSweep(f, it, yaw)) continue;
         F.hurtFoe(f, it.damage, hit); n += 1; F.onStruck?.(f, it, hit);
       }
       say(it.ring ? 'ring' : it.flame ? 'flame' : 'swing', { item: it.id, pos: p.pos.slice(), yaw, range: it.range, arc: it.arc, hits: n, status: it.status || null });
     } else {
-      const to = F.sight && d2(F.sight.pos, p.pos) <= it.range ? F.sight : F.lookFor(0.22, it.range);
+      const to = aimedAt(it);
       const land = sim.throwLanding(0.8), end = to ? mid(to) : [p.pos[0] + aim[0] * Math.min(it.range, 12), 0.6, p.pos[2] + aim[2] * Math.min(it.range, 12)];
       if (it.kind === 'bolt') {
         say('bolt', { from: [p.pos[0] - aim[2] * -0.4, 1.5, p.pos[2] + aim[0] * -0.4], to: end, color: it.color });
@@ -380,7 +399,8 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     let speed = u.speed * (F.wind > 0 ? M.order.wind.speed : 1) * (u.quick > 1 ? 1 + (u.quick - 1) * 0.4 : 1), goal = null, close = 0.15; if (u.on) for (const id in own.slow) if (u.on[id] > 0) speed *= own.slow[id]; if (u.web > 0) { u.web -= dt; speed *= 0.3; }
     u.cd = Math.max(0, u.cd - dt * haste);
     if (F.brave > 0) u.fear = 0;
-    if (u.fear > 0) {
+    if (u.errand && !(u.fear > 0)) { u.target = null; u.anchor = null; goal = u.errand.pos; close = 0.3; speed *= 1.35; } // it fetches something (abilities.js)
+    else if (u.fear > 0) {
       u.fear -= dt; u.target = null;
       const from = u.from || p.pos, l = d2(u.pos, from) || 1;
       goal = [u.pos[0] + ((u.pos[0] - from[0]) / l) * 3 + Math.sin(sim.time * 5 + u.seed) * 1.5, 0, u.pos[2] + ((u.pos[2] - from[2]) / l) * 3 + Math.cos(sim.time * 4 + u.seed) * 1.5];
@@ -424,7 +444,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   function harm(o, amount, from, fling = 0, why = null, toss = false) {
     if (o.bait) { o.left -= 0.4; return; }
     if (F.onHarm && !((amount = F.onHarm(o, amount, F.striker, from)) > 0)) return;
-    if (o.player) { sim.hurtPlayer(amount); if (fling) sim.knockPlayer(from, fling * 0.7); } else { F.hurtUnit(o, amount, from, fling, why, false, toss); }
+    if (o.player) { hurtMe(amount, from, why); if (fling) sim.knockPlayer(from, fling * 0.7); } else { F.hurtUnit(o, amount, from, fling, why, false, toss); }
   }
 
   const Moves = createFoeMoves(sim, F, { harm, everyone, push: (f, x, z, dt) => slide(f, x, z, dt), keepOut });
@@ -506,6 +526,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     const C = T.chase; f.sinceHurt = (f.sinceHurt ?? 99) + dt; if (f.riled > 0) f.riled -= dt;
     if (f.weary > 0) { f.weary -= dt; f.hp = Math.min(f.max, f.hp + f.max * C.mend * dt); if (d2(f.pos, f.home) > 3) f.weary = Math.max(f.weary, 0.5); return; }
     const o = f.target && !f.target.dead ? f.target : null, d = o ? d2(o.player ? sim.player.pos : o.pos, f.pos) : 99;
+    if (f.search > 0 && !f.hunt && (f.search -= dt) <= 0) { f.leaves = true; const p = sim.player.pos, l = d2(p, f.pos) || 1; f.route = null; f.home = [f.pos[0] + ((f.pos[0] - p[0]) / l) * 60, 0, f.pos[2] + ((f.pos[2] - p[2]) / l) * 60]; } // they looked, and found nobody
     f.lost = !f.hunt || (o && d < (f.raider ? C.trail : f.def.sees)) || f.sinceHurt < 2 ? 0 : (f.lost || 0) + dt;
     if (!f.hunt || f.act || f.move) return; const strays = !f.raider && !f.leaves && f.sinceHurt > 3 && d2(f.pos, f.home) > C.far && d > 2.5;
     if (!strays && f.lost < C.lose) return;

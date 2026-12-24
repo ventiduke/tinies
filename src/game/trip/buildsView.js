@@ -52,6 +52,8 @@ export function createBuildsView(db, { scene, D, floor, bursts, jolt, shows, ran
     smoke(e) { for (let i = 0; i < 46; i++) { const a = R(0, TAU), r = Math.sqrt(R(0, 1)) * e.radius; bursts.fly('smoke', { x: e.pos[0] + Math.sin(a) * r * 0.25, y: R(0.2, 0.9), z: e.pos[2] + Math.cos(a) * r * 0.25, vx: Math.sin(a) * r * 2.2, vz: Math.cos(a) * r * 2.2, vy: R(0.1, 0.5), from: 0.5, to: R(1.3, 2.1), life: R(0.7, 1) * e.seconds, drag: 3, color: i % 3 ? '#8d86a0' : '#c9c2d8', fade: 0.55 }); } bursts.hoop(e.pos, e.radius, '#c9c2d8', 0.5); },
     snatch(e, k) { shows.play('heavyhit', [e.pos[0], 0, e.pos[2]], { up: e.up, size: 0.8 }); bursts.twinkle(at(e.pos, e.up), '#ffe9a8'); jolt(0.2 * k); },
     dig(e) { bursts.dust(e.pos, 8, 0.7); bursts.spray(9, 'chunk', at(e.pos, 0.1), 1.8, 3.4, { from: 0.07, to: 0.03, life: 0.6, pull: 12, spin: 9, color: '#8a6a46' }); },
+    dugUp(e) { bursts.dust(e.pos, 14, 1); bursts.spray(16, 'chunk', at(e.pos, 0.1), 2.2, 4.6, { from: 0.08, to: 0.03, life: 0.7, pull: 12, spin: 9, color: '#8a6a46' }); bursts.twinkle(at(e.pos, 0.6), '#ffd76a'); },
+    fetched(e) { bursts.twinkle(at(e.pos, 0.5), '#ffe9a8'); bursts.dust(e.pos, 4, 0.5); },
     thief(e) { if (e.from) for (let i = 0; i < 9; i++) { const d = [e.pos[0] - e.from[0], e.pos[2] - e.from[2]]; bursts.fly('ember', { x: e.from[0], y: 1, z: e.from[2], vx: d[0] * 2, vy: 2.4, vz: d[1] * 2, from: 0.11, to: 0.04, life: 0.5, wait: i * 0.03, pull: 4.8, color: '#ffa0c0' }); } },
     thorns(e) { bursts.spray(5, 'chunk', at(e.pos, e.up), 2.4, 2, { from: 0.08, to: 0.03, life: 0.4, pull: 11, spin: 9, color: '#a89b88' }); },
   };
@@ -59,10 +61,36 @@ export function createBuildsView(db, { scene, D, floor, bursts, jolt, shows, ran
   /** Blocks of ice around somebody: they stand up quickly and shake before they break. */
   function block(f, t) { const k = Math.min(1, f.solid * 6), [x, , z] = f.pos, n = 6, r = f.radius * 0.95, late = f.solid < 0.6 ? Math.sin(t * 50) * 0.02 : 0; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + f.seed, h = f.size * (0.62 + 0.24 * ((i * 7) % 3)) * k; D.draw('crystal', x + Math.sin(a) * r + late, 0, z + Math.cos(a) * r, [f.radius * 0.72, h, f.radius * 0.72], ICE, [Math.cos(a) * 0.16, a, -Math.sin(a) * 0.16], 0.72); } floor.mark('ring', x, z, f.radius + 0.35, ICE, { strength: 0.9 }); D.glow(x, f.size * 0.5, z, f.size * 0.8, '#a8e4ff', 0.3); }
 
+  /** How far the staff reaches, on the ground, and a gold ring under whoever a strike would hit now. It shows while there is somebody to hit. */
+  let ready = 0;
+  function reach(sim, t, dt) {
+    const mode = sim.mode, F = mode.field, A = mode.abilities, p = sim.player, it = A.staff.strike, me = p.pos; if (p.state !== 'active' || mode.drone.flying || mode.state !== 'play') { ready = 0; return; }
+    const sweep = it.kind === 'sweep', range = sweep ? it.range : Math.min(it.range, 26), close = F.foes.some((f) => !f.dead && !f.under && !f.turned && !f.asleep && (f.hunt || f.def.still || !mode.sneak.quiet()) && Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]) - f.radius < (sweep ? range + 4.5 : range));
+    ready += ((close ? 1 : 0) - ready) * Math.min(1, dt * 7); if (ready < 0.03) return;
+    const { yaw, foes, at: land } = A.reach(), on = foes.length > 0, k = ready, tint = on ? '#ffe27a' : '#f3ead2', cool = F.attackCd > 0 ? 0.55 : 1;
+    if (sweep) {
+      const strength = (on ? 1 : 0.62) * k * cool; if (it.arc > 3) floor.circle(me[0], me[2], range, 0, tint, strength); else floor.cone(me[0], me[2], yaw, range, it.arc, 0, tint, strength);
+    } else if (on && land && it.radius) floor.circle(land[0], land[2], it.radius, 0, tint, k * cool);
+    else if (on) { const f = foes[0]; floor.lane(me[0], me[2], Math.atan2(f.pos[0] - me[0], f.pos[2] - me[2]), Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]) - f.radius, 0.09, 0, tint, 0.45 * k * cool); }
+    for (const f of foes.slice(0, 12)) floor.circle(f.pos[0], f.pos[2], f.radius + 0.3 + 0.05 * Math.sin(t * 8), 0, '#ffd23a', k); // these a strike would hit
+    // Looked at, but too far away: a grey ring.
+    const far = F.sight; if (far && !foes.includes(far) && F.mark !== far) floor.circle(far.pos[0], far.pos[2], far.radius + 0.35, 0, '#aeb8bd', 0.6);
+  }
+  /** Whoever fetches something: what it carries over its head, and a trail to where it is going. */
+  function errands(sim, t) {
+    const mode = sim.mode, A = mode.abilities; for (const g of mode.friends.groups) {
+      const e = A.errand(g), u = mode.friends.bodies(g)[0]; if (!e || !u) continue; const [x, , z] = u.pos, up = u.size + 0.55 + 0.06 * Math.sin(t * 6);
+      if (e.what === 'bring') { const c = e.id === 'heartstone' ? '#ff7aa0' : db.trip.forage[e.id] ? '#ff6a7a' : db.trip.throwOf[e.id]?.color || '#ffe9a8'; D.draw('chunk', x, up, z, [0.34, 0.34, 0.34], c, [0, t * 3, 0.3]); D.glow(x, up, z, 0.6, c, 0.6); }
+      else if (e.what === 'fetch' && u.errand) { const [a, , b] = u.errand.pos, d = Math.hypot(a - x, b - z), n = Math.min(14, Math.floor(d / 1.2)); for (let i = 1; i <= n; i++) { const q = (i - (t * 2.4) % 1) / n; if (q > 0) D.sprite('ember', x + (a - x) * q, 0.16, z + (b - z) * q, 0.07, 0.07, '#ffd98a', { fade: 0.8 }); } floor.mark('ring', a, b, 0.8 + 0.1 * Math.sin(t * 7), '#ffd98a', { strength: 0.9 }); }
+      else if (e.what === 'dig') D.sprite('smoke', x + Math.sin(t * 9) * 0.2, 0.25, z + Math.cos(t * 7) * 0.2, 0.3, 0.22, '#b89a72', { fade: 0.6 });
+    }
+    const f = mode.drone.flying ? null : A.pointed(); if (f) floor.mark('ring', f.pos[0], f.pos[2], 1 + 0.08 * Math.sin(t * 6), '#ffd98a', { strength: 1 });
+  }
+
   return {
     group,
-    sync(sim, t) {
-      const mode = sim.mode, F = mode.field, A = mode.abilities, p = sim.player.pos, eye = mode.drone.eyes().pos, seen = (o) => Math.hypot(o.pos[0] - eye[0], o.pos[2] - eye[2]) < FAR; if (!A) return;
+    sync(sim, t, dt = 0.016) {
+      const mode = sim.mode, F = mode.field, A = mode.abilities, p = sim.player.pos, eye = mode.drone.eyes().pos, seen = (o) => Math.hypot(o.pos[0] - eye[0], o.pos[2] - eye[2]) < FAR; if (!A) return; reach(sim, t, dt); errands(sim, t);
       for (const f of F.foes) { if (f.solid > 0 && !f.dead && seen(f)) block(f, t); if (f.taunt?.left > 0 && !f.dead && f.size > 0.8) D.sprite('flash', f.pos[0], f.size * 1.18, f.pos[2], 0.16, 0.16, '#ff9a4a', { fade: 0.5 + 0.4 * Math.sin(t * 9) }); }
       for (const w of F.wards) {
         const [x, , z] = w.pos, k = Math.min(1, w.left * 2.5, (w.total - w.left) * 7), n = Math.round(w.radius * 5);
@@ -101,7 +129,10 @@ export function createBuildsView(db, { scene, D, floor, bursts, jolt, shows, ran
     },
     onEvent(e, sim) {
       const me = sim.player.pos;
-      if (e.what === 'ability') SHOW[e.id]?.(e, near(e.pos, me, 20));
+      if (e.what === 'foraged') { bursts.twinkle(at(e.pos, 0.5), '#ff9aa8'); bursts.spray(10, 'chunk', at(e.pos, 0.4), 1.6, 2.6, () => ({ from: 0.06, to: 0.02, life: 0.5, pull: 10, spin: 8, color: rand() > 0.4 ? '#4f8f45' : '#ff4f6a' })); }
+      else if (e.what === 'emptied') { bursts.spray(24, 'smoke', at(e.pos, 1), 1.6, 1.4, () => ({ from: 0.3, to: 1, life: R(0.8, 1.5), drag: 2, color: '#6a5a78', fade: 0.6 })); bursts.dust(e.pos, 16, 1.4); }
+      else if (e.what === 'sent') bursts.hoop([e.pos[0], 0.05, e.pos[2]], 1.6, '#ffd98a', 0.4);
+      else if (e.what === 'ability') SHOW[e.id]?.(e, near(e.pos, me, 20));
       else if (e.what === 'bigBolt') { const p = [e.pos[0], 0, e.pos[2]], top = [e.pos[0] + R(-1.2, 1.2), 9, e.pos[2] + R(-1.2, 1.2)]; if (!shows.play('lightning', p, { size: 0.55 + e.size * 0.35 })) for (let i = 0; i < 3; i++) bursts.bolt(top, [p[0], 0.2, p[2]], '#ffe27a', 1.6 * e.size, i * 0.04); bursts.hoop(p, 1.4 * e.size, '#fff0a0', 0.3); jolt(0.3 * e.size * near(e.pos, me, 22)); }
       else if (e.what === 'solid') { crystals(e.pos, 0.8, 10); bursts.hoop([e.pos[0], 0, e.pos[2]], 0.8 + e.size * 0.5, ICE, 0.35); }
       else if (e.what === 'flame') { // a short breath of fire, as wide and as long as it reaches

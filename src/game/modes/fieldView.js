@@ -183,6 +183,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
         if (!v && !f.taken) { v = materials.make(f.id); v.scale.setScalar(1.7); finds.set(f, v); group.add(v); }
         if (!v) continue;
         v.visible = !f.taken; if (f.taken) continue;
+        if (f.id === 'berries') { v.position.set(f.pos[0], surface(f.pos[0], f.pos[2]) - 0.04, f.pos[2]); v.rotation.y = f.seed * 2.4; floor.mark('ring', f.pos[0], f.pos[2], 0.8, '#ff9aa8', { strength: 0.4 }); D.glow(f.pos[0], 0.4, f.pos[2], 0.6, '#ff8a9a', 0.16); continue; } // it grows there
         v.position.set(f.pos[0], 0.12 + 0.07 * Math.sin(t * 1.8 + f.seed) + surface(f.pos[0], f.pos[2]), f.pos[2]); v.rotation.y = t * 0.5 + f.seed;
         D.glow(f.pos[0], 0.6, f.pos[2], 0.95, dear ? '#ff7aa0' : '#fff0b8', dear ? 0.55 : 0.3); floor.mark('ring', f.pos[0], f.pos[2], 0.85 + 0.08 * Math.sin(t * 2.4), '#ffe9a8', { strength: 0.6 });
         for (let i = 0; i < 3; i++) { const q = (t * 0.35 + i / 3 + f.seed * 0.3) % 1; D.sprite('ember', f.pos[0] + Math.sin(i * 2.1 + t * 0.4) * 0.42, 0.2 + q * 1.8, f.pos[2] + Math.cos(i * 2.1 + t * 0.4) * 0.42, 0.045, 0.045, '#ffe9a8', { fade: Math.sin(q * 3.14) }); }
@@ -191,7 +192,8 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
       // What is about to hit, and who has been picked out.
       for (const f of F.foes) if (f.move) { const k = clamp(1 - f.move.t / f.move.total), mv = f.def.move; if (mv.kind === 'slam') floor.circle(f.pos[0], f.pos[2], mv.radius, k, '#ff4a30', 1); else if (mv.kind === 'howl') floor.circle(f.pos[0], f.pos[2], mv.radius, k, '#b07aff', 0.8); }
       const aim = F.mark || F.sight;
-      if (aim) { floor.circle(aim.pos[0], aim.pos[2], aim.radius + 0.4, 0, F.mark ? '#ff8a4a' : '#ffe9b0', F.mark ? 1 : 0.7); if (F.mark) D.draw('marker', aim.pos[0], aim.size + 0.75 + Math.sin(t * 6) * 0.1, aim.pos[2], [0.5, 0.36, 0.5], '#ff7a3a', [Math.PI, t * 2, 0]); }
+      if (aim) { if (F.mark || sim.mode.id !== 'trip') floor.circle(aim.pos[0], aim.pos[2], aim.radius + 0.4, 0, F.mark ? '#ff8a4a' : '#ffe9b0', F.mark ? 1 : 0.7); // on a trip whoever is in reach has a ring of its own (trip/buildsView.js)
+        if (F.mark) D.draw('marker', aim.pos[0], aim.size + 0.75 + Math.sin(t * 6) * 0.1, aim.pos[2], [0.5, 0.36, 0.5], '#ff7a3a', [Math.PI, t * 2, 0]); }
       else if (F.spot) floor.mark('ring', F.spot[0], F.spot[2], 0.9 + 0.1 * Math.sin(t * 6), '#ff8a4a', { strength: 0.8 });
       if (F.order.id === 'gather') floor.mark('ring', sim.player.pos[0], sim.player.pos[2], 2.3, '#ffe28a', { strength: 0.3 });
       for (const s of sets.values()) { s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (s.n) s.mesh.instanceMatrix.needsUpdate = s.mesh.instanceColor.needsUpdate = true; }

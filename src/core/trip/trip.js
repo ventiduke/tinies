@@ -65,7 +65,7 @@ export function startTrip(sim, kit) {
     const t = db.terrains[rule.terrain];
     for (let i = 0; i < rule.nodes; i++) { const a = sim.rng.range(0, 6.283), r = t.radius * (rule.edge ? sim.rng.range(0.8, 1) : 0.25 + 0.67 * Math.sqrt(sim.rng.next())); find(rule.material, [t.center[0] + Math.sin(a) * r, 0, t.center[1] + Math.cos(a) * r]); }
   }
-  for (const at of T.morsels) food(flat(at));
+  for (const at of T.morsels) food(flat(at)); for (const at of T.berries) find('berries', flat(at), 1);
   const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
   const map = mode.map = createMap(db, world, kit.seen, kit.pins); map.look(p.pos); let glance = 0; { const near = world.lairsNear(...world.first.at)[0]; if (near && !near.middle) map.seen.add(near.key); } // everybody has heard of the first lair
 
@@ -74,7 +74,15 @@ export function startTrip(sim, kit) {
   const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest, kit.pack);
   const sneak = mode.sneak = createSneak(sim, mode); // being quiet, and taking things from nests that sleep
   F.quietly = () => (sneak.quiet() ? T.sneak.sees : 1);
-  const abilities = mode.abilities = createAbilities(sim, F, friends, { ...kit, find: (pos, id = null) => find(id || T.early.ids[Math.floor(sim.rng.next() * T.early.ids.length)], [pos[0] + sim.rng.range(-0.8, 0.8), 0, pos[2] + sim.rng.range(-0.8, 0.8)], 1) }); // what the creature and the staff can do
+  /** Take up something that lies about. Berries are eaten on the spot, everything else goes into the sack. Null if there is no room. */
+  function pick(f) {
+    const eat = T.forage[f.id]; if (eat) { f.taken = true; friends.feed(eat * f.n); F.say('foraged', { id: f.id, food: eat * f.n, pos: f.pos }); return f; }
+    const got = put(T, mode.bag, f.id, f.n); if (!got) { F.say('noRoom', { needs: 1, name: db.materials[f.id].name }); return null; }
+    f.n -= got; f.taken = f.n <= 0; mode.picked[f.id] = (mode.picked[f.id] || 0) + got;
+    if (sim.journal) { const t = sim.terrainAt(f.pos); noteMaterial(sim.journal, f.id, { terrain: t?.id || null, time: 'any', condition: null }); }
+    F.say('found', { id: f.id, count: got, pos: f.pos }); return f;
+  }
+  const abilities = mode.abilities = createAbilities(sim, F, friends, { ...kit, pick, find: (pos, id = null) => find(id || T.early.ids[Math.floor(sim.rng.next() * T.early.ids.length)], [pos[0] + sim.rng.range(-0.8, 0.8), 0, pos[2] + sim.rng.range(-0.8, 0.8)], 1) }); // what the creature and the staff can do
   F.team = () => [friends.groups.length, Math.max(1, ...friends.groups.map((g) => g.level))]; // how many friends, and how grown the best of them is
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
@@ -113,6 +121,7 @@ export function startTrip(sim, kit) {
   const nearest = (list, reach) => { let best = null, bd = reach; for (const o of list) { const d = d2(o.pos, p.pos); if (d <= bd) { bd = d; best = o; } } return best; };
   const loose = () => mode.sites.filter((s) => s.captive?.captive === 'free').map((s) => s.captive);
   /** What is within reach of E: { find }, { creature }, { gate } (one that sleeps) or { ring }, or null. */
+  mode.pick = pick;
   mode.near = () => {
     const creature = nearest(loose(), 2.4); if (creature) return { creature };
     const f = nearest(F.finds.filter((x) => !x.taken), 2.2); if (f) return { find: f };
@@ -140,13 +149,8 @@ export function startTrip(sim, kit) {
         if (sim.journal && noteSpecies(sim.journal, c.speciesId, { terrain: mode.sites.find((s) => s.captive === c).land, time: kit.time, condition: null })) sim.emit({ type: 'journal', kind: 'species', id: c.speciesId, name: c.card.speciesName });
         F.say('rescued', { name: c.card.name, species: c.speciesId, pos: c.pos.slice() }); return near;
       }
-      if (near.nest) { const s = near.nest, got = sneak.take(s); if (got === 'heartstone' && !put(T, mode.bag, 'heartstone', 1)) find('heartstone', [p.pos[0], 0, p.pos[2]], 1); else if (got === 'heartstone') mode.picked.heartstone = (mode.picked.heartstone || 0) + 1; return near; }
-      if (near.find) {
-        abilities.dig(near.find); const f = near.find, got = put(T, mode.bag, f.id, f.n); if (!got) { F.say('noRoom', { needs: 1, name: db.materials[f.id].name }); return null; }
-        f.n -= got; f.taken = f.n <= 0; mode.picked[f.id] = (mode.picked[f.id] || 0) + got;
-        if (sim.journal) { const t = sim.terrainAt(f.pos); noteMaterial(sim.journal, f.id, { terrain: t?.id || null, time: 'any', condition: null }); }
-        F.say('found', { id: f.id, count: got, pos: f.pos }); return near;
-      }
+      if (near.nest) { const s = near.nest, got = sneak.take(s); if (got === 'heartstone' && !put(T, mode.bag, 'heartstone', 1)) find('heartstone', [p.pos[0], 0, p.pos[2]], 1); else if (got === 'heartstone') mode.picked.heartstone = (mode.picked.heartstone || 0) + 1; if (got) friends.feed(T.sneak.food); return near; } // a nest is full of food, and nobody has to fall for it
+      if (near.find) return pick(near.find) ? near : null;
       if (near.ring && !mode.ringOpen) { F.say('coldRing'); return null; }
       if (!mode.waking) { mode.waking = { t: 0, wave: 0, rate: 1, foes: 0, by: null, at: near.gate ? near.gate.pos : flat(T.ring.at), reach: near.gate ? L.gates.reach : T.ring.radius, gate: near.gate || null }; if (near.ring) drone.ringKnown = true; F.say('waking', { pos: mode.waking.at, gate: !!near.gate }); }
       return near;
@@ -197,9 +201,10 @@ export function startTrip(sim, kit) {
 
   // ---- What comes after the player ------------------------------------------------------------------
   function raid(who) {
+    const lost = sneak.quiet() && sneak.unseen; // they come, but they do not know where to look
     const a = ashore(p.pos, sim.rng.range(0, 6.283)), flank = mode.stage ? sim.rng.pick([-1.9, 1.9]) : 0 /* from two sides */, at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
-    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { const b = n % 5 === 4 || M.foe[kind].size > 1 ? a + flank : a; F.addFoe(kind, [p.pos[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, raider: true, after: n % 2 === 0, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
-    F.say('raid', { count: n, yaw: a });
+    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { const b = n % 5 === 4 || M.foe[kind].size > 1 ? a + flank : a; F.addFoe(kind, [p.pos[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: !lost, raider: true, after: n % 2 === 0, ...(lost ? { search: T.sneak.search, route: [p.pos.slice(), [p.pos[0] - Math.sin(b) * 16, 0, p.pos[2] - Math.cos(b) * 16]] } : {}), scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
+    F.say('raid', { count: n, yaw: a, lost });
   }
   /** They come for a way home that wakes, not for the player: they go and stand on it. */
   /** Nobody comes out of the sea: the closest direction to `a` with land in it. */
@@ -211,7 +216,7 @@ export function startTrip(sim, kit) {
   }
   const pace = perk('slow', 1);
   function danger(dt) {
-    const hurry = mode.hurry = tierHere().hurry; const calm = (drone.flying ? T.drone.danger : 1) * (mode.haven ? 0.25 : world.regions.calm(p.pos[0], p.pos[2]) > 0.5 ? L.quiet.clock : 1); mode.clock += dt * pace * hurry * calm; mode.raidIn -= dt * hurry * calm; // deeper in, everything notices sooner
+    const hurry = mode.hurry = tierHere().hurry; const calm = (drone.flying ? T.drone.danger : 1) * (mode.haven ? 0.25 : world.regions.calm(p.pos[0], p.pos[2]) > 0.5 ? L.quiet.clock : 1) * (mode.unnoticed = sneak.quiet() && sneak.unseen ? T.sneak.clock : 1); mode.clock += dt * pace * hurry * calm; mode.raidIn -= dt * hurry * calm; // deeper in, everything notices sooner
     const list = T.danger.stages; let at = 0; while (at + 1 < list.length && mode.clock >= list[at + 1].from) at += 1;
     if (at !== mode.stage) { const later = at > mode.stage; mode.stage = at; mode.raidIn = Math.min(mode.raidIn, 8); if (later) F.say('stage', { id: list[at].id, name: list[at].name, stage: at }); }
     if (mode.big() || mode.waking || mode.haven) mode.raidIn = Math.max(mode.raidIn, 6); // nobody else comes while a big one fights, or while a way home wakes: that brings its own
@@ -223,7 +228,7 @@ export function startTrip(sim, kit) {
   function end(outcome, way = null) {
     if (mode.state !== 'play') return;
     drone.back('over'); mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
-    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out, form: g.def.form })), time: kit.time, woke: mode.woke, beaten: mode.beaten, places: map.fresh, farthest: Math.round(mode.farthest) };
+    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, harm: { ...F.tally }, seen: mode.visited.size, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out, form: g.def.form })), time: kit.time, woke: mode.woke, beaten: mode.beaten, places: map.fresh, farthest: Math.round(mode.farthest) };
     sim.emit({ type: 'tripEnd', outcome });
   }
   mode.finish = (won) => end(won ? 'home' : 'fell');
@@ -243,6 +248,13 @@ export function startTrip(sim, kit) {
     mode.waking = null; mode.open.push(w); if (w.gate) { w.gate.awake = true; mode.woke.push(w.gate.key); } F.say('wayOpen', { pos: w.at, gate: !!w.gate });
   }
 
+  /** A place seen for the first time on a trip: everybody learns from it, so looking around makes friends grow as well. */
+  mode.visited = new Set();
+  function newPlace() {
+    const c = world.cell(...world.square(p.pos[0], p.pos[2])), what = c.town || c.mark || c.look || c.gate; if (!what || mode.visited.has(c.key) || d2(p.pos, flat(c.at)) > c.radius + 2) return;
+    mode.visited.add(c.key); friends.feed(T.discover); if (!c.look && !c.gate && !c.town?.haven) F.say('place', { name: what.name, pos: p.pos.slice() });
+  }
+
   /** On top of a lookout one sees far: the map fills in, and every nest in sight is known. Once a trip for each. */
   mode.looks = new Set();
   function lookOut() {
@@ -260,7 +272,7 @@ export function startTrip(sim, kit) {
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
-    wilds.step(dt); lookOut(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); newPlace(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

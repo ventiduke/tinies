@@ -327,7 +327,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const onBack = () => { const p = sim.player; return [p.pos[0] - Math.sin(p.face ?? p.yaw) * 0.6, p.pos[1] + 0.9, p.pos[2] - Math.cos(p.face ?? p.yaw) * 0.6]; };
   /** Turn sim events into visual effects. */
   function onEvent(e) {
-    field?.onEvent(e, sim); trip?.onEvent(e, sim);
+    field?.onEvent(e, sim); trip?.onEvent(e, sim); if (e.type === 'field' && e.what === 'meHurt') { struck = e.slow ? 0.07 : 0.16; if (!e.slow) jolt = Math.max(jolt, 0.3 + e.share * 2.2); }
     const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
     if (act) traveller.act(act);
     if (e.type === 'walk') { strides.onEvent(e, sim.player); return; }
@@ -410,6 +410,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     return far;
   }
 
+  let struck = 0; // seconds the player still flashes red
   function render(dt, { charge = null, throwing = null, fixed = null, ring = null, reach = 0 } = {}) {
     quality?.frame(dt);
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -423,7 +424,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const me_ = afloat(p.pos[0], p.pos[2], 0.75) + p.pos[1]; playerView.position.set(p.pos[0], me_, p.pos[2]);
     const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
-    traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : 0x000000);
+    traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : struck > 0 ? 0xc02a14 : 0x000000); struck = Math.max(0, struck - dt);
     traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, ...sackState(db, sim) });
     strides.sync(p, time, dt);
     const F = sim.mode?.field, item = F && !sim.mode.line ? sim.mode.item || sim.mode.def.item : null; // the line needs both hands free
