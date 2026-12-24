@@ -518,6 +518,6 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     get shake() { return shakeOn; },
     set shake(on) { shakeOn = on; try { localStorage.setItem('tinies.shake', on ? '1' : '0'); } catch { /* ignore */ } },
     get simpler() { return quality?.level ?? 0; },
-    render, onEvent, project, lookedAt, camera, scene, renderer, info: renderer.info,
+    render, onEvent, project, lookedAt, pinged: (pin) => trip?.pinged(pin), camera, scene, renderer, info: renderer.info,
   };
 }

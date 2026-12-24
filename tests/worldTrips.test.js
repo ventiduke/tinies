@@ -74,12 +74,15 @@ test('the map fills in where the player or the drone goes, and is kept after a f
   sim.player.pos = [0, 0, size * 3.5]; for (let k = 0; k < 40; k++) sim.step(1 / 60);
   assert.ok(mode.map.seen.has('0,3') && !mode.map.seen.has('0,9') && mode.map.seen.size > before); assert.ok(![...mode.map.seen].some((k) => mode.world.cell(...k.split(',').map(Number)).middle), 'the middle is always known');
   mode.map.look([0, 6, size * 8.5], true); assert.ok(mode.map.seen.has('0,8'), 'the drone sees too');
-  mode.map.flag = [0, size * 3.5]; mode.map.look(sim.player.pos); assert.equal(mode.map.flag, null, 'a flag is gone once one is there'); mode.map.flag = [500, 20];
-  const seen = mode.map.seen.size; mode.finish(false); const r = C.endTrip(db, camp, sim); assert.equal(r.places, seen - 1, 'the first lair is known from the start, so it is not new'); assert.equal(camp.wild.seen.length, seen); assert.deepEqual(camp.wild.flag, [500, 20]);
+  mode.map.pins = M.withPin(db, M.withPin(db, [], 'go', [0, size * 3.5]), 'danger', [12, size * 3.5]); mode.map.look(sim.player.pos); assert.deepEqual(mode.map.pins.map((p) => p.kind), ['danger'], 'a place to go to is done with once one is there, a note stays'); mode.map.pins = M.withPin(db, [], 'go', [500, 20]);
+  const seen = mode.map.seen.size; mode.finish(false); const r = C.endTrip(db, camp, sim); assert.equal(r.places, seen - 1, 'the first lair is known from the start, so it is not new'); assert.equal(camp.wild.seen.length, seen); assert.deepEqual(camp.wild.pins, [{ kind: 'go', at: [500, 20] }]);
   const back = C.loadCamp(C.saveCamp(camp, createJournal()), db); assert.deepEqual(back.camp.wild, camp.wild);
   C.beginTrip(db, camp, sim); assert.ok(sim.mode.map.seen.has('0,8') && sim.mode.map.fresh === 0, 'nothing here is new');
   const w = createWorld(db, 4), c = w.cell(0, 3), a = M.about(w, c); assert.ok(a.name && a.tier.name && a.metres > 0); assert.equal(M.known(w, camp.wild.seen).squares, seen);
-  delete camp.wild.seen; delete camp.wild.flag; camp.wild.gates.push('4,-1'); assert.deepEqual(C.loadCamp(C.saveCamp(camp, createJournal()), db).camp.wild.seen, ['4,-1'], 'an older save knows its gates');
+  delete camp.wild.seen; delete camp.wild.pins; camp.wild.flag = [30, 40]; camp.wild.gates.push('4,-1'); const older = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp.wild; assert.deepEqual(older.seen, ['4,-1'], 'an older save knows its gates'); assert.deepEqual(older.pins, [{ kind: 'go', at: [30, 40] }], 'and its flag is a pin now');
+  // Pins: one on a spot, not too many, and the point that somebody looks at.
+  let pins = []; for (let i = 0; i < 30; i++) pins = M.withPin(db, pins, 'look', [i * 20, 0]); assert.equal(pins.length, db.lands.map.most); assert.equal(M.withPin(db, pins, 'good', [580, 2]).length, pins.length); assert.equal(M.pinAt(pins, [581, 3], 6).at[0], 580); assert.equal(M.pinAt(pins, [581, 60], 6), null);
+  const flat = { heightAt: () => 0 }, [x, z] = M.groundAhead(flat, [0, 2, 0], [0, -0.1, 0.995], 170); assert.ok(Math.abs(x) < 0.01 && z > 18 && z < 22); assert.equal(M.groundAhead(flat, [0, 2, 0], [0, 0.4, 0.9], 170)[1], 170);
 });
 
 test('from a lookout one sees far, once a trip', () => {
