@@ -474,7 +474,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       if (f.def.circles && gap < f.def.circles + 1.5) { const s = f.id % 2 ? 1 : -1, k = Math.max(-1, Math.min(1, (gap - f.def.circles) * 0.8)); gx = (dx / d) * k - (dz / d) * s * 0.75; gz = (dz / d) * k + (dx / d) * s * 0.75; } // round and round, until its turn comes
       turnTo(f, dx, dz, dt, f.def.turn || 7);
       if (f.def.range && gap <= f.def.range && f.cd <= 0 && slow > 0.2) { f.cd = 1 / (f.def.rate * (0.5 + 0.5 * slow)); f.lunge = 0.2; harm(o, f.damage * (f.riled > 0 ? T.riled.bite : 1), f.pos, 0, f.kind); if (!o.player && o.def.prick) F.hurtFoe(f, o.def.prick, { from: o.pos }); }
-    } else { if (f.route && d2(f.home, f.pos) < 2.5) { f.step = ((f.step || 0) + 1) % f.route.length; f.home = f.route[f.step]; } const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { const pace = f.weary > 0 || f.leaves ? 1 : 0.6; gx = (dx / d) * pace; gz = (dz / d) * pace; turnTo(f, dx, dz, dt, 4); } }
+    } else { if (f.route && d2(f.home, f.pos) < 2.5) { f.step = ((f.step || 0) + 1) % f.route.length; f.home = f.route[f.step]; } const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { const pace = f.weary > 0 || f.leaves || f.holds ? 1 : 0.6; gx = (dx / d) * pace; gz = (dz / d) * pace; turnTo(f, dx, dz, dt, 4); } }
     const on = going(f.pos, gx, gz); slide(f, gx * f.speed * slow * on, gz * f.speed * slow * on, dt);
   }
   /** Nobody follows for ever. Who lives here turns back when it is too far from home, or when it has seen nobody for a while. Those that came hunting lose the trail, and leave. */

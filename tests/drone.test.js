@@ -40,12 +40,12 @@ test('called back early it charges faster, but never at once', () => {
 });
 
 test('it cannot leave its reach, and the picture goes first', () => {
-  const w = out(); w.p.pos = [0, 0, 0]; w.mode.act.launch(); assert.equal(w.D.signal(), 1); w.D.left = 1e9;
+  const w = out(); w.p.pos = [0, 0, 0]; w.mode.act.launch(); assert.equal(w.D.signal(), 1); w.D.left = 1e9; w.mode.wilds.step = () => {};
   let last = 1; w.run(1, { yaw: 0, pitch: 0, forward: 1 }); assert.equal(w.D.signal(), 1);
-  for (let i = 0; i < 40; i++) { w.run(0.1, { yaw: 0, pitch: 0, forward: 1 }); assert.ok(w.D.signal() <= last + 1e-9); last = w.D.signal(); }
+  for (let i = 0; i < 14 * R.range / R.speed; i++) { w.run(0.1, { yaw: 0, pitch: 0, forward: 1 }); assert.ok(w.D.signal() <= last + 1e-9); last = w.D.signal(); }
   assert.ok(Math.abs(flat(w.D.pos, w.p.pos) - R.range) < 0.01); assert.ok(last < 0.01);
   w.run(2, { yaw: 0, pitch: R.lowest, forward: 1 }); assert.ok(w.D.pos[1] >= R.height[0]); w.run(3, { yaw: 0, jump: true }); assert.ok(w.D.pos[1] <= R.height[1]);
-  w.p.pos = [50, 0, 0]; w.run(4, { yaw: Math.PI / 2, pitch: 0, forward: 1 }); assert.ok(w.D.pos[0] > 65, 'the land goes on');
+  const x = w.D.pos[0]; w.run(4, { yaw: Math.PI / 2, pitch: 0, forward: 1 }); assert.ok(w.D.pos[0] > x + 30, 'the land goes on');
 });
 
 test('a blow ends the flight, and so does a fall', () => {

@@ -115,7 +115,7 @@ test('an old gate is found, woken, brings you home, and is a way out from then o
   const w = out(), g = oldGate(w.mode.world); w.sim.wild.leftGate = true; w.go(g.at[0], g.at[1] - 12); w.F.foes.length = 0; w.mode.raidIn = 1e9; w.p.yaw = 0; w.run(0.1);
   const gate = w.mode.wilds.gates.find((x) => x.key === g.key); assert.ok(gate.known, 'seen on foot'); assert.ok(!gate.awake);
   w.p.pos = [g.at[0], 0, g.at[1]]; w.run(1); assert.equal(w.mode.state, 'play', 'a sleeping gate does nothing'); assert.ok(w.mode.near().gate);
-  assert.ok(w.mode.act.gather()); assert.ok(w.F.foes.length > 5, 'they hear it'); w.F.foes.length = 0; w.run(T.ring.seconds + 0.2); assert.equal(w.mode.state, 'home'); assert.equal(w.mode.result.way, 'oldGate');
+  assert.ok(w.mode.act.gather()); w.run(0.1); assert.ok(w.F.foes.length > 5, 'they hear it'); for (let t = 0; t < T.ring.seconds / T.ring.inside + 0.5; t += 0.1) { w.F.foes.length = 0; w.run(0.1); } assert.equal(w.mode.state, 'home'); assert.equal(w.mode.result.way, 'oldGate');
   C.endTrip(db, w.camp, w.sim); assert.deepEqual(w.camp.wild.gates, [g.key]);
   assert.equal(C.startAt(w.camp, '99,99'), false); assert.ok(C.startAt(w.camp, g.key));
   const again = C.loadCamp(C.saveCamp(w.camp, createJournal()), db).camp, sim = createSim(db, { seed: 8, journal: createJournal() }), mode = C.beginTrip(db, again, sim, { time: 'day' });

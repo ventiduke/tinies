@@ -261,16 +261,16 @@ export function createSquares(mats, sky = null) {
     },
     /**
      * Keeps the squares around `at` (the player, or the drone) in step, spending about `budget` milliseconds.
-     * `now` builds everything at once, for the first picture of a trip.
+     * `now` builds everything at once, for the first picture of a trip. What is around `home` is kept: the drone comes back there.
      */
-    sync(at, eye, budget = 2.5, now = false) {
+    sync(at, eye, budget = 2.5, now = false, home = null) {
       if (!world) return;
       // What is far away comes one square at a time, the closest first.
       const start = performance.now(); for (const [key, g] of beyond) { const v = drawn.get(key), d = world.away(g.userData.c, at[0], at[2]); g.visible = !(v?.ready && v.base.visible); if (d > FAR + 60) lose(key); }
       if (beyond.wait-- > 0 && !now) { /* looked a moment ago */ } else { const list = [], [i0, j0] = world.square(at[0] - FAR, at[2] - FAR), [i1, j1] = world.square(at[0] + FAR, at[2] + FAR); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = world.plan(i, j); if (!c.middle && !beyond.has(c.key) && away(c, at) < FAR) list.push(c); } list.sort((a, b) => away(a, at) - away(b, at)); beyond.wait = list.length ? 0 : 20; for (const c of now ? list : list.slice(0, 1)) { const g = distant(world.cell(c.i, c.j)); g.userData.c = c; beyond.set(c.key, g); far.add(g); } }
       if (!nature) return;
       for (const c of world.around(at[0], at[2], SEEN)) if (!c.middle && !drawn.has(c.key) && away(c, at) <= SEEN) { const v = { c, base: new THREE.Group(), detail: new THREE.Group(), ready: false, done: false, wants: false }; v.steps = build(c, v); v.detail.visible = false; drawn.set(c.key, v); group.add(v.base, v.detail); }
-      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 8; if (v.near) { v.near.visible = v.detail.visible; v.far.material = v.near.visible ? shadowOnly : wood; } }
+      for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { if (home && away(v.c, home) <= SEEN) { v.base.visible = v.detail.visible = false; v.d = 1e3; } else drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= SEEN + 10; v.detail.visible = v.d < CLOSE + 8; if (v.near) { v.near.visible = v.detail.visible; v.far.material = v.near.visible ? shadowOnly : wood; } }
       const todo = [...drawn.values()].filter((v) => !v.done && (!v.ready || v.wants)).sort((a, b) => a.d + (a.ready ? 45 : 0) - b.d - (b.ready ? 45 : 0));
       for (const v of todo) for (;;) {
         if (now ? v.d > CLOSE + 12 : performance.now() - start > budget) return;

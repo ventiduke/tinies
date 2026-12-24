@@ -48,7 +48,7 @@ the best nests are the farthest from the gate. The clock runs a third faster fro
 185, foes are tougher and nests hold more heartstones. The land is the same on every trip, what lives there is not.
 
 **Not knowing.** A trip starts without markers. A nest gets one when you come near enough to see it, or when you tag it
-from **the drone** (R): twelve seconds of flying ahead while you stand still, and foes do not wait. It also shows who a
+from **the drone** (R): eighty seconds of flying ahead, up to 240 metres out and faster with Shift, while you stand still, and foes do not wait. It also shows who a
 nest holds, so you can choose the walk that is worth it.
 
 **The map** (Tab) fills in where you walk and where the drone flies, and keeps it even if you fall. Put your flag on it to have
@@ -72,6 +72,9 @@ None of them hurts anything. Numbers: `walk` and `staffs` in `data/trip.json`.
 **Three ways out.** The gate, always open and a long walk. An old gate, if you find one and hold your ground while it wakes:
 from then on it is a way home and a place to start. Or the far ring, deep in the wild, once the hearth has
 woken it: twelve seconds of holding your ground, and everything nearby hears it.
+
+**Waking a way home.** Touch it, and it wakes by itself in about half a minute, faster beside it, as long as you stay about. But they hear it, and come in three waves to stand on it:
+small ones slow it down, a wolf or a brute holds it until it is gone. You do not have to stand in the circle: fight around it, lead them off, or clear it. Once it is open it stays open, and you step in when you like.
 
 ## Day or night
 

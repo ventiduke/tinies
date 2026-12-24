@@ -156,7 +156,8 @@ export function createWildLand(db, sky = null) {
     /** Keeps the land in step with where the player is and what the camera sees. `now` builds what is close at once. */
     follow(at, eye, dt, now, gates = []) {
       close.visible = true; if (!world) return;
-      squares.sync(at, eye, now ? 1e9 : 2.5, now); group.visible = open.visible = world.away({ middle: true }, at[0], at[2]) < SEEN; close.visible = world.away({ middle: true }, at[0], at[2]) < 32;
+      squares.sync(at, eye, now ? 1e9 : eye && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > 20 ? 5 : 2.5, now, eye); // the drone is fast, and nobody fights while it flies
+      group.visible = open.visible = world.away({ middle: true }, at[0], at[2]) < SEEN; close.visible = world.away({ middle: true }, at[0], at[2]) < 32;
       squares.wake(gates, shared.time.value);
     },
     /** The four lamps for where the player is, or null while nothing changed. */

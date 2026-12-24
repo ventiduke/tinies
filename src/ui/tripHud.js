@@ -20,7 +20,7 @@ function wordsFor(db, t) {
 /** The picture of the drone: snow, lines, corners, how long it lasts, and what is in the middle. */
 function droneScreen(db, { setClass, setVar, when }) {
   const R = db.trip.drone, W = 256, H = 144, snow = h('canvas', 'snow'), left = h('i'), secs = h('b'), bars = h('div', 'bars', [0, 1, 2, 3].map(() => h('i'))), aim = h('div', 'drone-aim'), stamp = h('div', 'drone-stamp'); snow.width = W; snow.height = H;
-  const el = h('div', 'drone-screen', snow, h('div', 'lines'), h('div', 'frame', [0, 1, 2, 3].map(() => h('i'))), h('div', 'drone-top', h('span', 'cell', left), secs, bars), aim, stamp, h('div', 'drone-keys', [['W A S D', 'fly'], ['Space', 'up'], ['F or click', 'tag'], ['R', 'come back']].map(([k, what]) => h('span', '', h('kbd', '', k), what))));
+  const el = h('div', 'drone-screen', snow, h('div', 'lines'), h('div', 'frame', [0, 1, 2, 3].map(() => h('i'))), h('div', 'drone-top', h('span', 'cell', left), secs, bars), aim, stamp, h('div', 'drone-keys', [['W A S D', 'fly'], ['Shift', 'faster'], ['Space', 'up'], ['F or click', 'tag'], ['R', 'come back']].map(([k, what]) => h('span', '', h('kbd', '', k), what))));
   const pen = snow.getContext('2d'), dots = pen.createImageData(W, H), still = matchMedia('(prefers-reduced-motion: reduce)'); let burst = 0, stamped = -9, was = false, last = 0, n = 1, drawn = 0;
   const chance = () => (n = (n * 16807) % 2147483647) / 2147483647;
   /** Snow with a few torn lines in it. */
@@ -37,7 +37,7 @@ function droneScreen(db, { setClass, setVar, when }) {
     const bad = up ? (1 - drone.signal()) ** 1.6 * 0.82 : 0, k = Math.max(burst * 0.9, bad); setVar(el, '--snow', k.toFixed(2));
     if (k > 0.01 && now - drawn > (still.matches ? 0.5 : 0.05)) { drawn = now; draw(); }
     if (!up) return;
-    setVar(el, '--left', (drone.left / R.seconds).toFixed(3)); setText(secs, String(Math.ceil(drone.left))); setClass(el, 'ending', drone.left < 3);
+    setVar(el, '--left', (drone.left / R.seconds).toFixed(3)); setText(secs, String(Math.ceil(drone.left))); setClass(el, 'ending', drone.left < 8);
     const good = Math.ceil(drone.signal() * 4); [...bars.children].forEach((b, i) => setClass(b, 'full', i < good));
     const t = drone.look(); setClass(el, 'locked', !!t && !t.tagged);
     when(aim, t ? `${t.what}${t.of.id ?? ''}${t.of.seed ?? ''}${t.tagged}` : '', () => (t ? [h('b', '', wordsFor(db, t)), t.tagged ? h('span', '', 'Tagged') : h('span', '', h('kbd', '', 'F'), 'Tag it')] : []));
@@ -45,7 +45,7 @@ function droneScreen(db, { setClass, setVar, when }) {
 }
 
 export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, setVar, when, point, picture }) {
-  const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), care = h('div', 'care'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span', '', 'It is waking. Stay close')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
+  const T = db.trip, M = db.modes, who = h('div', 'trip-friends'), sack = h('div', 'trip-sack'), care = h('div', 'care'), name = h('div', 'sack-name'), wake = h('div', 'wake', h('i'), h('span')), cmd = orders(), dusk = h('div', 'dusk', h('i'), T.danger.stages.map((s) => { const e = h('b'); e.style.left = `${(s.from / T.danger.full) * 100}%`; return e; })), word = h('div', 'dusk-word');
   side.append(cmd.row); low.append(h('div', 'trip-low', who, h('div', 'sack-side', care, name, sack))); mid.append(wake);
   const scout = h('div', 'scout'), deep = h('div', 'deep', icon('hill'), h('span')), top = h('div', 'trip-top', word, dusk, deep, scout); side.append(top);
   const screen = droneScreen(db, { setClass, setVar, when }), charge = h('i'), fly = h('div', 'order drone-order', h('span', 'order-icon', icon('drone'), charge), h('b', '', 'Drone'), h('kbd', '', 'R')); side.prepend(screen.el);
@@ -102,7 +102,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     // How dark it has got.
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
     const here = mode.tierHere(); setText(deep.lastChild, here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = here.id;
-    setClass(wake, 'on', !!mode.waking); if (mode.waking) setVar(wake, '--k', (mode.waking.t / T.ring.seconds).toFixed(3));
+    setClass(wake, 'on', !!mode.waking); if (mode.waking) { const w = mode.waking, k = w.t / T.ring.seconds; setVar(wake, '--k', k.toFixed(3)); setText(wake.lastChild, w.away ? 'Too far away: it falls asleep again' : w.by ? `Held by a ${w.by.def.name}. Drive it off!` : w.foes ? `${w.foes} on it, slowing it down` : `The way home wakes: ${Math.floor(k * 100)}%`); wake.dataset.how = w.by || w.away ? 'held' : w.foes ? 'slow' : ''; }
 
     // The drone: how far it has charged, and a word about it when nothing is marked.
     const drone = mode.drone; screen.update(drone); flown ||= drone.flying;
@@ -162,7 +162,9 @@ export function tripWords(e, db, say) {
   else if (e.what === 'coldRing') say('The stones are cold', 1.6);
   else if (e.what === 'oldGate') say('An old gate. It could be woken', 2.6);
   else if (e.what === 'shaken') say('They lost your trail', 1.8);
-  else if (e.what === 'waking') say('Hold on. They heard it', 2.4);
+  else if (e.what === 'waking') say('It wakes. They heard it, and come to stop it', 3);
+  else if (e.what === 'wakingLost') say('It fell asleep again', 2);
+  else if (e.what === 'wayOpen') say('The way home is open. Step in when you like', 3.4);
   else return false;
   return true;
 }

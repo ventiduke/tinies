@@ -38,7 +38,7 @@ export function startTrip(sim, kit) {
   const mode = sim.mode = {
     id: 'trip', free: true, world, def: { name: 'A trip', place: T.place }, kit, state: 'play', time: 0, after: 0, field: F, item: kit.staff, act: {},
     bag: createBag(kit.slots), throwCd: 0, clock: night ? T.danger.nightStart : 0, stage: 0, raidIn: T.danger.stages[0].raidEvery,
-    sites: [], goal: { done: 0, all: 0, what: 'nests' }, ringOpen: !!perk('ring', false), waking: null, picked: {}, freed: [], woke: [], beaten: [], farthest: 0,
+    sites: [], goal: { done: 0, all: 0, what: 'nests' }, ringOpen: !!perk('ring', false), waking: null, open: [], picked: {}, freed: [], woke: [], beaten: [], farthest: 0,
   };
   for (const [id, n] of Object.entries(kit.things || {})) put(T, mode.bag, id, n);
 
@@ -131,7 +131,7 @@ export function startTrip(sim, kit) {
         F.say('found', { id: f.id, count: got, pos: f.pos }); return near;
       }
       if (near.ring && !mode.ringOpen) { F.say('coldRing'); return null; }
-      if (!mode.waking) { mode.waking = { t: 0, at: near.gate ? near.gate.pos : flat(T.ring.at), reach: near.gate ? L.gates.reach : T.ring.radius, gate: near.gate || null }; raid(T.ring.raid); F.say('waking', { pos: mode.waking.at, gate: !!near.gate }); }
+      if (!mode.waking) { mode.waking = { t: 0, wave: 0, rate: 1, foes: 0, by: null, at: near.gate ? near.gate.pos : flat(T.ring.at), reach: near.gate ? L.gates.reach : T.ring.radius, gate: near.gate || null }; if (near.ring) drone.ringKnown = true; F.say('waking', { pos: mode.waking.at, gate: !!near.gate }); }
       return near;
     },
     /** Leave what is in a place of the sack behind, to make room. */
@@ -183,12 +183,18 @@ export function startTrip(sim, kit) {
     for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { const b = n % 5 === 4 || M.foe[kind].size > 1 ? a + flank : a; F.addFoe(kind, [p.pos[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, raider: true, after: n % 3 === 0, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
     F.say('raid', { count: n, yaw: a });
   }
+  /** They come for a way home that wakes, not for the player: they go and stand on it. */
+  function siege(who, to) {
+    const a = sim.rng.range(0, 6.283), at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
+    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(M.foe[kind].size > 1 ? count : count * out.raid); i++) { const b = a + (n % 3 === 2 ? 2.2 : 0), f = F.addFoe(kind, [to[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, to[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { holds: true, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); const c = sim.rng.range(0, 6.283); f.home = [to[0] + Math.sin(c) * 2, 0, to[2] + Math.cos(c) * 2]; n += 1; }
+    F.say('raid', { count: n, yaw: a, siege: true });
+  }
   const pace = perk('slow', 1);
   function danger(dt) {
-    const hurry = mode.hurry = tierHere().hurry; mode.clock += dt * pace * hurry; mode.raidIn -= dt * hurry; // deeper in, everything notices sooner
+    const hurry = mode.hurry = tierHere().hurry; const calm = drone.flying ? T.drone.danger : 1; mode.clock += dt * pace * hurry * calm; mode.raidIn -= dt * hurry * calm; // deeper in, everything notices sooner
     const list = T.danger.stages; let at = 0; while (at + 1 < list.length && mode.clock >= list[at + 1].from) at += 1;
     if (at !== mode.stage) { const later = at > mode.stage; mode.stage = at; mode.raidIn = Math.min(mode.raidIn, 8); if (later) F.say('stage', { id: list[at].id, name: list[at].name, stage: at }); }
-    if (mode.big()) mode.raidIn = Math.max(mode.raidIn, 6); // nobody else comes while a big one fights
+    if (mode.big() || mode.waking) mode.raidIn = Math.max(mode.raidIn, 6); // nobody else comes while a big one fights, or while a way home wakes: that brings its own
     if (mode.raidIn <= 0) { mode.raidIn = list[at].raidEvery; raid((night && list[at].night) || list[at].raid); }
   }
   /** How far the light is gone, 0 to 1. */
@@ -204,9 +210,17 @@ export function startTrip(sim, kit) {
 
   const began = p.pos.slice(); began[2] -= L.gates.start;
   function wayHome(dt) {
+    for (const o of mode.open) if (d2(p.pos, o.at) <= o.reach) { end('home', o.gate ? 'oldGate' : 'ring'); return; }
     if (!sim.wild.leftGate && d2(p.pos, began) > T.leave) sim.wild.leftGate = true; else if (sim.wild.leftGate && d2(p.pos, wilds.home()) <= db.tuning.wild.gateRadius) { end('home', 'gate'); return; }
-    const w = mode.waking; if (!w) return;
-    if (d2(p.pos, w.at) > w.reach) { w.t = Math.max(0, w.t - dt * 0.5); if (w.t <= 0) mode.waking = null; } else if ((w.t += dt) >= T.ring.seconds) { if (w.gate) { w.gate.awake = true; mode.woke.push(w.gate.key); } end('home', w.gate ? 'oldGate' : 'ring'); }
+    // Once touched, a way home wakes by itself, as long as the player stays about. It goes faster beside it. But they
+    // come to stop it: every small one that gets there slows it down, and a tough one holds it until it is gone.
+    const w = mode.waking, R = T.ring; if (!w) return;
+    w.away = d2(p.pos, w.at) > R.stray; if (w.away) { w.rate = -0.5; w.t -= dt * 0.5; if (w.t <= 0) { mode.waking = null; F.say('wakingLost'); } return; }
+    const there = F.foes.filter((f) => !f.dead && !f.asleep && !f.def.still && !f.leaves && d2(f.pos, w.at) - f.radius < w.reach + 1); w.foes = there.length; w.by = there.find((f) => f.def.size >= R.holds) || null;
+    w.rate = w.by ? 0 : Math.max(R.least, 1 - R.each * w.foes) * (d2(p.pos, w.at) <= w.reach ? R.inside : 1); w.t += dt * w.rate;
+    while (w.wave < R.waves.length && w.t >= R.waves[w.wave].from * R.seconds) { const q = R.waves[w.wave]; w.wave += 1; siege((night && q.night) || q.who, w.at); }
+    if (w.t < R.seconds) return;
+    mode.waking = null; mode.open.push(w); if (w.gate) { w.gate.awake = true; mode.woke.push(w.gate.key); } F.say('wayOpen', { pos: w.at, gate: !!w.gate });
   }
 
   /** On top of a lookout one sees far: the map fills in, and every nest in sight is known. Once a trip for each. */

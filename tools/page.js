@@ -135,7 +135,7 @@ async function wild() {
   await until(p, 'an old gate gets a marker once it is seen', () => tinies.sim.mode.wilds.gates.some((g) => g.known) && !!document.querySelector('.far.thing')); await shot(p, 'wild-gate');
   await go(gate.at[0], gate.at[1] + 1); await until(p, 'it can be woken', () => /Wake the gate/.test(document.body.innerText)); await p.evaluate(() => { tinies.sim.mode.field.foes.length = 0; }); await key(p, 'KeyE');
   await until(p, 'E wakes it', () => !!tinies.sim.mode.waking?.gate); await frames(p, 8); await shot(p, 'wild-waking');
-  await p.evaluate(() => { tinies.sim.mode.waking.t = tinies.db.trip.ring.seconds - 0.1; }); await until(p, 'and it brings the player home', (k) => tinies.mode === 'home' && tinies.campView.kind === 'result' && tinies.camp.wild.gates[0] === k, gate.key); await key(p, 'Escape');
+  await p.evaluate(() => { const m = tinies.sim.mode; m.waking.wave = 9; m.field.foes = m.field.foes.filter((f) => !f.holds); m.waking.t = tinies.db.trip.ring.seconds - 0.1; }); await until(p, 'and it brings the player home', (k) => tinies.mode === 'home' && tinies.campView.kind === 'result' && tinies.camp.wild.gates[0] === k, gate.key); await key(p, 'Escape');
   await p.evaluate(() => tinies.campView.show('gate')); await p.click(`[data-start="${gate.key}"]`); await shot(p, 'wild-start'); await p.click('#go-night');
   await until(p, 'the next trip starts there', (at) => { const q = tinies.sim.player.pos; return tinies.sim.mode?.id === 'trip' && Math.hypot(q[0] - at[0], q[2] - at[1]) < 12; }, gate.at); await frames(p, 8); await shot(p, 'wild-gate-night');
   await p.context().close();
