@@ -21,7 +21,8 @@ export function createShows(scene, D) {
       try {
         const { createFx } = await import('../fx/library.js'), made = createFx(scene, { place: where, sun, lamps: 0 });
         made.layers.lamps.put = (x, y, z, c, power) => D.shine(x, y - surface(x, z), z, `#${c.map((v) => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join('')}`, power); // the game has one lamp for all effects
-        await renderer.compileAsync?.(made.root, camera, scene); fx = made;
+        if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(made.root, camera, scene); // without it, each is made when it is first seen
+        fx = made;
       } catch (e) { console.warn('The effects library did not load. The plain effects go on.', e); }
     },
     light(place, to) { where = place; sun = [to.x, to.y, to.z]; },
