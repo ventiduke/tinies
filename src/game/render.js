@@ -110,7 +110,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   yard.group.visible = false;
   scene.add(yard.group);
 
-  let shownTime = null, aimed = null, shownWorld = null;
+  let shownTime = null, aimed = null, shownWorld = null, shownSky = null, skyIn = 0;
   const setLamps = (list) => lamps.forEach((l, i) => { const at = list[i]; l.intensity = at ? at[4] : 0; if (at) { l.position.set(at[0], at[1], at[2]); l.color.set(at[3]); l.distance = at[5]; } });
   function syncWorld(time, dt) {
     const tod = sim.yard ? 'home' : sim.wild ? sim.wild.time : 'day';
@@ -127,6 +127,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const world = sim.yard ? null : sim.mode?.world ?? null, eyes = sim.mode?.drone?.eyes?.() || sim.player; air.reach(world ? 1.75 : 1);
     if (!sim.yard) {
       if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(eyes.pos, sim.player.pos, dt, steady, sim.mode?.wilds?.gates);
+      if (world && ((skyIn -= dt) <= 0 || shownSky !== world)) { skyIn = 0.25; shownSky = world; const here = world.regions.at(eyes.pos[0], eyes.pos[2]); air.country(here.list, 1 - Math.min(1, Math.max(0, (here.inland - 40) / 240))); wild.airOf(here); } else if (!world && shownSky) { shownSky = null; air.country(null); wild.airOf(null); }
       const list = wild.lampsAt(sim.player.pos, tod, dt); if (list) setLamps(list);
       lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
       if (sim.lantern) { lamps[0].position.set(sim.lantern.pos[0], 0.9 + high(sim.lantern.pos[0], sim.lantern.pos[2]), sim.lantern.pos[2]); lamps[0].color.set(things.lanternColor); lamps[0].distance = 16; }

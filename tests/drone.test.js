@@ -44,7 +44,7 @@ test('it cannot leave its reach, and the picture goes first', () => {
   let last = 1; w.run(1, { yaw: 0, pitch: 0, forward: 1 }); assert.equal(w.D.signal(), 1);
   for (let i = 0; i < 14 * R.range / R.speed; i++) { w.run(0.1, { yaw: 0, pitch: 0, forward: 1 }); assert.ok(w.D.signal() <= last + 1e-9); last = w.D.signal(); }
   assert.ok(Math.abs(flat(w.D.pos, w.p.pos) - R.range) < 0.01); assert.ok(last < 0.01);
-  w.run(2, { yaw: 0, pitch: R.lowest, forward: 1 }); assert.ok(w.D.pos[1] >= R.height[0]); w.run(3, { yaw: 0, jump: true }); assert.ok(w.D.pos[1] <= R.height[1]);
+  w.run(2, { yaw: 0, pitch: R.lowest, forward: 1 }); assert.ok(w.D.pos[1] >= R.height[0]); w.run(3, { yaw: 0, jump: true }); assert.ok(w.D.pos[1] + w.sim.ground.heightAt(w.D.pos[0], w.D.pos[2]) <= R.height[1] + w.sim.ground.heightAt(0, 0) + 0.01);
   const x = w.D.pos[0]; w.run(4, { yaw: Math.PI / 2, pitch: 0, forward: 1 }); assert.ok(w.D.pos[0] > x + 30, 'the land goes on');
 });
 

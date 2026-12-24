@@ -24,6 +24,12 @@ export const GLOOM = {
   day: { top: '#3A2C66', middle: '#8C4C72', haze: '#D9785C', hill: '#6A4668', glow: '#FFB080', cloud: '#B0687C', cloudShade: '#4E3560', sun: '#FF9A6C', sunPower: 2.5, up: '#A493C8', down: '#66505A', fill: 1.45 },
   night: { top: '#1A0F33', middle: '#4A2358', haze: '#7E3A62', hill: '#43265A', glow: '#FF9AB0', cloud: '#5E3A6C', cloudShade: '#2E1C44', sun: '#E0B4E0', sunPower: 2.5, up: '#A794CC', down: '#5A4660', fill: 1.75 },
 };
+/** The air of each kind of country (core/trip/regions.js): what the haze and the hills far off turn to, by day and by night, and how far one sees. */
+const AIR = {
+  forest: { haze: ['#E2EFD8', '#2E7A80'], hill: ['#86B3BE', '#2A6478'], far: 0.94 }, autumn: { haze: ['#FBE3BC', '#4A6C86'], hill: ['#B9A9A8', '#3E5674'], far: 0.96 }, pine: { haze: ['#DDEBEA', '#2C6E8C'], hill: ['#7FA9BC', '#28587A'], far: 1 },
+  snow: { haze: ['#EFF5FB', '#5C84B4'], hill: ['#B4CCE4', '#4A6CA0'], far: 0.86 }, coast: { haze: ['#F2F4E8', '#348CA2'], hill: ['#9CCBE4', '#2E7694'], far: 1.05 }, desert: { haze: ['#FBDDB0', '#5E5C7C'], hill: ['#D8A98C', '#544C70'], far: 1 },
+  marsh: { haze: ['#D3E0BE', '#3A8272'], hill: ['#8FB0A0', '#2F6A66'], far: 0.76 }, ash: { haze: ['#C4B4B0', '#5A4C62'], hill: ['#8C7F8C', '#463C56'], far: 0.8 },
+};
 const SHADOW_SPAN = 21; // metres each way from the middle that have shadows
 
 /** Screen colours, untouched by light or tone mapping. */
@@ -34,7 +40,7 @@ export function createAtmosphere(scene, renderer) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const u = { top: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, hill: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, glowSize: { value: 0.5 }, cloud: { value: new THREE.Color() }, cloudShade: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3(0, 1, 0) }, night: { value: 0 }, disc: { value: 0 }, uTime: shared.time };
+  const u = { sea: { value: 0 }, top: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, hill: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, glowSize: { value: 0.5 }, cloud: { value: new THREE.Color() }, cloudShade: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3(0, 1, 0) }, night: { value: 0 }, disc: { value: 0 }, uTime: shared.time };
   const sky = new THREE.Group();
   scene.add(sky);
 
@@ -81,7 +87,7 @@ export function createAtmosphere(scene, renderer) {
     H.skinRows(rows, (row, i) => new THREE.Color(pale + (row === 0 ? 0.1 : 0), speck(n, row, i), 0));
   });
   const hills = new THREE.Mesh(H.geometry(), plain(u,
-    'attribute vec3 color; varying vec3 vC; varying vec3 vN; varying float vY; void main() { vC = color; vN = normal; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    'attribute vec3 color; uniform float sea; varying vec3 vC; varying vec3 vN; varying float vY; void main() { vC = color; vN = normal; vec3 p = position; p.y -= ( max( p.y, 0.0 ) + 4.0 ) * sea * smoothstep( -0.2, 0.35, normalize( p.xz ).y ); vY = p.y; gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1.0 ); }',
     `varying vec3 vC; varying vec3 vN; varying float vY; uniform vec3 haze, hill, sunAt;
      void main() { float lit = 0.5 + 0.5 * dot( normalize( vN ), sunAt ); vec3 c = hill * ( 0.86 + 0.2 * lit + 0.05 * vC.g ); c = mix( c, haze, vC.r + 0.85 * ( 1.0 - smoothstep( -1.0, 11.0, vY ) ) ); gl_FragColor = vec4( min( c, 1.0 ), 1.0 ); }`,
     { side: THREE.DoubleSide, depthTest: false }));
@@ -172,7 +178,7 @@ export function createAtmosphere(scene, renderer) {
   const dir = new THREE.Vector3(), turn = new THREE.Quaternion(), back = new THREE.Quaternion(), spot = new THREE.Vector3();
 
   let mood = null, every = 1, frame = 0, place = null, dim = 0;
-  const mixed = new THREE.Color();
+  const mixed = new THREE.Color(), over = new THREE.Color(), land = { haze: new THREE.Color(), hill: new THREE.Color() }; let seen = 1, aerial = 0;
   return {
     /** On slower computers the shadows are drawn again only every few frames. */
     set shadowEvery(n) { every = n; renderer.shadowMap.autoUpdate = n === 1; },
@@ -183,18 +189,25 @@ export function createAtmosphere(scene, renderer) {
     /** The colours of the sky as it is now, for water that mirrors them (nature/water.js). */
     uniforms: { ...u, farShade: u.hill, moon: u.night, near: { value: 40 }, far: { value: 150 }, flash: { value: 0 } },
     /** `k` from 0 to 1: how far the light has gone. Only the wild has it. */
+    /** What country the air belongs to: a list of [kind, share], as regions.js gives it. Null for a place without. */
+    country(list, sea = 0) {
+      u.sea.value = sea; // out at sea there are no hills
+      const night = place === 'night' ? 1 : 0; seen = 1; land.haze.set(mood.haze); land.hill.set(mood.hill); if (!list) return; const h = mixed.set(mood.haze).clone(), l = mixed.set(mood.hill).clone(); land.haze.setRGB(0, 0, 0); land.hill.setRGB(0, 0, 0); seen = 0;
+      for (const [id, w] of list) { const A = AIR[id]; seen += w * (A?.far ?? 1); land.haze.add(mixed.copy(h).lerp(over.set(A?.haze[night] ?? mood.haze), 0.85).multiplyScalar(w)); land.hill.add(mixed.copy(l).lerp(over.set(A?.hill[night] ?? mood.hill), 0.85).multiplyScalar(w)); }
+      dim = -1;
+    },
     gloom(k) {
       const G = GLOOM[place]; if (!G || Math.abs(k - dim) < 0.004) return;
       dim = k; const e = k * k * (3 - 2 * k);
-      for (const c of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[c].value.copy(screen(mood[c])).lerp(screen(G[c]), e);
-      scene.fog.color.set(mood.haze).lerp(mixed.set(G.haze), e);
+      for (const c of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[c].value.copy(c in land ? over.copy(land[c]).convertLinearToSRGB() : screen(mood[c])).lerp(screen(G[c]), e);
+      scene.fog.color.copy(land.haze).lerp(mixed.set(G.haze), e).lerp(over.copy(land.hill).lerp(mixed.set(G.hill), e), aerial); // what is far away turns to the colour of the hills behind it
       sun.color.set(mood.sun).lerp(mixed.set(G.sun), e); sun.intensity = mood.sunPower + (G.sunPower - mood.sunPower) * e;
       fill.color.set(mood.up).lerp(mixed.set(G.up), e); fill.groundColor.set(mood.down).lerp(mixed.set(G.down), e); fill.intensity = mood.fill + (G.fill - mood.fill) * e;
     },
     /** How far one sees. Out on a trip the land goes on behind the next hill, so it is further. */
-    reach(k) { scene.fog.near = mood.near * (k > 1 ? 1.15 : 1); scene.fog.far = mood.far * k; this.uniforms.near.value = scene.fog.near; this.uniforms.far.value = scene.fog.far; },
+    reach(k) { scene.fog.near = mood.near * (k > 1 ? 1.15 : 1); scene.fog.far = mood.far * k * (k > 1 ? seen : 1); aerial = k > 1 ? 0.42 : 0; this.uniforms.near.value = scene.fog.near; this.uniforms.far.value = scene.fog.far; },
     set(name) {
-      mood = MOODS[name]; place = name; dim = 0;
+      mood = MOODS[name]; place = name; dim = 0; seen = 1; u.sea.value = 0; land.haze.set(mood.haze); land.hill.set(mood.hill);
       for (const k of ['top', 'middle', 'haze', 'hill', 'glow', 'cloud', 'cloudShade']) u[k].value.copy(screen(mood[k]));
       u.glowSize.value = mood.glowSize; u.night.value = mood.stars; u.disc.value = mood.disc; shared.cloudShade.value = mood.shade;
       dir.set(...mood.from).normalize(); u.sunAt.value.copy(dir);

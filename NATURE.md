@@ -3,7 +3,8 @@
 253 pieces of scenery and everything in the air around them: trees, plants, rocks, ruins, homes, villages, relics,
 lairs, mountains, skies, weather, water, and seventeen ready-made places. The 38 creatures that can live in them are in
 `CREATURES.md`, effects in `EFFECTS.md`. It is a shelf to take things from. **The big wild uses it** (`src/game/wild/squares.js`): trees, plants,
-rocks and ruins. Home and the middle of the wild do not yet, and no buildings, relics, lairs or creatures are used so far.
+rocks, ruins, homes, village things, relics and lairs. How each kind of country looks is in `src/game/wild/country.js`, its towns in `data/towns.json`.
+Home does not use it yet.
 
 **Look first:** https://ventiduke.github.io/tinies/nature.html (or `npm run serve` and `/nature.html`).
 Click a piece to see its size, its cost and the line of code that places it.

@@ -83,6 +83,10 @@ test('running into something solid hurts whoever charges', () => {
   const w = out('giant', 9); w.sim.solids = [{ at: [0, -26], r: 1, top: 4 }]; only(w, 'charge'); until(w, () => w.seen.some((e) => e.what === 'crashed'), 5); assert.ok(w.seen.some((e) => e.what === 'crashed')); assert.ok(w.f.poise > 100 || w.f.down > 0); assert.equal(w.p.rt.hp, 100);
 });
 
+test('pressing against a foe does not keep it from striking', () => {
+  for (const [kind, move] of [['wolf', 'snap'], ['burrower', 'lash'], ['giant', 'slam']]) { const w = only(out(kind, 0.4), move); w.f.asleep = false; w.f.hunt = true; w.f.home = w.f.pos.slice(); let gap = 1; const t = until(w, () => { w.p.pos = [w.f.pos[0], 0, w.f.pos[2] - w.f.radius - w.p.radius + 0.1]; w.p.rt.hp = w.p.rt.maxHp; gap = d2(w.p.pos, w.f.pos) - w.f.radius - w.p.radius; return w.f.act; }, 8); assert.ok(gap < 0 && w.f.act, `${kind} does nothing for ${t.toFixed(1)} s`); }
+});
+
 test('an ooze falls apart into two, a burrower cannot be hit below, a chest waits until somebody is near', () => {
   const o = out('ooze', 8); o.F.hurtFoe(o.f, 999); o.run(0.05); assert.equal(o.F.foes.filter((f) => f.kind === 'oozelet').length, 2); for (const f of o.F.foes.slice()) o.F.hurtFoe(f, 999); o.run(0.05); assert.equal(o.F.foes.length, 0);
   const b = only(out('burrower', 8), 'under'); until(b, () => b.f.under); const hp = b.f.hp; b.F.hurtFoe(b.f, 50); assert.equal(b.f.hp, hp); until(b, () => b.f.act?.id === 'burst'); until(b, () => !b.f.under); assert.ok(d2(b.f.pos, b.p.pos) < 1.5, 'it came to where the player was'); b.F.hurtFoe(b.f, 50); assert.ok(b.f.hp < hp);

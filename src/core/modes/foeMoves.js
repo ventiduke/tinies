@@ -130,7 +130,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
     },
     /** Picks what to do about somebody `gap` metres away. True if it began something. */
     choose(f, o, gap) {
-      if (f.pause > 0 || f.held > 0) return false;
+      if (f.pause > 0 || f.held > 0) return false; gap = Math.max(0, gap); // pressed against it is as close as it gets
       if (f.stage === 1 && f.def.turns && f.hp < f.max * f.def.turns) { f.stage = 2; const r = f.def.moves.find((m) => m.kind === 'roar'); say('enraged', { id: f.id, pos: mid(f), name: f.def.name }); if (r) { begin(f, r, o); return true; } }
       if (f.def.big) { // it knows who gives the orders
         const p = sim.player, d = d2(p.pos, f.pos) - f.radius - p.radius; if (!o.player && p.state === 'active' && d < f.def.sees && rng.next() < B.eyes) { o = { player: true, pos: p.pos, radius: p.radius }; gap = d; }

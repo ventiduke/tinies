@@ -94,6 +94,13 @@ export function startTrip(sim, kit) {
   /** The last of those that came after the player has given up. */
   let chased = false; const trail = () => { const on = F.foes.some((f) => f.raider && f.hunt && !f.dead && d2(f.pos, p.pos) < 45); if (chased && !on && F.foes.some((f) => f.leaves)) F.say('shaken'); chased = on; };
 
+  /** Safe towns: nobody who hunts comes in, the fire mends everybody, and out there time goes more slowly. */
+  mode.haven = null; F.safe = (pos) => !!world.haven(pos[0], pos[2]);
+  function rest(dt) {
+    const h = world.haven(p.pos[0], p.pos[2]); if (h && h !== mode.haven && !mode.welcome?.has(h.key)) { (mode.welcome ||= new Set()).add(h.key); F.say('haven', { name: h.town.name, pos: p.pos.slice() }); } mode.haven = h; if (!h) return;
+    p.rt.hp = Math.min(p.rt.maxHp, p.rt.hp + L.town.you * dt); for (const u of F.units) if (!u.dead && F.safe(u.pos)) u.hp = Math.min(u.max, u.hp + u.max * L.town.mend * dt);
+  }
+
   // ---- What the player can do ---------------------------------------------------------------------
   mode.tierHere = () => world.tierAt(p.pos[0], p.pos[2]);
   const tierHere = () => world.tierAt(p.pos[0], p.pos[2]);
@@ -179,22 +186,24 @@ export function startTrip(sim, kit) {
 
   // ---- What comes after the player ------------------------------------------------------------------
   function raid(who) {
-    const a = sim.rng.range(0, 6.283), flank = mode.stage ? sim.rng.pick([-1.9, 1.9]) : 0 /* from two sides */, at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
+    const a = ashore(p.pos, sim.rng.range(0, 6.283)), flank = mode.stage ? sim.rng.pick([-1.9, 1.9]) : 0 /* from two sides */, at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
     for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { const b = n % 5 === 4 || M.foe[kind].size > 1 ? a + flank : a; F.addFoe(kind, [p.pos[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, raider: true, after: n % 3 === 0, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
     F.say('raid', { count: n, yaw: a });
   }
   /** They come for a way home that wakes, not for the player: they go and stand on it. */
+  /** Nobody comes out of the sea: the closest direction to `a` with land in it. */
+  const ashore = (at, a) => { for (let k = 0; k < 9; k++) { const b = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.7; if (world.heightAt(at[0] + Math.sin(b) * T.danger.from, at[2] + Math.cos(b) * T.danger.from) > -0.9) return b; } return a; };
   function siege(who, to) {
-    const a = sim.rng.range(0, 6.283), at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
+    const a = ashore(to, sim.rng.range(0, 6.283)), at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
     for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(M.foe[kind].size > 1 ? count : count * out.raid); i++) { const b = a + (n % 3 === 2 ? 2.2 : 0), f = F.addFoe(kind, [to[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, to[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { holds: true, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); const c = sim.rng.range(0, 6.283); f.home = [to[0] + Math.sin(c) * 2, 0, to[2] + Math.cos(c) * 2]; n += 1; }
     F.say('raid', { count: n, yaw: a, siege: true });
   }
   const pace = perk('slow', 1);
   function danger(dt) {
-    const hurry = mode.hurry = tierHere().hurry; const calm = drone.flying ? T.drone.danger : 1; mode.clock += dt * pace * hurry * calm; mode.raidIn -= dt * hurry * calm; // deeper in, everything notices sooner
+    const hurry = mode.hurry = tierHere().hurry; const calm = (drone.flying ? T.drone.danger : 1) * (mode.haven ? 0.25 : world.regions.calm(p.pos[0], p.pos[2]) > 0.5 ? L.quiet.clock : 1); mode.clock += dt * pace * hurry * calm; mode.raidIn -= dt * hurry * calm; // deeper in, everything notices sooner
     const list = T.danger.stages; let at = 0; while (at + 1 < list.length && mode.clock >= list[at + 1].from) at += 1;
     if (at !== mode.stage) { const later = at > mode.stage; mode.stage = at; mode.raidIn = Math.min(mode.raidIn, 8); if (later) F.say('stage', { id: list[at].id, name: list[at].name, stage: at }); }
-    if (mode.big() || mode.waking) mode.raidIn = Math.max(mode.raidIn, 6); // nobody else comes while a big one fights, or while a way home wakes: that brings its own
+    if (mode.big() || mode.waking || mode.haven) mode.raidIn = Math.max(mode.raidIn, 6); // nobody else comes while a big one fights, or while a way home wakes: that brings its own
     if (mode.raidIn <= 0) { mode.raidIn = list[at].raidEvery; raid((night && list[at].night) || list[at].raid); }
   }
   /** How far the light is gone, 0 to 1. */
@@ -240,7 +249,7 @@ export function startTrip(sim, kit) {
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
-    wilds.step(dt); lookOut(); trail(); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

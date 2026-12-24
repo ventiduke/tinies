@@ -6,10 +6,11 @@ import * as THREE from 'three';
 import { createKit, matt, scatter, glows, seeded, shade, speck, shared, PARTS } from '../scenery/kit.js';
 import { groundGrid, groundPatches } from '../scenery/ground.js';
 import * as plant from '../scenery/plants.js';
-import { addGate } from '../yard/furniture.js';
+import { addGate, createFlames } from '../yard/furniture.js';
 import { GRASS, PATH, GOLD, POOL, ASH, SLATE, LEAVES, FLOOR, TINT, layFloor, addBoulder, addTrunk, sunShafts } from './pieces.js';
-import { createSquares, grassTile, SEEN } from './squares.js';
+import { createSquares, SEEN } from './squares.js';
 import { drape, high, followLand } from '../heights.js';
+import { createFalling, createMist } from '../nature/weather.js';
 
 export function createWildLand(db, sky = null) {
   const half = db.tuning.world.arenaHalfSize, group = new THREE.Group(), rand = seeded(9090), W = db.world;
@@ -28,22 +29,21 @@ export function createWildLand(db, sky = null) {
 
   // ---- Land ---------------------------------------------------------------------------------------
   const rise = (x, z) => { const out = Math.max(0, outside(x, z) - 6), r = Math.hypot(x, z); return Math.min(1, out / 22) * (2.2 + 1.8 * Math.sin(x * 0.07 + 2) + 1.6 * Math.cos(z * 0.08)) * Math.max(0, 1 - Math.max(0, r - 110) / 60); };
-  const edge = new THREE.Group(), open = new THREE.Mesh(grassTile([-half, -half, half]), mats.land); // where the wild ends, in the older game and the test modes; or grass that goes on
-  open.receiveShadow = true; open.renderOrder = -10; open.visible = false;
+  const edge = new THREE.Group(), plain = new THREE.Group(); // where the wild ends, and the open ground, in the older game and the test modes. On a trip squares.js draws both
   edge.add(groundGrid({ half: half + 4, height: rise, paint: (x, z) => shade(GRASS, 0.05 * Math.sin(x * 0.11) + 0.05 * Math.cos(z * 0.13 + 1) - (outside(x, z) > 2 ? 0.07 : 0)) }));
   edge.children[0].material = mats.land;
 
   // Grass tones take the colour of the land at night; terrains keep more of their own.
-  const G = groundPatches(), P = groundPatches();
+  const G = groundPatches(), P = groundPatches(), D = groundPatches();
   for (let i = 0; i < 46; i++) { const x = rand.range(-56, 56), z = rand.range(-56, 56); G.blob(x, z, rand.range(1.4, 4), shade(GRASS, i % 2 ? 0.06 : -0.08), { sides: 11, wonk: 0.32 }); }
   P.path([[gate[0], gate[1] - 26], [gate[0], gate[1]], [0.3, -50], [-0.4, -44], [0.2, T.sunlitClearing.z - T.sunlitClearing.r + 1]], 2.1, PATH);
   for (const [to, bend] of [['tallGrass', -9], ['marsh', 9]]) { const t = T[to]; P.path([[0, -45.5], [t.x * 0.26, -40], [t.x * 0.56, -30], [t.x * 0.5 + bend * 0.4, -14], [t.x * 0.72, t.z - t.r * 0.62]], 1.2, shade(PATH, -0.1)); }
   for (const id of ['sunlitClearing', 'tallGrass', 'marsh', 'ashField', 'shadedRocks']) layFloor(G, P, rand, T[id], ...FLOOR[id]);
   // Dirt and pools inside them.
-  for (let i = 0; i < 9; i++) { const [x, z] = spot(T.sunlitClearing, 0, 0.85); P.blob(x, z, rand.range(0.8, 1.8), shade(GOLD, i % 2 ? 0.12 : -0.1), { sides: 10, wonk: 0.3 }); }
-  for (let i = 0; i < 10; i++) { const [x, z] = spot(T.ashField, 0, 0.8); P.blob(x, z, rand.range(1, 2.4), shade(ASH, i % 2 ? 0.12 : -0.22), { sides: 11, wonk: 0.34 }); }
-  for (let i = 0; i < 9; i++) { const [x, z] = spot(T.shadedRocks, 0, 0.8); P.blob(x, z, rand.range(1, 2.2), i % 3 ? shade(SLATE, -0.1) : '#6d8a72', { sides: 10, wonk: 0.3 }); }
-  const under = G.mesh(), land = P.mesh(); under.material = mats.under; land.material = mats.patch; under.renderOrder = -9.1; group.add(under, land);
+  for (let i = 0; i < 9; i++) { const [x, z] = spot(T.sunlitClearing, 0, 0.85); D.blob(x, z, rand.range(0.8, 1.8), shade(GOLD, i % 2 ? 0.12 : -0.1), { sides: 10, wonk: 0.3 }); }
+  for (let i = 0; i < 10; i++) { const [x, z] = spot(T.ashField, 0, 0.8); D.blob(x, z, rand.range(1, 2.4), shade(ASH, i % 2 ? 0.12 : -0.22), { sides: 11, wonk: 0.34 }); }
+  for (let i = 0; i < 9; i++) { const [x, z] = spot(T.shadedRocks, 0, 0.8); D.blob(x, z, rand.range(1, 2.2), i % 3 ? shade(SLATE, -0.1) : '#6d8a72', { sides: 10, wonk: 0.3 }); }
+  const under = G.mesh(), land = P.mesh(); under.material = mats.under; land.material = mats.patch; under.renderOrder = -9.1; plain.add(under, land); const dirt = D.mesh(); dirt.material = mats.patch; dirt.renderOrder = -8.95; group.add(dirt);
 
   const pools = [], V = groundPatches(), waterMat = matt({ lay: true });
   for (const [a, k, r] of [[0.4, 0.62, 3.6], [1.75, 0.6, 2.7], [2.9, 0.66, 3.3], [4.1, 0.6, 3.0], [5.35, 0.66, 2.8], [3.4, 0.1, 2.9]]) pools.push([T.marsh.x + Math.sin(a) * k * T.marsh.r, T.marsh.z + Math.cos(a) * k * T.marsh.r, r]);
@@ -76,7 +76,7 @@ export function createWildLand(db, sky = null) {
 
   // ---- Plants -------------------------------------------------------------------------------------
   const quarter = (items) => [0, 1, 2, 3].map((q) => items.filter((it) => (it.at[0] > 0 ? 1 : 0) + (it.at[2] > 0 ? 2 : 0) === q)).filter((l) => l.length);
-  const close = new THREE.Group(); group.add(close); // plants, only worth drawing from nearby
+  const close = new THREE.Group(), meadow = new THREE.Group(); group.add(close); plain.add(meadow); // plants, only worth drawing from nearby
   const add = (shape, mat, items, options, into = close) => { for (const part of quarter(items)) into.add(scatter(shape(), mat, part, options)); };
   const copy = (x, z, a, b, tints) => ({ at: [x, rise(x, z), z], turn: rand() * 6.28, size: rand.range(a, b), tint: rand.pick(tints) });
 
@@ -98,9 +98,9 @@ export function createWildLand(db, sky = null) {
   }
   const pebbles = [];
   for (let i = 0; i < 150; i++) { const x = rand.range(-58, 58), z = rand.range(-58, 58); if (!inTerrain(x, z, -1)) pebbles.push(copy(x, z, 0.05, 0.14, ['#a9a79c', '#93958f', '#b9b09c'])); }
-  add(plant.stoneShape, mats.stone, pebbles);
+  add(plant.stoneShape, mats.stone, pebbles, undefined, meadow);
   for (let i = 0; i < 26; i++) { const x = rand.range(-56, 56), z = rand.range(-56, 56), c = rand.pick(['#f3e6cf', '#e3b9c4', '#c9bfe6', '#f1d98e']); for (let k = 0; k < 4; k++) { const px = x + rand.range(-1, 1), pz = z + rand.range(-1, 1); if (!inTerrain(px, pz, 0.5) && !onPath(px, pz)) flowers.push(copy(px, pz, 0.8, 1.2, [c])); } }
-  add(plant.tuftShape, mats.leaf, tufts); add(plant.sprigShape, mats.leaf, sprigs); add(plant.flowerShape, mats.petal, flowers);
+  add(plant.tuftShape, mats.leaf, tufts, undefined, meadow); add(plant.sprigShape, mats.leaf, sprigs, undefined, meadow); add(plant.flowerShape, mats.petal, flowers, undefined, meadow);
 
   // Clearing: short gold grass, thickest at the rim, with yellow flowers.
   const clear = T.sunlitClearing, gold = [], suns = [], one = (shape, mat, items, options) => { const m = scatter(shape(), mat, items, options); close.add(m); return m; };
@@ -126,7 +126,7 @@ export function createWildLand(db, sky = null) {
   const U = groundPatches();
   for (const it of [...tufts, ...sprigs, ...flowers]) if (outside(it.at[0], it.at[2]) < 0) U.blob(it.at[0], it.at[2], (tufts.includes(it) ? 0.34 : 0.17) * it.size, '#6d8e48', { sides: 6, wonk: 0.2, rings: 1 });
   for (const it of reeds) U.blob(it.at[0], it.at[2], 0.26 * it.size, '#4c6a60', { sides: 6, wonk: 0.2, rings: 1 });
-  const roots = U.mesh(); roots.material = mats.under; roots.renderOrder = -8.7; group.add(roots);
+  const roots = U.mesh(); roots.material = mats.under; roots.renderOrder = -8.7; plain.add(roots);
 
   // ---- Light in the air ---------------------------------------------------------------------------
   const flies = [], embers = [], halos = [];
@@ -142,35 +142,48 @@ export function createWildLand(db, sky = null) {
   group.add(beams);
 
   Object.assign(mats, { water: waterMat, crack: crackMat });
-  const squares = createSquares(mats, sky), all = new THREE.Group(), spots = [], still = {}; all.add(group, edge, open, squares.group);
-  let world = null, where = null, wait = 0, shaped = null;
+  const squares = createSquares(mats, sky), all = new THREE.Group(), spots = [], still = {}; all.add(group, plain, edge, squares.group);
+  let world = null, where = null, wait = 0, shaped = null, dark = false;
+  // What drifts through the air of each country: [kind, how much by day, by night].
+  const AIR = { snow: ['flakes', 0.3, 0.3], autumn: ['leaves', 1, 0.7], ash: ['ash', 0.8, 0.8], desert: ['dust', 0.5, 0.25], meadow: ['pollen', 1, 0], forest: ['pollen', 0.8, 0] }, drifts = new Map(), mist = createMist({ color: '#dfe8ee' }); all.add(mist.mesh);
+  // The fire of the closest town.
+  const flames = createFlames(7, 0.24), fireOf = (c) => { const [x, z] = c.town.fire, k = Math.cos(c.turn), n = Math.sin(c.turn); return [c.at[0] + x * k + z * n, c.at[1] - x * n + z * k]; }; flames.mesh.visible = false; all.add(flames.mesh);
+  function fires(at) {
+    let best = null, d = 70; for (const { c, ready } of squares.drawn.values()) if (ready && c.town?.fire) { const f = fireOf(c), q = Math.hypot(f[0] - at[0], f[1] - at[2]); if (q < d) { d = q; best = f; } }
+    flames.mesh.visible = !!best; if (best) { flames.mesh.position.set(best[0], high(...best) + 0.12, best[1]); flames.sync(shared.time.value, 0.9); }
+  }
   // The lamps of places, by night and by day. Out in the squares the closest places get them.
   const GLOW = { ashField: { night: ['#ff7a3a', 34, 17], day: ['#ff8a4a', 10, 12] }, shadedRocks: { night: ['#9a86f0', 16, 17] } };
   return {
     group: all, squares,
     /** On a trip the land goes on around the middle: `next` is its world, null where the wild has an edge. */
-    enter(next, tod) { world = next; edge.visible = !next; open.visible = !!next; group.visible = true; where = null; squares.use(next, tod);
+    enter(next, tod) { world = next; edge.visible = plain.visible = !next; group.visible = true; where = null; squares.use(next, tod);
       const key = next ? `${next.seed} ${tod}` : null; if (shaped === key) return; shaped = key; followLand(next, 0, 0); // the middle was built flat, and is laid over the hills of this world
-      if (next) { open.geometry.dispose(); open.geometry = grassTile([-half, -half, half], 2, next); }
       for (const o of group.children) drape(o, high, { flat: o.isMesh && o.material.depthWrite === false && o.renderOrder < 0 }); },
     /** Keeps the land in step with where the player is and what the camera sees. `now` builds what is close at once. */
     follow(at, eye, dt, now, gates = []) {
       close.visible = true; if (!world) return;
       squares.sync(at, eye, now ? 1e9 : eye && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > 20 ? 5 : 2.5, now, eye); // the drone is fast, and nobody fights while it flies
-      group.visible = open.visible = world.away({ middle: true }, at[0], at[2]) < SEEN; close.visible = world.away({ middle: true }, at[0], at[2]) < 32;
-      squares.wake(gates, shared.time.value);
+      group.visible = world.away({ middle: true }, at[0], at[2]) < SEEN; close.visible = world.away({ middle: true }, at[0], at[2]) < 32;
+      squares.wake(gates, shared.time.value); fires(at); for (const f of drifts.values()) if (f.mesh.visible) f.update(shared.time.value);
+    },
+    /** What is in the air where the camera is: `here` as regions.js gives it, or null. */
+    airOf(here) {
+      const now = new Map(); let fog = 0; if (here) for (const [id, w] of here.list) { if (AIR[id]) { const [kind, day, night] = AIR[id]; now.set(kind, (now.get(kind) || 0) + w * w * (dark ? night : day)); } if (id === 'marsh') fog = w; }
+      for (const [kind, k] of now) if (k > 0.02 && !drifts.has(kind)) { const f = createFalling(kind); drifts.set(kind, f); all.add(f.mesh); }
+      for (const [kind, f] of drifts) { f.amount = (now.get(kind) || 0) > 0.02 ? now.get(kind) : 0; f.light = dark ? 0.45 : 1; } mist.strength = fog * (dark ? 0.35 : 0.5);
     },
     /** The four lamps for where the player is, or null while nothing changed. */
     lampsAt(at, tod, dt) {
       if (!world || (wait -= dt) > 0) return null; wait = 0.5;
       const near = (x, z) => Math.hypot(x - at[0], z - at[2]), list = still.lamps[tod].slice(1).filter(Boolean).map((l) => [near(l[0], l[2]), l]);
-      for (const { c } of squares.drawn.values()) { const g = c.land && GLOW[c.land.id]?.[tod]; if (g) list.push([near(...c.at), [c.at[0], 1.6, c.at[1], ...g]]); }
+      for (const { c } of squares.drawn.values()) { const g = c.land && GLOW[c.land.id]?.[tod]; if (g) list.push([near(...c.at), [c.at[0], 1.6, c.at[1], ...g]]); if (c.town?.fire) { const f = fireOf(c); list.push([near(...f) - 6, [f[0], 1.3 + high(...f), f[1], '#ff9a4c', tod === 'night' ? 46 : 9, 18]]); } }
       const now = [null, ...list.sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, l]) => l)], id = now.join(); while (now.length < 4) now.push(null); if (id === where) return null; where = id; return now;
     },
     /** Lamps that belong to places: [x, y, z, colour, strength, reach]. */
     lamps: still.lamps = { night: [null, [gate[0], 2.6, gate[1] + 1.2, '#ffbd6e', 26, 13], [ash.x, 1.4, ash.z, '#ff7a3a', 34, 17], [rocks.x + 3, 2.2, rocks.z + 4, '#9a86f0', 16, 17]], day: [null, null, [ash.x, 1.2, ash.z, '#ff8a4a', 10, 12], null] },
     set(tod) {
-      const n = tod === 'night', t = TINT[tod];
+      const n = dark = tod === 'night', t = TINT[tod]; mist.color = new THREE.Color(n ? '#5f86a8' : '#e6efe6');
       for (const [mat, tint] of [['land', 'land'], ['under', 'land'], ['patch', 'patch'], ['gold', 'gold'], ['tall', 'leaf'], ['leaf', 'leaf'], ['tree', 'leaf'], ['stone', 'stone'], ['petal', 'gold']]) mats[mat].color.set(t[tint]);
       mats.moss.color.set(n ? '#a08ad6' : '#83a558'); mats.moss.emissive.set(n ? '#33256e' : '#000000');
       waterMat.color.set(n ? '#a9cdf0' : '#ffffff'); waterMat.emissive.set(n ? '#1d4a63' : '#12343a');

@@ -16,11 +16,17 @@ export function createWilds(sim, mode, world, luck, make) {
   const known = (key) => (world.first.key === key || (mode.kit.gates || []).includes(key));
 
   function fill(c) {
-    const r = createRng(mix(luck, c.i, c.j, 11)), tier = world.tierAt(...c.at), [x, z] = c.at;
+    const r = createRng(mix(luck, c.i, c.j, 11)), tier = world.tierAt(...c.at), [x, z] = c.at, own = L.biome[c.biome].finds, calm = world.regions.calm(...c.mid); if (c.sea) return;
     const near = (room) => { const a = r.range(0, 6.283), q = c.radius * Math.sqrt(r.next()) * room; return [x + Math.sin(a) * q, 0, z + Math.cos(a) * q]; };
     const guards = (list, id, at, tough = 1) => { for (const [kind, n] of Object.entries(list)) for (let k = 0; k < n; k++) { const a = r.range(0, 6.283), q = r.range(2.4, 6.5); make.guard(kind, [at[0] + Math.sin(a) * q, 0, at[1] + Math.cos(a) * q], tough, tier, id); } };
     /** Somewhere in the square where one can stand: not in the river, not on a wall of rock. */
     const open = (rim) => { let at; for (let k = 0; k < 8; k++) { at = [r.range(c.box[0] + rim, c.box[2] - rim), 0, r.range(c.box[1] + rim, c.box[3] - rim)]; if (world.heightAt(at[0], at[2]) > 0.2 && world.steepAt(at[0], at[2]) < 0.75) break; } return at; };
+    if (c.town) { // safe ones have food and a few things left out; ruins are guarded, and worth a look
+      const D = c.town; for (let k = L.town.finds + tier.more; k > 0; k--) make.find(r.pick(own), near(0.8));
+      if (D.haven) { for (let k = L.town.food; k > 0; k--) make.food(near(0.6)); return; }
+      const at = D.caches.map((q) => placed(c, q)); guards(D.guards, null, at[0]); for (const [n, q] of at.entries()) { if (n) guards({ shard: 3 }, null, q); make.find(n || !tier.cache ? r.pick(own) : 'heartstone', [q[0], 0, q[1]], n || !tier.cache ? T.findCount + 1 : tier.cache); } make.find('heartstone', near(0.4), 1);
+      return;
+    }
     if (c.gate) wilds.gates.push({ key: c.key, at: c.gate.at, pos: [x, 0, z], awake: known(c.key), known: known(c.key), tier });
     else if (c.land) {
       const like = T.sites.find((s) => s.id === c.land.id);
@@ -33,21 +39,24 @@ export function createWilds(sim, mode, world, luck, make) {
       if (tier.cache) make.find('heartstone', [at[0], 0, at[1]], tier.cache); else make.find(r.pick(T.early.ids), [at[0], 0, at[1]], T.findCount + 1);
       for (let k = L.finds.mark + tier.more; k > 0; k--) make.find(r.pick(T.early.ids), near(0.9));
     } else if (c.bank) { for (let k = L.finds.bank + tier.more; k > 0; k--) make.find('marshWater', near(1)); }
-    else if (c.look) { make.find(r.pick(L.finds.woodsOf), near(0.4), T.findCount + 1); for (let k = L.finds.look + tier.more; k > 0; k--) make.find(r.pick(L.finds.woodsOf), open(4)); }
-    else for (let k = L.finds.woods + tier.more; k > 0; k--) make.find(r.pick(L.finds.woodsOf), open(4));
-    meet(c, r, tier, open);
+    else if (c.look) { make.find(r.pick(own), near(0.4), T.findCount + 1); for (let k = L.finds.look + tier.more; k > 0; k--) make.find(r.pick(own), open(4)); }
+    else { if (c.nook) { const at = near(0.7); make.find(r.chance(L.finds.nookHeart) ? 'heartstone' : r.pick(own), at, 1 + tier.more); make.find(r.pick(own), near(0.9)); } for (let k = L.finds.woods + tier.more + (calm > 0.5 ? L.quiet.finds : 0); k > 0; k--) make.find(r.pick(own), open(4)); }
+    meet(c, r, tier, open, own, calm);
     for (let k = r.int(...L.food); k > 0; k--) make.food(open(2));
   }
   /** Who else is about in a square: a pack on its rounds, somebody asleep on something, or nobody. It is new on every trip, and more often bad news farther out. */
-  function meet(c, r, tier, open) {
-    if (c.gate) return; const at = L.tiers.indexOf(tier), list = L.meets.filter((m) => !m.time || m.time === time); let q = r.next() * list.reduce((n, m) => n + m.share[at], 0); const m = list.find((x) => (q -= x.share[at]) < 0) || list[0];
+  function meet(c, r, tier, open, own, calm) {
+    if (c.gate) return; const wild = L.biome[c.biome].wild * (1 - L.quiet.meets * calm); if (r.next() > wild * 0.8 || town(...c.mid)) return; // quiet country, or close to a safe town
+    const at = L.tiers.indexOf(tier), list = L.meets.filter((m) => !m.time || m.time === time); let q = r.next() * list.reduce((n, m) => n + m.share[at], 0); const m = list.find((x) => (q -= x.share[at]) < 0) || list[0];
     const spot = open(8), route = m.walks ? [spot, open(6), open(6), open(6)] : null;
     for (const [kind, n] of Object.entries(m.who || {})) for (let k = 0; k < n; k++) { const a = r.range(0, 6.283), d = r.range(0.4, 2.2), f = make.guard(kind, [spot[0] + Math.sin(a) * d, 0, spot[2] + Math.cos(a) * d], m.tough || 1, tier, c.key); if (route) f.route = route.map((v) => [v[0] + Math.sin(a) * d, 0, v[2] + Math.cos(a) * d]); if (m.tough) f.old = true; if (m.waits) f.asleep = true; }
-    for (let k = m.finds || 0; k > 0; k--) make.find(r.pick(L.finds.woodsOf), [spot[0] + r.range(-2, 2), 0, spot[2] + r.range(-2, 2)]);
+    for (let k = m.finds || 0; k > 0; k--) make.find(r.pick(own), [spot[0] + r.range(-2, 2), 0, spot[2] + r.range(-2, 2)]);
     if (m.hearts) make.find('heartstone', spot.slice(), m.hearts); for (let k = m.food || 0; k > 0; k--) make.food([spot[0] + r.range(-2.5, 2.5), 0, spot[2] + r.range(-2.5, 2.5)]);
   }
   /** Fills everything within reach, for whoever sees far. What is out of reach goes to sleep again by itself. */
   wilds.scout = (reach) => { const p = sim.player.pos; for (const c of world.around(p[0], p[2], reach)) if (!c.middle && !squares.has(c.key) && world.away(c, p[0], p[2]) <= reach) { squares.set(c.key, { cell: c, awake: true, foes: [], finds: [], food: [] }); fill(c); } wilds.timer = 0; };
+  /** Is a safe town close by? */
+  const town = (x, z) => { for (const c of world.around(x, z, L.town.keep)) if (c.town?.haven && Math.hypot(c.at[0] - x, c.at[1] - z) < L.town.keep + c.radius) return true; return false; };
   const placed = (c, [px, pz]) => { const k = Math.cos(c.turn), n = Math.sin(c.turn), m = c.flip ? -1 : 1; return [c.at[0] + px * m * k + pz * n, c.at[1] - px * m * n + pz * k]; };
 
   /** Which square something belongs to. A freshly hatched one belongs to its nest's. */

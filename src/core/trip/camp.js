@@ -236,12 +236,12 @@ export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSIO
 export function loadCamp(text, db = null) {
   try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null, land: db?.lands.version }; d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.wild.flag ??= null; if (db) { toLibrary(db, d.camp); toHills(db, d.camp); } return { camp: d.camp, journal: d.journal }; } catch { return null; }
 }
-/** Saves from before the land had hills: old gates that stand somewhere else now are forgotten, and training beyond what there is now is paid back. */
+/** Saves from before the land changed: a gate that was woken counts for the closest one of the new land, and training beyond what there is now is paid back. */
 function toHills(db, camp) {
   const most = db.trip.training.length + 1, W = camp.wild;
   for (const a of camp.animals) if (a.start > most) { store(camp, 'heartstone', 3 * (a.start - most)); a.start = most; }
   if (W.land === db.lands.version) return;
-  const w = createWorld(db, W.seed); W.gates = W.gates.filter((k) => w.cell(...k.split(',').map(Number)).gate); if (!W.gates.includes(W.from)) W.from = null; W.flag = null; W.land = db.lands.version;
+  const w = createWorld(db, W.seed); const S = db.lands.cell, moved = (k) => { const [i, j] = k.split(',').map(Number), q = w.nearestGate((i + 0.5) * S, (j + 0.5) * S, (g) => g.key); return q.gate && q.d < 420 ? q.gate.key : null; }; W.gates = [...new Set(W.gates.map(moved).filter(Boolean))]; W.from = W.from && moved(W.from); if (!W.gates.includes(W.from)) W.from = null; W.flag = null; W.land = db.lands.version;
 }
 /** Saves from before the mountain: forms that were bought are pures in the library, and those that were worn come along in the pack. */
 function toLibrary(db, camp) {

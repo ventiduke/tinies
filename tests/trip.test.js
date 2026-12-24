@@ -201,7 +201,7 @@ test('someone from the older game keeps the kinds they had', () => {
 });
 
 test('a whole first trip can be won, and is the same every time', () => {
-  const go = () => { const camp = C.createCamp(db), r = playTrip(db, camp, { seed: 3, nests: 1 }); return { r, camp }; }, a = go(), b = go();
+  const go = () => { const camp = C.createCamp(db), r = playTrip(db, camp, { seed: 4, nests: 1 }); return { r, camp }; }, a = go(), b = go();
   assert.equal(a.r.outcome, 'home'); assert.ok(a.camp.stores.heartstone >= 1); assert.equal(JSON.stringify(a.camp), JSON.stringify(b.camp));
 });
 

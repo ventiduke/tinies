@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'mountain'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'mountain'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -26,7 +26,7 @@ export function createDb(raw) {
     plotTypes: byId((raw.home && raw.home.plotTypes) || []),
     modes: modesOf(raw.modes),
     trip: tripOf(raw.trip),
-    lands: raw.lands || null,
+    lands: raw.lands ? { ...raw.lands, biome: byId(raw.lands.biomes), towns: raw.towns.towns, nooks: raw.towns.nooks, marks: [...raw.lands.marks, ...raw.towns.marks] } : null,
     mountain: raw.mountain ? { ...raw.mountain, kind: byId(raw.mountain.kinds) } : null,
     buildings: raw.buildings ? { ...raw.buildings, land_: byId(raw.buildings.lands), building: byId(raw.buildings.buildings) } : null,
   };
@@ -123,7 +123,8 @@ export function validate(db) {
   if (db.lands) {
     const L = db.lands;
     for (const m of L.marks) { for (const id of Object.keys(m.guards)) if (!db.modes.foe[id]) problems.push(`lands: ${m.id} has an unknown guard ${id}`); if (m.radius * 2 >= L.cell) problems.push(`lands: ${m.id} is wider than a square`); }
-    for (const id of L.finds.woodsOf) if (!db.materials[id]) problems.push(`lands: unknown find ${id}`);
+    for (const b of L.biomes) { for (const id of b.finds) if (!db.materials[id]) problems.push(`lands: unknown find ${id}`); for (const id of Object.keys(b.lands)) if (!db.terrains[id]) problems.push(`lands: ${b.id} has an unknown land ${id}`); if (!L.towns.some((t) => t.in.includes(b.id))) problems.push(`towns: nothing stands in ${b.id}`); }
+    for (const t of L.towns) for (const id of Object.keys(t.guards || {})) if (!db.modes.foe[id]) problems.push(`towns: ${t.id} has an unknown guard ${id}`);
     if (L.tiers.some((t, i) => i && !(t.from > L.tiers[i - 1].from && t.tough >= L.tiers[i - 1].tough))) problems.push('lands: farther must be harder');
     if ((db.tuning.world.arenaHalfSize / L.cell) % 1) problems.push('lands: the middle must be a whole number of squares');
   }
