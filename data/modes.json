@@ -97,7 +97,7 @@
   },
 
   "big": {
-    "hide": 0.35, "open": 1, "down": 1.6, "tempted": 1.1, "eyes": 0.5, "team": [1, 1.4, 1.75], "grown": { "from": 3, "each": 0.17 },
+    "sturdy": 1.45, "steadier": 1.4, "hide": 0.35, "open": 1, "down": 1.6, "tempted": 1.1, "eyes": 0.6, "team": [1, 1.4, 1.75], "grown": { "from": 3, "each": 0.17 },
     "shaken": 2.2, "reactionRest": 6, "cloud": 0.5, "careful": 0.6, "steady": 0.5, "spills": 7, "toss": { "from": 5, "way": 0.55, "seconds": 0.55, "stun": 0.7 }
   },
   "orders": [

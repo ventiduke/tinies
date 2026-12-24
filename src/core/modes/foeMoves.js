@@ -133,7 +133,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
       if (f.pause > 0 || f.held > 0) return false; gap = Math.max(0, gap); // pressed against it is as close as it gets
       if (f.stage === 1 && f.def.turns && f.hp < f.max * f.def.turns) { f.stage = 2; const r = f.def.moves.find((m) => m.kind === 'roar'); say('enraged', { id: f.id, pos: mid(f), name: f.def.name }); if (r) { begin(f, r, o); return true; } }
       if (f.def.big) { // it knows who gives the orders
-        const p = sim.player, d = d2(p.pos, f.pos) - f.radius - p.radius; if (!o.player && p.state === 'active' && d < f.def.sees && rng.next() < B.eyes) { o = { player: true, pos: p.pos, radius: p.radius }; gap = d; }
+        const p = sim.player, d = d2(p.pos, f.pos) - f.radius - p.radius; if (!o.player && !(f.taunt?.left > 0) && p.state === 'active' && d < f.def.sees && rng.next() < B.eyes) { o = { player: true, pos: p.pos, radius: p.radius }; gap = d; }
       }
       const near = f.def.big ? crowd(f) : 0, able = f.def.moves.filter((m) => f.cds[m.id] <= 0 && !m.only && near >= (m.crowd || 0) && gap >= (m.near || 0) && gap <= m.far && (m.stage || 1) <= f.stage), fresh = able.filter((m) => m.id !== f.lastMove), list = fresh.length ? fresh : able; if (!list.length) return false;
       if (f.def.pack) { if (F.foes.some((b) => b !== f && b.kind === f.kind && b.act && b.act.phase !== 'rest' && d2(b.pos, f.pos) < 12)) return false; for (const b of F.foes) if (b !== f && b.kind === f.kind && b.cds) for (const id in b.cds) b.cds[id] = Math.max(b.cds[id], rng.range(0.4, 1)); } // a pack takes turns

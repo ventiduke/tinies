@@ -1,0 +1,133 @@
+{
+  "about": "One creature, one staff (COMBAT.md): what each creature can do and when it learns it, its special thing ('Your turn'), and what each staff strikes with and can do at each level. Played by src/core/trip/abilities.js: `kind` says which rule, the rest are its numbers. Health, speed and food are in trip.json.",
+  "learn": [1, 3, 5],
+  "roles": [
+    { "id": "damage", "name": "Fighter", "icon": "chargedAttack" },
+    { "id": "tank", "name": "Protector", "icon": "shield" },
+    { "id": "control", "name": "Holder", "icon": "frozen" },
+    { "id": "support", "name": "Helper", "icon": "heal" }
+  ],
+  "strength": { "perFriendLevel": 0.15, "perStaffLevel": 0.12 },
+  "orders": [
+    { "id": "gather", "key": "1", "name": "To me", "color": "#ffe28a", "cooldown": 0.8 },
+    { "id": "attack", "key": "2", "name": "Get it", "color": "#ff7a5c", "cooldown": 0.8, "power": 1.3 },
+    { "id": "special", "key": "3", "name": "Your turn", "color": "#d9a6ff", "cooldown": 14 }
+  ],
+  "keys": ["4", "5"],
+  "creatures": [
+    {
+      "id": "emberMite", "role": "damage", "line": "Runs in close and sets foes on fire", "needs": "It gets in too deep. Call it back, keep them off it, mend it.",
+      "abilities": [
+        { "id": "alight", "icon": "burning", "name": "Alight", "line": "Its bite sets foes on fire" },
+        { "id": "jumpFire", "icon": "explosion", "kind": "jumpFire", "name": "Jumping fire", "line": "From a burning foe the fire jumps to one beside it", "every": 0.7, "reach": 4, "damage": 0.7, "gain": 0.5 },
+        { "id": "frenzy", "icon": "haste", "kind": "frenzy", "name": "Frenzy", "line": "Every foe that falls makes it faster for a while", "each": 0.16, "most": 5, "seconds": 7, "reach": 14 }
+      ],
+      "special": { "kind": "fireRush", "icon": "burning", "name": "Fire leap", "line": "Leaps into the middle of them and bursts into flames", "cooldown": 13, "far": 13, "radius": 3, "damage": 3.2, "knock": 4 }
+    },
+    {
+      "id": "sparkMoth", "role": "damage", "line": "Zaps one foe after another from afar", "needs": "It breaks easily. Stand between it and them.",
+      "abilities": [
+        { "id": "zap", "icon": "charged", "name": "Zap", "line": "Strikes from afar and leaves a charge" },
+        { "id": "forked", "icon": "shockChain", "kind": "forked", "name": "Forked bolt", "line": "The bolt jumps on to foes that carry a charge", "jumps": 3, "reach": 5, "damage": 0.7 },
+        { "id": "bigBolt", "icon": "chargedAttack", "kind": "bigBolt", "name": "Gathered storm", "line": "Left alone for a while, it strikes with one huge bolt", "calm": 4, "every": 6, "damage": 4.5 }
+      ],
+      "special": { "kind": "storm", "icon": "charged", "name": "Storm", "line": "A bolt for everybody close to it", "cooldown": 14, "radius": 8, "most": 7, "damage": 2, "stun": 0.5 }
+    },
+    {
+      "id": "gnasherGrub", "role": "damage", "line": "Many small bites, all of them poison", "needs": "Time. Keep them busy while the poison works.",
+      "abilities": [
+        { "id": "poisonBite", "icon": "toxic", "name": "Poison bite", "line": "Every bite adds poison" },
+        { "id": "passOn", "icon": "multiply", "kind": "passOn", "name": "It spreads", "line": "When a poisoned foe falls, the poison jumps on", "reach": 4.2, "most": 4, "gain": 0.9, "damage": 1.2 },
+        { "id": "feast", "icon": "grow", "kind": "feast", "name": "Feast", "line": "Bites harder the more poison is in a foe", "power": 0.9 }
+      ],
+      "special": { "kind": "spit", "icon": "toxic", "name": "Bile", "line": "Spits a pool of poison under them", "cooldown": 13, "far": 13, "radius": 3, "seconds": 7, "damage": 1.6 }
+    },
+    {
+      "id": "pebbleback", "role": "tank", "line": "Foes go for it first, and it can take it", "needs": "It does not hurt them much. That is your part.",
+      "abilities": [
+        { "id": "inTheWay", "icon": "lure", "kind": "lure", "name": "In the way", "line": "Foes go for it before anybody else", "lure": 6 },
+        { "id": "thorns", "icon": "shield", "kind": "thorns", "name": "Thick shell", "line": "Takes less harm and gives part of it back", "armor": 0.3, "back": 0.8 },
+        { "id": "inTheMiddle", "icon": "heal", "kind": "inTheMiddle", "name": "Right in the middle", "line": "Heals a little for every foe around it", "radius": 3.6, "each": 0.009, "most": 6 }
+      ],
+      "special": { "kind": "challenge", "icon": "fear", "name": "Come here", "line": "Stamps so hard that everybody turns on it, and leaves you alone", "cooldown": 14, "radius": 10, "stun": 0.9, "seconds": 6, "armor": 0.4 }
+    },
+    {
+      "id": "frostSnail", "role": "control", "line": "Everything around it slows down", "needs": "Strike hard while they stand still.",
+      "abilities": [
+        { "id": "chill", "icon": "frozen", "kind": "chill", "name": "Cold air", "line": "Slows every foe around it", "radius": 4.6, "slow": 0.4 },
+        { "id": "freezeOne", "icon": "stun", "kind": "freezeOne", "name": "Solid ice", "line": "Now and then it freezes one foe solid", "every": 7, "seconds": 3.2 },
+        { "id": "iceRing", "icon": "ring", "kind": "iceRing", "name": "Ring of ice", "line": "When you are in a crowd, a ring of ice keeps them out", "every": 15, "crowd": 3, "near": 4, "radius": 3.6, "seconds": 4 }
+      ],
+      "special": { "kind": "coldBreath", "icon": "frozen", "name": "Deep frost", "line": "Freezes everybody around its target", "cooldown": 15, "far": 12, "radius": 3.2, "seconds": 3, "damage": 1 }
+    },
+    {
+      "id": "slickBeetle", "role": "control", "line": "Leaves oil wherever it fights. Foes slide and miss", "needs": "Somebody to finish the heap it makes.",
+      "abilities": [
+        { "id": "slick", "icon": "oiled", "kind": "slick", "name": "Slick", "line": "Leaves oil. Foes on it slide and miss", "every": 3, "radius": 2.4, "seconds": 6, "slide": { "every": 1.3, "chance": 0.5, "stun": 0.9, "slow": 0.35 } },
+        { "id": "ram", "icon": "push", "kind": "ram", "name": "Ram", "line": "Knocks a foe far away", "every": 5, "knock": 17, "damage": 1.8, "stun": 1.2 },
+        { "id": "drag", "icon": "order-gather", "kind": "drag", "name": "Drag", "line": "Pulls a crowd into its oil", "every": 11, "crowd": 3, "radius": 7, "pull": 9 }
+      ],
+      "special": { "kind": "spill", "icon": "oiled", "name": "Big spill", "line": "Pulls them together in one big puddle of oil", "cooldown": 14, "far": 11, "radius": 4, "seconds": 8, "pull": 10, "reach": 7.5 }
+    },
+    {
+      "id": "puddleSlug", "role": "support", "line": "Stays close and mends you", "needs": "Go in and fight. Keep them off it.",
+      "abilities": [
+        { "id": "mend", "icon": "heal", "kind": "mend", "name": "Mend", "line": "Heals you, and itself, bit by bit", "every": 2.6, "radius": 9, "you": 4, "own": 0.05 },
+        { "id": "water", "icon": "wet", "kind": "water", "name": "Clear water", "line": "Leaves water. While you stand in it, you strike faster", "every": 3, "radius": 2.6, "seconds": 7, "quick": 1.4 },
+        { "id": "bubble", "icon": "shield", "kind": "bubble", "name": "Bubble", "line": "A bubble around you takes the next hard blow", "every": 13, "from": 4 }
+      ],
+      "special": { "kind": "gush", "icon": "wet", "name": "Gush", "line": "A wave of water mends you and throws them back", "cooldown": 14, "radius": 5, "you": 26, "own": 0.35, "damage": 1.2, "knock": 8 }
+    }
+  ],
+  "staffs": [
+    {
+      "id": "oak", "friends": [1, 2, 3], "line": "Holds a place, and is the only one that leads more friends",
+      "strike": { "damage": 14, "every": 0.75, "range": 2.9, "arc": 1.25, "knock": 7, "smash": true, "does": "A wide, heavy sweep that throws them back" },
+      "abilities": [
+        { "id": "stand", "level": 1, "icon": "shield", "kind": "stand", "name": "Stand here", "line": "Nobody gets close to this spot for a while", "color": "#e8b45a", "cooldown": 15, "radius": 3.8, "seconds": 5 },
+        { "level": 2, "icon": "paw", "name": "Lead two", "line": "A second friend can come along. They share the food" },
+        { "level": 3, "icon": "paw", "name": "Lead three", "line": "And a third" }
+      ],
+      "costs": [{ "heartstone": 3, "stoneDust": 3 }, { "heartstone": 7, "stoneDust": 4, "shadeMoss": 3, "bitterroot": 3 }]
+    },
+    {
+      "id": "horn", "friends": [1], "line": "Mends you both, and soaks everybody else",
+      "strike": { "damage": 11, "every": 1.05, "range": 14, "radius": 2.3, "status": "wet", "gain": 0.8, "heal": 8, "does": "A splash that mends your friend and drenches foes" },
+      "abilities": [
+        { "id": "bigWave", "level": 1, "icon": "wet", "kind": "bigWave", "name": "Big wave", "line": "Mends you both a lot, and washes them away", "color": "#4fb4f2", "cooldown": 17, "radius": 5.5, "you": 28, "friend": 0.4, "damage": 14, "knock": 8 },
+        { "id": "wash", "level": 2, "icon": "heal", "kind": "wash", "name": "Wash", "line": "Takes fire, poison, ice and fear off you both, and keeps it off", "color": "#a8ecff", "cooldown": 12, "seconds": 4, "friend": 0.12, "you": 8 }
+      ],
+      "ways": [
+        { "id": "deep", "name": "Deep water", "line": "The splash is wider and mends more", "strike": { "radius": 3.2, "heal": 14 } },
+        { "id": "tide", "name": "Spring tide", "line": "The big wave comes back much sooner", "abilities": { "bigWave": { "cooldown": 10 } } }
+      ],
+      "costs": [{ "heartstone": 2, "marshWater": 4 }, { "heartstone": 5, "marshWater": 5, "shadeMoss": 3 }]
+    },
+    {
+      "id": "rod", "friends": [1], "line": "One foe at a time, from far away",
+      "strike": { "damage": 23, "every": 0.95, "range": 22, "status": "charged", "gain": 0.7, "does": "One long, sharp bolt" },
+      "abilities": [
+        { "id": "mark", "level": 1, "icon": "order-attack", "kind": "mark", "name": "Mark", "line": "For a while every blow on one foe counts for more", "color": "#ffd83a", "cooldown": 13, "seconds": 7, "power": 1.4 },
+        { "id": "thunder", "level": 2, "icon": "charged", "kind": "thunder", "name": "Thunder", "line": "Strikes everybody who cannot move right now", "color": "#fff0a0", "cooldown": 13, "radius": 16, "damage": 55 }
+      ],
+      "ways": [
+        { "id": "fork", "name": "Forked", "line": "Every bolt jumps on to two more", "strike": { "jumps": 2, "reach": 5 } },
+        { "id": "lance", "name": "Lance", "line": "One bolt that hits much harder, and takes longer", "strike": { "damage": 46, "every": 1.35 } }
+      ],
+      "costs": [{ "heartstone": 2, "glowResin": 4 }, { "heartstone": 5, "glowResin": 5, "stoneDust": 3 }]
+    },
+    {
+      "id": "sickle", "friends": [1], "line": "Quick, close, and it hands on whatever is on them",
+      "strike": { "damage": 9, "every": 0.36, "range": 2.2, "arc": 0.95, "knock": 1.5, "harvest": 2, "passes": 0.4, "reach": 3, "does": "Quick short cuts. What one foe carries goes on to those beside it. Twice the food" },
+      "abilities": [
+        { "id": "behind", "level": 1, "icon": "haste", "kind": "behind", "name": "From behind", "line": "Three hard cuts. On a foe that looks away they go deep", "color": "#d9e2e8", "cooldown": 8, "range": 3.4, "cuts": 3, "damage": 16, "back": 2.4 },
+        { "id": "wind", "level": 2, "icon": "order-wind", "kind": "wind", "name": "Breath of wind", "line": "You both do everything faster for a while", "color": "#a8f0c8", "cooldown": 18, "seconds": 6, "quick": 1.4 }
+      ],
+      "ways": [
+        { "id": "wide", "name": "Wide blade", "line": "Reaches farther, and passes on more", "strike": { "range": 3, "arc": 1.4, "passes": 0.65 } },
+        { "id": "keen", "name": "Keen edge", "line": "From behind is ready again when it fells somebody", "abilities": { "behind": { "again": true, "damage": 20 } } }
+      ],
+      "costs": [{ "heartstone": 2, "bitterroot": 3, "stoneDust": 1 }, { "heartstone": 5, "bitterroot": 4, "shadeMoss": 3 }]
+    }
+  ]
+}

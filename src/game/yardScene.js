@@ -17,7 +17,7 @@ const LEAVES = ['#6f8f3a', '#7d9a3c', '#5f8540', '#8aa242', '#54793f'], PETALS =
 export function createYardScene(db) {
   const Y = db.home.yard, H = db.trip.home, S = H.stable, R = Y.radius, group = new THREE.Group(), rand = seeded(4242);
   const station = (kind) => H.stations.find((s) => s.kind === kind);
-  const cot = station('cottage').pos, gate = station('gate').pos, bench = station('bench').pos, evo = station('stones').pos, [mx, mz] = Y.meadow.center, fire = Y.firePit;
+  const cot = station('cottage').pos, gate = station('gate').pos, bench = station('bench').pos, evo = station('stones').pos, awake = !!db.trip.evolution /* the changing stones sleep while evolution waits */, [mx, mz] = Y.meadow.center, fire = Y.firePit;
   const gateAngle = Math.atan2(gate[1], gate[0]), pond = [mx - 3.6, mz + 3.4];
 
   // ---- Land: a flat yard and flat land around it (yard/homeland.js), with low rises beyond ---------
@@ -45,7 +45,7 @@ export function createYardScene(db) {
   const solid = matt({ clear: true }), K = createKit(300);
   K.within(K.place([Math.cos(gateAngle) * R, 0, Math.sin(gateAngle) * R], [0, Math.PI / 2 - gateAngle, 0]), () => addGate(K));
   K.within(K.place([bench[0], 0, bench[1]]), () => addBench(K));
-  K.within(K.place([evo[0], 0, evo[1]]), () => addStation(K));
+  K.within(K.place([evo[0], 0, evo[1]]), () => addStation(K, { awake }));
   K.within(K.place([fire[0], 0, fire[1]]), () => addFirePit(K));
   for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.283; K.rock([0.2 + speck(i, 1) * 0.14, 0.14 + speck(i, 2) * 0.09, 0.2], '#a39d92', { at: [pond[0] + Math.sin(a) * 1.92, 0, pond[1] + Math.cos(a) * 1.92], turn: [0, a * 2, 0], sides: 6, rows: 4 }); }
   const bulbs = [], W = createKit(303); // the wires are too thin to throw a clean shadow
@@ -106,11 +106,11 @@ export function createYardScene(db) {
   const orb = O.mesh(matt(), { cast: false, receive: false });
   const M = createKit(302); M.lit(1, () => M.rock([1, 1, 1], '#cfa8ff', { sides: 5, rows: 3, sink: 0 }));
   const motes = new THREE.InstancedMesh(M.mesh(matt()).geometry, matt(), 22); motes.frustumCulled = false;
-  group.add(flames.mesh, orb, motes);
+  group.add(flames.mesh, orb, motes); orb.visible = motes.visible = awake;
   const gx = Math.cos(gateAngle) * R, gz = Math.sin(gateAngle) * R;
   group.add(glows([
     { at: [fire[0], 0.62, fire[1]], size: 1.9, color: '#ff9a45', strength: 0.5, flicker: 0.3 }, { at: [fire[0], 0.03, fire[1]], size: 4.4, color: '#ff8a3a', strength: 0.4, flicker: 0.25, flat: true },
-    { at: [evo[0], 1.72, evo[1]], size: 2.3, color: '#a14dff', strength: 0.85 }, { at: [evo[0], 1.72, evo[1]], size: 0.75, color: '#ffd9ff', strength: 0.9 }, { at: [evo[0], 0.03, evo[1]], size: 3.6, color: '#8a5cff', strength: 0.3, flat: true },
+    ...(!awake ? [] : [{ at: [evo[0], 1.72, evo[1]], size: 2.3, color: '#a14dff', strength: 0.85 }, { at: [evo[0], 1.72, evo[1]], size: 0.75, color: '#ffd9ff', strength: 0.9 }, { at: [evo[0], 0.03, evo[1]], size: 3.6, color: '#8a5cff', strength: 0.3, flat: true }]),
     ...[-1, 1].flatMap((s) => [{ at: [gx + s * 1.55, 2.75, gz], size: 0.75, color: '#ffc070', strength: 0.5 }]), { at: [gx, 0.03, gz], size: 3.4, color: '#ffb060', strength: 0.24, flat: true },
     { at: [bench[0] - 0.78, 2.05, bench[1] - 0.42], size: 0.8, color: '#ffc070', strength: 0.55 }, { at: [bench[0], 0.03, bench[1]], size: 2.4, color: '#ffb060', strength: 0.22, flat: true },
     ...house.lights.map(([x, y, z, size, strength]) => ({ at: [cot[0] + x, y, cot[1] + z], size, color: '#ffc070', strength })), { at: [cot[0], 0.03, cot[1] + 3.4], size: 3.6, color: '#ffb060', strength: 0.3, flat: true },
@@ -120,7 +120,7 @@ export function createYardScene(db) {
 
   // ---- "Stand here" rings at the stations ---------------------------------------------------------
   const ringMat = new THREE.MeshBasicMaterial({ color: '#fff0c2', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
-  for (const s of H.stations) if (s.radius && s.kind !== 'hearth') for (let i = 0; i < 10; i++) {
+  for (const s of H.stations) if (s.radius && s.kind !== 'hearth' && (awake || s.kind !== 'stones')) for (let i = 0; i < 10; i++) {
     const m = new THREE.Mesh(new THREE.RingGeometry(s.radius + 0.56, s.radius + 0.68, 4, 1, (i / 10) * 6.283, 0.38), ringMat);
     m.rotation.x = -Math.PI / 2; m.position.set(s.pos[0], 0.03, s.pos[1]); group.add(m);
   }
@@ -143,7 +143,7 @@ export function createYardScene(db) {
   return {
     group,
     /** Where the shared lamps should shine while at home: [x, y, z, colour, strength, reach]. */
-    lamps: [[fire[0], 1.1, fire[1], '#ff9a4a', 30, 15], [cot[0], 2.6, cot[1] + 3.2, '#ffc27a', 18, 12], [gx, 2.6, gz - 0.6, '#ffc27a', 16, 11], [evo[0], 1.8, evo[1], '#a070ff', 16, 9]],
+    lamps: [[fire[0], 1.1, fire[1], '#ff9a4a', 30, 15], [cot[0], 2.6, cot[1] + 3.2, '#ffc27a', 18, 12], [gx, 2.6, gz - 0.6, '#ffc27a', 16, 11], ...(awake ? [[evo[0], 1.8, evo[1], '#a070ff', 16, 9]] : [])],
     sync(sim, time, dt, camera, focus) {
       homeland.sync(sim, time);
       if (sim.yard.rooms !== shownRooms) boards(sim.yard.rooms);

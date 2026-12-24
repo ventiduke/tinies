@@ -23,14 +23,15 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   const bars = new Map(), points = new Map();
 
   // ---- Pieces -------------------------------------------------------------------------------
-  /** The five commands of the staff. */
+  /** What can be told: the calls, and on a trip what the friend and the staff can do. */
   function orders() {
-    const row = h('div', 'orders'), list = M.orders.map((o) => { const c = h('i'), e = h('div', 'order', h('span', 'order-icon', icon(`order-${o.id}`), c), h('b', '', o.name), h('kbd', '', o.key)); e.dataset.key = `Digit${o.key}`; e.style.setProperty('--c', o.color); row.append(e); return { o, e }; });
-    const wheel = h('div', 'wheel', h('span', 'wheel-dot'), M.orders.map((o, i) => { const a = (i / M.orders.length) * Math.PI * 2, e = h('div', 'spoke', icon(`order-${o.id}`), h('b', '', o.name)); e.style.setProperty('--c', o.color); e.style.left = `${50 + Math.sin(a) * 36}%`; e.style.top = `${50 - Math.cos(a) * 36}%`; return e; }));
+    const all = sim.mode.field.orders, sign = (o) => icon(o.icon || `order-${o.id}`);
+    const row = h('div', 'orders'), list = all.map((o) => { const c = h('i'), e = h('div', 'order', h('span', 'order-icon', sign(o), c), h('b', '', o.does?.name || o.name), h('kbd', '', o.key)); e.dataset.key = `Digit${o.key}`; e.style.setProperty('--c', o.color); row.append(e); return { o, e }; });
+    const wheel = h('div', 'wheel', h('span', 'wheel-dot'), all.map((o, i) => { const a = (i / all.length) * Math.PI * 2, e = h('div', 'spoke', sign(o), h('b', '', o.does?.name || o.name)); e.style.setProperty('--c', o.color); e.style.left = `${50 + Math.sin(a) * 36}%`; e.style.top = `${50 - Math.cos(a) * 36}%`; return e; }));
     ring.replaceChildren(wheel);
     return { row, update(F, turn) {
-      for (const { o, e } of list) { const left = F.cooldowns[o.id] || 0, on = o.id === 'brave' ? F.brave > 0 : o.id === 'wind' ? F.wind > 0 : F.order.id === o.id; setClass(e, 'on', on); setClass(e, 'waits', left > 0.9); setVar(e, '--k', (left > 0.9 ? left / o.cooldown : 0).toFixed(3)); }
-      setClass(ring, 'open', !!turn); if (turn) { const pick = spokeOf(turn); [...wheel.querySelectorAll('.spoke')].forEach((s, i) => { setClass(s, 'on', i === pick); setClass(s, 'waits', (F.cooldowns[M.orders[i].id] || 0) > 0.9); }); const dot = wheel.firstChild; dot.style.transform = `translate(${turn.x}px, ${turn.y}px)`; }
+      for (const { o, e } of list) { const left = F.cooldowns[o.id] || 0, on = o.id === 'brave' ? F.brave > 0 : o.id === 'wind' ? F.wind > 0 : !o.run && F.order.id === o.id; setClass(e, 'on', on); setClass(e, 'waits', left > 0.9); setVar(e, '--k', (left > 0.9 ? left / o.cooldown : 0).toFixed(3)); }
+      setClass(ring, 'open', !!turn); if (turn) { const pick = spokeOf(turn); [...wheel.querySelectorAll('.spoke')].forEach((s, i) => { setClass(s, 'on', i === pick); setClass(s, 'waits', (F.cooldowns[all[i].id] || 0) > 0.9); }); const dot = wheel.firstChild; dot.style.transform = `translate(${turn.x}px, ${turn.y}px)`; }
     } };
   }
   /** A creature as a card: for the modes that throw the creatures of the main game. */
@@ -137,13 +138,13 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   }
 
   const near = (pos) => { const p = (sim.mode?.drone?.eyes() || sim.player).pos; return Math.hypot(pos[0] - p[0], pos[2] - p[2]) < 24; };
-  const spokeOf = (turn) => { if (Math.hypot(turn.x, turn.y) < 22) return -1; let a = Math.atan2(turn.x, -turn.y); if (a < 0) a += Math.PI * 2; return Math.round((a / (Math.PI * 2)) * M.orders.length) % M.orders.length; };
+  const spokeOf = (turn) => { if (Math.hypot(turn.x, turn.y) < 22) return -1; let a = Math.atan2(turn.x, -turn.y); if (a < 0) a += Math.PI * 2; const n = sim.mode?.field?.orders.length || 5; return Math.round((a / (Math.PI * 2)) * n) % n; };
 
   return {
     /** Show the list of keys, or put it away. */
     toggleKeys() { keysOn = keys.classList.contains('away'); if (!keysOn && sim.mode) sim.mode.keysSeen = true; },
     /** Which command the ring points at, or null. */
-    orderOf(turn) { const i = spokeOf(turn); return i < 0 ? null : M.orders[i].id; },
+    orderOf(turn) { const i = spokeOf(turn); return i < 0 ? null : sim.mode.field.orders[i].id; },
     update({ turn = null, slot = 0, quiet = false } = {}) {
       const mode = sim.mode; el.hidden = !mode || quiet;
       if (mode !== shown) {

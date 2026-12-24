@@ -219,7 +219,7 @@ async function boot() {
     const m = sim.mode, act = m.act, id = m.id, main = released || pressed.has('KeyF') && id !== 'friend';
     if (id === 'trip') tripControls(m, pressed, turned);
     if (m.field && !m.line) {
-      M_ORDERS.forEach((o, i) => { if (pressed.has(`Digit${i + 1}`) || pressed.has(`Numpad${i + 1}`)) act.command(o.id); });
+      m.field.orders.forEach((o) => { if (pressed.has(`Digit${o.key}`) || pressed.has(`Numpad${o.key}`)) act.command(o.id); });
       const ring = input.takeRing(), order = ring && modeHud.orderOf(ring); if (order) act.command(order);
       if (pressed.has('KeyE')) act.gather();
     }
@@ -247,7 +247,6 @@ async function boot() {
       if (pressed.has('KeyX')) act.undo(); if (pressed.has('KeyR')) act.go();
     }
   }
-  const M_ORDERS = db.modes.orders;
 
   createTestArea(debug.addTab('modes', 'Test area'), { db, game, picture: modesView.picture, onModes: () => { debug.setOpen(false); campView.hideWelcome(); modesView.show(); }, onClose: () => debug.setOpen(false) });
   const world = createWorldPanel(debug.addTab('world', 'World'), { db, getSim: () => sim, game, hud });

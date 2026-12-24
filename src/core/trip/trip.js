@@ -8,6 +8,7 @@ import { keepOut } from '../solids.js';
 import { witnessReaction, noteSpecies, noteMaterial } from '../journal.js';
 import { createBag, put, putCreature, takeOne, contents } from './bag.js';
 import { createFriends } from './friends.js';
+import { createAbilities } from './abilities.js';
 import { createDrone } from './drone.js';
 import { createWorld } from './world.js';
 import { createWilds } from './wilds.js';
@@ -20,7 +21,7 @@ export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) =>
 
 /**
  * `seed` is the land's, `gates` the keys of old gates that are awake, `from` the one to start at.
- * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], pack: [evolutions], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, pins: what the player put on it }
+ * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, level: the staff's, way: the one it has gone, slots, things: { id: n }, hearth: level, known: [species], pack: [evolutions], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, pins: what the player put on it }
  */
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, L = db.lands, night = kit.time === 'night';
@@ -70,6 +71,7 @@ export function startTrip(sim, kit) {
   F.dropsOf = (f) => (f.fresh !== undefined && f.nest ? (sim.rng.chance(T.levels.brood) ? f.def.drops : 0) : f.def.drops); // what a nest keeps hatching is no meal
   const drone = mode.drone = createDrone(sim, mode);
   const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest, kit.pack);
+  const abilities = mode.abilities = createAbilities(sim, F, friends, kit); // what the creature and the staff can do
   F.team = () => [friends.groups.length, Math.max(1, ...friends.groups.map((g) => g.level))]; // how many friends, and how grown the best of them is
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
@@ -78,6 +80,7 @@ export function startTrip(sim, kit) {
     if (res.changed) sim.emit({ type: 'journal', kind: 'reaction', id: r.id, tier: res.tier });
   };
   F.onFelled = (f) => {
+    abilities.felled(f);
     if (f.def.big) { // its hoard is worth the fight
       mode.beaten.push(f.kind); mode.raidIn = Math.max(mode.raidIn, 20); F.say('bigFelled', { id: f.id, foe: f.kind, name: f.def.name, pos: f.pos.slice() });
       for (let i = 0; i < f.hearts; i++) { const a = (i / f.hearts) * 6.283; find('heartstone', [f.pos[0] + Math.sin(a) * 2.6, 0, f.pos[2] + Math.cos(a) * 2.6], 1); }
@@ -122,7 +125,7 @@ export function startTrip(sim, kit) {
     /** Whom a throw from a touch screen is meant for: the closest foe ahead, but not one right at the player's feet if there is another. */
     aimHelp() { let best = null, least = 15; for (const f of F.foes) { const d = d2(f.pos, p.pos), off = Math.abs(Math.atan2(Math.sin(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw), Math.cos(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw))), score = d + off * 4 + (d < 3 ? 6 : 0) - f.size; if (!f.dead && d < 16 && off < 1.5 && score < least) { least = score; best = f; } } return best; },
     command: (id) => F.command(id),
-    attack: () => F.playerAttack(kit.staff),
+    attack: () => abilities.attack(),
     gather() {
       const near = mode.near(); if (!near) return null;
       if (near.creature) {
@@ -187,7 +190,7 @@ export function startTrip(sim, kit) {
   // ---- What comes after the player ------------------------------------------------------------------
   function raid(who) {
     const a = ashore(p.pos, sim.rng.range(0, 6.283)), flank = mode.stage ? sim.rng.pick([-1.9, 1.9]) : 0 /* from two sides */, at = T.danger.stages[mode.stage], out = tierHere(), M = db.modes; let n = 0;
-    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { const b = n % 5 === 4 || M.foe[kind].size > 1 ? a + flank : a; F.addFoe(kind, [p.pos[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, raider: true, after: n % 3 === 0, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
+    for (const [kind, count] of Object.entries(who)) for (let i = 0; i < Math.round(count * out.raid); i++) { const b = n % 5 === 4 || M.foe[kind].size > 1 ? a + flank : a; F.addFoe(kind, [p.pos[0] + Math.sin(b) * T.danger.from + sim.rng.range(-2.5, 2.5), 0, p.pos[2] + Math.cos(b) * T.danger.from + sim.rng.range(-2.5, 2.5)], { hunt: true, raider: true, after: n % 2 === 0, scale: at.tough * out.tough, damage: M.foe[kind].damage * at.bite * out.bite }); n += 1; }
     F.say('raid', { count: n, yaw: a });
   }
   /** They come for a way home that wakes, not for the player: they go and stand on it. */
@@ -249,7 +252,7 @@ export function startTrip(sim, kit) {
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
-    wilds.step(dt); lookOut(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); abilities.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

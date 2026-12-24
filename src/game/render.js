@@ -488,7 +488,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     tmp.multiplyScalar(fixed ? 10 : 11).add(fixed ? camera.position : shared.focus.value); air.follow(camera, tmp.setY(Math.max(0, high(tmp.x, tmp.z))), time);
     syncAgents(time, dt);
     field?.sync(sim, time, dt); trip?.sync(sim, time, dt);
-    if (item) staff.draw(D, F.twirl ? db.modes.order[F.twirl.id].color : db.modes.item[item].color, dt, !!F.twirl || F.sinceAttack < 0.3);
+    if (item) staff.draw(D, F.twirl ? F.orderOf(F.twirl.id)?.color || '#ffffff' : db.modes.item[item].color, dt, !!F.twirl || F.sinceAttack < 0.3);
     syncPlayerMarks(time, dt);
     syncWarnings(time);
     syncShots(time, dt);

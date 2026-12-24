@@ -122,7 +122,7 @@ kbd.off { opacity: .45; }
 #place { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); font-size: 14px; font-weight: 600; text-shadow: var(--lift); display: flex; gap: 6px; align-items: center; }
 #place .icon { color: #ffd97a; }
 #prompt { position: absolute; left: 50%; top: 61%; transform: translateX(-50%); display: flex; gap: 18px; font-size: 15px; font-weight: 600; text-shadow: var(--lift); white-space: nowrap; }
-#toast { position: absolute; left: 50%; top: 21%; transform: translate(-50%, -8px); max-width: 640px; text-align: center; font-size: 21px; font-weight: 700; text-shadow: var(--lift); opacity: 0; transition: opacity .25s, transform .25s; }
+#toast { text-wrap: balance; position: absolute; left: 50%; top: 21%; transform: translate(-50%, -8px); max-width: 640px; text-align: center; font-size: 21px; font-weight: 700; text-shadow: var(--lift); opacity: 0; transition: opacity .25s, transform .25s; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 #click-to-play { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 14px; text-shadow: var(--lift); }
 #help { position: absolute; right: 16px; bottom: 16px; font-size: 12px; text-shadow: var(--lift); display: grid; gap: 5px; justify-items: end; }

@@ -3,7 +3,7 @@
 
 import { pettable } from '../yard.js';
 import { friendDef } from './friends.js';
-import { ideas, rooms, build, whyNotBuild } from './camp.js';
+import { formOf, ideas, rooms, build, whyNotBuild } from './camp.js';
 import { landAt, isCleared, allLots, standing, builtSolids, fence, ways, whyNotHere, moveBuilding } from './homeland.js';
 import { keepOut } from '../solids.js';
 
@@ -31,17 +31,17 @@ export function refreshCamp(db, camp, sim) {
   const out = new Map(sim.agents.filter((a) => a.yard).map((a) => [a.yard.animal, a])), list = [];
   for (const animal of camp.animals) {
     let a = out.get(animal.id), at = null;
-    if (a && (a.form || null) !== (animal.form || null)) { at = a.pos; a = null; }
+    if (a && (a.form || null) !== (formOf(db, animal) || null)) { at = a.pos; a = null; }
     const kind = animal.guest ? 'guest' : camp.party.includes(animal.id) ? 'party' : 'home', place = a?.yard.kind === kind ? null : placeOf(db, camp, sim, animal);
     if (!a) {
       const ang = sim.rng.range(0, 6.283), r = Math.sqrt(sim.rng.next()) * place.range;
       a = sim.spawn(animal.species, { faction: 'neutral', pos: at ? at.slice() : [place.at[0] + Math.sin(ang) * r, 0, place.at[1] + Math.cos(ang) * r] });
       if (!at) keepOut(sim.solids, a.pos, a.radius);
-      a.form = animal.form; a.card = { ...a.card, name: friendDef(db, animal.species, animal.form).name }; a.yaw = sim.rng.range(-3, 3);
+      a.form = formOf(db, animal); a.card = { ...a.card, name: friendDef(db, animal.species, a.form).name }; a.yaw = sim.rng.range(-3, 3);
       a.yard = { animal: animal.id, rest: null, follow: 0, hop: at ? 0.45 : 0, target: a.pos.slice(), move: sim.rng.range(8, 30) };
     }
     if (place) Object.assign(a.yard, { kind: place.kind, spot: flat(place.at), range: place.range, use: null });
-    a.rt.scale = friendDef(db, animal.species, animal.form).scale;
+    a.rt.scale = friendDef(db, animal.species, formOf(db, animal)).scale;
     list.push(a);
   }
   sim.agents = list;
@@ -114,6 +114,7 @@ export function nearStation(db, sim) {
   const H = db.trip.home, S = H.stable, p = sim.player.pos, reach = db.home.yard.interactRange;
   let best = null, bd = Infinity;
   for (const s of H.stations) {
+    if (s.kind === 'stones' && !db.trip.evolution) continue; // they are asleep
     const long = s.kind === 'stables', d = long ? Math.hypot(Math.max(0, S.front - p[0]), Math.max(0, S.z[0] - p[2], p[2] - S.z[1])) - 0.6 : d2(flat(s.pos), p) - s.radius;
     if (d <= (long ? S.reach : reach) && d < bd) { best = { station: s }; bd = d; }
   }

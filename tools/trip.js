@@ -29,15 +29,15 @@ export function playTrip(db, camp, { seed = 1, style = 'lead', nests = 2, time =
 /** Spends what there is, roughly as a sensible player would. */
 export function spend(db, camp) {
   const news = [];
-  if (C.strengthen(db, camp, camp.staff)) news.push(`${camp.staff} leads ${C.power(camp)}`);
+  if (C.strengthen(db, camp, camp.staff)) news.push(`${camp.staff} leads ${C.leads(db, camp)}`);
   if (C.guests(camp).length && C.buildStall(db, camp)) news.push('stall');
-  for (const id of camp.party) if (C.power(camp) > 1 && C.train(db, camp, id)) news.push('trained');
-  for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (!Object.values(a.known).some((k) => k.pure) && C.power(camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
+  for (const id of camp.party) if (C.leads(db, camp) > 1 && C.train(db, camp, id)) news.push('trained');
+  for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (!Object.values(a.known).some((k) => k.pure) && C.leads(db, camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
   learn(db, camp, news);
   if (C.widenSack(db, camp)) news.push('sack');
-  const l = C.power(camp) > 1 && C.feedHearth(db, camp); if (l) news.push(`hearth ${l.level}`);
+  const l = C.leads(db, camp) > 1 && C.feedHearth(db, camp); if (l) news.push(`hearth ${l.level}`);
   const want = camp.animals.filter(C.canGo).sort((a, b) => b.start - a.start || Object.keys(b.known).length - Object.keys(a.known).length || a.trips - b.trips), team = [];
-  for (const a of want) if (team.length < C.power(camp) && !team.some((b) => b.species === a.species)) team.push(a);
+  for (const a of want) if (team.length < C.leads(db, camp) && !team.some((b) => b.species === a.species)) team.push(a);
   if (team.length) camp.party = team.map((a) => a.id);
   packBest(db, camp);
   for (const id of ['marshWater', 'ash', 'stoneDust', 'shadeMoss', 'basket']) if ((camp.stores[id] || 0) > (id === 'basket' ? 0 : 3)) C.pack(db, camp, id, 1);
@@ -51,7 +51,7 @@ function learn(db, camp, news) {
     const a = C.animalOf(camp, id); if (!a || a.guest) continue;
     const best = () => C.library(db, a).sort((x, y) => good(db, a, y) - good(db, a, x));
     for (const find of Object.keys(camp.stores)) while ((camp.stores[find] || 0) > 3 && find !== db.mountain.lift) { const got = C.showIt(db, camp, id, best()[camp.learn.rolls % 2] || best()[0], find); if (!got) break; for (const r of got) if (r?.isNew) news.push(M.evolution(db, `${a.species}/${r.key}`).name); }
-    const up = C.showCost(db, a, best()[0], db.mountain.lift)?.[db.mountain.lift]; if (up && C.power(camp) > 1 && camp.stores[db.mountain.lift] >= up + 1) C.showIt(db, camp, id, best()[0], db.mountain.lift);
+    const up = C.showCost(db, a, best()[0], db.mountain.lift)?.[db.mountain.lift]; if (up && C.leads(db, camp) > 1 && camp.stores[db.mountain.lift] >= up + 1) C.showIt(db, camp, id, best()[0], db.mountain.lift);
   }
 }
 /** Three each of the best two that everyone who comes along knows. */
@@ -65,7 +65,7 @@ if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
   for (const style of arg.style ? [arg.style] : ['lead', 'lazy']) {
     const rows = Array.from({ length: trips }, () => []);
     for (let g = Number(arg.from) || 0, end = g + games; g < end; g++) {
-      const db = loadDb(), camp = C.createCamp(db, g + 1), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(camp, arg.staff); }
+      const db = loadDb(), camp = C.createCamp(db, g + 1), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(db, camp, arg.staff); }
       if (arg.built) haveEverything(db, camp);
       for (let t = 0; t < trips; t++) {
         const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, reach: arg.reach, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });

@@ -18,15 +18,14 @@ much. What reaches the gate in your sack makes the next trip go further. If you 
 
 **In the wild:** WASD move, Shift dodges and runs while held, Space jumps, the mouse or arrow keys turn the camera. V, or Space again in the air,
 is the move of your staff. Z keeps a foe in view. Click or F
-strikes with the staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 to 5, or the right
-button held, give commands. R sends up the drone: fly ahead with the same keys, tag nests and finds with a click, R again comes back. E picks up, frees a creature or wakes the far ring. X drops what is chosen. C lets a friend take
-a card from the pack when it can change. M
+strikes with the staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 calls your friend, 2 sends it, 3 lets it do its special thing, 4 and 5 are what your staff can do. The right
+button, held, shows them all. R sends up the drone: fly ahead with the same keys, tag nests and finds with a click, R again comes back. E picks up, frees a creature or wakes the far ring. X drops what is chosen. M
 pauses, J opens the journal, H hides the keys.
 
 **On a phone or tablet:** hold it sideways. The left thumb walks, a finger on the right turns the camera, and the buttons do the rest.
 
-**At home:** your creatures roam the yard. E uses whatever you stand at: a creature, the stables (stalls and training), the changing stones (new evolutions, the pack), the workbench
-(staffs, friend slots, sack), the hearth, the cottage and the gate. T pets a creature.
+**At home:** your creatures roam the yard. E uses whatever you stand at: a creature, the stables (stalls and training), the workbench
+(staffs and their levels, sack), the hearth, the cottage and the gate. T pets a creature.
 
 Progress is saved in the browser. `?fresh` starts over without touching the save, and `?trip=day` or
 `?trip=night` skips home.

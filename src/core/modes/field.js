@@ -27,7 +27,11 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     felled: 0, lost: 0, eaten: 0, react: 0,
     on: {},                       // what is on the player, by status: seconds left
     onMorsel: null, onFelled: null, onUnitLost: null, onStrike: null, onReact: null, heals: 0,
+    // What abilities change (trip/abilities.js): how much more a blow does, what is left of one that is on its way to one of ours.
+    favour: null, onHarm: null, onStruck: null, striker: null, wards: [], quick: 1, clean: 0,
+    orders: M.orders,             // what can be told. On a trip others take their place, and one with a `run` does that when it takes hold
   };
+  F.orderOf = (id) => F.orders.find((o) => o.id === id) || null;
   const say = (what, more = {}) => sim.emit({ type: 'field', what, ...more });
   const after = (seconds, run) => F.later.push({ t: seconds, run });
   F.say = say; F.after = after;
@@ -79,8 +83,8 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   F.hurtFoe = (f, amount, { from = null, status = null, gain = 0, smash = false, knock = 0, quiet = false, harvest = 1, who = null, cloud = null } = {}) => {
     if (!live(f) || f.under) return; if (f.asleep) wakeUp(f);
     const match = quiet && !cloud ? 0 : F.matchOf(f.kind, cloud || status || (smash ? 'smash' : null)), through = F.openTo(f); if (match) amount *= match > 0 ? matchups.strong : matchups.weak;
-    const force = amount * (f.status.frozen ? 1.1 : 1) * (F.mark === f ? M.order.attack.power : 1), dealt = force * through; // pointed out: everyone aims for its weak spot
-    f.hp -= dealt; f.hurt = 0.12; if (!quiet) { f.hunt = true; f.sinceHurt = 0; f.weary = 0; }
+    const force = amount * (own || !f.status.frozen ? 1 : 1.1) * (F.mark === f && who !== F.staffName ? F.orderOf('attack').power : 1) * (F.favour ? F.favour(f, { status, who, quiet }) : 1), dealt = force * through; // pointed out: everyone aims for its weak spot
+    f.hp -= dealt; f.hurt = 0.12; F.onDealt?.(f, dealt + Math.min(0, f.hp), who, quiet); if (!quiet) { f.hunt = true; f.sinceHurt = 0; f.weary = 0; }
     if (f.def.poise && !quiet) Moves.shake(f, force * (smash ? 1.7 : status ? 1 : 0.8) + (knock || 0) * 2);
     if (f.act?.phase === 'windup' && f.act.def.breaks && (f.act.taken = (f.act.taken || 0) + dealt) >= f.act.def.breaks) { say('broken', { pos: mid(f), id: f.id }); f.act = null; f.aloft = false; f.stun = 1.4; }
     if (f.move && f.def.move.breaks && (f.move.taken += dealt) >= f.def.move.breaks && f.move.phase === 'windup') { say('broken', { pos: mid(f), id: f.id }); f.move = null; f.moveCd = f.def.move.cooldown; f.stun = 1.6; }
@@ -111,7 +115,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   };
 
   function react(f, r) {
-    f.rest = f.def.big ? M.big.reactionRest : T.reactionRest; delete f.status[r.on]; F.react += 1; if (f.def.big) Moves.shake(f, r.damage * M.big.shaken); // it shakes a big one more than it hurts it
+    f.rest = f.def.big ? M.big.reactionRest : T.reactionRest; delete f.status[r.on]; F.react += 1; if (f.solid > 0 && r.on === 'frozen') { f.solid = 0; f.stun = 0.5; } if (f.def.big) Moves.shake(f, r.damage * M.big.shaken); // it shakes a big one more than it hurts it
     const chain = [], struck = [{ foe: f, wait: 0 }];
     if (r.reach) { // it runs from one wet foe to the next
       const seen = new Set([f]), queue = [{ foe: f, depth: 0 }];
@@ -135,10 +139,11 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   }
 
   /** An area on the ground that keeps acting on foes. Thrown onto one it reacts with, it goes off at once. */
-  F.addPatch = ({ status, radius, seconds, who = null, all = false, foe = false }, pos) => { // `all`: it does not care who stands in it
-    const old = sim.zones.find((z) => z.ttl > 0 && z.statusId === status && z.foe === foe && !!z.all === all && d2(z.pos, pos) < z.radius * 0.8); // clouds do not pile up: the old one lasts longer
-    if (old && seconds > 0) { old.ttl = Math.max(old.ttl, seconds); old.radius = Math.max(old.radius, radius); return; }
-    if (seconds > 0) { const z = sim.addZone({ statusId: status, pos, radius, ttl: seconds, side: 'player', airborne: status === 'toxic' }); z.who = who; z.all = all; z.foe = foe; z.hitTimer = patches?.every ?? 0.5; }
+  F.addPatch = ({ status, radius, seconds, who = null, all = false, foe = false, by = null }, pos) => { // `all`: it does not care who stands in it
+    const old = sim.zones.find((z) => z.ttl > 0 && z.statusId === status && z.foe === foe && !!z.all === all && (z.by || null) === by && d2(z.pos, pos) < z.radius * 0.8); // clouds do not pile up: the old one lasts longer
+    if (old && seconds > 0) { old.ttl = Math.max(old.ttl, seconds); old.radius = Math.max(old.radius, radius); return old; }
+    if (seconds > 0) { const z = sim.addZone({ statusId: status, pos, radius, ttl: seconds, side: 'player', airborne: status === 'toxic' }); z.who = who; z.all = all; z.foe = foe; z.by = by; z.hitTimer = patches?.every ?? 0.5; return z; }
+    return null;
   };
   F.setOff = (status, pos, radius, who = null, all = false) => {
     for (const z of sim.zones) {
@@ -177,6 +182,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   };
   /** A status lands on one of ours, or on the player (`u` null). Two that react do so here as well. */
   function touchOwn(on, status, u) {
+    if (F.clean > 0) return;
     const r = reactions.find((q) => q.by === status && on[q.on] > 0), at = u ? mid(u) : [sim.player.pos[0], 0.9, sim.player.pos[2]];
     if (r) {
       delete on[r.on]; sim.emit({ type: 'reaction', power: 0.6, id: r.id, name: sim.db.effects[r.id].name, pos: at, chain: [], field: true });
@@ -238,15 +244,17 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
 
   /** The player twirls the staff. The order takes hold a moment later. */
   F.command = (id) => {
-    const o = M.order[id];
-    if (!o || F.twirl || (F.cooldowns[id] || 0) > 0 || sim.player.state !== 'active') return false;
-    F.twirl = { id, t: 0, total: 0.75, at: M.twirl, done: false };
+    const o = F.orderOf(id);
+    if (F.twirl && o && F.twirl.done) F.nextOrder = id; // told while the staff still turns: right after it
+    if (!o || F.twirl || (F.cooldowns[id] || 0) > 0 || sim.player.state !== 'active' || (o.able && !o.able())) return false;
+    F.twirl = { id, t: 0, total: o.run ? 0.5 : 0.75, at: o.run ? 0.16 : M.twirl, done: false };
     F.cooldowns[id] = o.cooldown;
     say('twirl', { order: id });
     return true;
   };
   function takeHold(id) {
-    const o = M.order[id], p = sim.player;
+    const o = F.orderOf(id), p = sim.player;
+    if (o.run) { say('order', { order: id, own: true, pos: p.pos.slice(), at: null }); o.run(); return; }
     if (id === 'attack') sim.facePlayer(p.yaw);
     if (id === 'brave') { F.brave = o.seconds; for (const u of F.units) u.fear = 0; }
     else if (id === 'wind') F.wind = o.seconds;
@@ -274,11 +282,12 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     for (const f of F.foes) { const dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.hypot(dx, dz); if (f.dead || d - f.radius > it.range + 0.6) continue; const s = Math.cos(Math.atan2(dx, dz) - p.face) * 1.2 - (d - f.radius) / it.range; if (s > most) { most = s; best = Math.atan2(dx, dz); } }
     return best ?? p.face;
   }
-  F.playerAttack = (itemId) => {
-    const it = M.item[itemId], p = sim.player;
+  /** `item` is a staff of data/modes.json or, on a trip, one with numbers of its own (abilities.js). */
+  F.playerAttack = (item) => {
+    const it = typeof item === 'string' ? M.item[item] : item, p = sim.player;
     if (!it || F.attackCd > 0 || F.twirl || p.state !== 'active') return false;
-    F.attackCd = it.every; F.sinceAttack = 0;
-    const yaw = it.kind === 'sweep' ? sweepYaw(it) : p.yaw, aim = [Math.sin(yaw), 0, Math.cos(yaw)], hit = { from: p.pos, status: it.status || null, gain: it.gain || 0, knock: it.knock || 0, harvest: it.harvest || 1, who: it.name };
+    F.attackCd = it.every / F.quick; F.sinceAttack = 0;
+    const yaw = it.kind === 'sweep' ? sweepYaw(it) : p.yaw, aim = [Math.sin(yaw), 0, Math.cos(yaw)], hit = { from: p.pos, status: it.status || null, gain: it.gain || 0, smash: !!it.smash, knock: it.knock || 0, harvest: it.harvest || 1, who: it.name };
     sim.facePlayer(yaw);
     if (it.kind === 'sweep') {
       let n = 0;
@@ -286,7 +295,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
         if (f.dead || f.under || f.aloft) continue;
         const dx = f.pos[0] - p.pos[0], dz = f.pos[2] - p.pos[2], d = Math.hypot(dx, dz);
         if (d - f.radius > it.range || (d > 0.6 && Math.acos(Math.max(-1, Math.min(1, (dx * aim[0] + dz * aim[2]) / d))) > it.arc)) continue;
-        F.hurtFoe(f, it.damage, hit); n += 1;
+        F.hurtFoe(f, it.damage, hit); n += 1; F.onStruck?.(f, it, hit);
       }
       say('swing', { item: it.id, pos: p.pos.slice(), yaw, range: it.range, arc: it.arc, hits: n });
     } else {
@@ -294,7 +303,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       const land = sim.throwLanding(0.8), end = to ? mid(to) : [p.pos[0] + aim[0] * Math.min(it.range, 12), 0.6, p.pos[2] + aim[2] * Math.min(it.range, 12)];
       if (it.kind === 'bolt') {
         say('bolt', { from: [p.pos[0] - aim[2] * -0.4, 1.5, p.pos[2] + aim[0] * -0.4], to: end, color: it.color });
-        if (to) F.hurtFoe(to, it.damage, hit);
+        if (to) { F.hurtFoe(to, it.damage, hit); F.onStruck?.(to, it, hit); }
       } else {
         const at = to ? to.pos : land;
         F.lob([p.pos[0], 1.5, p.pos[2]], at, 0.45, { side: 'own', item: it.id, status: it.status, color: it.color, size: 0.3, land: (q) => {
@@ -363,10 +372,10 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       say('landed', { pos: u.pos.slice(), kind: u.kind });
       return;
     }
-    if (u.toss) { const q = u.toss; q.t += dt; u.pos[0] += q.x * dt; u.pos[2] += q.z * dt; keepOut(sim.solids, u.pos, u.radius); const k = Math.min(1, q.t / q.total); u.hop = q.high * 4 * k * (1 - k); if (k >= 1) { u.toss = null; u.hop = 0; u.vel = [0, 0, 0]; u.stun = M.big.toss.stun; say('thud', { pos: u.pos.slice(), size: u.size }); } return; }
+    if (u.toss) { const q = u.toss; q.t += dt; u.pos[0] += q.x * dt; u.pos[2] += q.z * dt; keepOut(sim.solids, u.pos, u.radius); const k = Math.min(1, q.t / q.total); u.hop = q.high * 4 * k * (1 - k); if (k >= 1) { u.toss = null; u.hop = 0; u.vel = [0, 0, 0]; if (q.lands) q.lands(); else { u.stun = M.big.toss.stun; say('thud', { pos: u.pos.slice(), size: u.size }); } } return; }
     if ((u.stun = Math.max(0, (u.stun || 0) - dt)) > 0 || u.on?.frozen > 0) { u.vel[0] *= Math.max(0, 1 - dt * 6); u.vel[2] *= Math.max(0, 1 - dt * 6); u.pos[0] += u.vel[0] * dt; u.pos[2] += u.vel[2] * dt; keepOut(sim.solids, u.pos, u.radius, { vel: u.vel }); return; }
-    const haste = (F.wind > 0 ? M.order.wind.haste : 1) * (u.on?.wet > 0 ? own.slow.wet : 1);
-    let speed = u.speed * (F.wind > 0 ? M.order.wind.speed : 1), goal = null, close = 0.15; if (u.on) for (const id in own.slow) if (u.on[id] > 0) speed *= own.slow[id]; if (u.web > 0) { u.web -= dt; speed *= 0.3; }
+    const haste = (F.wind > 0 ? M.order.wind.haste : 1) * (u.quick || 1) * (u.on?.wet > 0 ? own.slow.wet : 1);
+    let speed = u.speed * (F.wind > 0 ? M.order.wind.speed : 1) * (u.quick > 1 ? 1 + (u.quick - 1) * 0.4 : 1), goal = null, close = 0.15; if (u.on) for (const id in own.slow) if (u.on[id] > 0) speed *= own.slow[id]; if (u.web > 0) { u.web -= dt; speed *= 0.3; }
     u.cd = Math.max(0, u.cd - dt * haste);
     if (F.brave > 0) u.fear = 0;
     if (u.fear > 0) {
@@ -410,12 +419,13 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
 
   const everyone = () => { const p = sim.player; return p.state === 'active' ? [...F.units.filter((u) => !u.dead && !u.air), { player: true, pos: p.pos, radius: p.radius, size: 1.7 }] : F.units.filter((u) => !u.dead && !u.air); };
   function harm(o, amount, from, fling = 0, why = null, toss = false) {
+    if (F.onHarm && !((amount = F.onHarm(o, amount, F.striker, from)) > 0)) return;
     if (o.player) { sim.hurtPlayer(amount); if (fling) sim.knockPlayer(from, fling * 0.7); } else { F.hurtUnit(o, amount, from, fling, why, false, toss); }
   }
 
   const Moves = createFoeMoves(sim, F, { harm, everyone, push: (f, x, z, dt) => slide(f, x, z, dt), keepOut });
   F.shake = Moves.shake;
-  function wakeUp(f) { if (!f.asleep) return; f.asleep = false; if (f.def.big && !f.sized) { const [many, level] = F.team?.() || [1, 1], k = M.big.team[Math.min(M.big.team.length, Math.max(1, many)) - 1] * (1 + M.big.grown.each * Math.max(0, level - M.big.grown.from)); f.sized = true; f.max *= k; f.hp *= k; } /* more friends, a longer fight */ f.hunt = !f.def.big; f.pause = 0.5; say('woke', { id: f.id, foe: f.kind, pos: mid(f), big: !!f.def.big, name: f.def.name }); }
+  function wakeUp(f) { if (!f.asleep) return; f.asleep = false; if (f.def.big && !f.sized) { const [many, level] = F.team?.() || [1, 1], k = M.big.team[Math.min(M.big.team.length, Math.max(1, many)) - 1] * (1 + M.big.grown.each * Math.max(0, level - M.big.grown.from)) * (own ? M.big.sturdy : 1); f.sized = true; f.max *= k; f.hp *= k; if (own) f.poiseMax = f.def.poise * M.big.steadier; } /* more friends, a longer fight */ f.hunt = !f.def.big; f.pause = 0.5; say('woke', { id: f.id, foe: f.kind, pos: mid(f), big: !!f.def.big, name: f.def.name }); }
   F.wake = wakeUp;
 
   function stepMove(f, dt, folk) {
@@ -440,7 +450,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
 
   function stepFoe(f, dt, folk) {
     if (f.far) return; // a long way off on a trip (trip/wilds.js): it waits
-    f.hurt = Math.max(0, f.hurt - dt); f.lunge = Math.max(0, f.lunge - dt); f.rest = Math.max(0, f.rest - dt); f.held = Math.max(0, f.held - dt);
+    f.hurt = Math.max(0, f.hurt - dt); f.lunge = Math.max(0, f.lunge - dt); f.rest = Math.max(0, f.rest - dt); f.held = Math.max(0, f.held - dt); f.solid = Math.max(0, (f.solid || 0) - dt);
     let burn = 0;
     for (const id in f.status) { const s = f.status[id]; s.t -= dt; if (id === 'burning') burn += T.burnPerSecond * s.k; if (id === 'toxic') burn += T.toxicPerSecond * s.k; if (s.t <= 0 && (s.k -= dt * 0.8) <= 0) delete f.status[id]; }
     if (burn && (f.burn = (f.burn || 0) + dt) > 0.5) { f.burn -= 0.5; F.hurtFoe(f, burn * 0.5, { quiet: true }); if (f.dead) return; }
@@ -459,11 +469,11 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (own && !f.def.big && !f.def.still) chase(f, dt);
     if ((f.think -= dt) <= 0) {
       f.think = 0.3; let best = null, bd = f.weary > 0 ? T.chase.close : f.hunt ? (own && !f.raider && !f.def.big ? f.def.sees * T.chase.sees : 60) : f.def.sees;
-      for (const o of folk) { if ((f.def.leash && d2(o.pos, f.home) > f.def.leash) || F.safe?.(o.pos)) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
+      for (const o of folk) { if ((f.def.leash && d2(o.pos, f.home) > f.def.leash) || F.safe?.(o.pos)) continue; if (f.taunt?.left > 0 && f.taunt.by !== o && !f.taunt.by.dead && !f.weary) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : own ? -0.5 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
       if (f.def.big && !!best !== !!f.engaged) { f.engaged = !!best; say(best ? 'bigFight' : 'bigLeft', { id: f.id, name: f.def.name, pos: f.pos.slice() }); } f.target = best; if (best && !(f.weary > 0)) f.hunt = !f.def.leash && (f.hunt || bd < f.def.sees * 0.7);
     }
     const o = f.target && !f.target.dead ? f.target : null;
-    const slow = (f.held > 0 ? 0 : f.riled > 0 ? T.riled.speed : 1) * (1 - T.chillSlow * (f.status.frozen ? f.status.frozen.k : 0)) * (matchups && f.status.wet ? 1 - matchups.wetSlow * f.status.wet.k : 1);
+    const slow = (f.held > 0 ? 0 : f.riled > 0 ? T.riled.speed : 1) * (1 - T.chillSlow * (f.status.frozen ? f.status.frozen.k : 0)) * (matchups && f.status.wet ? 1 - matchups.wetSlow * f.status.wet.k : 1) * (f.drag?.left > 0 ? 1 - f.drag.k : 1);
     let gx = 0, gz = 0;
     if (o) {
       const at = o.player ? sim.player.pos : o.pos, dx = at[0] - f.pos[0], dz = at[2] - f.pos[2], d = Math.hypot(dx, dz) || 1, gap = d - f.radius - o.radius, mv = f.def.move;
@@ -497,6 +507,17 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     const k = Math.min(1, 7 * dt); f.vel[0] += (wx - f.vel[0]) * k; f.vel[2] += (wz - f.vel[2]) * k;
     f.pos[0] += f.vel[0] * dt; f.pos[2] += f.vel[2] * dt;
     keepOut(sim.solids, f.pos, f.radius, { vel: f.vel, around: true });
+  }
+
+  /** A place foes are kept out of: small ones altogether, heavy ones are slowed, big ones step over it. */
+  F.addWard = (pos, radius, seconds, look, more = {}) => { const w = { pos: [pos[0], 0, pos[2]], radius, left: seconds, total: seconds, look, ...more }; F.wards.push(w); return w; };
+  function stepWards(dt) {
+    for (const w of F.wards) { w.left -= dt; for (const f of F.foes) {
+      if (f.dead || f.def.big || f.def.still || f.under || f.aloft) continue; const dx = f.pos[0] - w.pos[0], dz = f.pos[2] - w.pos[2], d = Math.hypot(dx, dz) || 0.01, into = w.radius + f.radius - d; if (into <= 0) continue;
+      const out = Math.min(into, (f.def.heavy ? 2.6 : 9) * dt), in_ = (f.vel[0] * dx + f.vel[2] * dz) / d; f.pos[0] += (dx / d) * out; f.pos[2] += (dz / d) * out; if (in_ < 0) { f.vel[0] -= (dx / d) * in_; f.vel[2] -= (dz / d) * in_; }
+      if (!f.def.heavy && into > 0.4 && f.act?.phase === 'windup') { f.act = null; f.pause = 0.6; }
+    } }
+    F.wards = F.wards.filter((w) => w.left > 0);
   }
 
   /** Nobody stands inside anybody else. Spread out, our own keep much further apart. */
@@ -555,15 +576,15 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   F.step = (dt, { units = true } = {}) => {
     F.time = (F.time || 0) + dt;
     for (const id in F.cooldowns) F.cooldowns[id] = Math.max(0, F.cooldowns[id] - dt);
-    F.attackCd = Math.max(0, F.attackCd - dt); F.sinceAttack += dt; F.web = Math.max(0, (F.web || 0) - dt * (sim.player.safe > 0 ? 12 : 1)); F.brave = Math.max(0, F.brave - dt); F.wind = Math.max(0, F.wind - dt);
-    if (F.twirl) { F.twirl.t += dt; if (!F.twirl.done && F.twirl.t >= F.twirl.at) { F.twirl.done = true; takeHold(F.twirl.id); } if (F.twirl.t >= F.twirl.total) F.twirl = null; }
+    F.clean = Math.max(0, F.clean - dt); F.attackCd = Math.max(0, F.attackCd - dt); F.sinceAttack += dt; F.web = Math.max(0, (F.web || 0) - dt * (sim.player.safe > 0 ? 12 : 1)); F.brave = Math.max(0, F.brave - dt); F.wind = Math.max(0, F.wind - dt);
+    if (F.twirl) { F.twirl.t += dt; if (!F.twirl.done && F.twirl.t >= F.twirl.at) { F.twirl.done = true; takeHold(F.twirl.id); } if (F.twirl.t >= F.twirl.total) { F.twirl = null; const next = F.nextOrder; F.nextOrder = null; if (next) F.command(next); } }
     F.sight = F.lookFor();
     if (F.order.id === 'attack' && !F.mark && !F.spot) F.release();
     if (F.mark && F.mark.dead) F.release();
     const due = F.later; F.later = []; for (const l of due) { l.t -= dt; if (l.t <= 0) l.run(); else F.later.push(l); }
     if (units) F.units.forEach((u, i) => { if (!u.dead) stepUnit(u, i, dt); });
     const folk = everyone(); if (own) rile(dt);
-    for (const f of F.foes.slice()) if (!f.dead) stepFoe(f, dt, folk);
+    for (const f of F.foes.slice()) if (!f.dead) { F.striker = f; if (f.taunt) f.taunt.left -= dt; if (f.drag) f.drag.left -= dt; stepFoe(f, dt, folk); } F.striker = null; if (F.wards.length) stepWards(dt);
     if (own) for (const f of F.foes) if (f.leaves && !f.hunt && d2(f.pos, sim.player.pos) > T.chase.gone) f.dead = true; // out of sight, and gone
     stepShots(dt); stepMorsels(dt); if (patches) stepPatches(dt); stepOwn(dt);
     F.units = F.units.filter((u) => !u.dead); F.foes = F.foes.filter((f) => !f.dead);
