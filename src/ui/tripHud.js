@@ -57,7 +57,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const scared = list.find((u) => u.fear > 0); if (scared) return ['bad', `Scared by ${an(M.foe[scared.scare]?.name || 'howl')}`, 'fear'];
     const f = list.map((u) => u.target).find((t) => t && !t.dead), why = list.map((u) => u.why).filter((w) => w && F.time - w.at < 1.6 && M.foe[w.what]).sort((a, b) => b.sum - a.sum)[0], m = f ? F.matchOf(f.kind, F.typeOf(list[0])) : 0;
     if (why && (left < 0.45 || why.sum > list[0].max * 0.3)) return ['bad', `Hurt by ${an(M.foe[why.what].name)}`, 'worse'];
-    if (f) return m > 0 ? ['good', `Strong against ${an(f.def.name)}`, 'better'] : m < 0 ? ['weak', `Weak against ${an(f.def.name)}`, 'worse'] : ['', ''];
+    if (f) return m > 0 ? ['good', `Good against ${an(f.def.name)}`, 'better'] : m < 0 ? ['weak', `Bad against ${an(f.def.name)}`, 'worse'] : ['', ''];
     return left < 0.4 ? ['bad', 'Badly hurt: find food', 'heal'] : ['', ''];
   }
 

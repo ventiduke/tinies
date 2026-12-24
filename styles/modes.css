@@ -153,3 +153,4 @@ body[data-drone=on] :is(.orders, .trip-low, .trip-top, .mode-keys, .mode-goal, .
 .deep { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; } .deep .icon { font-size: 17px; } .deep[data-tier=middle] { color: #ffc98a; } .deep[data-tier=far] { color: #ff9f94; }
 body[data-rules=trip] #click-to-play { top: 46px; padding: 4px 12px 5px; border-radius: 10px; background: rgba(13, 30, 35, .72); }
 body[data-rules=trip] #status-line { width: 172px; }
+.trip-top { padding: 9px 13px 11px; margin: -6px 0 0 -8px; border-radius: 13px; background: rgba(13, 30, 35, .62); }
