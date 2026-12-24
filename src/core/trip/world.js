@@ -8,9 +8,10 @@
 // Nothing here moves or remembers a trip: that is wilds.js.
 
 import { createRng } from '../rng.js';
-import { solidGrid } from '../solids.js';
+import { solidGrid, wayOut } from '../solids.js';
 import { createRelief, noise2, smooth } from './relief.js';
 import { createRoads } from './roads.js';
+import { createCity, shapeOf } from './city.js';
 import { mix } from './mix.js';
 
 export { mix };
@@ -59,15 +60,16 @@ export function createWorld(db, seed = 1) {
       let low = Infinity, high = -Infinity; for (let q = 0; q < 8; q++) { const u = x + Math.sin(q * 0.785) * 21, v = z + Math.cos(q * 0.785) * 21; if (relief.mesa(u, v) > 0.02) high = 99; const h = by ? 0 : relief.raw(u, v); low = Math.min(low, h); high = Math.max(high, h); }
       const score = (high - low) * 9 + far * 0.25 + (mix(seed, i, j, 141) % 30); if (score < least && (high - low < 16)) { least = score; best = { key: key(i, j), i, j, a, b, at: [x, z] }; }
     }
-    if (best) { const id = by ? 'coast' : regions.kind(a, b), list = L.towns.filter((t) => t.in.includes(id)), T = home ? L.towns.find((t) => t.first) : list[mod(a + 2 * b + (mix(seed, 143) % 97), list.length)]; if (!T) best = null; else { best.def = T; best.turn = by ? Math.PI : home ? 0 : ((mix(seed, a, b, 147) % 628) / 100); } }
+    if (best) { const id = by ? 'coast' : regions.kind(a, b), list = L.towns.filter((t) => t.in.includes(id)), T = home ? L.towns.find((t) => t.first) : list[mod(a + 2 * b + (mix(seed, 143) % 97), list.length)]; if (!T) best = null; else { best.def = T; best.turn = by ? Math.PI : home || id === 'city' ? 0 : ((mix(seed, a, b, 147) % 628) / 100); } }
     hearts.set(k, best); return best;
   }
   const heartIn = (i, j) => { const G = regions.size, a = Math.round(((i + 0.5) * S) / G), b = Math.round(((j + 0.5) * S) / G); for (let p = a - 1; p <= a + 1; p++) for (let q = b - 1; q <= b + 1; q++) { const h = heartOf(p, q); if (h && h.i === i && h.j === j) return h; } return null; }, isHeart = (i, j) => !!heartIn(i, j);
   const roads = createRoads(db, seed, relief, heartOf, first, lands.map((t) => ({ at: t.center, r: t.radius + 4 })));
+  const city = db.city && L.biome.city ? createCity(db, seed, { size: S, regions, relief, roads }) : null, cityAt = (x, z) => !!city?.inCity(x, z);
   /** A lookout stands in one square of every three by three. */
   const K = L.look.every, isLook = (i, j) => { const a = Math.floor(i / K), b = Math.floor(j / K), q = mix(seed, a, b, 13); return mod(i, K) === q % K && mod(j, K) === (q >>> 8) % K; };
   /** Most squares are only country. How many have a nest depends on the kind of country, and in quiet parts there are hardly any. */
-  const what = (i, j) => { const q = mix(seed, i, j, 5) / 4294967296, x = (i + 0.5) * S, z = (j + 0.5) * S, B = regions.biome[regions.at(x, z).top], nests = B.nests * (1 - L.quiet.nests * regions.calm(x, z)); return isLook(i, j) ? 'look' : q < L.share.mark ? 'mark' : q < L.share.mark + nests ? 'land' : 'woods'; };
+  const what = (i, j) => { const q = mix(seed, i, j, 5) / 4294967296, x = (i + 0.5) * S, z = (j + 0.5) * S, B = regions.biome[regions.at(x, z).top], nests = B.nests * (1 - L.quiet.nests * regions.calm(x, z)); return isLook(i, j) && !cityAt(x, z) ? 'look' : q < L.share.mark ? 'mark' : q < L.share.mark + nests ? 'land' : 'woods'; };
   /** One lair in every block of five by five squares, with a big foe in it. The first is a walk from the gate, not a journey. */
   const Y = L.lair.every, lairs = new Map();
   function lairOf(a, b) {
@@ -90,12 +92,12 @@ export function createWorld(db, seed = 1) {
   function plan(i, j) {
     const k = key(i, j); let c = plans.get(k); if (c) return c;
     const mid = [(i + 0.5) * S, (j + 0.5) * S], r = createRng(mix(seed, i, j, 1));
-    c = { key: k, i, j, mid, box: [i * S, j * S, (i + 1) * S, (j + 1) * S], middle: isMiddle(i, j), kind: 'woods', at: mid, radius: 0, turn: 0, flip: false, land: null, mark: null, gate: null, wood: null, bank: null, look: null, town: null, nook: null, side: null, sea: false, high: 0, solids: [], trees: [], bushes: [] };
+    c = { key: k, i, j, mid, box: [i * S, j * S, (i + 1) * S, (j + 1) * S], middle: isMiddle(i, j), kind: 'woods', at: mid, radius: 0, turn: 0, flip: false, land: null, mark: null, gate: null, wood: null, bank: null, look: null, town: null, nook: null, side: null, sea: false, high: 0, solids: [], trees: [], bushes: [], logs: [], built: [] };
     plans.set(k, c); const here = regions.at(...mid), sea = here.inland; c.biome = here.top; c.sea = sea < -34; if (c.middle) { c.kind = 'middle'; return c; }
     if (c.sea) { c.wood = L.biome.coast; return c; } // open water
     const gate = gateOf(...blockAt(...mid)), heart = heartIn(i, j), lair = gate?.key === k || heart ? null : lairIn(i, j);
-    c.kind = heart ? 'town' : gate?.key === k ? 'gate' : lair ? 'mark' : what(i, j); c.turn = r.range(0, 6.283); c.flip = r.chance(0.5);
-    const J = L.jitter;
+    c.kind = heart ? 'town' : gate?.key === k ? 'gate' : lair ? 'mark' : what(i, j); c.turn = r.range(0, 6.283); c.flip = r.chance(0.5); const block = cityAt(...mid); if (block) c.turn = Math.round(c.turn / (Math.PI / 2)) * (Math.PI / 2); // in the city everything stands square to the streets
+    const J = block ? 0 : L.jitter;
     /** Somewhere near the middle of its square, and out of the river. False if there is no such place. */
     const move = (room) => { const most = Math.min(J, S / 2 - room - 1); for (let n = 0; n < 10; n++) { if (n === 9 && !lair) return false; if (n === 9) { c.at = mid; return true; }  c.at = [mid[0] + r.range(-most, most), mid[1] + r.range(-most, most)]; if (!wet(...c.at, room + 3) && relief.mesa(...c.at) < 0.02 && roads.near(...c.at, room + 3).d === Infinity) return true; } };
     if (c.kind === 'gate') { c.gate = gate; c.radius = L.gates.clear; }
@@ -108,7 +110,7 @@ export function createWorld(db, seed = 1) {
     else if (c.kind === 'land') {
       const id = draw(createRng(mix(seed, i, j, 3)), c.biome), t = db.terrains[id], own = W.solids.filter((s) => s.kind !== 'stone' && Math.hypot(s.at[0] - t.center[0], s.at[1] - t.center[1]) < t.radius + 3).map((s) => ({ ...s, at: [s.at[0] - t.center[0], s.at[1] - t.center[1]] }));
       // A land that brings rocks or trunks keeps the size they were set out for.
-      c.radius = own.length ? t.radius : r.range(...L.radius);
+      c.radius = own.length ? t.radius : block ? L.radius[0] : r.range(...L.radius);
       if (move(Math.max(c.radius + 2.5, ...own.map((s) => Math.hypot(...s.at) + (s.r || s.size[0]))))) { c.solids = placePiece(own, c.at, c.turn, c.flip); c.land = { ...t, center: c.at, radius: c.radius }; }
     }
     const river = relief.river(...mid);
@@ -130,7 +132,7 @@ export function createWorld(db, seed = 1) {
   const cells = new Map();
   function cell(i, j) {
     const k = key(i, j); let c = cells.get(k); if (c) return c;
-    c = plan(i, j); cells.set(k, c); if (!c.sea) { roadside(c); plantTrees(c, createRng(mix(seed, i, j, 2))); }
+    c = plan(i, j); cells.set(k, c); if (!c.sea) { if (city) { c.built = city.build(c); for (const p of c.built) c.solids.push(...shapeOf(db.city, p)); } roadside(c); plantTrees(c, createRng(mix(seed, i, j, 2))); }
     return c;
   }
 
@@ -185,19 +187,28 @@ export function createWorld(db, seed = 1) {
     if (line[k][2] < 0.4 || (c.radius && Math.hypot(at[0] - c.at[0], at[1] - c.at[1]) < c.radius + 1) || at[0] < c.box[0] + 1 || at[0] > c.box[2] - 1 || at[1] < c.box[1] + 1 || at[1] > c.box[3] - 1) return;
     c.side = { id, at, turn: Math.atan2(-(b[1] - a[1]) * s, (b[0] - a[0]) * s), size: 1.1 }; c.solids.push({ kind: 'body', at, r: B.r, top: 1.6 });
   }
+  /** How thick the leaves are over a place, from 0 to 1. Woods have clearings in them, which take no notice of squares. */
+  const grove = (b, x, z) => (b.grove ? 1.55 * smooth(-b.grove, b.grove * 0.7, groves(x / 27, z / 27) + 0.5 * groves(x / 9, z / 9)) : 1);
+  const canopyAt = (x, z) => { let sum = 0; for (const [id, w] of regions.at(x, z).list) { const b = L.biome[id]; sum += w * Math.min(1, (b.trees * grove(b, x, z)) / 190); } return sum; };
   /** Trees and bushes grow as thick as the country wants them, in groves that take no notice of squares. Where two kinds of country meet, both grow. Never in what the square holds, on a road, or so close that nobody gets through. */
   function plantTrees(c, r) {
-    const T = L.trees, [x0, z0] = c.box, B = L.biome, ways = trailsIn(c.i, c.j), hand = c.middle ? lands : [];
+    const T = L.trees, [x0, z0] = c.box, B = L.biome, ways = trailsIn(c.i, c.j), hand = c.middle ? lands : [], built = c.built?.length ? c.solids.filter((s) => s.of && !s.of.startsWith('overpass')) : [];
     const kindAt = (x, z) => { const list = regions.at(x, z).list; let q = r.next(); for (const [id, w] of list) if ((q -= w) < 0) return id; return list[0][0]; };
     const free = (x, z, room) => (!c.radius || Math.hypot(x - c.at[0], z - c.at[1]) > c.radius * (c.town ? 0.98 : 1) + room) && !hand.some((t) => Math.hypot(x - t.center[0], z - t.center[1]) < t.radius + room) && !(Math.abs(x - first.at[0]) < 6 && z < first.at[1] + 22 && z > first.at[1] - 34) && roads.near(x, z, 5).d > L.roads.wide + 0.9 + room * 0.4 && !ways.some((w) => onLine(w, x, z) < 1.7)
+      && (!built.length || (!built.some((s) => wayOut(s, x, z).gap < 0.9 + room * 0.3) && !(city.toStreet(x, z) < db.city.street.half - 0.4 + room * 0.3)))
       && !(c.side && Math.hypot(x - c.side.at[0], z - c.side.at[1]) < 2.4 + room) && !(c.middle && (Math.hypot(x - db.trip.ring.at[0], z - db.trip.ring.at[1]) < 7 || W.solids.some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < (s.r || 0.6) + 1.6)));
-    const grow = (most, rate, apart, others, make) => { for (let k = 0; k < most; k++) {
-      const x = r.range(x0 + 1.4, x0 + S - 1.4), z = r.range(z0 + 1.4, z0 + S - 1.4), id = kindAt(x, z), b = B[id], luck = r.next(), size = r.next(), turn = r.range(0, 6.283), pick = r.int(0, 11), grove = b.grove ? 1.55 * smooth(-b.grove, b.grove * 0.7, groves(x / 27, z / 27) + 0.5 * groves(x / 9, z / 9)) : 1;
-      if (luck > (rate(b) * grove) / most || !free(x, z, 1.4)) continue; const h = heightAt(x, z); if (h < (b.shore || 0.4) || h > (b.line || 60) || steepAt(x, z) > 0.8 || others().some((o) => Math.hypot(o.at[0] - x, o.at[1] - z) < apart)) continue; make([x, z], b, size, turn, pick);
+    const grow = (most, rate, others, make) => { for (let k = 0; k < most; k++) {
+      const x = r.range(x0 + 1.4, x0 + S - 1.4), z = r.range(z0 + 1.4, z0 + S - 1.4), id = kindAt(x, z), b = B[id], luck = r.next(), size = r.next(), turn = r.range(0, 6.283), pick = r.int(0, 11);
+      if (luck > (rate(b) * grove(b, x, z)) / most || !free(x, z, 1.4)) continue; const h = heightAt(x, z); if (h < (b.shore || 0.4) || h > (b.line || 60) || steepAt(x, z) > 0.8 || !others(x, z)) continue; make([x, z], b, size, turn, pick);
     } };
     const half_ = c.middle ? 0.55 : 1; // the hand-made middle stays open
-    grow(L.trees.most, (b) => b.trees * half_, T.apart, () => c.trees, (at, b, q, turn, pick) => { const size = T.size[0] + (T.size[1] - T.size[0]) * q; c.trees.push({ kind: 'tree', in: b.id, pick, at, size, turn, r: T.trunk * size, top: 5 * size }); });
-    grow(L.bushes.most, (b) => b.bushes, 2.4, () => [...c.trees, ...c.bushes], (at, b, q, turn, pick) => c.bushes.push({ kind: 'bush', in: b.id, pick, at, size: L.bushes.size[0] + (L.bushes.size[1] - L.bushes.size[0]) * q, turn }));
+    if (!c.middle) for (const [kind, room] of [['old', 5], ['fallen', 5.4]]) for (let k = 0; k < 6; k++) { // a tree older than all others, and one that fell long ago: where the wood is thick
+      const x = r.range(x0 + 7, x0 + S - 7), z = r.range(z0 + 7, z0 + S - 7), id = kindAt(x, z), b = B[id], luck = r.next(), turn = r.range(0, 6.283), q = r.next(); if (k === 0 && luck > (b[kind] || 0)) break; if (!b[kind] || !free(x, z, room) || canopyAt(x, z) < 0.45 || heightAt(x, z) < 1 || steepAt(x, z, 3) > (kind === 'old' ? 0.6 : 0.3) || c.trees.some((o) => Math.hypot(o.at[0] - x, o.at[1] - z) < 9)) continue;
+      const size = 0.85 + 0.3 * q; if (kind === 'old') c.trees.push({ kind: 'tree', in: id, pick: 12, at: [x, z], size, turn, r: T.old * size, top: 6, wide: 5 }); else { c.logs.push({ in: id, at: [x, z], size, turn }); c.solids.push({ kind: 'body', at: [x, z], half: [4.4 * size, 0.7 * size], turn, top: 1.2 * size }); } break;
+    }
+    const lies = c.logs.map((l) => ({ at: l.at, half: [4.8 * l.size, 1.2 * l.size], turn: l.turn })), clear = (x, z, gap) => c.trees.every((o) => Math.hypot(o.at[0] - x, o.at[1] - z) >= Math.max(gap, o.wide || 0)) && lies.every((l) => wayOut(l, x, z).gap > 1);
+    grow(L.trees.most, (b) => b.trees * half_, (x, z) => clear(x, z, T.apart), (at, b, q, turn, pick) => { const size = T.size[0] + (T.size[1] - T.size[0]) * q; c.trees.push({ kind: 'tree', in: b.id, pick, at, size, turn, r: T.trunk * size, top: 5 * size }); });
+    grow(L.bushes.most, (b) => b.bushes, (x, z) => clear(x, z, 1.7) && c.bushes.every((o) => Math.hypot(o.at[0] - x, o.at[1] - z) >= 2.4), (at, b, q, turn, pick) => c.bushes.push({ kind: 'bush', in: b.id, pick, at, size: L.bushes.size[0] + (L.bushes.size[1] - L.bushes.size[0]) * q, turn }));
     if (!c.middle) c.solids.push(...c.trees);
   }
 
@@ -207,7 +218,7 @@ export function createWorld(db, seed = 1) {
   const world = {
     /** The lairs around a point, the closest first: { key, at, def }. */
     lairsNear(x, z) { const a = Math.round((x / S - 0.5) / Y), b = Math.round((z / S - 0.5) / Y), out = []; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const q = lairOf(i, j); if (q) out.push({ ...q, at: plan(q.i, q.j).at }); } return out.sort((p, q) => Math.hypot(p.at[0] - x, p.at[1] - z) - Math.hypot(q.at[0] - x, q.at[1] - z)); },
-    seed, size: S, middle: { half, lands, solids: W.solids }, first, cell, plan, relief, heightAt, steepAt, shape, square, around, gatesNear, nearestGate, tierAt, regions, roads, trailsIn, heartOf, wide: L.roads.wide,
+    seed, size: S, middle: { half, lands, solids: W.solids }, first, cell, plan, relief, heightAt, steepAt, shape, square, around, gatesNear, nearestGate, tierAt, regions, roads, trailsIn, heartOf, wide: L.roads.wide, city, canopyAt,
     /** The safe town a point lies in, as its square, or null. Nobody who hunts goes in there. */
     haven(x, z) { const c = plan(...square(x, z)); return c.town?.haven && Math.hypot(x - c.at[0], z - c.at[1]) < c.radius + 3 ? c : null; },
     /** How far a point is outside a square. */

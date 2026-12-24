@@ -14,6 +14,7 @@ const STANDS = {
   meadow: [['peak1', 1.7], ['hills1', 1.7], ['peak2', 1.75], ['hills2', 1.6]], forest: [['hills1', 1.9], ['peak3', 1.6], ['hills2', 1.9], ['ridge1', 1.4]], autumn: [['ridge1', 1.5], ['hills2', 1.8], ['peak3', 1.5], ['hills1', 1.8]],
   pine: [['peak2', 1.9], ['ridge1', 1.8], ['peak1', 1.8], ['peak3', 1.8]], snow: [['peak1', 2], ['peak2', 2], ['ridge1', 1.9], ['peak3', 2]], marsh: [['hills1', 1.6], ['hills2', 1.5], ['ridge1', 1.1], ['hills1', 1.5]],
   desert: [['mesa2', 1.5], ['ridge2', 1.4], ['mesa1', 1.15], ['mesa2', 1.2]], ash: [['volcano1', 1.5], ['ridge2', 1.6], ['peak3', 1.5], ['ridge2', 1.4]], coast: [null, ['hills2', 0.9], null, null],
+  city: [['highrise1', 1.25], ['highrise2', 1.5], ['hills2', 1.5], ['highrise1', 1.6]],
 };
 const SLOTS = 15, AWAY = 330, ASKS = 520, SINK = 0.16, TALL = 1.3; // how many stand round, how far off, how far ahead they ask what country lies there, and how fast they rise (a second)
 
@@ -46,7 +47,7 @@ export function createHorizon(nature, u) {
   const landMat = plain(u, `varying vec3 vC, vN, vAt; varying float vGlow; uniform vec3 farLight, farShade, haze, sunAt; uniform float veil, flash, night; void main() {
     float k = smoothstep( -0.15, 0.85, dot( normalize( vN ), sunAt ) ); vec3 own = mix( vC, dot( vC, vec3( 0.3, 0.6, 0.1 ) ) * vec3( 0.8, 1.0, 1.15 ), 0.45 * night ); vec3 c = own * mix( farShade, farLight, k );
     float low = 1.0 - smoothstep( -4.0, 30.0, vAt.y - cameraPosition.y ), d = length( vAt.xz - cameraPosition.xz ); c = mix( c, haze, clamp( veil + smoothstep( 180.0, 700.0, d ) * 0.4 + 0.6 * low, 0.0, 1.0 ) ); c = mix( c, vC * 1.1, vGlow * 0.8 ); gl_FragColor = vec4( min( c + flash * 0.12, 1.0 ), 1.0 ); }`);
-  const ids = [...new Set(Object.values(STANDS).flat().filter(Boolean).map(([id]) => id))].filter((id) => nature.has(id)), meshes = new Map(ids.map((id) => { const m = new THREE.InstancedMesh(nature.shape(id), landMat, SLOTS); m.count = 0; m.renderOrder = -28.4; return [id, m]; })), land = new THREE.Group(); land.add(...meshes.values());
+  const ids = [...new Set(Object.values(STANDS).flat().filter(Boolean).map(([id]) => id))].filter((id) => nature.has(id)), meshes = new Map(ids.map((id) => { const m = new THREE.InstancedMesh(nature.shape(id, true), landMat, SLOTS); m.count = 0; m.renderOrder = -28.4; return [id, m]; })), land = new THREE.Group(); land.add(...meshes.values());
   const slots = Array.from({ length: SLOTS }, (_, i) => ({ a: ((i + 0.6 * (speck(i, 3) - 0.5)) / SLOTS) * Math.PI * 2, r: AWAY + 80 * (i % 2) + 40 * speck(i, 4), turn: (speck(i, 5) - 0.5) * 0.7, size: 0.85 + 0.35 * speck(i, 6), up: 0, is: null, want: null })); let asked = 0, still = false;
   /** What should stand in a direction: by the country out there. Out at sea there is nothing. */
   const wanted = (world, at, s, i) => { const x = at[0] + Math.sin(s.a) * ASKS, z = at[2] - Math.cos(s.a) * ASKS, here = world.regions.at(x, z); return here.inland < 20 ? null : STANDS[here.top][i % 4]; };

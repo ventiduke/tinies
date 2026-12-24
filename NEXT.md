@@ -23,7 +23,7 @@ From the designer, after playing: "getting better", but it is hard to see the re
 1. **Clear fights and quiet play (done).** B136 to B141.
 2. **Sound (done)**, made in code: `SOUND.md`. B142 to B144.
 3. **Goals:** things worth finding, and more to win the longer one stays out.
-4. **A whole forest and a large ruined city.**
+4. **A whole forest and a large ruined city (done).** B145 to B149. The city lies next to home, on the side of the desert.
 
 ## 9. Light, weather, and one creature with one staff (2026-12-24)
 

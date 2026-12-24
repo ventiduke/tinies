@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), FROM = join(ROOT, 'art', 'blender', 'nature'), NATURE = join(ROOT, 'assets', 'nature'), BEASTS = join(ROOT, 'assets', 'beasts');
-const GROUPS = ['trees', 'plants', 'rocks', 'ruins', 'homes', 'village', 'relics', 'lairs', 'land', 'sky'], ALIVE = ['gentle', 'monsters', 'machines'], ALL = [...GROUPS, ...ALIVE], to = (group) => (ALIVE.includes(group) ? BEASTS : NATURE);
+const GROUPS = ['trees', 'plants', 'rocks', 'ruins', 'city', 'homes', 'village', 'relics', 'lairs', 'land', 'sky'], ALIVE = ['gentle', 'monsters', 'machines'], ALL = [...GROUPS, ...ALIVE], to = (group) => (ALIVE.includes(group) ? BEASTS : NATURE);
 const installed = 'C:/Program Files/Blender Foundation';
 const blender = process.env.BLENDER || (existsSync(installed) ? join(installed, readdirSync(installed).sort().pop(), 'blender.exe') : 'blender');
 const transform = join(process.env.NATURE_MODULES || join(ROOT, 'node_modules'), '@gltf-transform', 'cli', 'bin', 'cli.js');

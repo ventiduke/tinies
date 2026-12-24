@@ -86,10 +86,10 @@ export function addOldGate(R, Mo, G, [x, z]) {
 }
 
 /** Sun shafts: open cones of light, brightest where you look through them edge on. `list` holds [x, z, width]. */
-export function sunShafts(list) {
+export function sunShafts(list, tall = 1) {
   const sunward = new THREE.Vector3(-24, 46, -26).normalize(), pos = [], nor = [], fade = [];
   for (const [x, z, w] of list) for (let i = 0; i < 9; i++) {
-    const at = (k, h) => { const a = ((i + k) / 9) * 6.283; return [x + sunward.x * h * 7 + Math.sin(a) * w * (1 - h * 0.35), sunward.y * h * 7, z + sunward.z * h * 7 + Math.cos(a) * w * (1 - h * 0.35)]; }, n = (k) => [Math.sin(((i + k) / 9) * 6.283), 0, Math.cos(((i + k) / 9) * 6.283)];
+    const at = (k, h) => { const a = ((i + k) / 9) * 6.283; return [x + sunward.x * h * 7 * tall + Math.sin(a) * w * (1 - h * 0.35), sunward.y * h * 7 * tall, z + sunward.z * h * 7 * tall + Math.cos(a) * w * (1 - h * 0.35)]; }, n = (k) => [Math.sin(((i + k) / 9) * 6.283), 0, Math.cos(((i + k) / 9) * 6.283)];
     for (const [k, h] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { pos.push(...at(k, h)); nor.push(...n(k)); fade.push(h); }
   }
   const geo = new THREE.BufferGeometry();

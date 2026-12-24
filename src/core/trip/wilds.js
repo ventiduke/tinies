@@ -4,7 +4,7 @@
 // only the squares around the player cost anything.
 
 import { createRng } from '../rng.js';
-import { keepOut } from '../solids.js';
+import { inside, keepOut } from '../solids.js';
 import { mix } from './world.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -17,10 +17,11 @@ export function createWilds(sim, mode, world, luck, make) {
 
   function fill(c) {
     const r = createRng(mix(luck, c.i, c.j, 11)), tier = world.tierAt(...c.at), [x, z] = c.at, own = L.biome[c.biome].finds, calm = world.regions.calm(...c.mid); if (c.sea) return;
-    const near = (room) => { const a = r.range(0, 6.283), q = c.radius * Math.sqrt(r.next()) * room; return [x + Math.sin(a) * q, 0, z + Math.cos(a) * q]; };
+    const blocked = (at) => !!c.built?.length && !!inside(sim.solids, at, 1) || !!c.town && !!inside(sim.solids, at, 0.6);
+    const near = (room) => { let at; for (let k = 0; k < 8; k++) { const a = r.range(0, 6.283), q = c.radius * Math.sqrt(r.next()) * room; at = [x + Math.sin(a) * q, 0, z + Math.cos(a) * q]; if (!blocked(at)) break; } return at; };
     const guards = (list, id, at, tough = 1) => { for (const [kind, n] of Object.entries(list)) for (let k = 0; k < n; k++) { const a = r.range(0, 6.283), q = r.range(2.4, 6.5); make.guard(kind, [at[0] + Math.sin(a) * q, 0, at[1] + Math.cos(a) * q], tough, tier, id); } };
     /** Somewhere in the square where one can stand: not in the river, not on a wall of rock. */
-    const open = (rim) => { let at; for (let k = 0; k < 8; k++) { at = [r.range(c.box[0] + rim, c.box[2] - rim), 0, r.range(c.box[1] + rim, c.box[3] - rim)]; if (world.heightAt(at[0], at[2]) > 0.2 && world.steepAt(at[0], at[2]) < 0.75) break; } return at; };
+    const open = (rim) => { let at; for (let k = 0; k < 8; k++) { at = [r.range(c.box[0] + rim, c.box[2] - rim), 0, r.range(c.box[1] + rim, c.box[3] - rim)]; if (world.heightAt(at[0], at[2]) > 0.2 && world.steepAt(at[0], at[2]) < 0.75 && !blocked(at)) break; } return at; };
     if (c.town) { // safe ones have food and a few things left out; ruins are guarded, and worth a look
       const D = c.town; for (let k = L.town.finds + tier.more; k > 0; k--) make.find(r.pick(own), near(0.8));
       if (D.haven) { for (let k = L.town.food; k > 0; k--) make.food(near(0.6)); return; }

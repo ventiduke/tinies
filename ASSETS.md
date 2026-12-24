@@ -12,6 +12,7 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | `assets/nature/plants.glb` | Blender script, no outside art: 50 plants | Ours | `art/blender/nature/plants.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/rocks.glb` | Blender script, no outside art: 38 rocks, ice, snow, sand | Ours | `art/blender/nature/rocks.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/ruins.glb` | Blender script, no outside art: 26 ruins | Ours | `art/blender/nature/ruins.py`, `NATURE.md` | 2026-12-23 |
+| `assets/nature/city.glb` | Blender script, no outside art: 19 buildings and street pieces | Ours | `art/blender/nature/city.py`, `NATURE.md` | 2026-12-24 |
 | `assets/nature/homes.glb` | Blender script, no outside art: 17 homes | Ours | `art/blender/nature/homes.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/village.glb` | Blender script, no outside art: 34 things for a village | Ours | `art/blender/nature/village.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/relics.glb` | Blender script, no outside art: 15 works of an old time | Ours | `art/blender/nature/relics.py`, `NATURE.md` | 2026-12-23 |

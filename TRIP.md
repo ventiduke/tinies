@@ -58,9 +58,10 @@ you are there, the other pins stay. At home the map hangs in the map room.
 
 ![The map after a long journey, a pin, and pins at night and on the compass](art/look/map.jpg)
 
-**The land** lies in big regions: meadow, forest, autumn wood, highlands, snow, coast, desert, marsh and ash, each a few hundred metres wide,
+**The land** lies in big regions: meadow, forest, autumn wood, highlands, snow, coast, desert, marsh, ash and the lost city, each a few hundred metres wide,
 and each running slowly into the next. In most of them stands a town or an old ruin, and roads lead from one to another. In a **town you are safe**:
 nobody hunts there, the fire mends you and your friends, and time runs slower. Some country is quiet, with small finds instead of nests.
+The **lost city** lies next to home, on the warm side: streets, a raised road, buildings around yards, a square with a clock tower. Walls hide you there, so hunters lose you round a corner. The woods are thick, with clearings where the nests are.
 
 ![Eight of the regions, with towns, ruins and roads](art/look/land.jpg)
 

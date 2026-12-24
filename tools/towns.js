@@ -4,8 +4,9 @@
 // `float` (stands on the water, not on its bed), `soft` (nobody bumps into it). -Z is towards the sea where a town is `by` it.
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { shapeOf } from '../src/core/trip/city.js';
 
-const file = new URL('../data/towns.json', import.meta.url), data = JSON.parse(readFileSync(file, 'utf8')), info = new Map(JSON.parse(readFileSync(new URL('../assets/nature/list.json', import.meta.url), 'utf8')).map((p) => [p.id, p]));
+const file = new URL('../data/towns.json', import.meta.url), data = JSON.parse(readFileSync(file, 'utf8')), city = JSON.parse(readFileSync(new URL('../data/city.json', import.meta.url), 'utf8')), info = new Map(JSON.parse(readFileSync(new URL('../assets/nature/list.json', import.meta.url), 'utf8')).map((p) => [p.id, p]));
 const THIN = /^(lamp|lamppost|signpost|scarecrow|statue|totem|windturbine|antenna|pylon|sign)/, SOFT = /^(dock|steps|road|rails|crater|slimepit|lilypad|lotus|fern|leafpile|flowerpatch|daisy|poppy|tulip|lavender|snowdrift|pebbles|shells|stones|moss|glowshroom|mushroom|cabbage|carrot|corn|wheat|pumpkin|campseat|lampline|washline|hoverpad|bush|berrybush|hedge|agave|drygrass|sunflower|moonrock2|crystal|dune|reeds|cattail|bench|eggs|seaweed|driftwood|vine|ivy)/;
 const POSTS = { doorway1: 0.42, gatering1: 0.42, gate1: 0.44, webarch1: 0.44, overpass1: 0.36, overpass2: 0.36, arch1: 0.42, arbor1: 0.42, monorail1: 0.34, arcade1: 0.44 }, TREE = 0.3;
 const n2 = (v) => Math.round(v * 100) / 100;
@@ -15,6 +16,7 @@ function solidsOf(pieces) {
   pieces.forEach((p, n) => {
     const q = info.get(p.id); if (!q) throw new Error(`no piece ${p.id}`); if (p.soft || SOFT.test(p.id)) return;
     const s = p.size ?? 1, [w, h, d] = q.size.map((v) => v * s), turn = p.turn || 0, c = Math.cos(turn), m = Math.sin(turn), put = (x, more) => out.push({ kind: 'body', n, at: [n2(p.at[0] + x * c), n2(p.at[1] - x * m)], ...more, top: n2(h * 0.95) });
+    if (q.group === 'city') { if (!city.shapes[p.id]) throw new Error(`data/city.json: no shape for ${p.id}`); for (const b of shapeOf(city, p)) out.push({ kind: 'body', n, at: b.at.map(n2), ...(b.half ? { half: b.half.map(n2), turn: n2(turn) } : { r: n2(b.r) }), top: n2(b.top) }); return; }
     if (q.group === 'trees') { if (/^(log|stump|sapling)/.test(p.id)) put(0, { r: n2(Math.min(w, d) * 0.45) }); else put(0, { r: n2(TREE * s * (p.id === 'giant1' ? 5.5 : 1)) }); }
     else if (POSTS[p.id]) for (const e of [-1, 1]) put(e * w * POSTS[p.id], { r: n2(Math.min(1.5, w * 0.12)) });
     else if (THIN.test(p.id)) put(0, { r: n2(Math.max(0.22, Math.min(w, d) * 0.22)) });

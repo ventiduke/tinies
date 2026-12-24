@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'mountain', 'builds'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'city', 'mountain', 'builds'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -26,6 +26,7 @@ export function createDb(raw) {
     plotTypes: byId((raw.home && raw.home.plotTypes) || []),
     modes: modesOf(raw.modes),
     trip: tripOf(raw.trip),
+    city: raw.city || null,
     lands: raw.lands ? { ...raw.lands, biome: byId(raw.lands.biomes), towns: raw.towns.towns, nooks: raw.towns.nooks, marks: [...raw.lands.marks, ...raw.towns.marks] } : null,
     mountain: raw.mountain ? { ...raw.mountain, kind: byId(raw.mountain.kinds) } : null,
     builds: raw.builds ? { ...raw.builds, creature: byId(raw.builds.creatures), staff: byId(raw.builds.staffs), role: byId(raw.builds.roles) } : null,
@@ -126,6 +127,7 @@ export function validate(db) {
     const L = db.lands;
     for (const m of L.marks) { for (const id of Object.keys(m.guards)) if (!db.modes.foe[id]) problems.push(`lands: ${m.id} has an unknown guard ${id}`); if (m.radius * 2 >= L.cell) problems.push(`lands: ${m.id} is wider than a square`); }
     for (const b of L.biomes) { for (const id of b.finds) if (!db.materials[id]) problems.push(`lands: unknown find ${id}`); for (const id of Object.keys(b.lands)) if (!db.terrains[id]) problems.push(`lands: ${b.id} has an unknown land ${id}`); if (!L.towns.some((t) => t.in.includes(b.id))) problems.push(`towns: nothing stands in ${b.id}`); }
+    if (L.biome.city) { if (!db.city) problems.push('lands: a city needs data/city.json'); else for (const p of [...db.city.blocks, ...db.city.yards, ...db.city.things]) if (p.id && !db.city.shapes[p.id]) problems.push(`city: nobody knows what blocks the way at ${p.id}`); }
     for (const t of L.towns) for (const id of Object.keys(t.guards || {})) if (!db.modes.foe[id]) problems.push(`towns: ${t.id} has an unknown guard ${id}`);
     if (L.tiers.some((t, i) => i && !(t.from > L.tiers[i - 1].from && t.tough >= L.tiers[i - 1].tough))) problems.push('lands: farther must be harder');
     if ((db.tuning.world.arenaHalfSize / L.cell) % 1) problems.push('lands: the middle must be a whole number of squares');
