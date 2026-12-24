@@ -65,7 +65,7 @@ export function startTrip(sim, kit) {
   }
   for (const at of T.morsels) food(flat(at));
   const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
-  const map = mode.map = createMap(db, world, kit.seen, kit.flag); map.look(p.pos); let glance = 0; { const near = world.lairsNear(...world.first.at)[0]; if (near) map.seen.add(near.key); } // everybody has heard of the first lair
+  const map = mode.map = createMap(db, world, kit.seen, kit.flag); map.look(p.pos); let glance = 0; { const near = world.lairsNear(...world.first.at)[0]; if (near && !near.middle) map.seen.add(near.key); } // everybody has heard of the first lair
 
   F.dropsOf = (f) => (f.fresh !== undefined && f.nest ? (sim.rng.chance(T.levels.brood) ? f.def.drops : 0) : f.def.drops); // what a nest keeps hatching is no meal
   const drone = mode.drone = createDrone(sim, mode);

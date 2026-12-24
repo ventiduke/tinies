@@ -8,7 +8,7 @@ import { createMotion } from '../creatures/motion.js';
 import { drawStatus } from '../effects/statuses.js';
 import { high, surface } from '../heights.js';
 
-const SEEN = 62, MOST = 16, RED = '#ff4a30', clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k), EDGE = new THREE.Color('#ff3a22'), WHITE = new THREE.Color('#ffffff'), SOFT = new THREE.Color('#c23a34');
+const SEEN = 62, MOST = 16, RED = '#ff4a30', clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k), EDGE = new THREE.Color('#c8301e'), WHITE = new THREE.Color('#ffffff'), SOFT = new THREE.Color('#8f2f30');
 /** What fire, stone and the rest leave behind where they land. */
 const LANDS = { fire: ['firering', 2.9], rock: ['groundslam', 2.4], web: ['snowburst', 2.4], ray: ['plasma', 2.2] };
 
@@ -16,10 +16,11 @@ export function createFoesView(scene, db, { D, floor, bursts, jolt, shows }) {
   const group = new THREE.Group(), bodies = new Map(), spare = new Map(); scene.add(group); let lib = null, asked = false;
   const kinds = db.modes.foes.filter((f) => f.body);
 
+  function body(from, def, offset = 0) {
+    const made = from.make(def.body, { coat: def.coat || null, size: def.scaleBody || 1, cast: true, own: true, offset }); made.mesh.material.userData.side = { value: def.big ? EDGE : SOFT }; made.mesh.renderOrder = 1; return { made, mat: made.mesh.material, size: def.scaleBody || 1 };
+  }
   function take(f) {
-    const list = spare.get(f.kind) || [], b = list.pop() || (() => {
-      const def = f.def, made = lib.make(def.body, { coat: def.coat || null, size: def.scaleBody || 1, cast: true, own: true, offset: f.id % 7 }); made.mesh.material.userData.side = { value: def.big ? EDGE : SOFT }; made.mesh.renderOrder = 1; return { made, mat: made.mesh.material, size: def.scaleBody || 1 };
-    })();
+    const list = spare.get(f.kind) || [], b = list.pop() || body(lib, f.def, f.id % 7);
     b.motion = Object.assign(b.made.motion, createMotion(f.id % 7)); b.at = f.pos.slice(); b.sleep = f.asleep ? 1 : 0; b.fly = b.sink = b.lie = 0; b.hp = f.hp; b.made.group.visible = true; group.add(b.made.group); return b;
   }
   const give = (kind, b) => { b.made.group.removeFromParent(); if (!spare.has(kind)) spare.set(kind, []); spare.get(kind).push(b); };
@@ -31,10 +32,10 @@ export function createFoesView(scene, db, { D, floor, bursts, jolt, shows }) {
     m.untilHit = a?.phase === 'windup' ? a.t : a?.phase === 'go' && (a.def.go || a.def.kind === 'dash') ? 0.1 : null; m.lead = a?.total || 0.4; m.sinceHit = f.sinceMove ?? 9; m.sinceHurt = f.hurt > 0 ? 0.12 - f.hurt : 9; if (f.def.moves == null) m.sinceHit = 9;
     near('sleep', f.asleep ? 1 : f.down > 0 ? 0.85 : 0, f.asleep || f.down > 0 ? 7 : 4); near('lie', f.down > 0 ? 1 : 0, 6); near('fly', f.aloft || (a?.def.high && a.phase === 'go') ? 1 : 0, a?.phase === 'go' ? 9 : 4.5); near('sink', f.under ? 1 : 0, f.under ? 9 : 22);
     m.sleep = b.sleep; m.fly = b.fly; m.rising = f.hop > 0 ? 3 : 0; m.cheer = a?.def.kind === 'roar' && a.phase !== 'rest' ? Math.sin(clamp(1 - a.t / a.total) * 3.14) * 0.6 : 0;
-    const tired = a?.phase === 'rest' ? 0.12 : 0, grow = f.fresh > 0 ? 1 - f.fresh / 0.6 : 1, dive = a?.def.high && a.phase === 'go' && a.def.kind === 'dash' ? 0.35 : 1, up = (f.hop || 0) + b.fly * (big ? 3.4 : 0.5) * dive - b.sink * f.size * 1.15, shake = a?.phase === 'windup' && a.t < (a.def.lock ?? 0.3) ? 0.03 : 0;
+    const tired = a?.phase === 'rest' ? 0.12 : 0, grow = f.fresh > 0 ? 1 - f.fresh / 0.6 : 1, dive = a?.def.high && a.phase === 'go' && a.def.kind === 'dash' ? 0.35 : 1, up = b.up = (f.hop || 0) + b.fly * (big ? 3.4 : 0.5) * dive - b.sink * f.size * 1.15, shake = a?.phase === 'windup' && a.t < (a.def.lock ?? 0.3) ? 0.03 : 0;
     G.position.set(f.pos[0] + Math.sin(t * 61) * shake, high(f.pos[0], f.pos[2]) + up, f.pos[2]); G.rotation.set(tired - (f.stun > 0 ? Math.sin(t * 9) * 0.05 : 0), f.yaw, b.lie * 0.22 + (f.stun > 0 ? Math.sin(t * 8 + f.seed) * 0.12 : 0)); G.scale.setScalar(b.size * grow * (f.stage === 2 ? 1.04 : 1)); G.visible = b.sink < 0.97; b.made.pose();
     // Struck: a pale flash. About to strike: it glows hotter, so one sees it without looking at the ground. Cold, wet: like the others.
-    const c = b.mat.color.set(f.def.tint || '#ffffff'), hot = a?.phase === 'windup' ? ease(clamp(1 - a.t / a.total)) : 0, cold = f.status.frozen?.k || 0; if (f.stage === 2) c.multiply(new THREE.Color(1.25, 0.98, 0.95)); if (hot) c.multiply(new THREE.Color(1 + hot * (big ? 0.7 : 0.35), 1 + hot * 0.12, 1)); if (cold) c.multiply(new THREE.Color(1 + cold * 0.4, 1 + cold * 0.9, 1 + cold * 1.4)); if (f.status.wet) c.multiplyScalar(0.84); if (f.hurt > 0.04) c.multiplyScalar(big ? 1.45 : 2.1);
+    const c = b.mat.color.set(f.def.tint || '#ffffff'), hot = a?.phase === 'windup' ? ease(clamp(1 - a.t / a.total)) : 0, cold = f.status.frozen?.k || 0; if (f.stage === 2) c.multiply(new THREE.Color(1.25, 0.98, 0.95)); if (hot) c.multiply(new THREE.Color(1 + hot * (big ? 0.35 : 0.2), 1 + hot * 0.08, 1)); if (cold) c.multiply(new THREE.Color(1 + cold * 0.4, 1 + cold * 0.9, 1 + cold * 1.4)); if (f.status.wet) c.multiplyScalar(0.84); if (f.hurt > 0.04) c.multiplyScalar(big ? 1.45 : 2.1);
     b.mat.userData.glow.value = f.asleep || f.down > 0 ? 0.15 : 1 + hot * 1.6 + (f.stage === 2 ? 0.5 : 0);
   }
 
@@ -45,9 +46,9 @@ export function createFoesView(scene, db, { D, floor, bursts, jolt, shows }) {
     if (wind) {
       if (m.kind === 'circle') floor.circle(m.spot ? a.at[0] : x, m.spot ? a.at[2] : z, m.radius, k, RED, 1); else if (m.kind === 'leap') floor.circle(a.at[0], a.at[2], m.radius, k, RED, 1);
       else if (m.kind === 'cone') floor.cone(x, z, a.yaw, m.reach, m.arc, k, RED, 1); else if (m.kind === 'lane' || m.kind === 'dash') floor.lane(x, z, a.yaw, m.reach, m.half, k, RED, 1);
-      else if (m.kind === 'beam') floor.cone(x, z, a.yaw, m.reach, m.sweep + m.half / 6, k, RED, 1); else if (m.kind === 'ring') { floor.band(x, z, m.reach, clamp(0.12 + k * 0.25), '#ffb03a', 1); floor.circle(x, z, m.reach, 0, '#ffb03a', 0.55); } else if (m.kind === 'roar') floor.circle(x, z, m.radius, k, '#b07aff', 0.7);
+      else if (m.kind === 'beam') { floor.cone(x, z, a.yaw, m.reach, m.sweep + m.half / 6, k, RED, 0.7); floor.lane(x, z, a.yaw - a.sign * m.sweep, m.reach, m.half, 1, '#ffd0a0', 1); } else if (m.kind === 'ring') { floor.band(x, z, m.reach, clamp(0.12 + k * 0.25), '#ffb03a', 1); floor.circle(x, z, m.reach, 0, '#ffb03a', 0.55); } else if (m.kind === 'roar') floor.circle(x, z, m.radius, k, '#b07aff', 0.7);
       if (m.look === 'fire') { const h = f.size * 0.72, n = 5; for (let i = 0; i < n; i++) { const q = (t * 2 + i / n) % 1, w = i * 1.3 + t * 2; D.sprite('ember', x + Math.sin(a.yaw) * f.radius + Math.sin(w) * (1 - q) * 0.9, h + Math.cos(w * 1.3) * (1 - q) * 0.6, z + Math.cos(a.yaw) * f.radius + Math.cos(w) * (1 - q) * 0.9, 0.12, 0.12, '#ffb04a', { fade: q }); } D.glow(x + Math.sin(a.yaw) * f.radius, h, z + Math.cos(a.yaw) * f.radius, 0.6 + k * 1.3, '#ff7a2a', 0.3 + k * 0.5); }
-      if (m.look === 'ray') { const h = eyeOf(f); D.glow(h[0], h[1], h[2], 0.3 + k * 1.1, '#ff5a4a', 0.4 + k * 0.5); D.streak('spark', h, [x + Math.sin(a.yaw) * m.reach, 0.2, z + Math.cos(a.yaw) * m.reach], 0.02 + k * 0.03, '#ff6a5a', m.kind === 'lobs' ? 0 : 0.35 + 0.4 * k); }
+      if (m.look === 'ray') { const h = eyeOf(f); D.glow(h[0], h[1], h[2], 0.3 + k * 1.1, '#ff5a4a', 0.4 + k * 0.5); if (m.reach) D.streak('spark', h, [x + Math.sin(a.yaw) * m.reach, 0.2, z + Math.cos(a.yaw) * m.reach], 0.02 + k * 0.03, '#ff6a5a', 0.35 + 0.4 * k); }
       return;
     }
     if (m.kind === 'ring') { floor.band(a.from[0], a.from[2], m.reach, a.r / m.reach, '#ff7a30', 1); const n = Math.round(6 + a.r * 2.4); for (let i = 0; i < n; i++) { const w = (i / n) * 6.283 + i * 0.7, hgt = 0.25 + 0.35 * ((i * 7) % 5) / 5; D.sprite('ember', a.from[0] + Math.sin(w) * a.r, hgt * 0.6, a.from[2] + Math.cos(w) * a.r, 0.16, 0.16, '#ffc08a', { fade: 0.85 }); if (i % 2 === 0) D.draw('chunk', a.from[0] + Math.sin(w) * a.r, hgt * 0.5, a.from[2] + Math.cos(w) * a.r, [0.24, 0.3, 0.24], '#7d6a5a', [i, t * 6, 0]); } }
@@ -68,7 +69,7 @@ export function createFoesView(scene, db, { D, floor, bursts, jolt, shows }) {
     /** Foes that are drawn here at all, for whoever wants to know what the plain shapes still have to do. */
     async load(renderer, camera) {
       if (asked) return; asked = true;
-      try { const { loadBeasts } = await import('../beasts/library.js'), made = await loadBeasts(['monsters', 'machines']); if (renderer.extensions.has('KHR_parallel_shader_compile')) { const one = made.make('golem', { own: true }); one.mesh.material.userData.side = { value: EDGE }; await renderer.compileAsync(one.group, camera, scene); one.dispose(); } lib = made; } catch (e) { console.warn('The bodies of the foes did not load. Plain shapes stand in.', e); }
+      try { const { loadBeasts } = await import('../beasts/library.js'), made = await loadBeasts(['monsters', 'machines']); if (renderer.extensions.has('KHR_parallel_shader_compile')) { const all = kinds.map((def) => body(made, def)), box = new THREE.Group(); box.add(...all.map((b) => b.made.group)); await renderer.compileAsync(box, camera, scene); all.forEach((b, i) => give(kinds[i].id, b)); } lib = made; } catch (e) { console.warn('The bodies of the foes did not load. Plain shapes stand in.', e); }
     },
     get ready() { return !!lib; },
     clear() { for (const [f, b] of bodies) give(f.kind, b); bodies.clear(); },
@@ -79,9 +80,9 @@ export function createFoesView(scene, db, { D, floor, bursts, jolt, shows }) {
       for (const f of show) { let b = bodies.get(f); if (!b) bodies.set(f, b = take(f)); pose(f, b, t, dt); }
       for (const f of list) {
         warn(f, t); if (f.asleep) { if (f.def.big) { const q = (t * 0.35) % 1; D.sprite('smoke', f.pos[0] + 0.4 * q, f.size * 0.7 + q * 1.4, f.pos[2], 0.25 + q * 0.5, 0.25 + q * 0.5, '#cfc6dc', { fade: 0.5 * (1 - q) }); } continue; } if (f.under) continue;
-        if (!f.aloft) { if (f.size >= 0.8) floor.side('wild', f.pos[0], f.pos[2], f.radius * 0.95, t * 0.25); else floor.mark('ring', f.pos[0], f.pos[2], f.radius + 0.14, '#ff3b2c', { strength: 0.75 }); } else floor.mark('shade', f.pos[0], f.pos[2], f.radius * 1.4, '#000000', { strength: 0.5 });
+        if (!f.aloft) { if (f.size >= 0.8) floor.side('wild', f.pos[0], f.pos[2], f.radius * 0.95, t * 0.25); else floor.mark('ring', f.pos[0], f.pos[2], f.radius + 0.14, '#ff3b2c', { strength: 0.75 }); } else { floor.mark('shade', f.pos[0], f.pos[2], f.radius * 1.4, '#000000', { strength: 0.5 }); floor.side('wild', f.pos[0], f.pos[2], Math.max(0.5, f.radius * 0.8), t * 0.25); }
         if (f.stun > 0 || f.down > 0) for (let i = 0; i < 4; i++) { const a = t * 3.4 + i * 1.571, r = f.radius * 0.9; D.sprite('flash', f.pos[0] + Math.sin(a) * r, f.size * (f.down > 0 ? 0.72 : 1.05), f.pos[2] + Math.cos(a) * r, 0.1 + f.radius * 0.1, 0.1 + f.radius * 0.1, '#ffe45c', { fade: 0.9 }); }
-        Object.assign(shape, { x: f.pos[0], z: f.pos[2], r: f.radius * 0.9, h: f.size * 0.9, f: Math.min(0.5, 0.18 + f.size * 0.16), yaw: f.yaw, seed: f.seed }); for (const id in f.status) if (f.status[id].k > 0.12) drawStatus(D, floor, id, f.status[id].k, shape, t);
+        Object.assign(shape, { x: f.pos[0], z: f.pos[2], y: Math.max(0, bodies.get(f)?.up || 0), r: f.radius * 0.9, h: f.size * 0.9, f: Math.min(0.5, 0.18 + f.size * 0.16), yaw: f.yaw, seed: f.seed }); for (const id in f.status) if (f.status[id].k > 0.12) drawStatus(D, floor, id, f.status[id].k, shape, t);
       }
       if (F.web > 0) web(sim.player.pos, 0.55, t); for (const u of F.units) if (u.web > 0 && !u.dead) web(u.pos, u.radius, t);
     },

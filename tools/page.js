@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,saves,land,wild,map,evolve] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,evolve] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -188,6 +188,19 @@ async function big() {
   await key(p, 'Tab'); await until(p, 'and its lair is on the map', () => tinies.campView.kind === 'map' && tinies.sim.mode.map.seen.size > 0); await shot(p, 'big-map'); await key(p, 'Tab'); await p.evaluate(() => tinies.sim.mode.finish(true)); await until(p, 'home remembers it', () => tinies.camp.wild.beaten?.giant === 1); await p.context().close();
 }
 
+/** Every attack of every foe with moves, drawn for real: one of each kind at a time, all of them at once. */
+async function attacks() {
+  const p = await open('?fresh&seed=1&trip=day'); await until(p, 'the bodies of the foes are there', () => tinies.view.foesReady());
+  const rounds = await p.evaluate(() => { const { game, sim, db } = tinies, m = sim.mode; game.godMode = true; m.raidIn = 1e9; globalThis.kinds = db.modes.foes.filter((f) => f.moves); return Math.max(...kinds.map((k) => k.moves.length)); });
+  for (let i = 0; i < rounds; i++) {
+    await p.evaluate((i) => { const { sim } = tinies, F = sim.mode.field, q = sim.player; q.pos = [0, 0, -30]; F.foes.length = 0; globalThis.went = new Set(); globalThis.due = []; globalThis.from = sim.time;
+      kinds.forEach((k, n) => { const m = k.moves[i]; if (!m) return; const a = (n / kinds.length) * 6.283, f = F.addFoe(k.id, [Math.sin(a) * 9, 0, -30 + Math.cos(a) * 9], { hunt: true, scale: 99 }); f.asleep = false; f.def = { ...k, circles: 0, pack: false, leash: 0, moves: k.moves.map((x) => (x === m ? { ...x, near: 0, far: 99, only: false, stage: 1, weight: 1 } : { ...x, only: true })) }; due.push([f, m.id]); });
+      const look = () => { for (const [f, id] of due) if (f.act?.id === id && f.act.phase !== 'windup') went.add(f); if (went.size < due.length) requestAnimationFrame(look); }; look(); }, i);
+    await until(p, `attack ${i + 1} of each foe`, () => went.size === due.length); await p.waitForTimeout(500); // and what it leaves behind
+  }
+  const t = await p.evaluate(() => tinies.sim.time); await p.waitForTimeout(400); say('and the game goes on', (await p.evaluate(() => tinies.sim.time)) > t); await p.context().close();
+}
+
 async function saves() {
   const journal = { reactions: {}, species: {}, materials: {}, pockets: [] }, first = JSON.stringify({ version: 1, home: { storage: { creatures: { frostSnail: 2, puddleSlug: 1 }, materials: {} }, loadout: ['sparkMoth'], plots: [], patches: [], unlocked: [], variants: {}, runs: 3, loadoutMaterials: {} }, journal });
   const p = await open('', ['tinies.save.v1', first]); await until(p, 'a save of the first game moves in', () => ['frostSnail', 'puddleSlug', 'sparkMoth'].every((s) => tinies.camp.animals.some((a) => a.species === s))); say('and is left alone', await p.evaluate((t) => localStorage['tinies.save.v1'] === t, first)); await p.context().close();
@@ -196,7 +209,7 @@ async function saves() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, touch, big, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, touch, big, attacks, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);
