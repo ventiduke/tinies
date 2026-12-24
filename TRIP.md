@@ -44,7 +44,7 @@ You lose the trip, never the collection. The creatures are what people grow fond
 
 **Danger** rises with time, and jumps with every nest you break: *Quiet, Something stirs, They hunt you, The Gloom*.
 Each stage sends more and tougher foes after you, and the sky shows it. Greed and safety pull against each other:
-the best nests are the farthest from the gate. The land goes on for ever (`data/lands.json`). From 120 metres out, and again from
+the best nests are the farthest from the gate. The clock runs a third faster from 120 metres out and nearly twice as fast from 185. The land goes on for ever (`data/lands.json`). From 120 metres out, and again from
 185, foes are tougher and nests hold more heartstones. The land is the same on every trip, what lives there is not.
 
 **Not knowing.** A trip starts without markers. A nest gets one when you come near enough to see it, or when you tag it
@@ -53,6 +53,12 @@ nest holds, so you can choose the walk that is worth it.
 
 **The map** (Tab) fills in where you walk and where the drone flies, and keeps it even if you fall. Put your flag on it to have
 a marker to walk to. At home it hangs in the map room.
+
+**The land** goes up and down: hills, bare ridges, a river to follow. Uphill is slow, steep rock stops everyone, deep water slows you down.
+On top of a high hill is a **lookout**: you see 150 metres around, and the nests in sight get their markers. Each kind of land has its own ground, trees and
+finds, so you learn what to expect there. *Who* is about is new on every trip: a patrol, hunters, a sleeping brute, howlers, or a feast nobody guards.
+
+![A river, the view from a peak, the river by night, and a throw that would hit two friends](art/look/hills.jpg)
 
 **Three ways out.** The gate, always open and a long walk. An old gate, if you find one and hold your ground while it wakes:
 from then on it is a way home and a place to start. Or the far ring, deep in the wild, once the hearth has
@@ -74,6 +80,9 @@ woken it: twelve seconds of holding your ground, and everything nearby hears it.
 - **The level is the health.** One that grows shrinks a level when it is beaten down. One that splits loses a body. Nothing comes back by itself, so running away mends nothing: only food does, or a staff or friend that heals.
 - **Out cold:** with no level left, a friend lies down until it has eaten enough, and starts again at level 1.
 - **Two friends are for reactions.** One soaks, the other burns. What the pair cannot do, a throw can: that is why finds are thrown.
+- **Everybody is good against somebody and bad against somebody else** (`matchups` in `data/trip.json`): half as much again, or not much more than half. The screen says
+  so, over the foe, over the friend's picture and in the colour of the numbers. It also says who hurts a friend. What a *reaction* does stays a discovery.
+- **Throws hit everybody:** foes, friends and you. A friend that carries the same thing itself does not mind it. The ring turns red and says who it would hit. Friends walk out of what burns.
 - **Everyone sets out plain** and evolves out there, with the cards you packed: see "Evolution" below.
 - **Starting level:** training at the stables raises the level a creature begins a trip with, from 1 to 5. It costs heartstones and what that kind likes to eat.
 
@@ -95,16 +104,16 @@ and two bought with heartstones, once it has reached level 3. All the others hav
 | 1 | 1 | 72% | x1.18 | 21 |
 | 2 | 2 | 55% | x1.27 | 15. A trick borrowed from another kind, weaker |
 | 3 | 3 | 40% | x1.37 | 10 |
-| 4 | 4 | 28% | x1.48 | 6. The borrowed trick is whole |
-| 5 | 5 | 19% | x1.6 | 3 |
-| Peak | 6 | 8% | x1.8 | 1: the best there is |
+| 4 | 4 | 36% | x1.48 | 6. The borrowed trick is whole |
+| 5 | 5 | 30% | x1.6 | 3 |
+| Peak | 6 | 20% | x1.8 | 1: the best there is |
 
-![The seven friends: plain, two pures, and the best of the ground, floors 2 and 4, and the peak](art/look/mountain-looks.jpg)
+![Eight evolutions of each of the seven friends](art/look/mountain-looks.jpg)
 
-*Left to right: plain, the two pures, then the best of the ground, floor 2, floor 4 and the peak. One light circles for each floor.*
+*Left to right: five from the ground, then floors 3 and 4 and the peak. The coat shows the mix of pures, and gems, rings and a star show how high it is.*
 
-**The pack.** Ten cards, at most three of the same. Plain ones fill the rest. At levels 2, 4 and 6 a friend draws three cards that suit it, and you take one with C.
-It becomes that evolution. The same again makes it a fifth stronger, a different one changes it. At home everybody is plain again.
+**The pack.** Ten cards, at most three of the same. Plain ones fill the rest, and only heal. With every new level a friend draws three cards, at least one of them an evolution, that suit it, and you take one with C.
+It becomes that evolution. The same again makes it an eighth stronger, a different one changes it. At home everybody is plain again.
 
 ![Three cards, out on a trip](art/look/mountain-choose.jpg)
 

@@ -2,8 +2,8 @@
 // is also its health: one that grows shrinks a level when it is beaten down, one that splits loses a
 // body. Nothing comes back by itself. Food is shared out, heals first, and what is left over counts
 // towards the next level. With no level left to lose a friend is out cold until it has eaten enough.
-// Everyone goes out plain. At every second new level a friend may be offered cards from the pack: evolutions
-// (mountain.js), which can take the other path and have knacks, or plain ones, which change nothing.
+// Everyone goes out plain. At a new level a friend may be offered cards from the pack: evolutions
+// (mountain.js), which can take the other path and have knacks, or plain ones, which only heal it.
 
 import { evolution, idOf } from './mountain.js';
 
@@ -66,23 +66,24 @@ export function createFriends(sim, F, party, rest = null, pack = []) {
   /** What a friend can choose from, the same until it has chosen: a few cards, null for a plain one. Null if it has no choice to make. */
   function offer(g) {
     if (!g.owed || !any(g)) { g.owed = 0; return (g.hand = null); }
-    if (!g.hand) { mix(); g.hand = deck.filter((id) => fits(g, id)).slice(0, P.shown); }
+    if (!g.hand) { mix(); const all = deck.filter((id) => fits(g, id)), one = all.find((id) => id); g.hand = [one, ...all.filter((id, i) => i !== all.indexOf(one)).slice(0, P.shown - 1)]; } // there is always one that changes something
     return g.hand;
   }
   /** Take the card at a place of the hand. It leaves the pack. */
   function take(g, i) {
     const hand = offer(g); if (!hand || i < 0 || i >= hand.length) return false;
     const id = hand[i]; deck.splice(deck.indexOf(id), 1); g.hand = null; g.owed -= 1;
-    if (id) become(g, id);
+    if (id) become(g, id); else { for (const u of mine(g)) { u.hp = u.max; F.say('mended', { pos: [u.pos[0], u.size, u.pos[2]] }); } } // a plain card: it stays as it is, and catches its breath
     return true;
   }
   /** Who has a choice to make. Drawing nothing but plain cards is no choice: it passes by itself. */
   const choosing = () => groups.filter((g) => { const had = !!g.hand; while (offer(g) && g.hand.every((id) => !id)) { take(g, 0); F.say('plainCards', { name: g.def.name }); } if (g.hand && !had) F.say('choose', { name: g.def.name, species: g.species }); return !!g.hand; });
-  if (luck) for (const g of groups) g.owed = Math.floor(g.level / P.every); // the levels it was trained to count
+  const turns = (level) => Math.floor((level - (P.from - P.every)) / P.every); // how many choices came with the levels up to this one
+  if (luck) for (const g of groups) g.owed = Math.max(0, turns(g.level)); // the levels it was trained to count
   if (rested > 0) F.say('rested', { seconds: rest.seconds });
 
   function levelUp(g) {
-    g.level += 1; if (luck && g.level > g.best && g.level % P.every === 0) g.owed += 1;
+    g.level += 1; if (luck && g.level > g.best && turns(g.level) > turns(g.level - 1)) g.owed += 1;
     g.best = Math.max(g.best, g.level);
     const s = numbers(g), list = mine(g), lead = list[0];
     for (const u of list) { const k = u.hp / u.max; Object.assign(u, s); u.hp = s.max * k; }
@@ -151,7 +152,7 @@ export function createFriends(sim, F, party, rest = null, pack = []) {
     if (!left) { g.out = true; g.wake = 0; g.level = 1; g.xp = 0; F.say('outCold', { pos: u.pos.slice(), name: g.def.name, species: g.species }); } else if (levelOf(g.def, left) < g.level) levelDown(g, u.pos, levelOf(g.def, left));
     for (const k of g.def.knacks) if (k.kind === 'last') {
       F.say('knack', { kind: 'last', pos: u.pos.slice(), radius: k.radius, status: g.def.status });
-      around(u.pos, k.radius, (f) => F.hurtFoe(f, k.damage, { from: u.pos, status: g.def.status, gain: 1, knock: 4, who: g.def.name }));
+      around(u.pos, k.radius, (f) => F.hurtFoe(f, k.damage * (1 + 0.35 * (g.level - 1)), { from: u.pos, status: g.def.status, gain: 1, knock: 4, who: g.def.name }));
       if (k.patch) F.addPatch({ status: g.def.status, radius: k.radius, seconds: k.patch, who: g.def.name }, u.pos);
     }
   }
@@ -183,7 +184,7 @@ export function createFriends(sim, F, party, rest = null, pack = []) {
       const out = new Set();
       for (const u of F.units) {
         const a = u.agent; if (!a) continue; out.add(a);
-        a.pos[0] = u.pos[0]; a.pos[2] = u.pos[2]; a.pos[1] = a.card.body.locomotion === 'fly' ? 0.9 : 0; a.vel = u.vel; a.yaw = u.yaw; a.rt.scale = u.scale;
+        a.pos[0] = u.pos[0]; a.pos[2] = u.pos[2]; a.pos[1] = a.card.body.locomotion === 'fly' ? 0.9 : 0; a.vel = u.vel; a.yaw = u.yaw; a.rt.scale = u.scale; a.on = u.on || null; a.numb = u.stun > 0; a.scared = u.fear > 0;
         a.rt.hp = Math.max(0.01, a.rt.maxHp * (u.hp / u.max)); if (u.lunge > 0.18) a.lastAttack = sim.time;
       }
       return out;

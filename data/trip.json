@@ -21,16 +21,16 @@
     { "id": "glacierSnail", "of": "frostSnail", "name": "Glacier Snail", "line": "Foes go for it first, and hardly dent it.", "path": "grow", "mods": { "hp": 1.35, "damage": 0.9, "speed": 0.9, "size": 1.15 }, "knack": { "kind": "guard", "lure": 5, "armor": 0.45 }, "tint": "#bfe4ff", "wears": "crystals", "needs": { "heartstone": 2, "shadeMoss": 2, "stoneDust": 2 }, "level": 3 },
     { "id": "rimeSnail", "of": "frostSnail", "name": "Rime Snail", "line": "Leaves ice wherever it strikes.", "path": "grow", "mods": { "hp": 0.95, "damage": 1.05, "speed": 1.15 }, "knack": { "kind": "trail", "every": 3.5, "radius": 1.8, "seconds": 5 }, "tint": "#e8d8ff", "wears": "drops", "needs": { "heartstone": 1, "shadeMoss": 3 }, "level": 3 },
     { "id": "bulwark", "of": "pebbleback", "name": "Bulwark", "line": "Foes go for it first, and hardly dent it.", "path": "grow", "mods": { "hp": 1.25, "damage": 0.85, "size": 1.12 }, "knack": { "kind": "guard", "lure": 6, "armor": 0.5 }, "tint": "#c9d4e0", "wears": "plates", "needs": { "heartstone": 2, "stoneDust": 4 }, "level": 3 },
-    { "id": "rubblePup", "of": "pebbleback", "name": "Rubble Pup", "line": "Splits instead of growing. A whole avalanche of them.", "path": "split", "mods": { "hp": 0.6, "damage": 0.65, "speed": 1.2, "size": 0.7 }, "tint": "#ffd9a0", "wears": "leaves", "needs": { "heartstone": 1, "stoneDust": 2, "marshWater": 1 }, "level": 3 },
+    { "id": "rubblePup", "of": "pebbleback", "name": "Rubble Pup", "line": "Splits instead of growing. Every fifth blow is a small landslide.", "path": "split", "mods": { "hp": 0.6, "damage": 0.65, "speed": 1.2, "size": 0.7 }, "knack": { "kind": "burst", "every": 5, "radius": 1.8, "damage": 0.9, "smash": true, "knock": 4 }, "tint": "#ffd9a0", "wears": "leaves", "needs": { "heartstone": 1, "stoneDust": 2, "marshWater": 1 }, "level": 3 },
     { "id": "tarBeetle", "of": "slickBeetle", "name": "Tar Beetle", "line": "Leaves a slick wherever it strikes.", "path": "grow", "mods": { "hp": 1.05 }, "knack": { "kind": "trail", "every": 3, "radius": 1.7, "seconds": 7 }, "tint": "#8a90a8", "wears": "drops", "needs": { "heartstone": 1, "ash": 2, "marshWater": 1 }, "level": 3 },
     { "id": "ramBeetle", "of": "slickBeetle", "name": "Ram Beetle", "line": "Every third blow is a slam that breaks ice and throws them back.", "path": "grow", "mods": { "hp": 1.15, "damage": 1.15, "size": 1.12 }, "knack": { "kind": "burst", "every": 3, "radius": 2, "damage": 1.2, "smash": true, "knock": 6 }, "tint": "#ffb08a", "wears": "plates", "needs": { "heartstone": 2, "stoneDust": 2, "ash": 1 }, "level": 3 }
   ],
 
   "levels": {
-    "first": 7, "step": 5, "most": 7, "share": [1, 0.62, 0.48],
-    "grow": { "hp": 0.42, "damage": 0.4, "size": 0.15 }, "split": { "hp": 0.06, "damage": 0.08 }, "firmAt": 3,
+    "first": 14, "step": 12, "most": 7, "share": [1, 0.62, 0.48],
+    "grow": { "hp": 0.55, "damage": 0.52, "size": 0.15 }, "split": { "hp": 0.06, "damage": 0.08 }, "firmAt": 3,
     "nova": { "radius": 3.2, "damage": 10, "knock": 6 },
-    "sturdy": 1.35, "healCost": 0.35, "keepHealth": 0.75, "keepFood": 0.5, "safe": 0.9, "wake": 6, "wakeShare": 0.6
+    "sturdy": 2.1, "healCost": 0.35, "keepHealth": 0.75, "keepFood": 0.5, "safe": 0.9, "wake": 6, "wakeShare": 0.6, "brood": 0.3
   },
 
   "staffs": [
@@ -53,7 +53,17 @@
     { "id": "stoneDust", "does": "A heavy blow that throws them back", "color": "#cdbb98", "status": null, "smash": true, "gain": 0, "damage": 30, "radius": 2, "knock": 9, "seconds": 0 },
     { "id": "basket", "does": "Food for your friends", "color": "#e8b45a", "status": null, "food": 5, "gain": 0, "damage": 0, "radius": 1.2, "seconds": 0 }
   ],
-  "throwing": { "every": 0.55, "flight": 0.55, "patchEvery": 0.5, "patchGain": 0.3, "patchDamage": { "burning": 3, "toxic": 2.5 } },
+  "matchups": {
+    "strong": 1.5, "weak": 0.6, "wetSlow": 0.3,
+    "foes": {
+      "shard": { "weak": ["burning"], "tough": ["smash"] },
+      "spitter": { "weak": ["charged", "smash"], "tough": ["wet", "toxic"] },
+      "brute": { "weak": ["toxic", "oiled"], "tough": ["burning", "charged"] },
+      "howler": { "weak": ["wet", "frozen"], "tough": ["oiled"] },
+      "nest": { "weak": ["smash", "oiled"], "tough": ["toxic", "frozen"] }
+    }
+  },
+  "throwing": { "every": 0.55, "flight": 0.55, "patchEvery": 0.5, "patchGain": 0.3, "own": { "share": 0.6, "you": 0.5, "seconds": { "burning": 2.5, "toxic": 3.5, "wet": 5, "frozen": 1.6, "oiled": 4 }, "hurt": { "burning": 9, "toxic": 6 }, "slow": { "wet": 0.8, "oiled": 0.6 }, "stun": { "charged": 0.9 }, "thaw": 2.5 }, "patchDamage": { "burning": 3, "toxic": 2.5 } },
 
   "reactions": [
     { "id": "shockChain", "on": "wet", "by": "charged", "damage": 30, "reach": 4.5, "stun": 0.9 },
@@ -68,12 +78,12 @@
   ],
 
   "stables": { "rooms": 2, "upgrades": [ { "stoneDust": 2, "marshWater": 1 }, { "heartstone": 1, "stoneDust": 2 }, { "heartstone": 2, "stoneDust": 2, "bitterroot": 2 }, { "heartstone": 3, "stoneDust": 3, "glowResin": 2 }, { "heartstone": 4, "stoneDust": 4, "shadeMoss": 3 } ] },
-  "training": [ { "heartstone": 1, "treat": 2 }, { "heartstone": 2, "treat": 3 }, { "heartstone": 3, "treat": 4 }, { "heartstone": 5, "treat": 5 } ],
+  "training": [ { "heartstone": 2, "treat": 3 }, { "heartstone": 4, "treat": 5 } ],
   "thanks": { "heartstone": 2 },
 
   "place": { "start": [0, -49], "yaw": 0 },
   "sites": [
-    { "id": "sunlitClearing", "at": [2, -14], "scale": 0.6, "tough": 1, "hearts": 1, "guards": { "shard": 6 } },
+    { "id": "sunlitClearing", "at": [2, -14], "scale": 0.6, "tough": 0.85, "hearts": 1, "guards": { "shard": 6 } },
     { "id": "marsh", "at": [27, 8], "scale": 1, "tough": 1.3, "hearts": 1, "guards": { "shard": 8, "spitter": 2 }, "day": ["puddleSlug"], "night": ["puddleSlug", "sparkMoth"] },
     { "id": "tallGrass", "at": [-29, 3], "scale": 1, "tough": 1.3, "hearts": 1, "guards": { "shard": 9, "howler": 1, "spitter": 1 }, "day": ["gnasherGrub"], "night": ["sparkMoth"] },
     { "id": "ashField", "at": [-20, 37], "scale": 1.5, "tough": 1.8, "hearts": 2, "guards": { "shard": 9, "spitter": 2, "brute": 1 }, "day": ["slickBeetle", "emberMite"], "night": ["emberMite"] },
@@ -83,16 +93,16 @@
   "early": { "ids": ["marshWater", "ash", "stoneDust", "bitterroot", "shadeMoss"], "at": [[-6, -36], [7, -33], [-9, -24], [10, -21]] },
   "findCount": 2,
   "loot": 0.4,
-  "morsels": [[-3, -40], [4, -38], [0, -33], [-7, -31], [8, -26], [-12, -18], [14, -14], [20, -8], [6, 0], [-8, 4], [12, 8], [0, 14], [-10, 16], [8, 22], [-14, 24], [2, 32], [-18, -6], [-24, 12], [18, 24], [26, 26]],
+  "morsels": [[-3, -40], [4, -38], [0, -33], [8, -26], [-12, -18], [20, -8], [6, 0], [12, 8], [-10, 16], [2, 32], [-24, 12], [26, 26]],
 
   "danger": {
     "stages": [
-      { "id": "quiet", "name": "Quiet", "from": 0, "raidEvery": 50, "tough": 1, "bite": 1, "raid": { "shard": 5 } },
-      { "id": "stirring", "name": "Something stirs", "from": 90, "raidEvery": 40, "tough": 1.4, "bite": 1.2, "raid": { "shard": 8, "spitter": 1 } },
-      { "id": "hunted", "name": "They hunt you", "from": 200, "raidEvery": 32, "tough": 2, "bite": 1.5, "raid": { "shard": 11, "spitter": 1, "brute": 1 } },
-      { "id": "gloom", "name": "The Gloom", "from": 320, "raidEvery": 20, "tough": 3, "bite": 2, "raid": { "shard": 14, "spitter": 2, "brute": 2 } }
+      { "id": "quiet", "name": "Quiet", "from": 0, "raidEvery": 80, "tough": 1, "bite": 1, "raid": { "shard": 5 } },
+      { "id": "stirring", "name": "Something stirs", "from": 100, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 8, "spitter": 1 } },
+      { "id": "hunted", "name": "They hunt you", "from": 210, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 11, "spitter": 1, "brute": 1 } },
+      { "id": "gloom", "name": "The Gloom", "from": 350, "raidEvery": 28, "tough": 3, "bite": 2, "raid": { "shard": 14, "spitter": 2, "brute": 2 } }
     ],
-    "full": 380, "nest": 25, "nightStart": 60, "from": 20
+    "full": 430, "nest": 30, "nightStart": 110, "from": 24, "wake": 0.3
   },
 
   "eye": { "height": 2.75, "side": 0, "back": 6.6, "pitch": -0.3, "near": 2.2, "far": 17, "lowest": -1.1, "highest": 0.45,

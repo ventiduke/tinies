@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { seeded, speck } from '../random.js';
 import { createSculpture, shade } from '../sculpt.js';
+import { LAND, landUniforms } from '../heights.js';
 
 export { seeded, shade, speck };
 
@@ -17,7 +18,9 @@ export const shared = { time: { value: 0 }, focus: { value: new THREE.Vector3() 
 /** Shadows of clouds, drifting over the land: 0 in the open, 1 in the middle of one. Soft and wide, so they are never taken for a mark on the ground. */
 const CLOUD_SHADOW = `
 uniform float uCloud, uTimeF;
-float puffAt( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); vec4 h = fract( sin( vec4( dot( i, vec2( 12.99, 78.23 ) ), dot( i + vec2( 1.0, 0.0 ), vec2( 12.99, 78.23 ) ), dot( i + vec2( 0.0, 1.0 ), vec2( 12.99, 78.23 ) ), dot( i + 1.0, vec2( 12.99, 78.23 ) ) ) ) * 4375.85 ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y ); }
+// In whole numbers, so that two neighbours agree on their corners however far out they are.
+float dotAt( ivec2 q ) { uint n = uint( q.x ) * 1597334677u ^ uint( q.y ) * 3812015801u; n = ( n ^ ( n >> 15u ) ) * 2246822519u; n ^= n >> 13u; return float( n & 65535u ) / 65535.0; }
+float puffAt( vec2 p ) { ivec2 i = ivec2( floor( p ) ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); vec4 h = vec4( dotAt( i ), dotAt( i + ivec2( 1, 0 ) ), dotAt( i + ivec2( 0, 1 ) ), dotAt( i + 1 ) ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y ); }
 float cloudAt( vec2 p ) { p = p * 0.042 + vec2( 0.045, 0.026 ) * uTimeF; return smoothstep( 0.5, 0.66, 0.7 * puffAt( p ) + 0.3 * puffAt( p * 2.3 + 7.0 ) ); }`;
 
 /**
@@ -33,19 +36,21 @@ export function rimLight(s, mat) {
 /**
  * The matt material. `sway` is how far the wind moves a point one metre up. With `clear`, whatever
  * stands between the camera and the player turns see-through there. `leafy` lights both sides of a leaf alike.
+ * `lay` is for what lies on the ground, drawn straight after it: it wins from the ground right under it, and hides behind hills.
  * `part` makes instanced plants duck near creatures. `mat.userData.glow` turns the shining parts up or down.
  */
-export function matt({ sway = 0, clear = false, leafy = false, part = false, rim = false, ...options } = {}) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...(leafy ? { side: THREE.DoubleSide } : {}), ...options });
+export function matt({ sway = 0, clear = false, leafy = false, part = false, rim = false, lay = false, ...options } = {}) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...(leafy || lay ? { side: THREE.DoubleSide } : {}), ...(lay ? { depthWrite: false } : {}), ...options });
   const power = mat.userData.glow = { value: 1 };
   mat.onBeforeCompile = (s) => {
-    s.uniforms.uTime = shared.time; s.uniforms.uFocus = shared.focus; s.uniforms.uGlow = power; s.uniforms.uCloud = shared.cloudShade; s.uniforms.uTimeF = shared.time; s.uniforms.uParts = shared.parts;
+    s.uniforms.uTime = shared.time; s.uniforms.uFocus = shared.focus; s.uniforms.uGlow = power; s.uniforms.uCloud = shared.cloudShade; s.uniforms.uTimeF = shared.time; s.uniforms.uParts = shared.parts; if (lay) Object.assign(s.uniforms, landUniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt; uniform float uTime;${part ? ` uniform vec4 uParts[ ${PARTS} ];` : ''}`)
+      .replace('#include <common>', `#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt; uniform float uTime;${lay ? LAND : ''}${part ? ` uniform vec4 uParts[ ${PARTS} ];` : ''}`)
       .replace('#include <project_vertex>', `
         vGlow = glow;
-        vec4 mvPosition = vec4( transformed, 1.0 );
+        vec4 mvPosition = vec4( transformed, 1.0 ); float foot = 0.0;
         #ifdef USE_INSTANCING
+          foot = ( modelMatrix * instanceMatrix[ 3 ] ).y;
           mvPosition = instanceMatrix * mvPosition;
         #endif
         mvPosition = modelMatrix * mvPosition;
@@ -57,11 +62,11 @@ export function matt({ sway = 0, clear = false, leafy = false, part = false, rim
           vec2 away = off - to * along; float d = length( away ), k = q.w * ( 1.0 - smoothstep( q.z * 0.75, q.z + 0.7, d ) );
           if ( k > duck ) { duck = k; push = away / max( d, 0.05 ); }
         }
-        mvPosition.xz += push * duck * 0.3 * mvPosition.y; mvPosition.y *= 1.0 - 0.8 * duck;` : ''}
-        ${sway ? `float high = max( 0.0, mvPosition.y ); float gust = sin( uTime * 1.3 + mvPosition.x * 0.35 + mvPosition.z * 0.22 ) + 0.5 * sin( uTime * 3.1 + mvPosition.x * 1.7 + mvPosition.z );
+        mvPosition.xz += push * duck * 0.3 * ( mvPosition.y - foot ); mvPosition.y = foot + ( mvPosition.y - foot ) * ( 1.0 - 0.8 * duck );` : ''}
+        ${sway ? `float high = max( 0.0, mvPosition.y - foot ); float gust = sin( uTime * 1.3 + mvPosition.x * 0.35 + mvPosition.z * 0.22 ) + 0.5 * sin( uTime * 3.1 + mvPosition.x * 1.7 + mvPosition.z );
         mvPosition.xz += vec2( 1.0, 0.45 ) * gust * ${sway.toFixed(4)} * high * min( high, 2.0 );` : ''}
         vAt = mvPosition.xyz;
-        mvPosition = viewMatrix * mvPosition;
+        mvPosition = viewMatrix * mvPosition;${lay ? ' mvPosition = laid( mvPosition, 0.3 );' : ''}
         gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vAt; uniform vec3 uFocus; uniform float uGlow;' + CLOUD_SHADOW)
@@ -72,11 +77,11 @@ export function matt({ sway = 0, clear = false, leafy = false, part = false, rim
         vec3 sight = uFocus - cameraPosition; float far = length( sight ); sight /= far;
         vec3 off = vAt - cameraPosition; float along = dot( off, sight );
         float hidden = 1.0 - smoothstep( 0.7, 1.5, length( off - sight * along ) );
-        hidden = max( hidden * step( along, far - 0.7 ), 1.0 - smoothstep( 1.0, 2.6, length( off ) ) );
+        hidden = max( hidden * step( along, far - 0.7 ), 1.2 * ( 1.0 - smoothstep( 2.3, 3.4, length( off ) ) ) ); // what is right at the camera goes altogether
         if ( fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) < hidden * 0.92 ) discard;` : '#include <clipping_planes_fragment>');
     if (rim) rimLight(s, mat);
   };
-  mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy} ${part} ${rim}`;
+  mat.customProgramCacheKey = () => `matt ${sway} ${clear} ${leafy} ${part} ${rim} ${lay}`;
   return mat;
 }
 

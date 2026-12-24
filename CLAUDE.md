@@ -30,7 +30,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/scenery/` | Kit, light, ground and plants for both places |
 | `src/game/nature/`, `assets/nature/`, `nature.html` | **The nature library**: 253 trees, plants, rocks, ruins, homes, village things, relics, lairs and sky pieces, weather, water, seventeen places. The big wild is made of it. `NATURE.md` says how to use it. Shapes: `art/blender/nature/`, built with `tools/art/nature.js` |
 | `src/game/beasts/`, `assets/beasts/`, `creatures.html` | **38 more creatures, monsters and machines** that walk, fight, sleep and cheer by themselves. Not in the game yet. `CREATURES.md` says how to use one or put it in |
-| `src/game/fx/`, `effects.html` | **125 more effects**: hits, fire, water, storm, earth, light, dark, machines, finds. Not in the game yet. `EFFECTS.md` says how to play one or make one |
+| `src/game/fx/`, `effects.html` | **125 more effects**: hits, fire, water, storm, earth, light, dark, machines, finds. `trip/shows.js` plays some of them on trips. `EFFECTS.md` says how to play one or make one |
 | `src/game/creatures/`, `player.js`, `cape.js` | Bodies made in code, and how everything moves. The player is a robot on one ball |
 | `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
@@ -38,9 +38,10 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, the drone and what is known (`drone.js`), camp and its save. `TRIP.md` says what each part is for |
 | `src/core/trip/mountain.js`, `data/mountain.json` | Evolution: the 84 evolutions of each kind on seven floors, what a find can teach, what each is worth. `camp.js` keeps what is known and the pack, `friends.js` deals the cards on a trip, `src/ui/mountainView.js` shows all of it |
 | `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`). `map.js` remembers which squares were seen, `src/ui/mapView.js` draws them |
+| `src/core/trip/relief.js`, `ground.js`, `src/game/heights.js` | Hills, ridges and rivers: how high the land is, how hard it is to walk, what hides what. `heights.js` lifts everything that is drawn onto it |
 | `src/core/trip/homeland.js`, `yard.js`, `data/buildings.json` | The home the player builds: land, lots, buildings, who loves what (`homeland.js`); walking around, carrying, visiting (`yard.js`) |
 | `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
-| `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, four a gamble, `lazy` worse than `lead`. `reach=middle` or `far` goes farther out |
+| `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, four exciting, six a gamble, `lazy` worse than `lead`. `reach=middle` or `far` goes farther out |
 | `src/core/home.js`, `evolution.js`, `tools/playtest.js` | The older game's home. Tested, but without a screen |
 | `src/core/modes/`, `data/modes.json` | The five test modes (debug panel, "Test area"): rules and numbers. They leave the save alone. `field.js` also runs the trip |
 | `src/game/modes/`, `src/ui/modesView.js`, `modeHud.js` | How they look: small bodies, foes, the staff, their menu and what is on screen |
@@ -65,7 +66,8 @@ Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before makin
 
 ## Facts that save time
 
-- The ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
+- In the rules a height (`pos[1]`) counts from the ground below, and on trips the land goes up and down (`sim.ground`). Drawing with `D` and `floor` lifts itself, everything else needs `high()` from `heights.js`.
+- At home and in the test modes the ground is y = 0, +Z is a creature's front, yaw 0 faces +Z. Units are metres.
 - On trips and at home the camera is free (`eye` and `aimEye` in `data/trip.json`): `player.yaw` is where it looks, `player.face` where the body faces. It swings behind by itself (`follow.js`). `between.js` moves everything between two steps for the drawing only. The test modes stay over the shoulder (`eye` in `data/modes.json`) and have no `face`.
 - What blocks the way is a list: `solids` in `data/world.json` and `data/home.json` (`src/core/solids.js`).
   Move a rock there, and the drawing follows. On a trip `sim.solids` is looked up by place (`solidGrid`), not a list to walk through. The camera comes closer when one is behind the player.

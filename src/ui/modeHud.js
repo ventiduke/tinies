@@ -6,7 +6,7 @@ import { hand, pile } from '../core/sack.js';
 import { findNear } from '../core/modes/map.js';
 import { runsOf } from '../core/modes/line.js';
 import { icon, badge } from './icons.js';
-import { h, setText, portraitOf, materialPicture } from './parts.js';
+import { h, setText, portraitOf, materialPicture, baseCard } from './parts.js';
 import { KEYS } from './modesView.js';
 import { tripLayout, tripWords } from './tripHud.js';
 
@@ -19,7 +19,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
   const M = db.modes, el = h('div'); el.id = 'mode-hud'; el.hidden = true; root.append(el);
   const goal = h('div', 'mode-goal'), keys = h('div', 'mode-keys'), low = h('div', 'mode-low'), mid = h('div', 'mode-mid'), ring = h('div', 'mode-ring'), side = h('div', 'mode-left'), marks = h('div', 'mode-marks');
   el.append(goal, keys, side, low, mid, ring, marks);
-  let shown = null, parts = {};
+  let shown = null, parts = {}, keysOn = false;
   const bars = new Map(), points = new Map();
 
   // ---- Pieces -------------------------------------------------------------------------------
@@ -115,6 +115,9 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       let b = bars.get(f.id); if (!b) { const hp = h('i'), e = h('div', 'nametag wild named', h('div', 'marks'), h('div', 'tag-name', f.def.name), h('div', 'hp', hp)); tags.append(e); bars.set(f.id, b = { e, hp }); }
       b.e.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`; b.hp.style.width = `${Math.max(0, (f.hp / f.max) * 100)}%`;
       const st = Object.keys(f.status).filter((id) => f.status[id].k > 0.3); when(b.e.firstChild, st.join(), () => st.map((id) => badge(db, id, { size: 18 })));
+      // Whoever of ours fights it, and how well that goes.
+      const T = sim.mode?.friends, at_ = T ? T.groups.filter((g) => T.bodies(g).some((u) => u.target === f)).map((g) => { const u = T.bodies(g)[0]; return [g.species, g.def.form, F.matchOf(f.kind, F.typeOf(u))]; }).filter((q) => q[2]) : [];
+      when(b.who ||= b.e.appendChild(h('div', 'tag-who')), at_.join(), () => at_.map(([species, form, m]) => h('span', m > 0 ? 'good' : 'bad', portraitOf(view.pictures.creature, species, { ...baseCard(db, species), form }), icon(m > 0 ? 'better' : 'worse'))));
     }
     for (const [id, b] of bars) if (!seen.has(id)) { b.e.remove(); bars.delete(id); }
   }
@@ -131,9 +134,12 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     return e.el;
   }
 
+  const near = (pos) => { const p = (sim.mode?.drone?.eyes() || sim.player).pos; return Math.hypot(pos[0] - p[0], pos[2] - p[2]) < 24; };
   const spokeOf = (turn) => { if (Math.hypot(turn.x, turn.y) < 22) return -1; let a = Math.atan2(turn.x, -turn.y); if (a < 0) a += Math.PI * 2; return Math.round((a / (Math.PI * 2)) * M.orders.length) % M.orders.length; };
 
   return {
+    /** Show the list of keys, or put it away. */
+    toggleKeys() { keysOn = keys.classList.contains('away'); if (!keysOn && sim.mode) sim.mode.keysSeen = true; },
     /** Which command the ring points at, or null. */
     orderOf(turn) { const i = spokeOf(turn); return i < 0 ? null : M.orders[i].id; },
     update({ turn = null, slot = 0, quiet = false } = {}) {
@@ -141,10 +147,11 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (mode !== shown) {
         shown = mode; document.body.dataset.rules = mode ? mode.id : ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
         for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
-        if (mode) { parts.update = LAYOUT[mode.id](); parts.tagged = parts.update.tagged; keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu']].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
+        if (mode) { parts.update = LAYOUT[mode.id](); parts.tagged = parts.update.tagged; keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu'], ...(mode.id === 'trip' ? [['H', 'keys']] : [])].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
       }
       if (!mode) { overFoes(null); return; }
       sim.frameMark = (sim.frameMark || 0) + 1;
+      const away = mode.id === 'trip' && !keysOn && (mode.time > 25 || mode.keysSeen); setClass(keys, 'away', away); // the list of keys goes once they had a look at it
       const g = mode.goal, s = Math.floor(mode.time);
       when(goal, `${g.done}/${g.all}`, () => [icon(g.what === 'nests' ? 'nest' : 'stun'), h('b', '', g.what === 'nests' ? (g.all ? `Nests ${g.done} of ${g.all}` : `Nests broken: ${g.done}`) : `Wave ${Math.min(g.all, g.done + 1)} of ${g.all}`), h('span', 'clock')]);
       setText(goal.lastChild, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
@@ -164,6 +171,9 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     onEvent(e) {
       if (e.type !== 'field') return;
       if (e.what === 'tagged') { parts.tagged?.(e); return; }
+      // Numbers on a trip: gold where a friend does well, grey where it hardly gets through, red where it is one of ours.
+      if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) hud.number(e.id, e.pos, e.damage, { color: e.match > 0 ? '#ffd75e' : e.match < 0 ? '#aeb8bd' : '#ffffff', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : null }); return; }
+      if (e.what === 'hurt') { if (near(e.pos)) hud.number(`o${e.id}`, e.pos, e.damage, { color: '#ff8a72', mark: db.effects[e.why]?.kind === 'status' || db.effects[e.why]?.kind === 'control' ? e.why : null }); return; }
       const say = (text, s = 1.8) => hud.toast(text, s);
       if (sim.mode?.id === 'trip' && (tripWords(e, db, say) || e.what === 'found')) return;
       if (e.what === 'newKind') say(`Two things fit together. The sack makes a new kind: ${M.kind[e.kind].name}`, 3.6);

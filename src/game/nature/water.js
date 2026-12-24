@@ -5,6 +5,7 @@
 //   scene.add(water.lake(0, -20, 12), water.river([[-40, 0], [0, 6], [40, -4]], 5));
 //
 // Like the paths, still water is drawn straight after the ground without a depth test: keep the land under it flat.
+// With `real`, it lies at height 0 in land that goes up and down, and hides what is under it (`pieces`).
 
 import * as THREE from 'three';
 import { shared, speck } from '../scenery/kit.js';
@@ -13,10 +14,10 @@ import { climate } from './material.js';
 const NOISE = 'float hash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); } float noise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash( i + vec2( 0.0, 1.0 ) ), hash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }';
 
 /** `shallow` and `deep` are the colours by day. `ice` from 0 to 1 freezes it. */
-export function createWater(sky, { shallow = '#6fc4c0', deep = '#2c7f9c', waves = 1, mirror = 0, moonAt = null } = {}) {
+export function createWater(sky, { shallow = '#6fc4c0', deep = '#2c7f9c', waves = 1, mirror = 0, moonAt = null, real = false } = {}) {
   const c = (x) => ({ value: new THREE.Color(x).convertLinearToSRGB() }), S = sky.uniforms;
   const u = { uTime: shared.time, uWet: climate.wet, uWind: climate.wind, shallow: c(shallow), deep: c(deep), waves: { value: waves }, still: { value: mirror }, farShade: S.farShade, ice: { value: 0 }, top: S.top, middle: S.middle, haze: S.haze, glow: S.glow, sunAt: S.sunAt, moon: S.moon, near: S.near, far: S.far, flash: S.flash, moonAt: { value: moonAt || new THREE.Vector3(-0.36, 0.44, -1).normalize() } };
-  const mat = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide,
+  const mat = new THREE.ShaderMaterial({ uniforms: u, depthTest: real, depthWrite: real, fog: false, side: THREE.DoubleSide,
     vertexShader: `attribute float shore; attribute vec2 flow; uniform float uTime, waves, ice, uWind; varying vec3 vAt; varying float vShore; varying vec2 vFlow;
       void main() { vec3 p = position; float free = smoothstep( 0.0, 1.5, shore ) * ( 1.0 - ice ) * waves * ( 0.7 + 0.3 * uWind );
         p.y += free * ( 0.07 * sin( p.x * 0.9 + uTime * 1.1 ) + 0.06 * sin( p.z * 1.2 - uTime * 0.9 + p.x * 0.5 ) + 0.05 * sin( ( p.x - p.z ) * 0.62 + uTime * 1.6 ) );
@@ -63,9 +64,15 @@ export function createWater(sky, { shallow = '#6fc4c0', deep = '#2c7f9c', waves 
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(shore, 1)); g.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2));
     const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = -8.9; mesh.frustumCulled = false; return mesh;
   }
+  /** Loose triangles: a list of corners [x, z, shore, flowX, flowZ], three for each. */
+  function pieces(list) {
+    const g = new THREE.BufferGeometry(), at = (n, f) => { const a = new Float32Array(list.length * n); list.forEach((q, i) => f(a, i * n, q)); return new THREE.BufferAttribute(a, n); };
+    g.setAttribute('position', at(3, (a, i, q) => { a[i] = q[0]; a[i + 2] = q[1]; })); g.setAttribute('shore', at(1, (a, i, q) => { a[i] = q[2]; })); g.setAttribute('flow', at(2, (a, i, q) => { a[i] = q[3]; a[i + 1] = q[4]; }));
+    const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = -8.9; return mesh;
+  }
   const edge = (seed, a) => 1 + 0.1 * Math.sin(a * 2 + seed) + 0.07 * Math.sin(a * 3 + seed * 2.3) + 0.04 * Math.sin(a * 7 + seed * 5);
   return {
-    material: mat,
+    material: mat, pieces,
     /** 0 is open water, 1 is ice. */
     set ice(k) { u.ice.value = k; },
     /** How far the bank is from the middle, for putting reeds and stones on it. */

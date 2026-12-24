@@ -6,6 +6,8 @@ import { createKit, matt, seeded, speck } from '../scenery/kit.js';
 import { ringStones } from '../../core/trip/trip.js';
 import { kindOf } from '../../core/trip/mountain.js';
 import { FUNDS, FUND_COLORS } from '../../core/vec.js';
+import { high } from '../heights.js';
+import { createShows } from './shows.js';
 
 export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const T = db.trip, rand = seeded(909), group = new THREE.Group(), [rx, rz] = T.ring.at; group.visible = false; scene.add(group);
@@ -21,7 +23,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const signs = new THREE.Mesh(G.geometry(), glowMat); group.add(K.mesh(matt()), signs);
 
   // ---- What the drone has just tagged: a beam of light over it, which shoots up and thins out -----
-  const beams = [], BEAM = 1.5;
+  const beams = [], BEAM = 1.5, shows = createShows(scene, D); let was = null;
   function beam(b, t) {
     b.from ??= t; const k = (t - b.from) / BEAM, [x, , z] = b.pos; if (k >= 1 || k < 0) return false;
     const up = 13 * Math.min(1, k * 6), thin = (1 - k) ** 1.5, w = Math.min(0.5, 0.2 + b.radius * 0.12);
@@ -37,14 +39,16 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     if (wake > 0) D.shine(x, 1.4, z, '#8fe8ff', 30 * wake);
   }
 
-  const show = { sync(sim, t) {
-    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; if (!mode) { beams.length = 0; return; }
+  const show = { shows, sync(sim, t) {
+    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; group.position.y = mode ? high(rx, rz) : 0; if (mode !== was) { was = mode; shows.clear(); } if (!mode) { beams.length = 0; return; }
     for (let i = beams.length - 1; i >= 0; i--) if (!beam(beams[i], t)) beams.splice(i, 1);
     const w = mode.waking, wake = w && !w.gate ? w.t / T.ring.seconds : 0, open = mode.ringOpen, me = mode.drone.eyes().pos;
     glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;
     if (open) {
       stir(rx, rz, T.ring.radius, wake, t);
     }
+    // What is rare can be seen from a little way off.
+    for (const f of mode.field.finds) if (!f.taken && f.id === db.mountain.lift && Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]) < 38) shows.keep(`h${f.seed}`, 'loot', f.pos, { tint: '#ff8ac8', size: 0.9 });
     // Old gates: a light under those that are awake, and the same stir as in the ring while one wakes.
     for (const g of mode.wilds.gates) { if (Math.hypot(g.pos[0] - me[0], g.pos[2] - me[2]) > 90) continue; const k = w?.gate === g ? w.t / T.ring.seconds : 0; if (k || g.awake) stir(g.pos[0], g.pos[2], db.lands.gates.reach, k, t); }
     for (const s of mode.sites) {
@@ -62,21 +66,29 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     const p = e.pos, color = e.status ? db.effects[e.status].color : '#d8c8a8', me = sim.player.pos, close = p ? Math.max(0, 1 - Math.hypot(p[0] - me[0], p[2] - me[2]) / 18) : 0;
     if (e.what === 'tagged') { beams.push({ pos: p, radius: e.radius, from: null }); bursts.hoop(p, e.radius * 1.7, '#4fd2ff', 0.75); bursts.hoop(p, e.radius, '#d8f6ff', 0.5); bursts.spray(16, 'ember', [p[0], 0.3, p[2]], e.radius, 4.5, () => ({ from: 0.06 + rand() * 0.07, to: 0.015, life: 0.7 + rand() * 0.6, drag: 1.2, color: '#8fe8ff' }), e.radius * 0.5); }
     else if (e.what === 'level') {
+      if (shows.play('levelup', p, { size: 0.85 + e.level * 0.05, second: color })) { bursts.hoop(p, e.radius, '#fff0b0', 0.42); jolt(0.25 * close); return; }
       bursts.hoop(p, e.radius, '#fff0b0', 0.42); bursts.hoop(p, e.radius * 0.6, color, 0.5); bursts.strong([p[0], 0.7, p[2]]); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
       bursts.spray(26, 'ember', [p[0], 0.2, p[2]], 1.6, 5.5, () => ({ from: 0.05 + rand() * 0.07, to: 0.01, life: 0.7 + rand() * 0.6, drag: 1.6, pull: 1, color: rand() > 0.5 ? '#ffe28a' : color }), 0.5); jolt(0.25 * close);
     } else if (e.what === 'evolved') { // higher floors make a bigger moment of it
-      const up = FUND_COLORS[FUNDS[kindOf(db, e.species).up]], much = 1 + e.floor * 0.3; bursts.hoop(p, e.radius * 0.7, '#ffffff', 0.35); bursts.hoop(p, e.radius * 1.2, color, 0.6); bursts.strong([p[0], 0.7, p[2]]); bursts.twinkle(p, '#fff4c8'); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
+      const up = FUND_COLORS[FUNDS[kindOf(db, e.species).up]], much = 1 + e.floor * 0.3; if (shows.play('sunbeam', p, { size: 0.9 + e.floor * 0.08, tint: e.floor ? up : '#fff0b8' })) { shows.play('leafwhirl', p, { tint: '#ffd9ec', second: color }); bursts.hoop(p, e.radius, color, 0.6); jolt(0.3 * close); return; } bursts.hoop(p, e.radius * 0.7, '#ffffff', 0.35); bursts.hoop(p, e.radius * 1.2, color, 0.6); bursts.strong([p[0], 0.7, p[2]]); bursts.twinkle(p, '#fff4c8'); if (e.status) bursts.status(e.status, [p[0], 0.7, p[2]]);
       bursts.spray(Math.round(24 * much), 'ember', [p[0], 0.3, p[2]], 1.4 * much, 6.5, () => ({ from: 0.05 + rand() * 0.08, to: 0.01, life: 0.8 + rand() * 0.7, drag: 1.5, pull: 1, color: e.floor && rand() > 0.5 ? up : rand() > 0.5 ? '#fff0b8' : color }), 0.5); jolt(0.3 * close);
     } else if (e.what === 'knack') {
-      bursts.hoop(p, e.radius, color, 0.34); if (e.status) bursts.status(e.status, [p[0], 0.5, p[2]]); landing(e.status, !e.status, p, e.radius * 0.75); jolt(0.2 * close);
-    } else if (e.what === 'tossed') { bursts.hoop(p, e.radius, color, 0.36); landing(e.status, e.smash, p, e.radius); jolt((e.smash ? 0.5 : 0.25) * close); }
+      bursts.hoop(p, e.radius, color, 0.34); if (shows.area(e.status || 'smash', p, e.radius)) { jolt(0.2 * close); return; } if (e.status) bursts.status(e.status, [p[0], 0.5, p[2]]); landing(e.status, !e.status, p, e.radius * 0.75); jolt(0.2 * close);
+    } else if (e.what === 'tossed') { bursts.hoop(p, e.radius, color, 0.36); if (!shows.area(e.smash ? 'smash' : e.status, p, e.radius) || e.status === 'wet' || e.status === 'charged') landing(e.status, e.smash, p, e.radius); jolt((e.smash ? 0.5 : 0.25) * close); }
     else if (e.what === 'levelLost') { bursts.hoop(p, 1.3, '#ff8a7a', 0.36); bursts.spray(12, 'ember', [p[0], 0.6, p[2]], 2.2, 2.6, () => ({ from: 0.07, to: 0.01, life: 0.5 + rand() * 0.3, drag: 1.5, pull: 5, color: rand() > 0.5 ? '#ff8a7a' : '#ffd28a' }), 0.3); bursts.spray(5, 'smoke', [p[0], 0.4, p[2]], 1, 0.7, { from: 0.15, to: 0.5, life: 0.5, drag: 3, color: '#e8d8c8', fade: 0.6 }); jolt(0.25 * close); }
     else if (e.what === 'outCold') { bursts.hoop(p, 2, '#ff8a7a', 0.5); bursts.spray(12, 'smoke', [p[0], 0.4, p[2]], 1.6, 1, { from: 0.2, to: 0.8, life: 0.8, drag: 3, color: '#b8a8a0', fade: 0.7 }); jolt(0.45 * close); }
+    else if (e.what === 'awake' && shows.play('heal', p)) return;
     else if (e.what === 'awake') { bursts.twinkle(p, '#a8ffcc'); bursts.hoop(p, 1.6, '#8ff0b8', 0.5); }
     else if (e.what === 'ate') bursts.twinkle([p[0], e.size * 0.8, p[2]], '#8ff0b8');
     else if (e.what === 'jump') bursts.bolt(e.from, e.to, e.color, 0.8);
-    else if (e.what === 'freed') { bursts.spray(18, 'crystal', p, 3, 3, () => ({ from: 0.1 + rand() * 0.12, to: 0.04, life: 0.8, pull: 11, spin: 9, floor: true, color: '#ffa0dc' })); bursts.twinkle(p, '#a8ffcc'); }
+    else if (e.what === 'freed') { shows.play('befriend', p, { size: 1.2 }); bursts.spray(18, 'crystal', p, 3, 3, () => ({ from: 0.1 + rand() * 0.12, to: 0.04, life: 0.8, pull: 11, spin: 9, floor: true, color: '#ffa0dc' })); bursts.twinkle(p, '#a8ffcc'); }
+    else if (e.what === 'rescued' && shows.play('hearts', p)) return;
     else if (e.what === 'rescued') { bursts.twinkle(p, '#a8ffcc'); bursts.strong([p[0], 0.7, p[2]]); }
+    else if (e.what === 'found') shows.play('pickup', p, { up: 0.3, tint: e.id === db.mountain.lift ? '#ff9ad0' : null });
+    else if (e.what === 'felled' && e.foe === 'nest') shows.play('crystals', p, { size: 1.5, tint: '#ff6a5a', second: '#ffb46a' });
+    else if (e.what === 'felled' && e.size >= 1) shows.play('defeated', [p[0], 0, p[2]], { size: e.size });
+    else if (e.what === 'slam') shows.area('smash', p, e.radius);
+    else if (e.what === 'howl' && !e.calm) shows.play('dread', p, { size: e.radius / 2.6 });
     else if (e.what === 'waking') { bursts.hoop(p, e.gate ? db.lands.gates.reach : T.ring.radius, '#8fe8ff', 0.6); jolt(0.3); }
   } };
 

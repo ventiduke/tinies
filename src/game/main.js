@@ -293,7 +293,7 @@ async function boot() {
 
     const pressed = input.takePressed();
     if (pressed.has('Backquote')) debug.toggle();
-    if (pressed.has('KeyH')) hud.toggleHelp();
+    if (pressed.has('KeyH')) { if (sim.mode?.id === 'trip') modeHud.toggleKeys(); else hud.toggleHelp(); }
     if (pressed.has('KeyJ')) { journalView.toggle(); if (journalView.open) input.releaseLock(); }
     const free = !debug.open && !journalView.open && !panelOpen();
     const testing = mode === 'run' && !!sim.mode, playing = mode === 'run' && free && !testing, atHome = mode === 'home' && free, fighting = testing && free && sim.mode.state === 'play';

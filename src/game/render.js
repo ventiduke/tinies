@@ -12,6 +12,7 @@ import { createWildLand } from './wild/land.js';
 import { createThings, createMaterials } from './wild/things.js';
 import { createAtmosphere } from './scenery/atmosphere.js';
 import { shared } from './scenery/kit.js';
+import { high, afloat, followLand } from './heights.js';
 import { createPlayer, sackState } from './player.js';
 import { placeholderBody } from './creatureBody.js';
 import { flap } from './models.js';
@@ -51,7 +52,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const lamps = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 12, 1.6); scene.add(l); return l; });
 
   // The wild and home each sit in one group, and only the one you are in is shown.
-  const wild = createWildLand(db), materials = createMaterials(db), things = createThings(db, materials);
+  const wild = createWildLand(db, air), materials = createMaterials(db), things = createThings(db, materials);
   const wildGroup = new THREE.Group();
   wildGroup.add(wild.group, things.group);
   scene.add(wildGroup);
@@ -116,16 +117,16 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       wildGroup.visible = !atHome;
       yard.group.visible = atHome;
       air.set(tod);
-      setLight(tod, air.toSun);
+      setLight(tod, air.toSun); trip?.shows.light(tod, air.toSun); if (!atHome) trip?.shows.load(renderer, camera);
       setLamps(atHome ? yard.lamps : wild.lamps[tod]);
       if (!atHome) wild.set(tod);
     }
-    const world = sim.yard ? null : sim.mode?.world ?? null, eyes = sim.mode?.drone?.eyes?.() || sim.player;
+    const world = sim.yard ? null : sim.mode?.world ?? null, eyes = sim.mode?.drone?.eyes?.() || sim.player; air.reach(world ? 1.75 : 1);
     if (!sim.yard) {
       if (world !== shownWorld) { shownWorld = world; wild.enter(world, tod); if (!world) setLamps(wild.lamps[tod]); wild.follow(eyes.pos, null, 0, true); } else wild.follow(sim.player.pos, eyes.pos, dt, steady, sim.mode?.wilds?.gates);
       const list = wild.lampsAt(sim.player.pos, tod, dt); if (list) setLamps(list);
       lamps[0].intensity = sim.lantern ? (tod === 'night' ? 60 : 12) * (0.92 + 0.08 * Math.sin(time * 9)) : 0;
-      if (sim.lantern) { lamps[0].position.set(sim.lantern.pos[0], 0.9, sim.lantern.pos[2]); lamps[0].color.set(things.lanternColor); lamps[0].distance = 16; }
+      if (sim.lantern) { lamps[0].position.set(sim.lantern.pos[0], 0.9 + high(sim.lantern.pos[0], sim.lantern.pos[2]), sim.lantern.pos[2]); lamps[0].color.set(things.lanternColor); lamps[0].distance = 16; }
       // Tall grass gives way around whoever and whatever is in it.
       wild.part([{ pos: sim.player.pos, radius: 0.5 }, ...sim.agents, ...(field?.crowd(sim) || []), ...things.nodes.filter((v) => !v.n.taken).map((v) => ({ pos: v.n.pos, radius: 0.35 })), ...(sim.wild?.husks || []).filter((h) => !h.taken), ...(sim.lantern ? [{ pos: sim.lantern.pos, radius: 0.4 }] : []), ...(aimed ? [{ pos: aimed, radius: 0.8 }] : [])], camera);
     } else lamps[0].intensity = yard.lamps[0][4] * (0.85 + 0.15 * Math.sin(time * 11) * Math.sin(time * 7.3));
@@ -200,11 +201,12 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const joy = v.petted < 0.9 ? Math.abs(Math.sin((v.petted / 0.9) * Math.PI * 2)) * 0.32 * (1 - v.petted * 0.6) : 0;
       // A hit pushes the drawing a little, never the creature itself.
       const give = Math.max(0, 1 - dt * 11); v.push[0] *= give; v.push[1] *= give; v.flash = Math.max(0, v.flash - dt);
-      v.group.position.set(a.pos[0] + v.push[0], a.pos[1] + sink + joy, a.pos[2] + v.push[1]);
+      const px = a.pos[0] + v.push[0], pz = a.pos[2] + v.push[1], py = a.pos[1] + sink + joy; v.group.position.set(px, py + afloat(px, pz, v.body.h * 0.45), pz);
       v.group.rotation.y = a.yaw;
       v.group.scale.setScalar(sizeMultiplier(a.rt));
       const cloaked = isCloaked(a.rt);
       if (v.side !== a.faction || v.sideHome !== !!sim.yard) { v.side = a.faction; v.sideHome = !!sim.yard; for (const s of v.skins) (s.mat.userData.side ||= { value: new THREE.Color() }).value.set(sim.yard ? 0x000000 : SIDE_EDGE[a.faction] ?? 0x000000); }
+      if (a.state === 'active' && sim.ground && a.pos[1] < 1.2) stands(a.pos, a.radius, time);
       if (a.state === 'active' && !sim.yard) floor.side(a.faction, a.pos[0], a.pos[2], a.radius * 1.15, a.faction === 'player' ? 0 : time * 0.25);
       const alive = sim.unitsAlive(a);
       const moving = Math.hypot(a.vel[0], a.vel[2]) > 0.3;
@@ -219,8 +221,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
         if (u.userData.wing) u.userData.wing.rotation.z = Math.sin(time * 22 + u.userData.phase) * 0.5;
       });
       // Tint: frozen solid goes icy, stunned flickers.
-      const st = activeStatuses(a.rt), wet = st.some((q) => q.id === 'wet' && !q.innate);
-      const frozen = a.rt.frozenLock > 0, struck = v.flash > 0, flash = struck || (!frozen && a.rt.stun > 0 && Math.sin(time * 40) > 0);
+      const st = activeStatuses(a.rt), wet = st.some((q) => q.id === 'wet' && !q.innate) || a.on?.wet > 0;
+      const frozen = a.rt.frozenLock > 0 || a.on?.frozen > 0, struck = v.flash > 0, flash = struck || (!frozen && (a.rt.stun > 0 || a.numb) && Math.sin(time * 40) > 0);
       for (const s of v.skins) {
         s.mat.transparent = cloaked || s.transparent;
         s.mat.opacity = cloaked ? 0.3 : s.opacity;
@@ -237,8 +239,9 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       // Statuses sit on the body. One it is born with shows quietly.
       if (a.state !== 'active' || a.burrowed) continue;
       const b = v.body, grown = v.group.scale.x, cos = Math.cos(a.yaw), sin = Math.sin(a.yaw);
-      b.x = v.group.position.x; b.y = v.group.position.y; b.z = v.group.position.z; b.yaw = a.yaw; b.held = frozen; b.spots.length = 0;
+      b.x = px; b.y = py; b.z = v.group.position.z; b.yaw = a.yaw; b.held = frozen; b.spots.length = 0;
       for (let i = 0; i < Math.min(alive, b.all.length); i++) { const [x, z] = b.all[i], w = b.turned[i]; w[0] = (x * cos + z * sin) * grown; w[1] = (-x * sin + z * cos) * grown; b.spots.push(w); }
+      if (b.spots.length && a.on) for (const id in a.on) if (a.on[id] > 0) drawStatus(D, floor, id, id === 'frozen' ? 0.5 : a.on.frozen > 0 ? 0.2 : 0.8, b, time); // in the ice nothing else shows much
       if (b.spots.length) for (const q of st) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, b, time);
     }
     for (const id of [...views.keys()]) if (!seen.has(id)) dropAgent(id);
@@ -271,10 +274,18 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   // ---- The player's own statuses, and dust under running feet -------------------------------
   const me = { x: 0, y: 0, z: 0, r: 0.42, h: 1.35, f: 0.42, yaw: 0, seed: 2, spots: [[0, 0]], held: false };
   let run = 0, wasUp = false;
+  /** Where somebody touches the land of a trip: a soft shadow, or rings on the water. */
+  function stands(pos, r, time) {
+    const deep = -high(pos[0], pos[2]);
+    if (deep > 0.08) for (let i = 0; i < 2; i++) { const f = (time * 0.7 + pos[0] * 0.1 + i * 0.5) % 1; floor.mark('ring', pos[0], pos[2], r * 1.1 + f * 0.9, '#e6faff', { strength: 0.75 * (1 - f) }); }
+    else floor.mark('shade', pos[0], pos[2], r * 1.7 + 0.1, '#000000', { strength: sim.wild?.time === 'night' ? 0.62 : 0.34 });
+  }
   function syncPlayerMarks(time, dt) {
     const p = sim.player, up = !p.onGround;
     if (p.state !== 'active') return;
+    if (sim.ground && !up) stands(p.pos, 0.5, time);
     [me.x, me.y, me.z] = p.pos; me.yaw = p.face ?? p.yaw; me.held = p.rt.frozenLock > 0;
+    const on = sim.mode?.field?.on; for (const id in on || {}) if (on[id] > 0) drawStatus(D, floor, id, 0.9, me, time);
     for (const q of activeStatuses(p.rt)) drawStatus(D, floor, q.id, q.innate ? 0.05 : q.strength, me, time);
     run += up ? 0 : Math.hypot(p.vel[0], p.vel[2]) * dt;
     if (run > 1.6) { run = 0; bursts.dust(p.pos, 2, 0.45); }
@@ -320,7 +331,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
       const near = Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]);
       jolt = Math.max(jolt, (SHAKE[e.id] || 0) * Math.max(0, 1 - near / 14));
       const P = db.effects[e.id].params;
-      bursts.react(e.id, e.pos, { reach: P.blast ? P.blast.radius : 2, chain: e.chain });
+      if (!(sim.mode?.id === 'trip' && trip.shows.react(e.id, e.pos, P.blast ? P.blast.radius : 2))) bursts.react(e.id, e.pos, { reach: P.blast ? P.blast.radius : 2, chain: e.chain });
     } else if (e.type === 'hit') {
       if (!e.sourceId || !e.pos) return;
       const v = views.get(e.targetId), from = sim.byId(e.sourceId) || (e.sourceId === sim.player.id ? sim.player : null);
@@ -350,9 +361,9 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   // ---- Frame ------------------------------------------------------------------------------
   const tmp = new THREE.Vector3();
 
-  /** Project a world position to screen pixels; returns null if behind the camera. */
+  /** Project a world position (its height counted from the ground) to screen pixels; returns null if behind the camera. */
   function project(pos) {
-    tmp.set(pos[0], pos[1], pos[2]).project(camera);
+    tmp.set(pos[0], pos[1] + afloat(pos[0], pos[2]), pos[2]).project(camera);
     if (tmp.z > 1 || tmp.z < -1) return null;
     return { x: (tmp.x * 0.5 + 0.5) * canvas.clientWidth, y: (-tmp.y * 0.5 + 0.5) * canvas.clientHeight };
   }
@@ -374,7 +385,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const boom = { height: NEAR.height, side: 0, back: NEAR.back, at: [0, 0, 0], world: null };
   /** How far one can go from a point before something solid is in the way. */
   function clearFor(from, dir, far) {
-    const hits = (d) => inside(sim.solids, [from[0] + dir[0] * d, Math.max(0.3, from[1] + dir[1] * d), from[2] + dir[2] * d], 0.3);
+    const hits = (d) => { const x = from[0] + dir[0] * d, z = from[2] + dir[2] * d, up = from[1] + dir[1] * d - high(x, z); return (sim.ground && (up < 0.35 || (d > 1.6 && wild.squares.leaves(x, up, z)))) || inside(sim.solids, [x, Math.max(0.3, up), z], 0.3); };
     for (let d = 0.2; d <= far; d += 0.2) if (hits(d)) { let a = d - 0.2, b = d; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (hits(m)) b = m; else a = m; } return Math.max(0, a); } // to the centimetre, or the camera would hop
     return far;
   }
@@ -389,7 +400,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const time = sim.time;
     const p = sim.player;
     playerView.visible = p.state === 'active';
-    playerView.position.set(...p.pos);
+    const me_ = afloat(p.pos[0], p.pos[2], 0.75) + p.pos[1]; playerView.position.set(p.pos[0], me_, p.pos[2]);
     const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : 0x000000);
@@ -402,11 +413,11 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const aim = sim.aimDirection();
     const rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw);
     // With a rock or a wall behind the player it comes closer at once, and drifts back out afterwards.
-    let eye = sim.eye || NEAR, stand = p.pos;
+    let eye = sim.eye || NEAR, stand = [p.pos[0], me_, p.pos[2]]; const at_ = stand;
     if (p.face != null) {
       const world = sim.mode || sim.yard, snap = boom.world !== world || Math.hypot(p.pos[0] - boom.at[0], p.pos[2] - boom.at[2]) > 3, ease = snap ? 1 : 1 - Math.exp(-9 * dt); boom.world = world;
       for (const k of ['height', 'side', 'back']) boom[k] += (eye[k] - boom[k]) * ease;
-      for (let i = 0; i < 3; i++) boom.at[i] += (p.pos[i] - boom.at[i]) * (snap ? 1 : 1 - Math.exp(-(i === 1 ? 7 : 16) * dt));
+      for (let i = 0; i < 3; i++) boom.at[i] += (at_[i] - boom.at[i]) * (snap ? 1 : 1 - Math.exp(-(i === 1 ? 9 : 16) * dt));
       eye = boom; stand = boom.at;
     } else boom.world = null;
     const shoulder = eye.side > 0.01 ? clearFor([stand[0], stand[1] + eye.height, stand[2]], [rx, 0, rz], eye.side) : 0;
@@ -415,40 +426,40 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     camDist = room < camDist ? room + (camDist - room) * Math.exp(-22 * dt) : camDist + (room - camDist) * (1 - Math.exp(-4 * dt));
     const dist = camDist;
     if (dist < 1.4 && !fixed) playerView.visible = false; // too close to see past
-    camera.position.set(focus[0] - aim[0] * dist, Math.max(0.3, focus[1] - aim[1] * dist), focus[2] - aim[2] * dist);
+    const cx = focus[0] - aim[0] * dist, cz = focus[2] - aim[2] * dist; camera.position.set(cx, Math.max(0.3 + Math.max(0, high(cx, cz)), focus[1] - aim[1] * dist), cz);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
     // Through the drone: its own place, its own look, and a wider picture.
     const drone = sim.mode?.drone?.flying ? sim.mode.drone : null, wide = drone ? 72 : 60;
     if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
     if (drone) {
       const cp = Math.cos(drone.pitch); boom.world = null;
-      camera.position.set(...drone.pos); camera.lookAt(drone.pos[0] + Math.sin(drone.yaw) * cp, drone.pos[1] + Math.sin(drone.pitch), drone.pos[2] + Math.cos(drone.yaw) * cp);
+      const dy = drone.pos[1] + high(drone.pos[0], drone.pos[2]); camera.position.set(drone.pos[0], dy, drone.pos[2]); camera.lookAt(drone.pos[0] + Math.sin(drone.yaw) * cp, dy + Math.sin(drone.pitch), drone.pos[2] + Math.cos(drone.yaw) * cp);
       playerView.visible = p.state === 'active';
     } else shake(dt, time);
     if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
 
-    D.begin(); floor.begin(); D.eye.copy(camera.position);
+    followLand(sim.yard ? null : sim.mode?.world ?? null, camera.position.x, camera.position.z); D.begin(); floor.begin(); D.eye.copy(camera.position);
     const throws = !sim.mode || !!sim.mode.def.aims || ring != null; if (ring != null) charge = ring;
     const land = sim.throwLanding(charge ?? sim.mode?.def.aims ?? 1);
-    aimed = charge != null ? land : null;
+    aimed = charge != null ? land : null; const careless = !!sim.mode?.careless; // somebody of ours stands there
     const far = Math.hypot(land[0] - camera.position.x, land[2] - camera.position.z);
     floor.landing(throws && !sim.yard && p.state === 'active', land[0], land[2], charge, time, far);
     if (throws && aimed && !sim.yard && p.state === 'active') {
       // A marker hangs over the spot, because from behind the player the ring itself is seen almost edge-on.
       const s = Math.max(0.6, far / 15), y = s * 1.7 + Math.sin(time * 7) * 0.1 * s;
-      D.draw('marker', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], '#ffe24a', [Math.PI, time * 2, 0]);
+      D.draw('marker', land[0], y, land[2], [s * 1.5, s * 0.95, s * 1.5], careless ? '#ff5a3a' : '#ffe24a', [Math.PI, time * 2, 0]);
       D.glow(land[0], y - s * 0.4, land[2], s * 0.9, '#ffd24a', 0.35);
       // How far the chosen creature's entrance will reach.
-      if (reach || throwing?.move?.radius) floor.circle(land[0], land[2], reach || throwing.move.radius, 0, '#ffe24a', 0.9);
+      if (reach || throwing?.move?.radius) floor.circle(land[0], land[2], reach || throwing.move.radius, 0, careless ? '#ff5a3a' : '#ffe24a', 0.9);
     }
 
     shared.time.value = time;
-    shared.focus.value.set(p.pos[0], p.pos[1] + 1.1, p.pos[2]);
+    shared.focus.value.set(p.pos[0], me_ + 1.1, p.pos[2]);
     if (drone) camera.getWorldDirection(shared.focus.value).add(camera.position); // nothing is hidden but what is right in front of it
     syncWorld(time, dt);
     // Shadows cover the ground ahead of the camera, where the eye is.
     camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > 1e-6) tmp.normalize();
-    air.follow(camera, fixed ? tmp.multiplyScalar(10).add(camera.position).setY(0) : tmp.multiplyScalar(11).add(shared.focus.value).setY(0), time);
+    tmp.multiplyScalar(fixed ? 10 : 11).add(fixed ? camera.position : shared.focus.value); air.follow(camera, tmp.setY(Math.max(0, high(tmp.x, tmp.z))), time);
     syncAgents(time, dt);
     field?.sync(sim, time, dt); trip?.sync(sim, time);
     if (item) staff.draw(D, F.twirl ? db.modes.order[F.twirl.id].color : db.modes.item[item].color, dt, !!F.twirl || F.sinceAttack < 0.3);
@@ -457,6 +468,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     syncShots(time, dt);
     bursts.draw(D, floor, dt);
     camera.updateMatrixWorld(); turnLight(camera);
+    if (trip) jolt = Math.max(jolt, trip.shows.step(dt, camera) * 0.5);
     D.end(camera, dt); floor.end();
     renderer.render(scene, camera);
   }
@@ -468,7 +480,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     let best = null, bestA = maxAngle;
     for (const a of sim.agents) {
       if (a.state !== 'active') continue;
-      const dx = a.pos[0] - camera.position.x, dy = a.pos[1] + a.radius - camera.position.y, dz = a.pos[2] - camera.position.z;
+      const dx = a.pos[0] - camera.position.x, dy = a.pos[1] + high(a.pos[0], a.pos[2]) + a.radius - camera.position.y, dz = a.pos[2] - camera.position.z;
       const d = Math.hypot(dx, dy, dz);
       if (d < 0.5 || d > 45) continue;
       const cos = (dx * aim[0] + dy * aim[1] + dz * aim[2]) / d;

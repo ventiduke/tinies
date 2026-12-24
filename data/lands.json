@@ -1,5 +1,14 @@
 {
+  "version": 2,
   "cell": 60,
+  "relief": {
+    "base": 7, "near": 0.4, "calm": [70, 230], "blend": 46, "lake": 1.2, "heat": 190,
+    "hill": [6, 92], "big": [14, 230], "ridge": [46, 260], "range": [1, 560], "fine": [0.5, 17],
+    "middle": { "gate": 7.5, "sunlitClearing": 2.6, "tallGrass": 4.2, "marsh": 1, "ashField": 5.2, "shadedRocks": 9.5, "ring": 4 },
+    "river": { "beside": 92, "apart": 330, "lean": 0.3, "half": 6, "deep": 1.05, "ford": 24, "valley": 46, "bends": [[34, 71], [15, 31]] },
+    "pad": 16, "slope": 0.3, "steep": 1.15, "climb": { "up": 0.6, "down": 0.14, "least": 0.42, "water": 0.5, "deep": 0.75 }, "step": 1.5
+  },
+  "look": { "every": 3, "high": [9, 15], "top": 5.5, "band": [11, 25], "sees": 150 },
   "map": { "walk": 26, "fly": 34, "there": 7 },
   "woods": [
     { "id": "pine", "name": "Pine wood", "color": "#2f6440" },
@@ -8,22 +17,31 @@
     { "id": "maple", "name": "Red wood", "color": "#c8552c" },
     { "id": "blossom", "name": "Blossom wood", "color": "#e79ab8" }
   ],
-  "names": { "middle": "The first gate", "gate": "Old gate" },
+  "names": { "middle": "The first gate", "gate": "Old gate", "bank": "The river", "look": "Lookout" },
   "gates": { "every": 6, "inner": 4, "clear": 11, "start": 8, "reach": 3.4 },
   "share": { "mark": 0.28, "woods": 0.55 },
   "nest": 0.72,
   "jitter": 12,
   "radius": [11.5, 15],
-  "trees": { "land": [7, 15], "mark": [8, 16], "gate": [8, 14], "woods": [30, 42], "apart": 3.2, "size": [0.85, 1.6], "trunk": 0.34, "groves": [2, 4], "spread": 9 },
-  "bushes": { "land": [4, 9], "mark": [4, 9], "gate": [3, 7], "woods": [9, 16], "size": [0.8, 1.6] },
-  "food": [4, 7],
-  "finds": { "land": 2, "mark": 1, "woods": 2, "woodsOf": ["glowResin", "bitterroot", "shadeMoss", "stoneDust"] },
+  "trees": { "land": [7, 15], "mark": [8, 16], "gate": [8, 14], "bank": [7, 14], "look": [6, 12], "woods": [30, 42], "apart": 3.2, "size": [0.85, 1.6], "trunk": 0.34, "groves": [2, 4], "spread": 9 },
+  "bushes": { "land": [4, 9], "mark": [4, 9], "gate": [3, 7], "bank": [6, 12], "look": [4, 8], "woods": [9, 16], "size": [0.8, 1.6] },
+  "food": [2, 4],
+  "finds": { "land": 2, "mark": 1, "woods": 2, "bank": 2, "look": 1, "woodsOf": ["glowResin", "bitterroot", "shadeMoss", "stoneDust"] },
+  "meets": [
+    { "id": "nobody", "share": [4, 2, 1] },
+    { "id": "patrol", "share": [2, 2, 2], "walks": true, "who": { "shard": 5 } },
+    { "id": "hunters", "share": [0.6, 2, 2.4], "walks": true, "who": { "shard": 6, "spitter": 1 } },
+    { "id": "sleeper", "share": [0.7, 1.4, 1.4], "who": { "brute": 1 }, "finds": 2 },
+    { "id": "singers", "share": [0.3, 1.2, 1.6], "who": { "howler": 1, "shard": 5 }, "finds": 1 },
+    { "id": "oldOne", "share": [0, 0.5, 1.4], "who": { "brute": 1 }, "tough": 2, "hearts": 1 },
+    { "id": "feast", "share": [0.7, 0.7, 0.7], "who": {}, "food": 6 }
+  ],
   "awake": 78,
   "asleep": 112,
   "tiers": [
-    { "id": "near", "name": "Near", "from": 0, "tough": 1, "bite": 1, "hearts": 0, "cache": 0, "more": 0, "raid": 1 },
-    { "id": "middle", "name": "Farther out", "from": 120, "tough": 1.7, "bite": 1.35, "hearts": 1, "cache": 1, "more": 1, "raid": 1.4 },
-    { "id": "far", "name": "The far wild", "from": 185, "tough": 3, "bite": 2, "hearts": 2, "cache": 2, "more": 2, "raid": 2 }
+    { "id": "near", "name": "Near", "from": 0, "tough": 1, "bite": 1, "hearts": 0, "cache": 0, "more": 0, "raid": 1, "hurry": 1 },
+    { "id": "middle", "name": "Farther out", "from": 120, "tough": 1.7, "bite": 1.35, "hearts": 1, "cache": 1, "more": 1, "raid": 1.4, "hurry": 1.35 },
+    { "id": "far", "name": "The far wild", "from": 185, "tough": 3, "bite": 2, "hearts": 2, "cache": 2, "more": 2, "raid": 2, "hurry": 1.8 }
   ],
   "marks": [
     {

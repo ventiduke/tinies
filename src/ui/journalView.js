@@ -125,7 +125,7 @@ export function createJournalView(parent, ctx) {
     const right = page === 'notes' ? notes() : h('div', 'map-page', canvas, h('p', 'hint', `${seen ? 'Bright regions are reactions you have observed.' : 'Fogged. Regions appear as you observe reactions.'} Dots are the creatures you own. Drag to turn.`));
     const shut = button([h('kbd', '', 'J'), 'Close'], () => api.toggle(false), 'quiet shut');
     swap(root, h('section', 'book', shut,
-      h('div', 'leaf', h('h2', '', 'Journal'), scroller('reactions', 'reactions', db.reactions.map(reaction))),
+      h('div', 'leaf', h('h2', '', 'Journal'), h('p', 'hint', 'What you have seen happen out there. It fills in as you watch.'), scroller('reactions', 'reactions', db.reactions.map(reaction))),
       h('div', 'leaf right', tabs, right)));
   }
 

@@ -4,10 +4,11 @@
 
 import { about, known } from '../core/trip/map.js';
 import { createWorld } from '../core/trip/world.js';
+import { waterAt } from '../core/trip/ground.js';
 import { h, button, sheet } from './parts.js';
 import { icon, iconPath } from './icons.js';
 
-const NS = 'http://www.w3.org/2000/svg', GRASS = ['#a8be73', '#a4bb6f'];
+const NS = 'http://www.w3.org/2000/svg';
 const TREES = { sunlitClearing: '#7f9f45', tallGrass: '#5d8a3e', marsh: '#6d9a63', ashField: '#6b5f58', shadedRocks: '#3f6b4c' };
 /** How a landmark looks from the side, on a field of 24 with its foot at 21: pairs of points and colour. */
 const MARKS = {
@@ -20,6 +21,19 @@ const MARKS = {
 };
 const poly = (points, fill, more = '') => `<polygon points="${points}" fill="${fill}"${more}/>`;
 const n1 = (v) => v.toFixed(1);
+const DOTS = 30, mixed = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), PAPER = { low: [168, 190, 115], dry: [190, 178, 120], stone: [150, 146, 138], snow: [240, 240, 236], water: [92, 156, 184], deep: [70, 128, 162] };
+/** The lie of the land in a square as a small picture, lit from the upper left: hills, bare tops, rivers. */
+const sheets = new Map();
+function landPicture(w, c) {
+  const id = `${w.seed} ${c.key}`; if (sheets.has(id)) return sheets.get(id);
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), step = (c.box[2] - c.box[0]) / DOTS; canvas.width = canvas.height = DOTS; const img = pen.createImageData(DOTS, DOTS);
+  for (let j = 0; j < DOTS; j++) for (let i = 0; i < DOTS; i++) {
+    const x = c.box[0] + (i + 0.5) * step, z = c.box[1] + (j + 0.5) * step, y = w.heightAt(x, z), sea = waterAt(w, x, z), light = 1 + Math.max(-0.4, Math.min(0.28, (w.heightAt(x + 1.5, z + 1.5) - w.heightAt(x - 1.5, z - 1.5)) * 0.13));
+    let color = sea ? mixed(PAPER.water, PAPER.deep, Math.min(1, -y / 1.5)) : y < 14 ? mixed(PAPER.low, PAPER.dry, Math.max(0, (y - 5) / 9)) : y < 26 ? mixed(PAPER.dry, PAPER.stone, (y - 14) / 12) : mixed(PAPER.stone, PAPER.snow, Math.min(1, (y - 26) / 8));
+    const k = (j * DOTS + i) * 4; for (let n = 0; n < 3; n++) img.data[k + n] = Math.min(255, color[n] * (sea ? 1 : light)); img.data[k + 3] = 255;
+  }
+  pen.putImageData(img, 0, 0); const url = canvas.toDataURL(); sheets.set(id, url); return url;
+}
 /** An uneven round patch, always the same for the same place. */
 function blob(x, z, r, sides = 11) { const out = []; for (let i = 0; i < sides; i++) { const a = (i / sides) * Math.PI * 2, q = r * (1 + 0.1 * Math.sin(i * 2.4 + x * 0.7 + z)); out.push(`${n1(x + Math.sin(a) * q)},${n1(z + Math.cos(a) * q)}`); } return out.join(' '); }
 
@@ -36,10 +50,11 @@ export function createMapView(get) {
     if (t.id === 'tallGrass' || t.id === 'sunlitClearing') for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * 0.27 * Math.sqrt(i); s += poly(`${n1(x + Math.sin(a) * q - 1.3)},${n1(z + Math.cos(a) * q + 1.8)} ${n1(x + Math.sin(a) * q)},${n1(z + Math.cos(a) * q - 2.4)} ${n1(x + Math.sin(a) * q + 1.3)},${n1(z + Math.cos(a) * q + 1.8)}`, t.id === 'tallGrass' ? '#7dbb4e' : '#efe08a'); }
     return s;
   }
+  const lie = (c) => `<image href="${landPicture(worldNow(), c)}" x="${c.box[0] - 0.4}" y="${c.box[1] - 0.4}" width="${S + 0.8}" height="${S + 0.8}" preserveAspectRatio="none"/>`;
   function groundOf(c) {
-    if (c.middle) return poly(`${c.box[0] - 0.3},${c.box[1] - 0.3} ${c.box[2] + 0.3},${c.box[1] - 0.3} ${c.box[2] + 0.3},${c.box[3] + 0.3} ${c.box[0] - 0.3},${c.box[3] + 0.3}`, GRASS[Math.abs(c.i + c.j) % 2]);
-    const [x0, z0, x1, z1] = c.box, green = GRASS[Math.abs(c.i + c.j) % 2]; let s = poly(`${x0 - 0.3},${z0 - 0.3} ${x1 + 0.3},${z0 - 0.3} ${x1 + 0.3},${z1 + 0.3} ${x0 - 0.3},${z1 + 0.3}`, green);
-    if (c.land) s += land(c.land); else if (c.gate || c.mark) s += poly(blob(...c.at, c.radius), '#c2ab78');
+    if (c.middle) return lie(c);
+    let s = lie(c);
+    if (c.land) s += `<g opacity=".8">${land(c.land)}</g>`; else if (c.gate || c.mark) s += poly(blob(...c.at, c.radius), '#c2ab78');
     // Its real trees. Each is one point of a single shape, so a wide map stays quick.
     const color = c.wood?.color || TREES[c.land?.id] || '#5d8a3e', size = c.wood ? 3.3 : 2.4;
     return `${s}<path fill="${color}" stroke="#3b4a2c" stroke-opacity=".35" stroke-width=".5" d="${c.trees.map(({ at: [x, z] }) => `M${n1(x - size)} ${n1(z + size * 0.8)}L${n1(x)} ${n1(z - size * 1.3)}L${n1(x + size)} ${n1(z + size * 0.8)}Z`).join('')}"/>`;
@@ -61,6 +76,7 @@ export function createMapView(get) {
     let s = all.map((c) => edge(c, 9, '#e2d3ae')).join('') + all.map((c) => edge(c, 4, '#c5b27f')).join('') + all.map(groundOf).join('') + w.middle.lands.map(land).join('');
     if (picked) s += `<rect x="${picked.box[0] + 1}" y="${picked.box[1] + 1}" width="${picked.box[2] - picked.box[0] - 2}" height="${picked.box[3] - picked.box[1] - 2}" rx="3" fill="#fff6d8" fill-opacity=".18" stroke="#14282e" stroke-width="${n1(2.5 * k)}"/>`;
     for (const c of cells) if (c.mark) s += spot(c.at, Math.max(0.95, 1.7 * k), `<g transform="translate(-12 -16)">${(MARKS[c.mark.id] || MARKS.standingStones).map((q) => { const at = q.lastIndexOf(' '); return poly(q.slice(0, at), q.slice(at + 1)); }).join('')}</g>`);
+    for (const c of cells) if (c.look) s += spot(c.at, k * 0.85, sign('hill', '#f7f1e3', '#4d5a3a'));
     s += spot(w.first.at, k, sign('home', '#ffc35c', '#4a2f12'));
     for (const c of cells) if (c.gate) s += spot(c.at, k, awake.has(c.key) ? sign('gate', '#ffc35c', '#4a2f12') : sign('gate', '#8b8f98', '#eceef2'));
     if (from) s += spot(startAt(from), k, '<path d="M-6 -17h12l-6 8z" fill="#fff" stroke="#14282e" stroke-width="2"/>');
@@ -96,7 +112,7 @@ export function createMapView(get) {
       el.append(button(flagged ? 'Take the flag away' : 'Put the flag here', () => { get.onFlag(flagged ? null : picked.at.slice()); get.note(); }, flagged ? 'quiet' : '', { flag: '' }));
     } else el.append(h('h3', '', k.squares ? 'What you have seen' : 'Mostly empty, for now'), h('p', '', k.squares ? 'Click a place to see what it is, or to put your flag there.' : 'Go past the edge of the paper. The map fills in where you walk and where the drone flies.'));
     const row = (pic, text) => h('div', 'map-line', pic, text), dot = (id, cls) => h('span', `map-dot ${cls}`, icon(id));
-    el.append(h('div', 'map-lines', row(h('b', '', String(k.squares)), k.squares === 1 ? 'place seen' : 'places seen'), row(h('b', '', String(k.marks)), k.marks === 1 ? 'landmark' : 'landmarks'), row(dot('gate', 'lit'), 'awake: a way home'), row(dot('gate', ''), 'an old gate, asleep'), m ? row(dot('nest', 'foe'), 'a nest you know of') : null));
+    el.append(h('div', 'map-lines', row(h('b', '', String(k.squares)), k.squares === 1 ? 'place seen' : 'places seen'), row(h('b', '', String(k.marks)), k.marks === 1 ? 'landmark' : 'landmarks'), row(dot('gate', 'lit'), 'awake: a way home'), row(dot('gate', ''), 'an old gate, asleep'), row(dot('hill', 'look'), 'a lookout: you see far'), m ? row(dot('nest', 'foe'), 'a nest you know of') : null));
     return el;
   }
 

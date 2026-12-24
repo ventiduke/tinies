@@ -65,16 +65,16 @@ test('the pack: ten cards, three of the same, plain ones fill it by themselves',
   assert.ok(C.unpack(camp, `${EM}/1320`)); assert.equal(camp.pack.length, 9); a.form = `${EM}/1410`; assert.ok(C.letGo(db, camp, a.id, '1410')); assert.equal(camp.pack.length, 6); assert.equal(a.form, null); assert.ok(!C.letGo(db, camp, a.id, '0600'));
 });
 
-test('on a trip everyone starts plain, chooses at every second new level, and the same again is stronger', () => {
+test('on a trip everyone starts plain, chooses at every new level, and the same again is stronger', () => {
   const id = `${EM}/0060`, w = trip({ pack: [id, id, id] }), [g] = w.H.groups; w.camp.animals[0].form = id; assert.equal(g.def.form, null); assert.equal(g.def.path, 'split');
   w.grow(g, 2); for (let i = 0; i < 9 && !g.hand; i++) g.owed = 1, w.run(0.02); assert.equal(g.hand.length, P.shown); assert.deepEqual(w.H.offer(g), g.hand, 'the same cards until it has chosen'); assert.equal(w.H.bodies(g).length, 2);
   const u = w.F.units[0]; u.hp = u.max / 2; w.F.units[1].hp = w.F.units[1].max / 2; assert.ok(w.mode.act.choose(g, g.hand.indexOf(id)));
   assert.equal(g.def.form, id); assert.equal(g.def.path, 'grow'); w.run(0.1); assert.equal(w.H.bodies(g).length, 1, 'it takes the other path'); assert.ok(Math.abs(w.H.health(g) - 0.5) < 0.05, 'and is as hurt as before'); assert.ok(!g.out); assert.ok(w.sim.agents.some((a) => a.form === id));
-  const one = g.def.hp; w.grow(g, 3); assert.equal(g.owed, 0); w.grow(g, 4); for (let i = 0; i < 9 && !g.hand; i++) g.owed = 1, w.run(0.02); w.H.take(g, g.hand.indexOf(id)); assert.ok(Math.abs(g.def.hp / one - P.again) < 1e-6); assert.equal(g.cards, 2);
+  const one = g.def.hp; w.grow(g, 3); for (let i = 0; i < 9 && !g.hand; i++) g.owed = 1, w.run(0.02); w.H.take(g, g.hand.indexOf(id)); assert.ok(Math.abs(g.def.hp / one - P.again) < 1e-6); assert.equal(g.cards, 2);
 });
 
 test('levels learned at home count, a level gained twice does not, and nobody is offered the cards of another', () => {
-  const w = trip({ pack: [`${EM}/0060`, `${EM}/0060`, `${EM}/0060`, 'puddleSlug/0600', 'puddleSlug/0600', 'puddleSlug/0600'], party: [EM, 'puddleSlug'], start: 4 }), [a, b] = w.H.groups; assert.equal(a.owed, 2); w.run(0.1);
+  const w = trip({ pack: [`${EM}/0060`, `${EM}/0060`, `${EM}/0060`, 'puddleSlug/0600', 'puddleSlug/0600', 'puddleSlug/0600'], party: [EM, 'puddleSlug'], start: 3 }), [a, b] = w.H.groups; assert.equal(a.owed, 2); w.run(0.1);
   for (const g of [a, b]) for (let n = 0; n < 3 && (g.hand || g.owed); n++) { for (const id of g.hand || []) assert.ok(!id || id.startsWith(g.species)); if (g.hand) w.H.take(g, Math.max(0, g.hand.findIndex(Boolean))); w.run(0.05); }
   assert.equal(a.owed + b.owed, 0); const u = trip({ pack: [`${EM}/0060`], start: 2 }), [g] = u.H.groups; g.owed = 0; g.hand = null; g.level = 1; u.grow(g, 2); assert.equal(g.owed, 0, 'it had that level before');
   const plain = trip({ start: 5 }); plain.run(0.1); assert.equal(plain.H.groups[0].hand, null, 'without a pack there is nothing to choose');

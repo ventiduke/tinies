@@ -1,7 +1,7 @@
 # The effects library
 
 125 effects for fights, weather, wonders, machines and finds. A shelf to take from, like `NATURE.md` and `CREATURES.md`.
-**The game does not use them yet.** What it uses now is in `src/game/effects/`.
+Trips play about fifteen of them (`src/game/trip/shows.js`: throws, reactions, levels, evolutions, finds, nests, howls). The small, frequent ones are still in `src/game/effects/`.
 
 **Look first:** https://ventiduke.github.io/tinies/effects.html (or `npm run serve` and `/effects.html`).
 Pick a group, change the time of day, slow it down or stop it with the slider, give it another colour. Click one for its
