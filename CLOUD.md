@@ -68,7 +68,7 @@ Read `LOOK.md` first: its numbered checks are what a picture is judged by. Nearl
 | Buildings, creatures, monsters, robots | Ready ones: `NATURE.md` and `CREATURES.md` |
 | The wild and its landmarks | `src/game/wild/` |
 | Home | `src/game/yardScene.js`, `src/game/yard/` |
-| Effects | `src/game/effects/`. Realistic, not low-poly |
+| Effects | `src/game/effects/`. Realistic, not low-poly. 125 ready ones: `EFFECTS.md` |
 | Icons and menus | `src/ui/icons.js`, `styles/menus.css` |
 
 1. **Take the "before" pictures first,** from `main`:

@@ -15,7 +15,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 - `node tools/shots.js OUTDIR [only=home,day,night,fight,effects,player,creatures]`: the fixed
   pictures, always from the same places. `node tools/shots.js OUTDIR perf`: frame time and draw
   calls; `cost` counts draw calls and triangles without a graphics card; `against=DIR` makes before-and-after sheets. These and `page.js` need `playwright-core` outside the repo: `tools/browser.js` says how.
-- `node tools/nature.js OUTDIR`: pictures of the nature library, and a check of every place.
+- `node tools/nature.js OUTDIR`: pictures of the nature library, and a check of every place. `OUTDIR effects`: every group of effects.
 - `python tools/art/gemini.py ...`: pictures from the Gemini API, with a cost limit.
 
 ## Where things are
@@ -30,6 +30,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/scenery/` | Kit, light, ground and plants for both places |
 | `src/game/nature/`, `assets/nature/`, `nature.html` | **The nature library**: 253 trees, plants, rocks, ruins, homes, village things, relics, lairs and sky pieces, weather, water, seventeen places. The big wild is made of it. `NATURE.md` says how to use it. Shapes: `art/blender/nature/`, built with `tools/art/nature.js` |
 | `src/game/beasts/`, `assets/beasts/`, `creatures.html` | **38 more creatures, monsters and machines** that walk, fight, sleep and cheer by themselves. Not in the game yet. `CREATURES.md` says how to use one or put it in |
+| `src/game/fx/`, `effects.html` | **125 more effects**: hits, fire, water, storm, earth, light, dark, machines, finds. Not in the game yet. `EFFECTS.md` says how to play one or make one |
 | `src/game/creatures/`, `player.js`, `cape.js` | Bodies made in code, and how everything moves. The player is a robot on one ball |
 | `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
@@ -46,7 +47,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `tools/duel.js` | Scripted fights, careless against planned: `node tools/duel.js 30 pack=fire` |
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
-Read `NATURE.md` before making scenery or buildings and `CREATURES.md` before making a creature: it may be there already. Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
+Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before making a creature and `EFFECTS.md` before making an effect: it may be there already. Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
 `NEXT.md` for what to build next, `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: options, nothing built), and `DECISIONS.md` for why things are as they are.
 
 ## Rules
