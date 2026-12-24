@@ -1,5 +1,5 @@
 // The ground: one wide sheet of facets, and flat patches painted on top of it (paths, a meadow, a
-// terrain). Patches are drawn straight after the ground without a depth test, so they never flicker.
+// terrain). Patches are drawn straight after the ground and a hair closer than it (`lay` in kit.js), so they never flicker.
 
 import * as THREE from 'three';
 import { createSculpture, shade, speck } from '../sculpt.js';
@@ -86,7 +86,7 @@ export function groundPatches() {
     },
     geometry: () => S.geometry(),
     mesh(options = {}) {
-      const mesh = new THREE.Mesh(S.geometry(), matt({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...options }));
+      const mesh = new THREE.Mesh(S.geometry(), matt({ lay: true, ...options }));
       mesh.receiveShadow = true; mesh.renderOrder = -9;
       return mesh;
     },

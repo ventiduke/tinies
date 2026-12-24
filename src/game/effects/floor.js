@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createKit } from '../scenery/kit.js';
 import { createMarks } from './marks.js';
+import { LAND, landUniforms } from '../heights.js';
 
 const v = (x, z) => new THREE.Vector3(x, 0, z), at = (r, a) => v(Math.sin(a) * r, Math.cos(a) * r), TAU = Math.PI * 2;
 const band = (K, a, b, inner, outer, n, color = '#ffffff') => { for (let i = 0; i < n; i++) { const p = a + ((b - a) * i) / n, q = a + ((b - a) * (i + 1)) / n; K.facet([at(inner, p), at(outer, p), at(outer, q), at(inner, q)], color); } };
@@ -23,8 +24,13 @@ export function createFloor(scene) {
   // Rings are solid and drawn straight after the ground, so nothing on the ground covers them and
   // every creature still stands in front of them.
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
-  const solid = (color, order) => new THREE.MeshBasicMaterial({ color, vertexColors: true, toneMapped: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide, userData: { order } });
-  const through = (opacity) => Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide, opacity, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), { onBeforeCompile: (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4( outgoingLight, opacity );'); }, customProgramCacheKey: () => 'seen through' });
+  // Every corner follows the land. `by` is how many metres it is brought closer, to win from what stands there.
+  const lie = (mat, by, name, more = null) => Object.assign(mat, { onBeforeCompile: (s) => {
+    Object.assign(s.uniforms, landUniforms); more?.(s);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${LAND}`).replace('#include <project_vertex>', `vec4 at = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nat = instanceMatrix * at;\n#endif\nat = modelMatrix * at; at.y += landAt( at.xz ); vec4 mvPosition = laid( viewMatrix * at, ${by.toFixed(2)} ); gl_Position = projectionMatrix * mvPosition;`);
+  }, customProgramCacheKey: () => `lies ${name}` });
+  const solid = (color) => lie(new THREE.MeshBasicMaterial({ color, vertexColors: true, toneMapped: false, depthWrite: false, side: THREE.DoubleSide }), 0.45, 'solid');
+  const through = (opacity) => lie(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, depthWrite: false, side: THREE.DoubleSide, opacity, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), 1.6, 'through', (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4( outgoingLight, opacity );'); });
   const sides = {};
   for (const [name, make] of Object.entries(SIDES)) { const K = createKit(860); make(K); const m = new THREE.InstancedMesh(K.geometry(), solid('#ffffff'), 64); m.frustumCulled = false; m.renderOrder = -8; m.count = 0; scene.add(m);
     // Drawn once more, faintly, over grass and the player's back but before any creature: a ring is never quite lost.
@@ -40,11 +46,11 @@ export function createFloor(scene) {
 
   // Warnings: where a move is about to hit. A thin sharp outline, and inside it a tint that
   // spreads until the move goes off. Round for a blast, a lane for a charge.
-  const WARN = 40, wq = new THREE.PlaneGeometry(2, 2); wq.rotateX(-Math.PI / 2);
+  const WARN = 40, wq = new THREE.PlaneGeometry(2, 2, 10, 10); wq.rotateX(-Math.PI / 2);
   const say = new THREE.InstancedBufferAttribute(new Float32Array(WARN * 4), 4); wq.setAttribute('say', say);
   const warn = new THREE.InstancedMesh(wq, new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: 'attribute vec4 say; varying vec2 vP, vS; varying vec3 vC; varying vec4 vM; void main() { vP = position.xz; vC = instanceColor; vM = say; vS = vec2( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }',
+    uniforms: landUniforms, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `${LAND} attribute vec4 say; varying vec2 vP, vS; varying vec3 vC; varying vec4 vM; void main() { vP = position.xz; vC = instanceColor; vM = say; vS = vec2( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 ); w.y += landAt( w.xz ); gl_Position = projectionMatrix * laid( viewMatrix * w, 0.45 ); }`,
     fragmentShader: `varying vec2 vP, vS; varying vec3 vC; varying vec4 vM;
       void main() {
         vec2 m = vP * vS; float in_ = vM.x > 0.5 ? min( vS.x - abs( m.x ), vS.y - abs( m.y ) ) : vS.x * ( 1.0 - length( vP ) ); // metres to the edge

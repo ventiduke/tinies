@@ -5,6 +5,7 @@ import { createKit, matt, glows, shade, speck } from '../scenery/kit.js';
 import { addSack, lampBox } from '../yard/furniture.js';
 import { addBasket } from '../yard/buildings.js';
 import { FUND_COLORS, dominant } from '../../core/vec.js';
+import { high } from '../heights.js';
 
 /** Each material has its own outline. About half a metre tall, standing on 0. */
 const SHAPES = {
@@ -63,7 +64,7 @@ export function createThings(db, materials) {
   return {
     group, lanternColor: color, nodes,
     sync(sim, time) {
-      const home = sim.mode?.wilds?.home() || db.world.gate; ring.position.set(home[0], 0.04, home[2]); // on a trip, the closest gate that is awake
+      const home = sim.mode?.wilds?.home() || db.world.gate; ring.position.set(home[0], 0.06 + high(home[0], home[2]), home[2]); // on a trip, the closest gate that is awake
       const list = sim.wild ? sim.wild.nodes : null;
       if (list !== source) {
         for (const { m } of nodes) group.remove(m);

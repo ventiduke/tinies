@@ -3,18 +3,19 @@
 
 import * as THREE from 'three';
 import { BLEND, GLSL, light } from './air.js';
+import { LAND, landUniforms } from '../heights.js';
 
 export const MARKS = { ring: 0, burning: 1, wet: 2, frozen: 3, oiled: 4, sticky: 5, toxic: 6, charged: 7, glowing: 8, lure: 9, fear: 10, mist: 11, scorch: 12, rime: 13 };
 const CAP = 120;
 
 export function createMarks(scene) {
-  const quad = new THREE.PlaneGeometry(2, 2); quad.rotateX(-Math.PI / 2);
+  const quad = new THREE.PlaneGeometry(2, 2, 8, 8); quad.rotateX(-Math.PI / 2);
   const say = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); quad.setAttribute('say', say); // kind, age, strength, seed
   const mesh = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({
     // Drawn with the ground, before rings, plants and creatures, so a mark never covers any of them.
     // Not marked as transparent, because that would move them behind the creatures in the queue.
-    ...BLEND, transparent: false, depthTest: false, uniforms: light,
-    vertexShader: 'attribute vec4 say; varying vec2 vP, vW; varying vec3 vC, vV; varying vec4 vM; varying float vR; void main() { vP = position.xz; vC = instanceColor; vM = say; vR = length( instanceMatrix[ 0 ].xyz ); vec4 w = instanceMatrix * vec4( position, 1.0 ); vW = w.xz; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    ...BLEND, transparent: false, uniforms: { ...light, ...landUniforms },
+    vertexShader: `${LAND} attribute vec4 say; varying vec2 vP, vW; varying vec3 vC, vV; varying vec4 vM; varying float vR; void main() { vP = position.xz; vC = instanceColor; vM = say; vR = length( instanceMatrix[ 0 ].xyz ); vec4 w = instanceMatrix * vec4( position, 1.0 ); w.y += landAt( w.xz ); vW = w.xz; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * laid( viewMatrix * w, 0.4 ); }`,
     fragmentShader: `varying vec2 vP, vW; varying vec3 vC, vV; varying vec4 vM; varying float vR; ${GLSL}
       vec2 bend( vec2 p, float d ) { float o = texture2D( uNoise, p ).g; return vec2( texture2D( uNoise, p + vec2( d, 0.0 ) ).g - o, texture2D( uNoise, p + vec2( 0.0, d ) ).g - o ); }
       void main() {
