@@ -5,7 +5,8 @@
     { "id": "damage", "name": "Fighter", "icon": "chargedAttack" },
     { "id": "tank", "name": "Protector", "icon": "shield" },
     { "id": "control", "name": "Holder", "icon": "frozen" },
-    { "id": "support", "name": "Helper", "icon": "heal" }
+    { "id": "support", "name": "Helper", "icon": "heal" },
+    { "id": "summoner", "name": "Caller", "icon": "multiply" }
   ],
   "strength": { "perFriendLevel": 0.15, "perStaffLevel": 0.12 },
   "orders": [
@@ -77,6 +78,16 @@
         { "id": "bubble", "icon": "shield", "kind": "bubble", "name": "Bubble", "line": "A bubble around you takes the next hard blow", "every": 13, "from": 4 }
       ],
       "special": { "kind": "gush", "icon": "wet", "name": "Gush", "line": "A wave of water mends you and throws them back", "cooldown": 14, "radius": 5, "you": 26, "own": 0.35, "damage": 1.2, "knock": 8 }
+    },
+    {
+      "id": "bee", "role": "summoner", "line": "Never comes alone: small bees fly with it", "needs": "Peace. While it is dazed, all of them stop.",
+      "swarm": { "hp": 26, "share": 0.42, "rate": 1.5, "range": 0.45, "speed": 7.4, "size": 0.34, "hover": 0.85, "perLevel": 0.3, "onBig": 0.55 },
+      "abilities": [
+        { "id": "escort", "icon": "multiply", "kind": "escort", "name": "Little bees", "line": "Two small bees fly with it. One that falls comes back", "count": 2, "back": 4 },
+        { "id": "hive", "icon": "ring", "kind": "hive", "name": "Hive", "line": "In a fight it builds a hive that sends out more", "every": 17, "seconds": 11, "each": 2, "most": 4, "near": 9 },
+        { "id": "charm", "icon": "fear", "kind": "charm", "name": "Turncoat", "line": "A foe stung often enough fights on your side for a while", "stings": 7, "heavy": 2.4, "seconds": 9, "damage": 2.2 }
+      ],
+      "special": { "kind": "swarm", "icon": "multiply", "name": "All of you", "line": "A whole swarm goes for one foe", "cooldown": 14, "far": 14, "count": 6, "seconds": 8, "stun": 0.8 }
     }
   ],
   "staffs": [
@@ -128,6 +139,45 @@
         { "id": "keen", "name": "Keen edge", "line": "From behind is ready again when it fells somebody", "abilities": { "behind": { "again": true, "damage": 20 } } }
       ],
       "costs": [{ "heartstone": 2, "bitterroot": 3, "stoneDust": 1 }, { "heartstone": 5, "bitterroot": 4, "shadeMoss": 3 }]
+    },
+    {
+      "id": "torch", "friends": [1], "line": "Fire, close and hot",
+      "strike": { "damage": 12, "every": 0.6, "range": 4, "arc": 0.6, "status": "burning", "gain": 0.4, "flame": true, "does": "A short burst of flame at whoever stands before you" },
+      "abilities": [
+        { "id": "fireLine", "level": 1, "icon": "burning", "kind": "fireLine", "name": "Line of fire", "line": "Fire runs along the ground, and stays", "color": "#ff8a2e", "cooldown": 13, "count": 5, "gap": 1.9, "radius": 1.5, "seconds": 5, "damage": 18 },
+        { "id": "stoke", "level": 2, "icon": "explosion", "kind": "stoke", "name": "Stoke", "line": "Whatever burns, burns hotter", "color": "#ffd27a", "cooldown": 12, "radius": 15, "damage": 40, "seconds": 5 }
+      ],
+      "ways": [
+        { "id": "long", "name": "Long flame", "line": "The flame reaches much farther", "strike": { "range": 6.2 } },
+        { "id": "embers", "name": "Embers", "line": "The line of fire is longer and stays twice as long", "abilities": { "fireLine": { "count": 7, "seconds": 10 } } }
+      ],
+      "costs": [{ "heartstone": 2, "ash": 4 }, { "heartstone": 5, "ash": 5, "glowResin": 3 }]
+    },
+    {
+      "id": "sling", "friends": [1], "line": "For those who throw a lot",
+      "strike": { "damage": 19, "every": 0.85, "range": 18, "radius": 1, "gain": 0.6, "knock": 2, "stone": true, "flight": 0.32, "does": "A stone from afar. It carries whatever you threw last" },
+      "abilities": [
+        { "id": "double", "level": 1, "icon": "multiply", "kind": "double", "name": "Double throw", "line": "The next thing you throw counts twice", "color": "#f0b8ff", "cooldown": 15, "seconds": 12, "power": 2, "wider": 1.35 },
+        { "id": "bait", "level": 2, "icon": "lure", "kind": "bait", "name": "Bait", "line": "They walk to it before they walk to you", "color": "#ffcf6a", "cooldown": 16, "seconds": 7, "lure": 11, "far": 12 }
+      ],
+      "ways": [
+        { "id": "big", "name": "Big stone", "line": "Slower, but it hits everybody around", "strike": { "damage": 30, "every": 1.2, "radius": 2.1, "knock": 5 } },
+        { "id": "pockets", "name": "Deep pockets", "line": "Both abilities come back much sooner", "abilities": { "double": { "cooldown": 8 }, "bait": { "cooldown": 9 } } }
+      ],
+      "costs": [{ "heartstone": 2, "stoneDust": 4 }, { "heartstone": 5, "stoneDust": 4, "bitterroot": 4 }]
+    },
+    {
+      "id": "bell", "friends": [1], "line": "Makes more of your friend",
+      "strike": { "damage": 9, "every": 0.9, "range": 4.4, "arc": 3.2, "knock": 3.5, "gain": 0.35, "ring": true, "echoes": true, "does": "A ring that pushes them off, and leaves on them what your friend does" },
+      "abilities": [
+        { "id": "guard", "level": 1, "icon": "shield", "kind": "guard", "name": "Shield", "line": "Your friend takes nothing for a while, and nothing stuns it", "color": "#a8ecff", "cooldown": 15, "seconds": 7, "share": 0.6 },
+        { "id": "noFear", "level": 2, "icon": "order-brave", "kind": "noFear", "name": "No fear", "line": "Nothing scares it, and it hits harder", "color": "#d9a6ff", "cooldown": 16, "seconds": 8 }
+      ],
+      "ways": [
+        { "id": "deep", "name": "Deep tone", "line": "The ring goes farther and pushes harder", "strike": { "range": 6.2, "knock": 6 } },
+        { "id": "answer", "name": "Answer", "line": "Every ring that hits brings Your turn back sooner", "strike": { "hurry": 0.6 } }
+      ],
+      "costs": [{ "heartstone": 2, "glowResin": 2, "shadeMoss": 2 }, { "heartstone": 5, "shadeMoss": 5, "stoneDust": 3 }]
     }
   ]
 }

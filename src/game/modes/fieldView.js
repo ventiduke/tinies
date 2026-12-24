@@ -28,6 +28,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
     }
     return s;
   }
+  const STONES = { wet: '#6fbdf5', burning: '#ff9a3c', frozen: '#c4ecff', toxic: '#c2d63c', charged: '#ffe27a', oiled: '#3a2c20' };
   const put = (id, x, y, z, yaw, lean, roll, sx, sy, color = WHITE) => {
     const s = setOf(id); if (s.n >= CAP) return;
     s.mesh.setMatrixAt(s.n, M.compose(P.set(x, y + afloat(x, z, sy * 0.45), z), Q.setFromEuler(E.set(lean, yaw, roll)), S.set(sx, sy, sx))); s.mesh.setColorAt(s.n, color); s.n += 1;
@@ -78,7 +79,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
     C.copy(WHITE); if (cold) C.setRGB(1 + cold * 1.2, 1 + cold * 2.2, 1 + cold * 3); if (st.wet) C.multiplyScalar(0.82); if (f.hurt > 0) C.setRGB(3.4, 3, 3);
     put(f.kind, f.pos[0] + Math.sin(t * 60) * shake, y + hop, f.pos[2], f.yaw, lean, roll, s * sx, s * sy, C);
     if (f.kind === 'nest') { const beat2 = 0.5 + 0.5 * Math.sin(t * 2.4 + f.seed); D.glow(f.pos[0], 0.5, f.pos[2], 1.9, '#ff5a3a', 0.24 + 0.16 * beat2); D.shine(f.pos[0], 0.8, f.pos[2], '#ff6a42', 5 + 3 * beat2); floor.mark('ring', f.pos[0], f.pos[2], 1.9 + 0.1 * beat2, '#ff4a30', { strength: 0.35 }); }
-    if (sim_.ground && !def.still) { // whose side it is on, on the ground: points for the big ones, a small red ring in a crowd
+    if (f.turned) ally(f, t); else if (sim_.ground && !def.still) { // whose side it is on, on the ground: points for the big ones, a small red ring in a crowd
       if (f.size >= 0.8) floor.side('wild', f.pos[0], f.pos[2], f.radius * 0.95, t * 0.25); else floor.mark('ring', f.pos[0], f.pos[2], f.radius + 0.14, '#ff3b2c', { strength: 0.75 });
     }
     if (def.heavy || f.size > 1) {
@@ -86,6 +87,8 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
       for (const id in st) if (st[id].k > 0.12) drawStatus(D, floor, id, st[id].k, body, t);
     } else for (const id in st) small(f, id, st[id].k, t);
   }
+  /** One that has changed sides: our own ring, and hearts over it. */
+  function ally(f, t) { floor.side('player', f.pos[0], f.pos[2], f.radius * 1.15, 0); for (let i = 0; i < 2; i++) { const q = (t * 0.7 + i / 2 + f.seed) % 1; D.sprite('ember', f.pos[0] + Math.sin(t * 2 + i * 3) * 0.3, f.size + 0.2 + q * 0.5, f.pos[2] + Math.cos(t * 2 + i * 3) * 0.3, 0.1 * (1 - q), 0.1 * (1 - q), '#ffd95c', { fade: 1 - q }); } }
   /** A status on a small foe: one or two pieces of it, because there are many of them. */
   function small(f, id, k, t) {
     const [x, , z] = f.pos, h = f.size;
@@ -108,10 +111,12 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
       } else if (s.side === 'foe') {
         D.sprite('bubble', s.pos[0], s.pos[1], s.pos[2], 0.26, 0.26, '#d45bf0', { seed: s.id }); D.glow(s.pos[0], s.pos[1], s.pos[2], 0.6, '#c04bd8', 0.5); D.streak('jet', tail, s.pos, 0.12, '#d88af0', 0.8);
         floor.circle(s.to[0], s.to[2], s.radius, clamp(1 - s.left / s.total), '#ff4a30', 1);
-      } else if (s.status === 'wet') { D.sprite('drop', s.pos[0], s.pos[1], s.pos[2], s.size, s.size * 1.2, '#6fbdf5', { pull: 0.1 }); D.streak('jet', tail, s.pos, s.size * 0.6, '#8fd0ff', 0.7); }
+      } else if (s.stone && s.status) { const c = STONES[s.status] || '#a89b88'; D.draw('chunk', s.pos[0], s.pos[1], s.pos[2], [s.size * 1.7, s.size * 1.5, s.size * 1.7], c, [t * 11, s.id, t * 7]); D.streak('spark', tail, s.pos, s.size * 0.9, c, 0.7); D.glow(s.pos[0], s.pos[1], s.pos[2], 0.6, c, 0.5); }
+      else if (s.status === 'wet') { D.sprite('drop', s.pos[0], s.pos[1], s.pos[2], s.size, s.size * 1.2, '#6fbdf5', { pull: 0.1 }); D.streak('jet', tail, s.pos, s.size * 0.6, '#8fd0ff', 0.7); }
       else if (s.status === 'frozen') { D.draw('crystal', s.pos[0], s.pos[1] - s.size, s.pos[2], [s.size * 1.3, s.size * 2.2, s.size * 1.3], '#c4ecff', [t * 9, s.id, 0.5], 1); D.streak('spark', tail, s.pos, s.size * 0.5, '#dff6ff', 0.5); }
       else if (s.status === 'burning') { D.sprite('flame', s.pos[0], s.pos[1], s.pos[2], s.size, s.size * 1.7, '#ffffff', { seed: s.id }); D.streak('spark', tail, s.pos, s.size * 0.8, '#ffa040', 0.8); D.glow(s.pos[0], s.pos[1], s.pos[2], 0.7, '#ff8a2e', 0.5); }
       else if (s.status === 'toxic') { D.sprite('bubble', s.pos[0], s.pos[1], s.pos[2], s.size * 1.2, s.size * 1.2, '#c2d63c', { seed: s.id }); D.streak('jet', tail, s.pos, s.size * 0.6, '#c2d63c', 0.6); }
+      else if (s.stone || s.bait) { D.draw('chunk', s.pos[0], s.pos[1], s.pos[2], [s.size * 1.7, s.size * 1.5, s.size * 1.7], s.bait ? '#ffcf6a' : '#a89b88', [t * 11, s.id, t * 7]); D.streak('spark', tail, s.pos, s.size * 0.5, s.bait ? '#ffe9a8' : '#ffffff', 0.4); }
       else if (s.thing && !s.status) { D.draw('chunk', s.pos[0], s.pos[1], s.pos[2], [s.size * 1.6, s.size * 1.4, s.size * 1.6], '#a89b88', [t * 8, s.id, t * 5]); }
       else { D.streak('bolt', [s.pos[0] - v[0] * 0.03, s.pos[1] + Math.sin(s.id * 3 + t * 60) * 0.07, s.pos[2] - v[2] * 0.03], s.pos, 0.07, s.color, 1); D.sprite('ember', s.pos[0], s.pos[1], s.pos[2], 0.09, 0.09, s.color); }
     }
@@ -194,7 +199,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
 
     onEvent(e, sim) {
       if (e.type !== 'field') return;
-      const color = (id) => defs.kind[id]?.color || '#ffffff', p = sim.player.pos;
+      const color = (id) => defs.kind[id]?.color || '#ffd77a', p = sim.player.pos;
       switch (e.what) {
         case 'hit': if (hits++ < 7) { if (e.damage > 9) bursts.hit(e.pos, '#6a5a80', e.damage * 0.6); else bursts.spray(2, 'chunk', e.pos, 1.8, 1.9, { from: 0.045, to: 0.012, life: 0.36, pull: 10, spin: 9, color: '#4b3d60' }); bursts.spray(2, 'spark', e.pos, 2.4, 1.6, { from: 0.016, to: 0.006, life: 0.2, pull: 6, color: e.status ? db.effects[e.status].color : '#ffe9c0', tail: 0.04 }); } break;
         case 'felled': {

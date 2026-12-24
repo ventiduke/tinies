@@ -82,7 +82,15 @@ async function builds() {
   await until(p, 'five things to tell, with the names of these two', () => ['Fire leap', 'Big wave', 'Wash'].every((n) => [...document.querySelectorAll('.order b')].some((b) => b.textContent === n)));
   await until(p, 'and two of three things learned', () => document.querySelectorAll('.trip-friend .cards i.on').length === 2); await key(p, 'Digit3'); await until(p, '3: its special thing', () => did.includes('fireRush')); await shot(p, 'builds-special');
   await key(p, 'Digit4'); await until(p, '4: the wave of the horn, and it mends', () => did.includes('bigWave') && tinies.sim.player.rt.hp > 60); await shot(p, 'builds-wave'); await p.waitForFunction(() => !tinies.sim.mode.field.twirl); await key(p, 'Digit5'); await until(p, '5: the wash', () => did.includes('wash'));
-  await p.evaluate(() => { const g = tinies.sim.mode.friends.groups[0]; g.best = g.level = 5; }); await until(p, 'at level five it learns the last one, and says so', () => document.querySelectorAll('.trip-friend .cards i.on').length === 3 && document.body.innerText.includes('Frenzy')); await shot(p, 'builds-learned'); await p.context().close();
+  await p.evaluate(() => { const g = tinies.sim.mode.friends.groups[0]; g.best = g.level = 5; }); await until(p, 'at level five it learns the last one, and says so', () => document.querySelectorAll('.trip-friend .cards i.on').length === 3 && document.body.innerText.includes('Frenzy')); await shot(p, 'builds-learned');
+  // Every other staff, each with another friend, does what its keys say, and nothing breaks while it is drawn.
+  const others = [['torch', 'bee', 'fireLine'], ['sling', 'slickBeetle', 'double', 'bait'], ['bell', 'sparkMoth', 'guard', 'noFear'], ['rod', 'gnasherGrub', 'mark'], ['sickle', 'pebbleback', 'wind'], ['oak', 'frostSnail', 'stand']];
+  for (const [staff, species, ...does] of others) {
+    await p.evaluate(([staff, species]) => { const { game, camp, sim } = tinies; sim.mode?.finish?.(false); game.goHome?.(); let a = camp.animals.find((x) => x.species === species); if (!a) camp.animals.push(a = { ...camp.animals[0], id: camp.nextId++, species, start: 3 }); a.start = 5; camp.stables = 6; camp.staffs[staff] = 3; camp.staff = staff; camp.party = [a.id]; tinies.campView.close?.(); game.startTrip('day'); game.godMode = true; sim.mode.raidIn = 1e9; const F = sim.mode.field, q = sim.player; for (let i = 0; i < 5; i++) F.addFoe(i ? 'shard' : 'brute', [q.pos[0] + Math.sin(i - 2) * 4, 0, q.pos[2] + 4 + i % 2], { hunt: true }); globalThis.did.length = 0; }, [staff, species]);
+    for (const [i, what] of does.entries()) { const code = await p.evaluate((w) => `Digit${tinies.sim.mode.field.orders.find((o) => o.id === w).key}`, what); await p.waitForFunction(() => !tinies.sim.mode.field.twirl); await key(p, code); await until(p, `${staff}: ${what}`, (w) => did.includes(w), what); if (!i) await shot(p, `builds-${staff}`); }
+    await p.waitForFunction(() => !tinies.sim.mode.field.twirl); await key(p, 'Digit3'); await p.evaluate(() => tinies.sim.mode.act.attack()); await frames(p, 6);
+  }
+  await p.context().close();
 }
 
 const field = (p, k) => p.evaluate((k) => document.querySelector(`[data-field="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), k).then(() => frames(p));

@@ -10,7 +10,7 @@ import * as M from '../src/core/trip/mountain.js';
 import { bodyAt, friendDef, foodFor } from '../src/core/trip/friends.js';
 import { loadDb } from './helpers.js';
 
-const db = loadDb(), T = db.trip, P = db.mountain.pack, kinds = T.friends.map((f) => f.id), EM = 'emberMite';
+const db = loadDb(), T = db.trip, P = db.mountain.pack, kinds = db.mountain.kinds.map((k) => k.id), EM = 'emberMite';
 const power = (species, key) => { const d = friendDef(db, species, `${species}/${key}`); return d.hp * d.damage * d.rate; }, avg = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 /** A trip with a pack: `pack` is evolutions, everyone in `party` starts at `start`. */
 db.trip.evolution = true; // it waits for now, but it still works

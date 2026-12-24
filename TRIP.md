@@ -121,6 +121,7 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 | Frost Snail | Holder | Slows all around it | Freezes one foe solid | A ring of ice around you | Freezes a whole group |
 | Slick Beetle | Holder | Leaves oil, foes slide | Rams one far away | Drags a crowd into its oil | Pulls them into one puddle |
 | Puddle Slug | Helper | Mends you | In its water you strike faster | A bubble takes the next hard blow | A wave that mends and throws back |
+| Hum Bee | Caller | Two small bees, and they come back | A hive that sends out more | A foe stung often fights for you a while | A whole swarm for one foe |
 
 | Staff | Strike | Level 1 | Level 2 | Level 3: one of two |
 |---|---|---|---|---|
@@ -128,6 +129,9 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 | Tide horn | A splash that mends | Big wave | Wash | Wider, or the wave comes back sooner |
 | Storm rod | One bolt from afar | Mark | Thunder | Bolts that jump, or one that hits much harder |
 | Harvest sickle | Quick cuts that pass on what is on a foe | From behind | Breath of wind | Longer blade, or From behind is ready again |
+| Torch | A burst of flame, close | Line of fire | Stoke: what burns, burns hotter | A longer flame, or fire that stays |
+| Sling | A stone that carries what you threw last | Double throw | Bait | A big stone, or both abilities sooner |
+| Bell | A ring that leaves on them what your friend does | Shield for your friend | No fear | A wider ring, or Your turn comes back sooner |
 
 **Keys:** 1 To me, 2 Get it, 3 Your turn, 4 and 5 the staff. `node tools/pairs.js` plays every creature with every staff.
 

@@ -113,7 +113,10 @@
     { "id": "oak", "name": "Oak staff", "does": "A wide sweep that throws them back", "color": "#c48a4e", "kind": "sweep", "damage": 6, "every": 0.75, "range": 2.9, "arc": 1.25, "knock": 7 },
     { "id": "rod", "name": "Storm rod", "does": "One long, sharp bolt", "color": "#ffd83a", "kind": "bolt", "damage": 13, "every": 0.95, "range": 22, "status": "charged", "gain": 0.7 },
     { "id": "horn", "name": "Tide horn", "does": "A splash that mends your friend and drenches foes", "color": "#4fb4f2", "kind": "splash", "damage": 5, "every": 1.15, "range": 14, "radius": 2.1, "status": "wet", "gain": 0.8, "heal": 6 },
-    { "id": "sickle", "name": "Harvest sickle", "does": "Quick short cuts. Twice the food from what it fells", "color": "#d9e2e8", "kind": "sweep", "damage": 5, "every": 0.36, "range": 2.1, "arc": 0.9, "knock": 1.5, "harvest": 2 }
+    { "id": "sickle", "name": "Harvest sickle", "does": "Quick short cuts. Twice the food from what it fells", "color": "#d9e2e8", "kind": "sweep", "damage": 5, "every": 0.36, "range": 2.1, "arc": 0.9, "knock": 1.5, "harvest": 2 },
+    { "id": "torch", "name": "Torch", "does": "A short burst of flame", "color": "#ff8a2e", "kind": "sweep", "damage": 6, "every": 0.6, "range": 4, "arc": 0.6, "status": "burning", "gain": 0.4 },
+    { "id": "sling", "name": "Sling", "does": "A stone from afar", "color": "#d8bd86", "kind": "splash", "damage": 9, "every": 0.85, "range": 18, "radius": 1, "gain": 0 },
+    { "id": "bell", "name": "Bell staff", "does": "A ring that pushes them off", "color": "#e8c46a", "kind": "sweep", "damage": 5, "every": 0.9, "range": 4.4, "arc": 3.2, "knock": 3.5 }
   ],
 
   "friends": [

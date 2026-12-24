@@ -1,10 +1,17 @@
 // What a creature and a staff do together (core/trip/abilities.js), made visible: what goes on around them all the time,
 // and a picture for each ability at the moment it happens. It reads the state and never changes it.
 
+import * as THREE from 'three';
+import { surface } from '../heights.js';
+import { matt } from '../scenery/kit.js';
+import { hiveShape } from '../modes/shapes.js';
+
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), FAR = 60;
 const ICE = '#c8efff', GOLD = '#ffd98a', WATER = '#8fd0ff', MARK = '#ffd83a';
 
-export function createBuildsView(db, { D, floor, bursts, jolt, shows, rand }) {
+export function createBuildsView(db, { scene, D, floor, bursts, jolt, shows, rand }) {
+  const group = new THREE.Group(); scene.add(group);
+  const hives = [], hive = () => { const m = new THREE.Mesh(hiveShape(), matt({ rim: true })); m.castShadow = true; group.add(m); return m; };
   const R = (a, b) => a + rand() * (b - a), at = (p, up = 0.4) => [p[0], up, p[2]];
   const near = (p, me, r) => clamp(1 - Math.hypot(p[0] - me[0], p[2] - me[2]) / r);
   /** Pieces that fly out from, or in to, the middle. */
@@ -32,6 +39,15 @@ export function createBuildsView(db, { D, floor, bursts, jolt, shows, rand }) {
     water(e) { bursts.hoop(e.pos, e.radius, WATER, 0.5); shows.play('splash', e.pos, { size: 1.3 }); },
     mend(e) { if (e.from) for (let i = 0; i < 7; i++) { const d = [e.pos[0] - e.from[0], e.pos[2] - e.from[2]]; bursts.fly('ember', { x: e.from[0], y: 0.7, z: e.from[2], vx: d[0] * 2.1, vy: 1.2, vz: d[1] * 2.1, from: 0.09, to: 0.03, life: 0.46, wait: i * 0.04, pull: 2.4, color: '#9cf0c0' }); } },
     bubble(e) { if (e.back) bursts.twinkle(at(e.pos, 1), '#a8ecff'); else { bursts.hoop(e.pos, 1.6, '#d8f8ff', 0.3); bursts.spray(20, 'drop', at(e.pos, 1), 3.2, 2.4, () => ({ from: 0.06, to: 0.02, life: 0.5, pull: 9, color: '#a8ecff' }), 0.5); jolt(0.2); } },
+    swarm(e, k) { bursts.hoop(e.pos, e.radius, '#ffd95c', 0.35); ringOf(e.pos, e.radius * 2.2, 22, 'spark', '#ffd95c', { inwards: true, speed: 7, up: 0.8 }); jolt(0.15 * k); },
+    hive(e) { bursts.dust(e.pos, 10, 1); bursts.hoop(e.pos, 1.6, '#ffc53a', 0.4); },
+    charm(e) { shows.play('levelup', e.pos, { size: 0.8, tint: '#ffd95c' }); bursts.hoop(e.pos, e.radius + 1, '#ffd95c', 0.5); bursts.twinkle(at(e.pos, e.up), '#fff0b0'); },
+    fireLine(e, k) { shows.play('firering', e.pos, { size: e.radius / 3 }); bursts.spray(9, 'spark', at(e.pos, 0.3), 2.4, 4.5, () => ({ from: 0.035, to: 0.008, life: R(0.4, 0.8), pull: 9, floor: true, color: '#ffa63a' })); jolt(0.12 * k); },
+    stoke(e, k) { shows.play('explosion', [e.pos[0], 0, e.pos[2]], { size: 0.32 + e.radius * 0.25, up: e.up * 0.6 }); bursts.hoop(e.pos, e.radius + 0.5, '#ffd27a', 0.3); jolt(0.15 * k); },
+    double(e) { bursts.hoop(e.pos, 1.5, '#f0b8ff', 0.35); bursts.twinkle(at(e.pos, 1.2), '#f0b8ff'); },
+    bait(e) { bursts.dust(e.pos, 5, 0.6); bursts.hoop(e.pos, 1.6, '#ffcf6a', 0.4); },
+    guard(e) { bursts.hoop(e.pos, e.radius, '#a8ecff', 0.4); if (e.back) bursts.spray(14, 'drop', at(e.pos), 3, 2.4, () => ({ from: 0.06, to: 0.02, life: 0.5, pull: 9, color: '#a8ecff' }), 0.4); else bursts.twinkle(at(e.pos, 0.8), '#d8f8ff'); },
+    noFear(e) { for (const q of [1, 0.6]) bursts.hoop(e.pos, e.radius * q, '#d9a6ff', 0.4); bursts.twinkle(at(e.pos, 1), '#e8c8ff'); },
     thorns(e) { bursts.spray(5, 'chunk', at(e.pos, e.up), 2.4, 2, { from: 0.08, to: 0.03, life: 0.4, pull: 11, spin: 9, color: '#a89b88' }); },
   };
 
@@ -39,6 +55,7 @@ export function createBuildsView(db, { D, floor, bursts, jolt, shows, rand }) {
   function block(f, t) { const k = Math.min(1, f.solid * 6), [x, , z] = f.pos, n = 6, r = f.radius * 0.95, late = f.solid < 0.6 ? Math.sin(t * 50) * 0.02 : 0; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + f.seed, h = f.size * (0.62 + 0.24 * ((i * 7) % 3)) * k; D.draw('crystal', x + Math.sin(a) * r + late, 0, z + Math.cos(a) * r, [f.radius * 0.72, h, f.radius * 0.72], ICE, [Math.cos(a) * 0.16, a, -Math.sin(a) * 0.16], 0.72); } floor.mark('ring', x, z, f.radius + 0.35, ICE, { strength: 0.9 }); D.glow(x, f.size * 0.5, z, f.size * 0.8, '#a8e4ff', 0.3); }
 
   return {
+    group,
     sync(sim, t) {
       const mode = sim.mode, F = mode.field, A = mode.abilities, p = sim.player.pos, eye = mode.drone.eyes().pos, seen = (o) => Math.hypot(o.pos[0] - eye[0], o.pos[2] - eye[2]) < FAR; if (!A) return;
       for (const f of F.foes) { if (f.solid > 0 && !f.dead && seen(f)) block(f, t); if (f.taunt?.left > 0 && !f.dead && f.size > 0.8) D.sprite('flash', f.pos[0], f.size * 1.18, f.pos[2], 0.16, 0.16, '#ff9a4a', { fade: 0.5 + 0.4 * Math.sin(t * 9) }); }
@@ -49,6 +66,16 @@ export function createBuildsView(db, { D, floor, bursts, jolt, shows, rand }) {
       }
       const M = A.marked; if (M && !M.f.dead) { const f = M.f, k = Math.min(1, M.left * 2); floor.mark('ring', f.pos[0], f.pos[2], f.radius + 0.55 + 0.08 * Math.sin(t * 7), MARK, { strength: k }); for (let i = 0; i < 4; i++) { const a = t * 1.8 + i * (TAU / 4), r = f.radius + 0.9; D.streak('spark', [f.pos[0] + Math.sin(a) * r, f.size * 0.55, f.pos[2] + Math.cos(a) * r], [f.pos[0] + Math.sin(a) * (r - 0.35), f.size * 0.55, f.pos[2] + Math.cos(a) * (r - 0.35)], 0.07, MARK, k); } }
       if (A.bubble) { const y = sim.player.pos[1] + 0.85; D.sprite('bubble', p[0], y, p[2], 1.12, 1.12, '#a8ecff', { seed: 3, fade: 0.55 }); }
+      let n = 0; for (const m of hives) m.visible = false;
+      for (const h of A.hives) { // it hums
+        const [x, , z] = h.pos, k = Math.min(1, (h.total - h.left) * 4, h.left * 2), b = 1 + 0.05 * Math.sin(t * 14);
+        const m = (hives[n] ||= hive()); m.visible = true; m.position.set(x, surface(x, z) - 0.03, z); m.scale.set(k * b * 0.95, k * (2 - b) * 0.95, k * b * 0.95); n += 1;
+        D.glow(x, 0.7, z, 1.1, '#ffc53a', 0.4 * k); floor.mark('ring', x, z, 0.95, '#ffd95c', { strength: 0.8 * k });
+        for (let i = 0; i < 4; i++) { const a = t * (3 + i * 0.6) + i * 1.6; D.sprite('ember', x + Math.sin(a) * 0.8, 0.8 + 0.3 * Math.sin(t * 4 + i), z + Math.cos(a) * 0.8, 0.06, 0.06, '#ffe27a'); }
+      }
+      for (const b of F.baits) { const [x, , z] = b.pos, k = Math.min(1, b.left * 2), y = 0.35 + 0.06 * Math.sin(t * 5); D.draw('chunk', x, y, z, [0.5 * k, 0.42 * k, 0.5 * k], '#ffcf6a', [0, t * 2, 0.2]); D.glow(x, y, z, 1, '#ffcf6a', 0.5 * k); for (let i = 0; i < 2; i++) { const q = (t * 0.6 + i / 2) % 1; floor.mark('ring', x, z, 0.6 + q * 3, '#ffcf6a', { strength: 0.7 * (1 - q) * k }); } }
+      if (A.twice > 0) for (let i = 0; i < 2; i++) { const a = t * 4 + i * Math.PI; D.sprite('ember', p[0] + Math.sin(a) * 0.75, 1.1, p[2] + Math.cos(a) * 0.75, 0.12, 0.12, '#f0b8ff'); D.glow(p[0] + Math.sin(a) * 0.75, 1.1, p[2] + Math.cos(a) * 0.75, 0.35, '#f0b8ff', 0.5); }
+      for (const u of F.units) if (u.ward) D.sprite('bubble', u.pos[0], u.size * 0.5 + (u.agent?.card.body.locomotion === 'fly' ? 0.9 : 0), u.pos[2], Math.max(0.5, u.size * 0.95), Math.max(0.5, u.size * 0.95), '#a8ecff', { seed: u.seed, fade: 0.35 + 0.3 * (u.ward.hp / u.max) });
       if (F.clean > 0) for (let i = 0; i < 3; i++) { const a = t * 3 + i * 2.1; D.sprite('ember', p[0] + Math.sin(a) * 0.7, 0.5 + 0.4 * Math.sin(t * 2 + i), p[2] + Math.cos(a) * 0.7, 0.06, 0.06, '#d8f8ff', { fade: 0.8 }); }
       for (const g of mode.friends.groups) {
         const list = mode.friends.bodies(g), S = A.of(g); if (g.out || !list.length) continue; const u = list[0], chill = S.abilities.findIndex((a) => a.kind === 'chill');
@@ -61,6 +88,12 @@ export function createBuildsView(db, { D, floor, bursts, jolt, shows, rand }) {
       if (e.what === 'ability') SHOW[e.id]?.(e, near(e.pos, me, 20));
       else if (e.what === 'bigBolt') { const p = [e.pos[0], 0, e.pos[2]], top = [e.pos[0] + R(-1.2, 1.2), 9, e.pos[2] + R(-1.2, 1.2)]; if (!shows.play('lightning', p, { size: 0.55 + e.size * 0.35 })) for (let i = 0; i < 3; i++) bursts.bolt(top, [p[0], 0.2, p[2]], '#ffe27a', 1.6 * e.size, i * 0.04); bursts.hoop(p, 1.4 * e.size, '#fff0a0', 0.3); jolt(0.3 * e.size * near(e.pos, me, 22)); }
       else if (e.what === 'solid') { crystals(e.pos, 0.8, 10); bursts.hoop([e.pos[0], 0, e.pos[2]], 0.8 + e.size * 0.5, ICE, 0.35); }
+      else if (e.what === 'flame') { // a short breath of fire, as wide and as long as it reaches
+        for (let i = 0; i < 20; i++) { const a = e.yaw + R(-1, 1) * e.arc * 0.75, v = e.range * R(2, 3.1), up = R(0.65, 1.05); bursts.fly('flame', { x: e.pos[0] + Math.sin(e.yaw) * 0.6, y: up, z: e.pos[2] + Math.cos(e.yaw) * 0.6, vx: Math.sin(a) * v, vy: R(-0.4, 0.9), vz: Math.cos(a) * v, from: 0.16, to: R(0.35, 0.6), life: R(0.26, 0.42), wait: i * 0.008, drag: 2.6, color: '#ffffff', fade: 0.9 }); }
+        for (let i = 0; i < 8; i++) { const a = e.yaw + R(-1, 1) * e.arc; bursts.fly('spark', { x: e.pos[0] + Math.sin(e.yaw), y: 0.9, z: e.pos[2] + Math.cos(e.yaw), vx: Math.sin(a) * e.range * 2.6, vy: R(0, 2.5), vz: Math.cos(a) * e.range * 2.6, from: 0.03, to: 0.006, life: 0.45, drag: 2, tail: 0.05, color: '#ffb04a' }); }
+      } else if (e.what === 'ring') { const c = db.effects[e.status]?.color || '#ffe9a8'; for (const q of [1, 0.66, 0.33]) bursts.hoop([e.pos[0], 0.05, e.pos[2]], e.range * q, q === 1 ? c : '#ffe9a8', 0.28 + q * 0.16); if (e.hits) jolt(0.12); }
+      else if (e.what === 'stone') { const c = db.effects[e.status]?.color || '#c8b89a'; bursts.dust(e.pos, 5, 0.6); bursts.spray(7, 'chunk', at(e.pos, 0.3), 2.6, 3, { from: 0.08, to: 0.02, life: 0.5, pull: 12, spin: 9, color: c }); if (e.radius > 1.5 || e.status) bursts.hoop([e.pos[0], 0.05, e.pos[2]], e.radius + 0.3, c, 0.3); }
+      else if (e.what === 'turnedBack') bursts.twinkle(e.pos, '#c3ccd0');
       else if (e.what === 'slipped') bursts.spray(5, 'drip', at(e.pos, 0.2), 1.8, 1.6, () => ({ from: 0.05, to: 0.02, life: 0.4, pull: 11, color: '#17120e' }));
       else if (e.what === 'learned') { bursts.twinkle(at(e.pos, 1), '#fff0b0'); shows.play('sunbeam', e.pos, { size: 0.8, tint: '#fff0b8' }); bursts.hoop(e.pos, 2, '#fff0b0', 0.6); }
     },

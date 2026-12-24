@@ -42,6 +42,8 @@ species with numbers in `data/`. **New species and numbers are the designer's ch
 **As a foe:** one entry in `foes` in `data/modes.json`: `body`, `coat`, `scaleBody`, `like` (the plain shape that stands in until the body has loaded)
 and its `moves`. `TRIP.md`, "Foes with moves", lists the kinds of move. Then a line in the match-ups of `data/trip.json`, and a place to meet it in `data/lands.json`.
 
+**As a friend on trips:** the Hum Bee is one. A line in `WEARS` of `src/game/creatures/guests.js`, a species with `tripOnly` in `data/species.json`, a friend in `data/trip.json`, and what it can do in `data/builds.json`.
+
 ## How they move
 
 One file moves them all (`beasts/pose.js`). Each has a **plan** (`quad`, `biped`, `bird`, `hop`, `crawl`, `fly`, `swim`, `float`, `roll`,

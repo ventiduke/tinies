@@ -26,7 +26,7 @@ slowly changing weather and light, and `COMBAT.md` built. Four releases, one aft
    So: the day goes by during a trip, the weather drifts and depends on the country, and the wild takes grass, clouds and mountains from the library.
    Ideas for weather in the rules, not built: rain makes everybody wet and puts fires out, a storm charges the wet, snow slows, dust and mist shorten how far foes see.
 2. **One creature, one staff (done)** (`COMBAT.md`, steps 1 to 3): no cards, seven creatures with roles and three abilities each, four staffs that mix, with levels and ways.
-3. **More partners** (steps 3 and 4): Torch, Sling, Bee and Bell.
+3. **More partners (done)** (steps 3 and 4): Torch, Sling, Bell and the Hum Bee.
 4. **Sneaking** (step 5): hiding, stealing from sleeping nests, Fox and Veil.
 
 ## 8. Open world and ordinary fights (2026-12-24)

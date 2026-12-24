@@ -24,6 +24,7 @@ function turned(K, rings, low, high, { sides = 10, bend = 0, wonk = 0.04, id = 1
 }
 const spike = (K, at, dir, length, width, color, sides = 5) => { const d = v(...dir).normalize().multiplyScalar(length); K.tube([at, [at[0] + d.x * 0.5, at[1] + d.y * 0.5, at[2] + d.z * 0.5], [at[0] + d.x, at[1] + d.y, at[2] + d.z]], [width, width * 0.62, 0.004], color, { sides }); };
 
+const made = {};
 export const OWN = {
   ember(K) { // a flame with feet: one tall tongue and two small ones
     K.lit(0.42, () => {
@@ -48,6 +49,11 @@ export const OWN = {
     K.lit(0.35, () => K.skinRows([[v(0, 1, 0)], ring, [v(0, 0.06, 0)]], (r, i) => shade(r ? '#f0a81c' : '#ffe14d', (speck(21, r, i) - 0.5) * 0.24)));
     K.lit(1, () => { for (const s of [1, -1]) { const pts = [[0.27, 0.66], [0.46, 0.74], [0.42, 0.6], [0.64, 0.66]], w = [0.05, 0.05, 0.045, 0.004]; K.tube(pts.map(([x, y]) => [s * x, y, -0.05]), w, '#fff3a0', { sides: 4 }); } });
     eyes(K, 0.54, 0.235, 0.105, 0.062);
+  },
+  bee(K) { // round, striped, and always in a hurry
+    K.lit(0.16, () => { K.ball([0.3, 0.27, 0.36], '#ffc53a', { at: [0, 0.5, 0], sides: 9, rows: 7, vary: 0.14 }); for (const z of [-0.2, 0.0]) K.ball([0.305 - Math.abs(z) * 0.32, 0.28 - Math.abs(z) * 0.3, 0.055], '#3a2a1e', { at: [0, 0.5, z], sides: 9, rows: 5, vary: 0.05 }); });
+    K.lit(0.55, () => { for (const s of [1, -1]) K.ball([0.2, 0.02, 0.12], '#eaf8ff', { at: [s * 0.26, 0.8, -0.04], turn: [0.2, s * 0.4, s * 0.5], sides: 8, rows: 3, vary: 0 }); });
+    spike(K, [0, 0.48, -0.32], [0, -0.1, -1], 0.16, 0.04, '#3a2a1e', 4); eyes(K, 0.54, 0.3, 0.11, 0.075);
   },
   thorn(K) { // a burr
     turned(K, [[0.86, 0], [0.8, 0.16], [0.66, 0.28], [0.48, 0.33], [0.3, 0.28], [0.16, 0.16], [0.1, 0]], '#4c8a32', '#a5d64e', { id: 31 });
@@ -113,10 +119,17 @@ export const FOES = {
   },
 };
 
+/** The hive of a caller: rings of wax with a glowing door. */
+export function hiveShape() {
+  if (made.hive) return made.hive; const K = createKit(971);
+  [[0.3, 0, 0.46], [0.46, 0.17, 0.56], [0.5, 0.36, 0.6], [0.42, 0.55, 0.55], [0.3, 0.73, 0.45], [0.16, 0.89, 0.32]].forEach(([, y, r], i) => K.drum([[y, r * 0.82], [y + 0.05, r], [y + 0.13, r], [y + 0.19, r * 0.8]], (a, b) => shade(i % 2 ? '#f0ae36' : '#d98f24', (speck(41, i, b) - 0.5) * 0.16), { sides: 10, wonk: 0.03 }));
+  K.drum([[1.05, 0.2], [1.13, 0.05]], '#e8a42e', { sides: 8 }); K.lit(1, () => K.ball([0.13, 0.16, 0.05], '#ffe27a', { at: [0, 0.34, 0.57], sides: 8, rows: 5, vary: 0 }));
+  return (made.hive = K.geometry());
+}
+
 /** Something to eat: a glowing seed. */
 export const MORSEL = (K) => K.lit(0.9, () => { K.drum([[0, 0.02], [0.3, 0.3], [0.62, 0.26], [1, 0.01]], '#ffd76a', { sides: 6, vary: 0.24 }); });
 
-const made = {};
 export function shapeOf(id) {
   if (made[id]) return made[id];
   const K = createKit(900 + Object.keys(made).length * 7);
@@ -144,6 +157,24 @@ const ITEMS = {
     K.lit(0.8, () => K.ball([0.1, 0.05, 0.1], '#5fc4ff', { at: [0, 1.02, 0.18], turn: [0.9, 0, 0], sides: 8, rows: 4 }));
     K.tube([[0, -0.05, 0], [0, 0.1, 0]], [0.038, 0.038], '#d8bd86', { sides: 6 });
   },
+  torch(K) {
+    K.tube([[0, -0.6, 0], [0.01, 0.1, 0], [0, 0.66, 0]], [0.026, 0.03, 0.034], '#5c4030', { sides: 6 });
+    K.drum([[0.62, 0.05], [0.7, 0.1], [0.86, 0.12], [0.9, 0.08]], (r, i) => shade(r % 2 ? '#3a3230' : '#5a4a40', (i % 2) * 0.1), { sides: 7 });
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; K.tube([[Math.sin(a) * 0.11, 0.7, Math.cos(a) * 0.11], [Math.sin(a) * 0.15, 0.9, Math.cos(a) * 0.15], [Math.sin(a) * 0.08, 1.02, Math.cos(a) * 0.08]], [0.02, 0.018, 0.004], '#8a6a3a', { sides: 4 }); }
+    K.lit(1.2, () => { K.drum([[0.84, 0.08], [0.92, 0.1], [1.04, 0.06], [1.2, 0.003]], '#ff9a3c', { sides: 6, vary: 0.3 }); K.drum([[0.86, 0.04], [0.98, 0.05], [1.1, 0.003]], '#fff0a0', { sides: 5 }); });
+    K.tube([[0, -0.05, 0], [0, 0.1, 0]], [0.04, 0.04], '#a8442a', { sides: 6 });
+  },
+  sling(K) {
+    K.tube([[0, -0.4, 0], [0, 0.42, 0]], [0.03, 0.034], '#7a5636', { sides: 6 });
+    for (const s of [1, -1]) K.tube([[0, 0.4, 0], [s * 0.14, 0.56, 0], [s * 0.17, 0.78, 0]], [0.034, 0.03, 0.026], '#8d6540', { sides: 6 });
+    for (const s of [1, -1]) K.tube([[s * 0.17, 0.75, 0], [s * 0.09, 0.66, 0.14], [0, 0.64, 0.2]], [0.012, 0.012, 0.012], '#c84a4a', { sides: 4 });
+    K.rock([0.08, 0.07, 0.08], '#b9b0a2', { at: [0, 0.6, 0.2], sides: 6, rows: 4 }); K.tube([[0, -0.08, 0], [0, 0.12, 0]], [0.042, 0.042], '#c84a4a', { sides: 6 });
+  },
+  bell(K) {
+    K.tube([[0, -0.6, 0], [0, 0.6, 0], [0.04, 0.86, 0], [0.16, 0.98, 0], [0.28, 0.92, 0]], [0.024, 0.026, 0.026, 0.024, 0.014], '#5a4a6a', { sides: 6 });
+    K.within(K.place([0.28, 0.62, 0]), () => { K.drum([[0, 0.13], [0.03, 0.125], [0.12, 0.085], [0.22, 0.07], [0.28, 0.02]], (r, i) => shade('#e8c46a', (i % 2) * 0.12), { sides: 8 }); K.lit(1, () => K.ball(0.04, '#fff0b0', { at: [0, -0.01, 0], sides: 6, rows: 4 })); });
+    K.tube([[0, -0.05, 0], [0, 0.1, 0]], [0.036, 0.036], '#e8c46a', { sides: 6 });
+  },
   sickle(K) {
     K.tube([[0, -0.3, 0], [0, 0.26, 0]], [0.028, 0.032], '#8a5a30', { sides: 6 });
     const pts = [[0, 0.24, 0], [0, 0.42, 0.05], [0, 0.6, 0.2], [0, 0.62, 0.42], [0, 0.5, 0.6]];
@@ -152,4 +183,4 @@ const ITEMS = {
 };
 export function itemShape(id) { const key = `item ${id}`; if (!made[key]) { const K = createKit(980); (ITEMS[id] || ITEMS.oak)(K); made[key] = K.geometry(); } return made[key]; }
 /** How far the top of an item is from the grip. */
-export const REACH = { oak: 1.0, rod: 1.0, horn: 1.0, sickle: 0.62 };
+export const REACH = { oak: 1.0, rod: 1.0, horn: 1.0, sickle: 0.62, torch: 1.1, sling: 0.75, bell: 0.95 };

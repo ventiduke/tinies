@@ -35,7 +35,7 @@ export function createDb(raw) {
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
   db.reactions = raw.effects.filter((e) => e.kind === 'reaction');
   db.payoffs = raw.effects.filter((e) => e.kind === 'payoff');
-  db.playerSpecies = raw.species.filter((s) => s.faction === 'player');
+  db.playerSpecies = raw.species.filter((s) => s.faction === 'player' && !s.tripOnly);
   db.enemySpecies = raw.species.filter((s) => s.faction === 'wild');
   validate(db);
   return db;
@@ -114,7 +114,7 @@ export function validate(db) {
     for (const id of T.drone.first) if (!T.sites.some((s) => s.id === id)) problems.push(`trip: the first trip knows an unknown site ${id}`);
     if (db.mountain) {
       const M = db.mountain, F = M.floors;
-      for (const f of T.friends) { const k = M.kind[f.id]; if (!k || new Set(k.at).size !== 3 || k.forms.some((id) => T.form[id]?.of !== f.id)) problems.push(`mountain: ${f.id} needs three corners and its two forms`); }
+      for (const f of T.friends) { const k = M.kind[f.id]; if (k && (new Set(k.at).size !== 3 || k.forms.some((id) => T.form[id]?.of !== f.id))) problems.push(`mountain: ${f.id} needs three corners and its two forms`); }
       if (F.length !== M.parts + 1 || F.some((f, i) => i && (f.strength <= F[i - 1].strength || (i > 1 && (f.learn >= F[i - 1].learn || f.stones <= F[i - 1].stones))))) problems.push('mountain: every floor must be harder to reach than the one below, and stronger');
       if (!db.materials[M.lift]) problems.push('mountain: nothing lifts');
       for (const f of T.forms) if (f.knack && !M.tricks[f.knack.kind]) problems.push(`mountain: the knack of ${f.id} is not known`);
