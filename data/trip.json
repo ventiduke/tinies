@@ -27,10 +27,10 @@
   ],
 
   "levels": {
-    "first": 7, "step": 5, "most": 7, "share": [1, 0.62, 0.48],
+    "first": 12, "step": 11, "most": 7, "share": [1, 0.62, 0.48],
     "grow": { "hp": 0.42, "damage": 0.4, "size": 0.15 }, "split": { "hp": 0.06, "damage": 0.08 }, "firmAt": 3,
     "nova": { "radius": 3.2, "damage": 10, "knock": 6 },
-    "sturdy": 1.35, "healCost": 0.35, "keepHealth": 0.75, "keepFood": 0.5, "safe": 0.9, "wake": 6, "wakeShare": 0.6
+    "sturdy": 1.35, "healCost": 0.35, "keepHealth": 0.75, "keepFood": 0.5, "safe": 0.9, "wake": 6, "wakeShare": 0.6, "brood": 0.3
   },
 
   "staffs": [
@@ -68,7 +68,7 @@
   ],
 
   "stables": { "rooms": 2, "upgrades": [ { "stoneDust": 2, "marshWater": 1 }, { "heartstone": 1, "stoneDust": 2 }, { "heartstone": 2, "stoneDust": 2, "bitterroot": 2 }, { "heartstone": 3, "stoneDust": 3, "glowResin": 2 }, { "heartstone": 4, "stoneDust": 4, "shadeMoss": 3 } ] },
-  "training": [ { "heartstone": 1, "treat": 2 }, { "heartstone": 2, "treat": 3 }, { "heartstone": 3, "treat": 4 }, { "heartstone": 5, "treat": 5 } ],
+  "training": [ { "heartstone": 2, "treat": 3 }, { "heartstone": 4, "treat": 5 } ],
   "thanks": { "heartstone": 2 },
 
   "place": { "start": [0, -49], "yaw": 0 },
@@ -83,16 +83,16 @@
   "early": { "ids": ["marshWater", "ash", "stoneDust", "bitterroot", "shadeMoss"], "at": [[-6, -36], [7, -33], [-9, -24], [10, -21]] },
   "findCount": 2,
   "loot": 0.4,
-  "morsels": [[-3, -40], [4, -38], [0, -33], [-7, -31], [8, -26], [-12, -18], [14, -14], [20, -8], [6, 0], [-8, 4], [12, 8], [0, 14], [-10, 16], [8, 22], [-14, 24], [2, 32], [-18, -6], [-24, 12], [18, 24], [26, 26]],
+  "morsels": [[-3, -40], [4, -38], [0, -33], [8, -26], [-12, -18], [20, -8], [6, 0], [12, 8], [-10, 16], [2, 32], [-24, 12], [26, 26]],
 
   "danger": {
     "stages": [
-      { "id": "quiet", "name": "Quiet", "from": 0, "raidEvery": 50, "tough": 1, "bite": 1, "raid": { "shard": 5 } },
-      { "id": "stirring", "name": "Something stirs", "from": 90, "raidEvery": 40, "tough": 1.4, "bite": 1.2, "raid": { "shard": 8, "spitter": 1 } },
-      { "id": "hunted", "name": "They hunt you", "from": 200, "raidEvery": 32, "tough": 2, "bite": 1.5, "raid": { "shard": 11, "spitter": 1, "brute": 1 } },
-      { "id": "gloom", "name": "The Gloom", "from": 320, "raidEvery": 20, "tough": 3, "bite": 2, "raid": { "shard": 14, "spitter": 2, "brute": 2 } }
+      { "id": "quiet", "name": "Quiet", "from": 0, "raidEvery": 80, "tough": 1, "bite": 1, "raid": { "shard": 5 } },
+      { "id": "stirring", "name": "Something stirs", "from": 170, "raidEvery": 60, "tough": 1.4, "bite": 1.2, "raid": { "shard": 8, "spitter": 1 } },
+      { "id": "hunted", "name": "They hunt you", "from": 360, "raidEvery": 45, "tough": 2, "bite": 1.5, "raid": { "shard": 11, "spitter": 1, "brute": 1 } },
+      { "id": "gloom", "name": "The Gloom", "from": 580, "raidEvery": 28, "tough": 3, "bite": 2, "raid": { "shard": 14, "spitter": 2, "brute": 2 } }
     ],
-    "full": 380, "nest": 25, "nightStart": 60, "from": 20
+    "full": 680, "nest": 30, "nightStart": 110, "from": 24, "wake": 0.2
   },
 
   "eye": { "height": 2.75, "side": 0, "back": 6.6, "pitch": -0.3, "near": 2.2, "far": 17, "lowest": -1.1, "highest": 0.45,

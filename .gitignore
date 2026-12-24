@@ -3,3 +3,6 @@ node_modules/
 __pycache__/
 art/gemini/raw/
 shots/
+
+# Working copies of helper agents
+.claude/worktrees/

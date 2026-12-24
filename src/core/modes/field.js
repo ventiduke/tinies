@@ -3,6 +3,7 @@
 // Numbers come from data/modes.json. The renderer reads this state and never changes it.
 
 import { keepOut } from '../solids.js';
+import { goingAt } from '../trip/ground.js';
 
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -25,6 +26,8 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   const say = (what, more = {}) => sim.emit({ type: 'field', what, ...more });
   const after = (seconds, run) => F.later.push({ t: seconds, run });
   F.say = say; F.after = after;
+  /** How fast one gets on that way: 1 on flat ground (trip/ground.js). */
+  const going = (pos, x, z) => { const l = Math.hypot(x, z); return sim.ground && l > 0.05 ? goingAt(sim.ground, sim.db.lands.relief.climb, pos[0], pos[2], x / l, z / l) : 1; };
   const mid = (o) => [o.pos[0], o.pos[1] + o.size * 0.5, o.pos[2]];
   const live = (o) => o && !o.dead;
 
@@ -67,7 +70,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (f.hp <= 0) {
       f.dead = true; F.felled += 1;
       say('felled', { pos: mid(f), foe: f.kind, size: f.size });
-      for (let i = 0; i < f.def.drops * harvest; i++) F.addMorsel(f.pos);
+      for (let i = 0; i < (F.dropsOf ? F.dropsOf(f) : f.def.drops) * harvest; i++) F.addMorsel(f.pos);
       F.onFelled?.(f);
       return;
     }
@@ -154,10 +157,10 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   F.lookFor = (cone = 0.16, far = 45) => {
     const p = sim.player, aim = sim.aimDirection(), { side, back, height } = sim.eye;
     const eye = [p.pos[0] - Math.cos(p.yaw) * side - aim[0] * back, p.pos[1] + height - aim[1] * back, p.pos[2] + Math.sin(p.yaw) * side - aim[2] * back];
-    let best = null, bestA = cone;
+    let best = null, bestA = cone; const G = sim.ground, h0 = G ? G.heightAt(p.pos[0], p.pos[2]) : 0;
     for (const f of F.foes) {
       if (f.dead) continue;
-      const c = mid(f), v = [c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]], d = Math.hypot(...v);
+      const c = mid(f); if (G) c[1] += G.heightAt(f.pos[0], f.pos[2]) - h0; const v = [c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]], d = Math.hypot(...v);
       if (d2(f.pos, p.pos) > far) continue;
       const ang = Math.acos(Math.min(1, (v[0] * aim[0] + v[1] * aim[1] + v[2] * aim[2]) / d)) - Math.atan2(Math.max(f.radius, 0.4), d);
       if (ang < bestA) { best = f; bestA = ang; }
@@ -241,6 +244,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   /** Something thrown in an arc that lands after `flight` seconds. */
   F.lob = (from, to, flight, more) => {
     const g = 14, s = { id: sim.nextId++, arc: true, pos: from.slice(), vel: [(to[0] - from[0]) / flight, (0.05 - from[1]) / flight + 0.5 * g * flight, (to[2] - from[2]) / flight], g, left: flight, to: [to[0], 0, to[2]], size: 0.2, color: '#ffffff', ...more };
+    if (sim.ground) { s.lift = [sim.ground.heightAt(from[0], from[2]), sim.ground.heightAt(to[0], to[2])]; s.flight = flight; } // for the drawing: how high the land is where it starts and ends
     F.shots.push(s);
     return s;
   };
@@ -316,7 +320,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       }
     }
     let wx = 0, wz = 0;
-    if (goal) { const dx = goal[0] - u.pos[0], dz = goal[2] - u.pos[2], d = Math.hypot(dx, dz); if (d > close) { const s = speed * Math.min(1, d / 0.6); wx = (dx / d) * s; wz = (dz / d) * s; turnTo(u, dx, dz, dt); } }
+    if (goal) { const dx = goal[0] - u.pos[0], dz = goal[2] - u.pos[2], d = Math.hypot(dx, dz); if (d > close) { const s = speed * Math.min(1, d / 0.6) * going(u.pos, dx, dz); wx = (dx / d) * s; wz = (dz / d) * s; turnTo(u, dx, dz, dt); } }
     const k = Math.min(1, (T.accel / Math.max(speed, 1)) * dt);
     u.vel[0] += (wx - u.vel[0]) * k; u.vel[2] += (wz - u.vel[2]) * k;
     u.pos[0] += u.vel[0] * dt; u.pos[2] += u.vel[2] * dt; u.pos[1] += (ground - u.pos[1]) * Math.min(1, dt * 8);
@@ -380,8 +384,8 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       if (keeps && gap < keeps * 0.65) { gx = -dx / d; gz = -dz / d; } else if (gap > (keeps || f.def.range || (mv ? mv.radius * 0.45 : 0.5))) { gx = dx / d; gz = dz / d; }
       turnTo(f, dx, dz, dt, 7);
       if (f.def.range && gap <= f.def.range && f.cd <= 0 && slow > 0.2) { f.cd = 1 / (f.def.rate * (0.5 + 0.5 * slow)); f.lunge = 0.2; harm(o, f.damage, f.pos); if (!o.player && o.def.prick) F.hurtFoe(f, o.def.prick, { from: o.pos }); }
-    } else { const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { gx = (dx / d) * 0.6; gz = (dz / d) * 0.6; turnTo(f, dx, dz, dt, 4); } }
-    slide(f, gx * f.speed * slow, gz * f.speed * slow, dt);
+    } else { if (f.route && d2(f.home, f.pos) < 2.5) { f.step = ((f.step || 0) + 1) % f.route.length; f.home = f.route[f.step]; } const dx = f.home[0] - f.pos[0], dz = f.home[2] - f.pos[2], d = Math.hypot(dx, dz); if (d > 2) { gx = (dx / d) * 0.6; gz = (dz / d) * 0.6; turnTo(f, dx, dz, dt, 4); } }
+    const on = going(f.pos, gx, gz); slide(f, gx * f.speed * slow * on, gz * f.speed * slow * on, dt);
   }
   function slide(f, wx, wz, dt) {
     if (f.def.still) return;
