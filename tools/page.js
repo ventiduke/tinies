@@ -194,11 +194,11 @@ async function attacks() {
   const rounds = await p.evaluate(() => { const { game, sim, db } = tinies, m = sim.mode; game.godMode = true; m.raidIn = 1e9; globalThis.kinds = db.modes.foes.filter((f) => f.moves); return Math.max(...kinds.map((k) => k.moves.length)); });
   for (let i = 0; i < rounds; i++) {
     await p.evaluate((i) => { const { sim } = tinies, F = sim.mode.field, q = sim.player; q.pos = [0, 0, -30]; F.foes.length = 0; globalThis.went = new Set(); globalThis.due = []; globalThis.from = sim.time;
-      kinds.forEach((k, n) => { const m = k.moves[i]; if (!m) return; const a = (n / kinds.length) * 6.283, f = F.addFoe(k.id, [Math.sin(a) * 9, 0, -30 + Math.cos(a) * 9], { hunt: true, scale: 99 }); f.asleep = false; f.def = { ...k, circles: 0, pack: false, leash: 0, moves: k.moves.map((x) => (x === m ? { ...x, near: 0, far: 99, only: false, stage: 1, weight: 1 } : { ...x, only: true })) }; due.push([f, m.id]); });
+      kinds.forEach((k, n) => { const m = k.moves[i]; if (!m) return; const a = (n / kinds.length) * 6.283, f = F.addFoe(k.id, [Math.sin(a) * 9, 0, -30 + Math.cos(a) * 9], { hunt: true, scale: 99 }); f.asleep = false; f.def = { ...k, circles: 0, pack: false, leash: 0, moves: k.moves.map((x) => (x === m ? { ...x, near: 0, far: 99, only: false, stage: 1, weight: 1, crowd: 0 } : { ...x, only: true })) }; due.push([f, m.id]); });
       const look = () => { for (const [f, id] of due) if (f.act?.id === id && f.act.phase !== 'windup') went.add(f); if (went.size < due.length) requestAnimationFrame(look); }; look(); }, i);
     await until(p, `attack ${i + 1} of each foe`, () => went.size === due.length); await p.waitForTimeout(500); // and what it leaves behind
   }
-  const t = await p.evaluate(() => tinies.sim.time); await p.waitForTimeout(400); say('and the game goes on', (await p.evaluate(() => tinies.sim.time)) > t); await p.context().close();
+  const t = await p.evaluate(() => tinies.sim.time); await until(p, 'and the game goes on', (t) => tinies.sim.time > t + 0.5, t); /* a frame can take half a second without a graphics card */ await p.context().close();
 }
 
 async function saves() {

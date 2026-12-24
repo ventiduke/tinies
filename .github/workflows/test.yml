@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [trips, 'area,touch', 'wild,map', home, 'camera,saves', 'big,attacks', evolve]
+        part: [trips, 'area,touch', 'wild,map', home, 'camera,saves', big, attacks, evolve]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

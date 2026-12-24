@@ -32,14 +32,20 @@ export function wayOut(f, a, pos) {
 /** `harm(o, amount, from, fling, why)` hurts one of ours. `push(f, wx, wz, dt)` moves a foe. `keepOut` as in core/solids.js. */
 export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
   const rng = sim.rng, say = F.say, foes = sim.db.modes.foe, mid = (o) => [o.pos[0], o.pos[1] + o.size * 0.5, o.pos[2]];
+  const B = sim.db.modes.big, crowd = (f) => F.units.reduce((n, u) => n + (!u.dead && d2(u.pos, f.pos) - u.radius - f.radius < 1.6 ? (u.firm ? 2 : 1) : 0), 0);
   const quick = (f) => (f.stage === 2 ? f.def.hurry || 0.85 : 1);
 
+  /** The player was in the way of it and is not hurt: a dodge, a move of the staff, or a jump over it. A small foe stumbles, a big one has given itself away: it stays open longer. */
+  function missed(f, a) {
+    if (a.dodged) return; a.dodged = true; say('dodged', { id: f.id, pos: sim.player.pos.slice(), big: !!f.def.big });
+    if (f.def.big) shake(f, f.poiseMax * 0.12); else f.stun = Math.max(f.stun, 0.9);
+  }
   /** One hit on somebody. A dodge at the right moment is worth something: a small foe stumbles, a big one loses its balance. */
   function hit(f, a, o, from, share = 1) {
     if (a.met?.has(o.id ?? 'you')) return; a.met?.add(o.id ?? 'you');
     const m = a.def, amount = f.damage * (m.power ?? 1) * share;
-    if (o.player && sim.player.safe > 0) { if (!a.dodged) { a.dodged = true; say('dodged', { id: f.id, pos: sim.player.pos.slice(), big: !!f.def.big }); if (f.def.big) shake(f, f.poiseMax * 0.14); else { f.stun = Math.max(f.stun, 0.9); } } return; }
-    harm(o, amount, from, m.fling ?? 4, f.kind);
+    if (o.player && sim.player.safe > 0) return missed(f, a);
+    harm(o, amount, from, m.fling ?? 4, f.kind, !!f.def.big);
   }
   const blast = (f, a, at, radius, share = 1) => { for (const o of everyone()) if (o.pos[1] < 1.4 && d2(o.pos, at) - o.radius <= radius) hit(f, a, o, at, share); };
 
@@ -47,7 +53,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
   function shake(f, by) {
     if (!f.def.poise || f.down > 0) return; f.poise = Math.max(0, (f.poise || 0) + by); f.shaken = 3;
     if (f.poise < f.poiseMax) return;
-    f.poise = 0; f.poiseMax *= 1.2; f.down = f.def.fall; f.act = null; f.under = f.aloft = false; f.vel = [0, 0, 0]; f.pause = 0.8; say('toppled', { id: f.id, pos: mid(f), size: f.size });
+    f.poise = 0; f.poiseMax *= 1.3; f.down = f.def.fall; f.act = null; f.under = f.aloft = false; f.vel = [0, 0, 0]; f.pause = 0.8; for (let i = 0; i < B.spills; i++) { const a = rng.range(0, TAU), d = f.radius + rng.range(0.8, 2.2); F.addMorsel([f.pos[0] + Math.sin(a) * d, 0, f.pos[2] + Math.cos(a) * d]); } say('toppled', { id: f.id, pos: mid(f), size: f.size });
   }
 
   function begin(f, m, o, now = false) {
@@ -55,7 +61,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
     f.act = { def: m, id: m.id, phase: 'windup', t, total: t, at: [at[0], 0, at[2]], yaw, now: yaw, from: f.pos.slice(), r: 0, sign: rng.next() < 0.5 ? -1 : 1, met: new Set(), target: o, n: 0 };
     f.cds[m.id] = m.cooldown; f.lastMove = m.id; say('windup', { id: f.id, foe: f.kind, move: m.id, pos: f.pos.slice() });
   }
-  function rest(f, seconds) { const a = f.act; f.aloft = false; a.phase = 'rest'; a.t = a.total = seconds; f.pause = f.def.pause || 0.4; }
+  function rest(f, seconds) { const a = f.act; if (a.dodged && f.def.big) seconds += B.tempted; f.aloft = false; a.phase = 'rest'; a.t = a.total = seconds; f.pause = f.def.pause || 0.4; }
   const done = (f) => { const a = f.act; if (a.def.then && !(a.def.thenStage > (f.stage || 1))) { const m = f.def.moves.find((q) => q.id === a.def.then); begin(f, m, a.target && !a.target.dead ? a.target : null); f.act.linked = true; if (m.kind === 'circle' && m.spot) f.act.at = f.pos.slice(); } else rest(f, a.def.rest ?? 0.5); };
 
   function strike(f, a) {
@@ -73,9 +79,9 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
 
   function go(f, a, dt) {
     const m = a.def, k = a.total ? 1 - Math.max(0, a.t) / a.total : 1;
-    if (m.kind === 'ring') { a.r += m.speed * dt; for (const o of everyone()) if (Math.abs(d2(o.pos, a.from) - a.r) < 0.45 + o.radius * 0.5 && o.pos[1] < 0.45) hit(f, a, o, a.from, o.player ? 1 : 0.5); }
+    if (m.kind === 'ring') { a.r += m.speed * dt; for (const o of everyone()) if (Math.abs(d2(o.pos, a.from) - a.r) < 0.45 + o.radius * 0.5) if (o.pos[1] >= 0.45) { if (o.player && f.def.big) missed(f, a); } else hit(f, a, o, a.from, o.player ? 1 : 0.5); }
     else if (m.kind === 'cone') { a.tick = (a.tick || 0) - dt; if (a.tick <= 0) { a.tick = m.every || 9; a.met.clear(); for (const o of everyone()) if (o.pos[1] < 1.6 && inReach(f, a, o.pos, o.radius)) hit(f, a, o, f.pos); } if (m.follow && a.target) { const o = a.target.player ? sim.player : a.target, d = turnOf(Math.atan2(o.pos[0] - f.pos[0], o.pos[2] - f.pos[2]) - a.yaw); a.yaw += Math.max(-m.follow * dt, Math.min(m.follow * dt, d)); f.yaw = a.yaw; } }
-    else if (m.kind === 'beam') { a.now = a.yaw + a.sign * m.sweep * (2 * k - 1); f.yaw = a.now; for (const o of everyone()) if (o.pos[1] < 0.7 && inReach(f, a, o.pos, o.radius * 0.7)) hit(f, a, o, f.pos); }
+    else if (m.kind === 'beam') { a.now = a.yaw + a.sign * m.sweep * (2 * k - 1); f.yaw = a.now; for (const o of everyone()) if (inReach(f, a, o.pos, o.radius * 0.7)) if (o.pos[1] >= 0.7) { if (o.player && f.def.big) missed(f, a); } else hit(f, a, o, f.pos); }
     else if (m.kind === 'dash') {
       const was = f.pos.slice(); f.pos[0] += Math.sin(a.yaw) * m.speed * dt; f.pos[2] += Math.cos(a.yaw) * m.speed * dt; keepOut(sim.solids, f.pos, f.radius * 0.8); f.vel = [Math.sin(a.yaw) * m.speed, 0, Math.cos(a.yaw) * m.speed];
       for (const o of everyone()) if (o.pos[1] < 1.6 && d2(o.pos, f.pos) - o.radius <= m.half) hit(f, a, o, was);
@@ -123,7 +129,10 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
     choose(f, o, gap) {
       if (f.pause > 0 || f.held > 0) return false;
       if (f.stage === 1 && f.def.turns && f.hp < f.max * f.def.turns) { f.stage = 2; const r = f.def.moves.find((m) => m.kind === 'roar'); say('enraged', { id: f.id, pos: mid(f), name: f.def.name }); if (r) { begin(f, r, o); return true; } }
-      const able = f.def.moves.filter((m) => f.cds[m.id] <= 0 && !m.only && gap >= (m.near || 0) && gap <= m.far && (m.stage || 1) <= f.stage), fresh = able.filter((m) => m.id !== f.lastMove), list = fresh.length ? fresh : able; if (!list.length) return false;
+      if (f.def.big) { // it knows who gives the orders
+        const p = sim.player, d = d2(p.pos, f.pos) - f.radius - p.radius; if (!o.player && p.state === 'active' && d < f.def.sees && rng.next() < B.eyes) { o = { player: true, pos: p.pos, radius: p.radius }; gap = d; }
+      }
+      const near = f.def.big ? crowd(f) : 0, able = f.def.moves.filter((m) => f.cds[m.id] <= 0 && !m.only && near >= (m.crowd || 0) && gap >= (m.near || 0) && gap <= m.far && (m.stage || 1) <= f.stage), fresh = able.filter((m) => m.id !== f.lastMove), list = fresh.length ? fresh : able; if (!list.length) return false;
       if (f.def.pack) { if (F.foes.some((b) => b !== f && b.kind === f.kind && b.act && b.act.phase !== 'rest' && d2(b.pos, f.pos) < 12)) return false; for (const b of F.foes) if (b !== f && b.kind === f.kind && b.cds) for (const id in b.cds) b.cds[id] = Math.max(b.cds[id], rng.range(0.4, 1)); } // a pack takes turns
       let q = rng.next() * list.reduce((n, m) => n + (m.weight || 1), 0); begin(f, list.find((m) => (q -= m.weight || 1) < 0) || list[0], o); return true;
     },

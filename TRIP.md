@@ -175,8 +175,14 @@ striking is mostly the friends' part. So: call them back or away while it winds 
 | Ash wyvern | Bite, tail, a cone of fire, a dive from the air, a rain of fire |
 | Old guardian | Fist, stomp to jump over, a ray that turns, a volley, a charge |
 
+**Its hide** turns most of every hit away while it is on guard. It is open while it rests after a blow, and when it is down. The bar at the top says which.
+Get out of the way at the last moment, with a dodge, a move of the staff or a jump, and it stays open longer.
+
+**Friends do not see its blows coming.** Whoever is hit goes flying. So the calls matter: *To me* takes them out of a blow, *Spread out* suits what comes from
+afar, *Get it* is for when it is open. Those who fight from a distance need calling back less. If too many crowd around it, it shakes them all off.
+
 A big foe has a second bar: how shaken it is. Hits fill it, and so does a dodge at the last moment, or a charge into something solid. When it is full, the foe **falls over** for a few seconds and
-takes half as much damage again. At half its health it gets angry, faster, and adds something new.
+takes a good deal more damage. Food falls off it too: that is the time to patch everybody up. The more friends come along, and the more grown they are, the tougher it is. At half its health it gets angry, faster, and adds something new.
 
 Kinds of move: `circle`, `ring`, `cone`, `lane`, `beam`, `dash`, `leap`, `lobs`, `burrow`, `summon`, `roar`. Try the big ones in the debug panel, "Test area".
 

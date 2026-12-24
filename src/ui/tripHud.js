@@ -102,7 +102,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
 
     // The drone: how far it has charged, and a word about it when nothing is marked.
     const drone = mode.drone; screen.update(drone); flown ||= drone.flying;
-    const big = sim.mode.big?.(); setClass(bigBar, 'on', !!big); if (document.body.dataset.big !== (big ? 'on' : 'off')) document.body.dataset.big = big ? 'on' : 'off'; if (big) { const k = Math.max(0, big.hp / big.max); lastHp = k > lastHp ? k : lastHp + (k - lastHp) * 0.03; setText(bigName, big.def.name); setText(bigSay, big.down > 0 ? 'It is down. Everybody at it!' : big.act?.phase === 'rest' ? 'Open' : ''); setVar(bigHp, '--k', k.toFixed(4)); setVar(bigWas, '--k', lastHp.toFixed(4)); setVar(bigPoise, '--k', (big.down > 0 ? big.down / big.def.fall : (big.poise || 0) / (big.poiseMax || 1)).toFixed(3)); setClass(bigBar, 'down', big.down > 0); setClass(bigBar, 'wild', big.stage === 2); } else lastHp = 1;
+    const big = sim.mode.big?.(); setClass(bigBar, 'on', !!big); if (document.body.dataset.big !== (big ? 'on' : 'off')) document.body.dataset.big = big ? 'on' : 'off'; if (big) { const k = Math.max(0, big.hp / big.max); lastHp = k > lastHp ? k : lastHp + (k - lastHp) * 0.03; setText(bigName, big.def.name); setText(bigSay, big.down > 0 ? 'It is down. Everybody at it!' : big.act?.phase === 'rest' ? 'Open!' : 'On guard'); setVar(bigHp, '--k', k.toFixed(4)); setVar(bigWas, '--k', lastHp.toFixed(4)); setVar(bigPoise, '--k', (big.down > 0 ? big.down / big.def.fall : (big.poise || 0) / (big.poiseMax || 1)).toFixed(3)); setClass(bigBar, 'down', big.down > 0); setClass(bigBar, 'open', big.down > 0 || big.act?.phase === 'rest'); setClass(bigBar, 'wild', big.stage === 2); } else lastHp = 1;
     const G = sim.player.gift; if (gift && G) { setVar(gift, '--k', (G.left ? 0 : Math.max(0, G.wait) / M1.every).toFixed(3)); setClass(gift, 'waits', !G.left); setClass(gift, 'on', !!sim.player.gliding || sim.player.dash?.kind === 'rush'); }
     setVar(fly, '--k', (drone.wait / drone.waits).toFixed(3)); setClass(fly, 'waits', drone.wait > 0);
     const lost = mode.sites.some((s) => !s.nest.dead) && !mode.sites.some((s) => !s.nest.dead && s.known), tip = drone.flying ? '' : lost ? (drone.wait > 0 ? 'charging' : 'lost') : mode.kit.first && !flown ? 'first' : ''; setClass(fly, 'call', !!tip && tip !== 'charging');
@@ -139,7 +139,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
 export function tripWords(e, db, say) {
   if (e.what === 'stage') say(e.name, 2.6);
   else if (e.what === 'lookout') say(e.nests ? `You see far from here. ${e.nests} ${e.nests > 1 ? 'nests' : 'nest'} in sight` : 'You see far from here', 3);
-  else if (e.what === 'bigFight') say(`${e.name}`, 2.2);
+  else if (e.what === 'bigFight') say(`${e.name}. “To me” before it strikes, “Get it” when it is open`, 5);
   else if (e.what === 'bigLeft') say('It goes back to its place', 2);
   else if (e.what === 'enraged') say(`${e.name} is furious`, 2);
   else if (e.what === 'bigFelled') say(`${e.name} is beaten. Its hoard is yours`, 3.6);

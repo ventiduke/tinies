@@ -174,7 +174,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (e.type !== 'field') return;
       if (e.what === 'tagged') { parts.tagged?.(e); return; }
       // Numbers on a trip: gold where a friend does well, grey where it hardly gets through, red where it is one of ours.
-      if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) hud.number(e.id, e.pos, e.damage, { color: e.match > 0 ? '#ffd75e' : e.match < 0 ? '#aeb8bd' : '#ffffff', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : null }); return; }
+      if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) hud.number(e.id, e.pos, e.damage, { color: e.glance ? '#8f9aa0' : e.match > 0 ? '#ffd75e' : e.match < 0 ? '#aeb8bd' : '#ffffff', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : null }); return; }
       if (e.what === 'hurt') { if (near(e.pos)) hud.number(`o${e.id}`, e.pos, e.damage, { color: '#ff8a72', mark: db.effects[e.why]?.kind === 'status' || db.effects[e.why]?.kind === 'control' ? e.why : null }); return; }
       const say = (text, s = 1.8) => hud.toast(text, s);
       if (sim.mode?.id === 'trip' && (tripWords(e, db, say) || e.what === 'found')) return;

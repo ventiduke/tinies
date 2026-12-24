@@ -18,7 +18,7 @@ const out = (kind, gap = 5, more = {}) => {
   return w;
 };
 /** Starts one move at once and nothing else. */
-const only = (w, id) => { const f = w.f; f.def = { ...f.def, moves: f.def.moves.filter((m) => m.id === id || m.id === f.def.moves.find((q) => q.id === id).then).map((m) => (m.id === id ? { ...m, near: 0, far: 99, only: false, stage: 1 } : m)), circles: 0, keeps: 0, range: 0, turns: 0 }; f.cds = { [id]: 0 }; f.pause = 0; f.speed = 0; return w; };
+const only = (w, id) => { const f = w.f; f.def = { ...f.def, moves: f.def.moves.filter((m) => m.id === id || m.id === f.def.moves.find((q) => q.id === id).then).map((m) => (m.id === id ? { ...m, near: 0, far: 99, only: false, stage: 1, crowd: 0 } : m)), circles: 0, keeps: 0, range: 0, turns: 0 }; f.cds = { [id]: 0 }; f.pause = 0; f.speed = 0; return w; };
 const until = (w, test, most = 6) => { let t = 0; while (!test() && t < most) { w.run(STEP); t += STEP; } return t; };
 
 test('every foe has a body to wear, match-ups, and moves that can be read and answered', () => {
@@ -52,9 +52,30 @@ test('a wave along the ground is jumped over, and a dodge at the right moment sh
 });
 
 test('a big one goes down when it has been shaken enough, takes more then, and is wild below half its health', () => {
-  const w = out('guardian', 6); w.run(0.1); const f = w.f; w.F.hurtFoe(f, 300, { smash: true }); assert.ok(f.down > 0); assert.equal(f.act, null); const hp = f.hp; w.F.hurtFoe(f, 10); assert.ok(Math.abs(hp - f.hp - 15) < 1e-6);
+  const w = out('guardian', 6); w.run(0.1); const f = w.f; w.F.hurtFoe(f, 300, { smash: true }); assert.ok(f.down > 0); assert.equal(f.act, null); const hp = f.hp; w.F.hurtFoe(f, 10); assert.ok(Math.abs(hp - f.hp - 10 * M.big.down) < 1e-6);
   w.run(2); assert.equal(f.act, null, 'it lies there'); w.run(4); assert.ok(!(f.down > 0)); f.hp = f.max * 0.4; until(w, () => f.stage === 2, 8); assert.ok(w.seen.some((e) => e.what === 'enraged')); assert.equal(f.act?.id, 'roar');
   f.stun = 3; w.run(0.05); assert.equal(f.stun, 0, 'nothing holds it up for long');
+});
+
+test('the hide of a big one turns most of it away, until it rests after a blow, and a dodge leaves it open longer', () => {
+  const w = only(out('guardian', 3), 'fist'), f = w.f, hurt = () => { const hp = f.hp; w.F.hurtFoe(f, 10); return hp - f.hp; };
+  until(w, () => f.act?.phase === 'windup'); assert.ok(Math.abs(hurt() - 10 * M.big.hide) < 1e-6);
+  until(w, () => f.act?.phase === 'windup' && f.act.t < 0.04); w.p.safe = 0.3; until(w, () => f.act?.phase === 'rest'); assert.ok(Math.abs(hurt() - 10 * M.big.open) < 1e-6);
+  assert.ok(f.act.total > f.act.def.rest + 1, 'it missed whom it was after');
+});
+
+test('clouds on the same spot do not pile up, and hurt a big one that minds them little even less', () => {
+  const w = out('giant', 6), at = w.f.pos.slice(); for (let i = 0; i < 5; i++) w.F.addPatch({ status: 'toxic', radius: 2.8, seconds: 7 }, at);
+  assert.equal(w.sim.zones.length, 1); w.F.addPatch({ status: 'toxic', radius: 2.8, seconds: 7 }, [at[0] + 9, 0, at[2]]); assert.equal(w.sim.zones.length, 2);
+  w.f.def = { ...w.f.def, moves: [] }; const hp = w.f.hp; w.run(7); assert.ok(hp - w.f.hp > 0 && hp - w.f.hp < 40, `${hp - w.f.hp}`);
+});
+
+test('friends stay at a big one until they are called back, and what it hits goes flying', () => {
+  const stand = (order) => {
+    const w = only(out('giant', 6), 'slam'), u = w.F.addUnit('ember', [0, 0, w.f.pos[2] - 2.2], {}); w.F.order = u.order = { id: order }; u.hp = u.max = 500; u.stun = 0; w.p.pos = [0, 0, -34];
+    until(w, () => w.f.act?.phase === 'windup'); w.run(w.f.act.t + 0.02); const flew = !!u.toss, from = u.pos.slice(); w.run(M.big.toss.seconds + 0.1); return { hurt: u.hp < 500, flew, way: d2(from, u.pos) };
+  };
+  const stays = stand('free'); assert.ok(stays.hurt && stays.flew && stays.way > 2, JSON.stringify(stays)); assert.ok(!stand('gather').hurt, 'called back in time');
 });
 
 test('running into something solid hurts whoever charges', () => {
@@ -77,6 +98,10 @@ test('there is a lair within reach of the first gate in every land, with room ar
     for (let k = 0; k < 24; k++) assert.ok(w.steepAt(c.at[0] + Math.sin(k) * 9, c.at[1] + Math.cos(k) * 9) < 0.6, 'flat enough to fight on');
   }
   for (const l of db.lands.lairs) { assert.ok(M.foe[l.boss].big); assert.ok(l.solids.every((s) => Math.hypot(...s.at) > 5), `${l.id} keeps its middle free`); } assert.ok(existsSync(`${ROOT}assets/nature/lairs.glb`));
+});
+
+test('friends do not beat a big one by themselves', () => {
+  for (const l of db.lands.lairs) for (const seed of [1, 2]) { const x = fight(l.boss, { seed, friends: 2, species: ['emberMite', 'gnasherGrub'], style: 'idle' }); assert.ok(!x.won && x.left > 0.4, `${l.boss} ${seed}: ${Math.round(x.left * 100)}% left`); }
 });
 
 test('a careful player can beat each of the big ones', () => {
