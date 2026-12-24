@@ -152,10 +152,41 @@ test('a sleeping nest: whoever it holds can be freed without a fight, once, and 
 
 test('friends without evolutions get by without them', () => { for (const species of ['bee', 'fox']) assert.deepEqual(C.library(db, { species, known: {} }), []); });
 
-test('finder: shows finds, digs one more, brings something from a nest that sleeps, and snatches', () => {
-  const w = atNest('fox', 'oak', 'sunlitClearing'), hearts = w.site.hearts; w.run(1.2); assert.equal(w.site.hearts, hearts - 1); assert.ok(!(w.n.roused > 0), 'and nobody noticed'); assert.ok(w.F.finds.some((f) => f.id === 'heartstone')); assert.ok(w.mode.drone.longer > 1);
-  const v = out('fox'), f = { id: 'ash', n: 2, pos: v.p.pos.slice(), taken: false, seed: 999 }; v.F.finds = [f]; v.run(0.4); assert.ok(f.tagged); v.mode.act.gather(); assert.equal(v.mode.bag.items.find((i) => i.id === 'ash').n, 3);
-  const b = v.foe('brute', 0, 4, { hp: 900, max: 900 }), n = v.F.finds.length; v.F.command('special'); v.run(1.1); assert.ok(v.F.finds.length > n && b.robbed); assert.ok(b.hp < 900);
+const thing = (w, id, x, z, n = 1) => { const f = { id, n, pos: [w.p.pos[0] + x, 0, w.p.pos[2] + z], taken: false, seed: 900 + w.F.finds.length }; w.F.finds.push(f); return f; };
+test('finder: it runs to what lies about and brings it, and one more', () => {
+  const w = out('fox', 'oak', { level: 1 }); w.F.finds.length = 0; const f = thing(w, 'ash', 6, 6, 2); w.run(0.3); assert.ok(f.tagged); assert.ok(w.mode.drone.longer > 1); assert.equal(w.mode.abilities.errand(w.g).what, 'fetch');
+  w.run(5); assert.ok(f.taken); assert.equal(w.mode.bag.items.find((i) => i.id === 'ash').n, 3); assert.equal(w.mode.abilities.errand(w.g), null);
+  const far = thing(w, 'stoneDust', 0, 30); w.p.yaw = 0; w.p.pitch = -0.12; w.run(1); assert.equal(w.mode.abilities.errand(w.g), null, 'too far off to go by itself'); assert.equal(w.mode.abilities.pointed(), far);
+  w.F.command('attack'); w.run(0.8); assert.equal(w.mode.abilities.errand(w.g)?.id, 'stoneDust', 'Get it sends it there'); w.run(14); assert.ok(w.mode.bag.items.some((i) => i.id === 'stoneDust'));
+});
+test('finder: it lays down what does not fit, and drops everything when somebody comes', () => {
+  const w = out('fox', 'oak', { level: 1 }); w.F.finds.length = 0; w.mode.bag.slots = 0; thing(w, 'ash', 4, 3); w.run(5); assert.equal(w.F.finds.filter((f) => !f.taken && f.id === 'ash').length, 1); assert.equal(w.mode.abilities.errand(w.g), null, 'and does not try again at once');
+  const v = out('fox', 'oak', { level: 1 }); v.F.finds.length = 0; const f = thing(v, 'ash', 9, 9); v.run(0.3); v.foe('wolf', 3, 0); v.run(0.2); assert.equal(v.mode.abilities.errand(v.g), null); assert.ok(!f.taken);
+});
+test('finder: it digs up food while nobody is after you, and empties a nest that sleeps', () => {
+  const w = out('fox', 'oak', { level: 3 }); w.F.finds.length = w.F.morsels.length = 0; const ate = w.F.eaten; w.run(5); assert.ok(w.shown('dugUp')); assert.ok(w.F.eaten + w.F.morsels.length > ate, 'food came up');
+  const v = out('fox', 'oak', { level: 3 }); v.foe('brute', 0, 9, { hp: 900, max: 900 }); v.run(3); assert.ok(!v.shown('dugUp'), 'not in a fight');
+  const n = atNest('fox', 'oak', 'marsh'), hearts = n.site.hearts; n.F.finds.length = 0; let gone = 0; n.F.foes[1].def = { ...n.F.foes[1].def, sees: 0 }; for (let k = 0; k < 40 && !n.n.dead; k++) { n.run(0.5); if (n.site.hearts < hearts) gone += 1; }
+  assert.ok(gone); assert.equal(n.site.hearts, 0); assert.equal(n.site.captive.captive, 'free'); assert.ok(n.n.dead, 'an empty nest goes out'); assert.equal(n.mode.goal.done, 1); assert.ok(!n.guard.hunt, 'and nobody noticed');
+});
+test('finder: it takes something off a foe, and digs if there is none', () => {
+  const v = out('fox'), b = v.foe('brute', 0, 4, { hp: 900, max: 900 }), n = v.F.finds.length; v.F.command('special'); v.run(1.1); assert.ok(v.F.finds.length > n && b.robbed); assert.ok(b.hp < 900);
+  const w = out('fox', 'oak', { level: 1 }); w.F.finds.length = 0; w.F.command('special'); w.run(1.6); assert.ok(w.shown('dugUp'));
+});
+test('quiet play feeds a friend too: berries, new places, and taking things from nests', () => {
+  const w = out('emberMite', 'oak', { level: 1 }), before = w.g.xp; w.F.finds.length = w.F.morsels.length = 0; thing(w, 'berries', 0.5, 0.5); w.mode.act.gather(); assert.ok(w.g.xp >= before + db.trip.forage.berries); assert.ok(!w.mode.bag.items.some((i) => i.id === 'berries'), 'they are eaten, not carried');
+  const c = w.mode.world.around(0, 0, 260).find((q) => q.mark && !q.mark.boss), xp = w.g.xp, level = w.g.level; w.p.pos = [c.at[0], 0, c.at[1]]; w.run(0.2); assert.ok(w.heard.some((e) => e.what === 'place' && e.name === c.mark.name)); assert.ok(w.g.level > level || w.g.xp > xp); const n = w.mode.visited.size; w.run(0.5); assert.equal(w.mode.visited.size, n, 'once for each');
+  const s = atNest('emberMite'), x0 = s.mode.friends.groups[0].xp; s.run(0.3); s.mode.act.gather(); assert.ok(s.mode.friends.groups[0].xp > x0 || s.mode.friends.groups[0].level > 5);
+});
+test('hunters do not find somebody who goes quietly, and leave again', () => {
+  const w = out('emberMite'); w.F.foes.length = 0; w.mode.act.sneak(); w.mode.raidIn = 0.05; w.run(0.3); const l = w.F.foes.filter((f) => f.raider); assert.ok(l.length); assert.ok(l.every((f) => !f.hunt)); assert.ok(w.heard.find((e) => e.what === 'raid').lost);
+  for (const u of w.F.units) u.dead = true; w.p.pos = [w.p.pos[0] + 60, 0, w.p.pos[2]]; w.run(db.trip.sneak.search + 1); assert.ok(l.every((f) => f.leaves || f.dead)); const v = out('emberMite'); v.F.foes.length = 0; v.mode.raidIn = 0.05; v.run(0.3); assert.ok(v.F.foes.filter((f) => f.raider).every((f) => f.hunt));
+});
+test('the screen can tell who hits, whom a strike would reach, and who hurt you', () => {
+  const w = out('emberMite', 'oak'), a = w.foe('brute', 0, 2.4, { hp: 900, max: 900 }), b = w.foe('brute', 0, 9, { hp: 900, max: 900 }), it = staffAt(db, 'oak', 1).strike; w.p.face = 0; a.stun = b.stun = 9; w.run(0.05); assert.deepEqual(w.F.wouldHit(it).foes, [a]);
+  w.heard.length = 0; w.mode.act.attack(); const mine = w.heard.filter((e) => e.what === 'hit' && e.by === 'you'); assert.equal(mine.length, 1); assert.equal(mine[0].id, a.id); w.run(2); assert.ok(w.heard.some((e) => e.what === 'hit' && e.by === 'friend')); assert.ok(w.F.tally.you > 0 && w.F.tally.friend > 0);
+  const v = out('emberMite', 'rod'), c = v.foe('brute', 0, 12, { hp: 900, max: 900 }), far = v.foe('brute', 0, 40, { hp: 900, max: 900 }); v.p.yaw = 0; v.p.pitch = -0.12; assert.deepEqual(v.F.wouldHit(staffAt(db, 'rod', 1).strike).foes, [c]); c.dead = true; assert.deepEqual(v.F.wouldHit(staffAt(db, 'rod', 1).strike).foes, []); assert.ok(far);
+  const h = out('emberMite'); h.F.units.length = 0; h.p.safe = 0; const s = h.foe('shard', 0.6, 0.3); h.run(1.5); const hurt = h.heard.find((e) => e.what === 'meHurt'); assert.ok(hurt.damage > 0 && hurt.from && hurt.why === 'shard' && hurt.share > 0); assert.ok(s);
 });
 
 test('veil: hidden until one strikes, smoke shakes them off, and it goes deep in prey', () => {

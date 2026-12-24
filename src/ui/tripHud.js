@@ -59,7 +59,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   const FEELS = { burning: 'On fire', toxic: 'Poisoned', frozen: 'Frozen', wet: 'Soaked: slow', oiled: 'Oily: slow' };
   /** In a few words, what a friend is going through and why: [tone, words, icon]. The worst comes first. */
   function doing(F, g, list, left) {
-    if (g.out || !list.length) return ['', ''];
+    if (g.out || !list.length) return ['', '']; const job = sim.mode.abilities.errand(g); if (job) return ['good', job.what === 'dig' ? 'Digs for food' : `${job.what === 'fetch' ? 'Fetches' : 'Brings you'} ${db.materials[job.id].name.toLowerCase()}`, job.what === 'dig' ? 'hill' : 'sack'];
     const on = Object.keys(FEELS).find((id) => list.some((u) => u.on?.[id] > 0)); if (on) return ['bad', FEELS[on], on];
     if (list.some((u) => u.stun > 0)) return ['bad', 'Dazed', 'stun'];
     const scared = list.find((u) => u.fear > 0); if (scared) return ['bad', `Scared by ${an(M.foe[scared.scare]?.name || 'howl')}`, 'fear'];
@@ -110,7 +110,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     cmd.update(F, turn); setClass(cmd.row.querySelector('[data-key=Digit1]'), 'now', heavyComing(F));
     // How dark it has got.
     setVar(dusk, '--k', mode.gloom().toFixed(3)); setText(word, T.danger.stages[mode.stage].name); top.dataset.stage = mode.stage;
-    const here = mode.tierHere(); setText(deep.lastChild, mode.haven ? 'In town: safe' : here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = mode.haven ? 'haven' : here.id;
+    const here = mode.tierHere(); setText(deep.lastChild, mode.haven ? 'In town: safe' : mode.unnoticed < 1 ? 'Unnoticed: danger grows slowly' : here.from ? `${here.name}: danger grows faster` : 'Near the gate'); deep.dataset.tier = mode.haven ? 'haven' : here.id;
     setClass(wake, 'on', !!mode.waking); if (mode.waking) { const w = mode.waking, k = w.t / T.ring.seconds; setVar(wake, '--k', k.toFixed(3)); setText(wake.lastChild, w.away ? 'Too far away: it falls asleep again' : w.by ? `Held by a ${w.by.def.name}. Drive it off!` : w.foes ? `${w.foes} on it, slowing it down` : `The way home wakes: ${Math.floor(k * 100)}%`); wake.dataset.how = w.by || w.away ? 'held' : w.foes ? 'slow' : ''; }
 
     // The drone: how far it has charged, and a word about it when nothing is marked.
@@ -148,9 +148,10 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     const land = sim.player.aiming ? sim.throwLanding(1) : null, c = land && mode.caught(slot, land); mode.careless = !!c;
     const hits = c ? [...new Map(c.units.map((u) => [u.group?.animal, u.group])).values()].filter(Boolean) : [];
     when(care, c ? `${c.me} ${hits.map((g) => `${g.animal}${g.def.form}`).join()}` : '', () => (c ? [icon('worse'), h('span', '', 'This hits'), ...hits.map((g) => face(g.species, g.def.form)), c.me ? h('b', '', hits.length ? 'and you' : 'you') : null] : [])); setClass(care, 'on', !!c);
-    const near = drone.flying ? null : mode.near();
+    const near = drone.flying ? null : mode.near(), far1 = drone.flying ? null : mode.abilities.pointed();
+    if (far1 && far1 !== near?.find && far(far1.pos) > 3) { const e = point(`f${far1.seed}`, [far1.pos[0], 3.1, far1.pos[2]], () => tapped('Digit2', h('div', 'do', h('kbd', '', '2'), h('span')))); if (e) setText(e.lastChild, `Get it: ${db.materials[far1.id].name.toLowerCase()}`); }
     if (near && !((near.ring && !mode.ringOpen) || ((near.ring || near.gate) && mode.waking))) {
-      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.nest ? [`n${near.nest.id}`, near.nest.nest.pos, near.nest.captive?.captive === 'held' ? `Free the ${near.nest.captive.card.name} quietly` : 'Take a heartstone quietly', true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
+      const [id, at, what, room] = near.creature ? [`e${near.creature.id}`, near.creature.pos, near.creature.card.name, free(T, B) >= T.sack.creature] : near.find ? [`f${near.find.seed}`, near.find.pos, `${T.forage[near.find.id] ? 'Eat: ' : ''}${db.materials[near.find.id].name}${near.find.n > 1 ? ` ×${near.find.n}` : ''}`, true] : near.nest ? [`n${near.nest.id}`, near.nest.nest.pos, near.nest.captive?.captive === 'held' ? `Free the ${near.nest.captive.card.name} quietly` : 'Take a heartstone quietly', true] : near.gate ? [`w${near.gate.key}`, near.gate.pos, 'Wake the gate', true] : ['w', ring, 'Wake the ring', true];
       const e = point(id, [at[0], at[1] + 1.7, at[2]], () => tapped('KeyE', h('div', 'do', h('kbd', '', 'E'), h('span')))); if (e) setText(e.lastChild, room ? what : `${what}: needs ${T.sack.creature} free places`);
     }
   }, { tagged });
@@ -174,6 +175,10 @@ export function tripWords(e, db, say) {
   else if (e.what === 'plainCards') say(`${e.name} catches its breath`, 2);
   else if (e.what === 'awake') say(`${e.name} is back on its feet`, 2);
   else if (e.what === 'stolen') say(e.got === 'creature' ? `The ${e.name} is free. Quick, before they notice` : 'A heartstone. Quick, before they notice', 2.6);
+  else if (e.what === 'emptied') say('Nothing left in it. The nest goes out', 2.4);
+  else if (e.what === 'place') say(`${e.name}. Your friend learns from every new place`, 2.8);
+  else if (e.what === 'raid' && e.lost) say('They are looking for you. They have not seen you', 2.8);
+  else if (e.what === 'foraged' || e.what === 'sent') return true;
   else if (e.what === 'stirred') say('The nest wakes up!', 2);
   else if (e.what === 'ability' && e.id === 'thief') say('It brings you something from the nest', 2);
   else if (e.what === 'rescued') say(`${e.name} hops into the sack`, 1.8);

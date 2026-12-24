@@ -153,3 +153,14 @@ body[data-mode=home] .hcard > kbd, #hand.at-home.bare { display: none; }
 body[data-mode=home] #hand { transform: translateX(-50%) scale(.82); transform-origin: 50% 100%; }
 @media (max-width: 1000px) { #help { display: none; } #status-line { bottom: 148px; width: 150px; } #hand { transform: translateX(-50%) scale(.8); transform-origin: 50% 100%; } }
 @media (prefers-reduced-motion: reduce) { .hcard, .hcard-body, .life .icon { animation: none !important; transition: none; } }
+
+/* Being hurt (ui/hurtView.js) */
+#hurt { position: fixed; inset: 0; pointer-events: none; z-index: 0; } #hurt[hidden] { display: none; }
+.hurt-rim, .hurt-low { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 62% 62% at 50% 50%, rgba(214, 22, 12, 0) 58%, rgba(214, 22, 12, .34) 80%, rgba(168, 8, 4, .82) 112%); }
+.hurt-low.on { animation: hurt-low .95s ease-in-out infinite alternate; } @keyframes hurt-low { from { opacity: calc(.16 + .14 * var(--k, 0)); } to { opacity: calc(.36 + .3 * var(--k, 0)); } }
+.hurt-arcs { position: absolute; left: 50%; top: 50%; } .hurt-arcs i { position: absolute; left: -170px; top: -170px; width: 340px; height: 340px; border-radius: 50%; border: 13px solid #ff4a34; box-sizing: border-box; filter: drop-shadow(0 0 5px rgba(120, 0, 0, .8)); -webkit-mask: conic-gradient(from -24deg at 50% 50%, transparent 0, #000 9deg 39deg, transparent 48deg); mask: conic-gradient(from -24deg at 50% 50%, transparent 0, #000 9deg 39deg, transparent 48deg); }
+.life .bar { position: relative; } .life .bar em { position: absolute; inset: 0; right: auto; background: #ffe9c8; } .life .bar i { position: relative; }
+#status-line.struck .life { animation: struck .28s linear; } @keyframes struck { 25% { transform: translateX(-5px); } 60% { transform: translateX(5px); } }
+.floater.mine { font-size: 23px; -webkit-text-stroke: .6px rgba(20, 12, 4, .6); } .floater.mine.big { font-size: 31px; } .floater.theirs { font-size: 16px; } .floater.theirs.big { font-size: 21px; } .floater.ouch { font-size: 27px; -webkit-text-stroke: .7px #3a0603; }
+.nametag.tiny .tag-name, .nametag.tiny .marks, .nametag.tiny .tag-who { display: none !important; } .nametag.tiny .hp { width: 34px; }
+@media (prefers-reduced-motion: reduce) { .hurt-low.on { animation: none; opacity: .35; } #status-line.struck .life { animation: none; } }

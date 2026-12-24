@@ -41,9 +41,12 @@ export function createSneak(sim, mode) {
   /** Take one thing: whoever it holds, or else a heartstone. A moment later it stirs. */
   Q.take = (s, by = null) => {
     if (!s) return null; const at = s.nest.pos.slice();
-    if (by) { s.fetched = true; const id = s.hearts > 0 ? 'heartstone' : null; if (id) s.hearts -= 1; return id; } // somebody else took it, and nobody noticed
-    s.robbed = true; let got; if (s.captive?.captive === 'held') { s.captive.captive = 'free'; got = 'creature'; } else { s.hearts -= 1; got = 'heartstone'; }
-    F.say('stolen', { pos: at, got, name: s.captive?.card.name, species: got === 'creature' ? s.captive.speciesId : null }); F.after(S.stirs, () => { if (!s.nest.dead) { rouse(s); F.say('stirred', { pos: at }); } }); return got;
+    if (by) { // somebody else took it, and nobody noticed: first the stones, then it leads out whoever is held
+      if (s.hearts > 0) { s.hearts -= 1; s.touched = true; return 'heartstone'; }
+      if (s.captive?.captive !== 'held') return null; s.captive.captive = 'free'; s.touched = true; F.say('freed', { species: s.captive.speciesId, name: s.captive.card.name, pos: s.captive.pos.slice() }); return 'creature';
+    }
+    s.robbed = s.touched = true; let got; if (s.captive?.captive === 'held') { s.captive.captive = 'free'; got = 'creature'; } else { s.hearts -= 1; got = 'heartstone'; }
+    F.say('stolen', { pos: at, got, name: s.captive?.card.name, species: got === 'creature' ? s.captive.speciesId : null }); F.after(S.stirs, () => { if (!s.nest.dead) { s.stirred = true; rouse(s); F.say('stirred', { pos: at }); } }); return got;
   };
 
   Q.toggle = (on = !p.sneak) => { p.sneak = on; F.say(on ? 'sneaks' : 'walks', { pos: p.pos.slice() }); return true; };
@@ -57,6 +60,8 @@ export function createSneak(sim, mode) {
     for (const s of mode.sites) {
       const n = s.nest; if (n.dead || d2(n.pos, p.pos) > 45) continue; n.roused = Math.max(0, (n.roused || 0) - dt);
       const near = F.foes.some((f) => f.hunt && f !== n && !f.dead && !f.raider && d2(f.pos, n.pos) < S.wakes); if (near || n.hunt || (d2(n.pos, p.pos) < n.def.sees * Q.share({ pos: n.pos, yaw: Math.atan2(p.pos[0] - n.pos[0], p.pos[2] - n.pos[2]) }, p.pos) * (Q.quiet() ? S.nest : 1))) { n.roused = S.rouse; n.hunt = false; }
+      if (s.robbed && s.stirred && !(n.roused > 0)) s.robbed = s.stirred = false; // it sleeps again, and can be robbed again
+      if (s.touched && s.hearts <= 0 && s.captive?.captive !== 'held') { n.dead = true; mode.goal.done += 1; F.say('emptied', { pos: n.pos.slice(), size: n.size }); } // nothing left in it: it goes out, and nobody hears it
     }
   };
   return Q;

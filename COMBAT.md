@@ -82,7 +82,7 @@ lose the trail (`chase` in `data/modes.json`), and 38 finished bodies (`CREATURE
 | **Slick Beetle** | Control, some damage | Leaves oil: foes slide and miss | Rams a foe far away | Drags a crowd into its slick | Set the heap alight | Torch, Sling |
 | **Puddle Slug** | Support, some control | Mends you | In its water you strike faster | A bubble round you takes the next big blow | Go in, and keep foes off it | Rod, Sickle, Torch |
 | **Bee** (new, `bee`) | Summoner | Two small bees fly with it and come back when they fall | A hive that sends out more | A foe stung often enough fights for you a while | Peace: one stun and the swarm stops | Bell, Oak |
-| **Fox** (new, `fox`) | Collector | Shows finds near you, the drone flies longer | Digs: one more of everything | Steals from a nest while it sleeps | Sneak, take, leave | Veil, Sickle |
+| **Fox** (new, `fox`) | Collector | Fetches what lies around you, and one more | Digs up food while nobody is after you | Empties a sleeping nest bit by bit | Sneak, take, leave | Veil, Sickle |
 
 Same role, another way, for later: a **Treant** (`treant`) as a summoner of a few big stumps, a **Bear** (`bear`) as a tank that gets stronger the more it is hurt.
 

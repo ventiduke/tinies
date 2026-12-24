@@ -23,15 +23,15 @@
     "cold": ["snow", "snow", "pine", "ash"], "hot": ["desert", "desert", "ash", "meadow"], "green": ["forest", "marsh", "autumn", "meadow", "pine"]
   },
   "biomes": [
-    { "id": "meadow", "name": "Meadow", "color": "#9dbb5c", "nests": 0.2, "wild": 0.7, "trees": 9, "grove": 0.55, "bushes": 5, "lands": { "tallGrass": 1, "sunlitClearing": 1 }, "finds": ["bitterroot", "glowResin"] },
-    { "id": "forest", "name": "Forest", "color": "#4f8440", "nests": 0.22, "wild": 1, "trees": 35, "bushes": 12, "lands": { "sunlitClearing": 1, "tallGrass": 0.8, "shadedRocks": 0.4 }, "finds": ["glowResin", "shadeMoss", "bitterroot"] },
-    { "id": "autumn", "name": "Autumn wood", "color": "#c98a3c", "nests": 0.22, "wild": 1.1, "trees": 32, "bushes": 9, "lands": { "sunlitClearing": 0.8, "shadedRocks": 0.8, "tallGrass": 0.4 }, "finds": ["bitterroot", "glowResin", "stoneDust"] },
-    { "id": "pine", "name": "Pine highlands", "color": "#3c6a4a", "nests": 0.22, "wild": 1.1, "trees": 38, "grove": 0.9, "bushes": 6, "lands": { "shadedRocks": 1.4, "sunlitClearing": 0.4 }, "finds": ["shadeMoss", "stoneDust", "glowResin"] },
-    { "id": "snow", "name": "Snow country", "color": "#e6eef5", "nests": 0.2, "wild": 1.2, "trees": 17, "grove": 0.5, "line": 46, "bushes": 3, "lands": { "shadedRocks": 1 }, "finds": ["stoneDust", "shadeMoss"] },
-    { "id": "coast", "name": "Coast", "color": "#e3cf9a", "nests": 0.12, "wild": 0.6, "trees": 5, "grove": 0.5, "shore": 1.5, "bushes": 4, "lands": { "sunlitClearing": 0.7, "tallGrass": 0.7 }, "finds": ["marshWater", "stoneDust", "bitterroot"] },
-    { "id": "desert", "name": "Desert", "color": "#dcae72", "nests": 0.18, "wild": 0.9, "trees": 6, "bushes": 6, "lands": { "ashField": 0.8, "shadedRocks": 0.7, "sunlitClearing": 0.4 }, "finds": ["stoneDust", "ash", "bitterroot"] },
-    { "id": "marsh", "name": "Marsh", "color": "#7f9a68", "nests": 0.22, "wild": 1, "trees": 13, "grove": 0.6, "bushes": 8, "lands": { "marsh": 1.4, "tallGrass": 0.4 }, "finds": ["marshWater", "shadeMoss"] },
-    { "id": "ash", "name": "Ash country", "color": "#7a6b66", "nests": 0.26, "wild": 1.5, "trees": 13, "grove": 0.6, "bushes": 4, "lands": { "ashField": 1.4, "shadedRocks": 0.3 }, "finds": ["ash", "stoneDust"] }
+    { "id": "meadow", "name": "Meadow", "color": "#9dbb5c", "berries": 1.6, "nests": 0.2, "wild": 0.7, "trees": 9, "grove": 0.55, "bushes": 5, "lands": { "tallGrass": 1, "sunlitClearing": 1 }, "finds": ["bitterroot", "glowResin"] },
+    { "id": "forest", "name": "Forest", "color": "#4f8440", "berries": 1.8, "nests": 0.22, "wild": 1, "trees": 35, "bushes": 12, "lands": { "sunlitClearing": 1, "tallGrass": 0.8, "shadedRocks": 0.4 }, "finds": ["glowResin", "shadeMoss", "bitterroot"] },
+    { "id": "autumn", "name": "Autumn wood", "color": "#c98a3c", "berries": 1.6, "nests": 0.22, "wild": 1.1, "trees": 32, "bushes": 9, "lands": { "sunlitClearing": 0.8, "shadedRocks": 0.8, "tallGrass": 0.4 }, "finds": ["bitterroot", "glowResin", "stoneDust"] },
+    { "id": "pine", "name": "Pine highlands", "color": "#3c6a4a", "berries": 1.2, "nests": 0.22, "wild": 1.1, "trees": 38, "grove": 0.9, "bushes": 6, "lands": { "shadedRocks": 1.4, "sunlitClearing": 0.4 }, "finds": ["shadeMoss", "stoneDust", "glowResin"] },
+    { "id": "snow", "name": "Snow country", "color": "#e6eef5", "berries": 0.8, "nests": 0.2, "wild": 1.2, "trees": 17, "grove": 0.5, "line": 46, "bushes": 3, "lands": { "shadedRocks": 1 }, "finds": ["stoneDust", "shadeMoss"] },
+    { "id": "coast", "name": "Coast", "color": "#e3cf9a", "berries": 1.2, "nests": 0.12, "wild": 0.6, "trees": 5, "grove": 0.5, "shore": 1.5, "bushes": 4, "lands": { "sunlitClearing": 0.7, "tallGrass": 0.7 }, "finds": ["marshWater", "stoneDust", "bitterroot"] },
+    { "id": "desert", "name": "Desert", "color": "#dcae72", "berries": 0.9, "nests": 0.18, "wild": 0.9, "trees": 6, "bushes": 6, "lands": { "ashField": 0.8, "shadedRocks": 0.7, "sunlitClearing": 0.4 }, "finds": ["stoneDust", "ash", "bitterroot"] },
+    { "id": "marsh", "name": "Marsh", "color": "#7f9a68", "berries": 1.4, "nests": 0.22, "wild": 1, "trees": 13, "grove": 0.6, "bushes": 8, "lands": { "marsh": 1.4, "tallGrass": 0.4 }, "finds": ["marshWater", "shadeMoss"] },
+    { "id": "ash", "name": "Ash country", "color": "#7a6b66", "berries": 0.7, "nests": 0.26, "wild": 1.5, "trees": 13, "grove": 0.6, "bushes": 4, "lands": { "ashField": 1.4, "shadedRocks": 0.3 }, "finds": ["ash", "stoneDust"] }
   ],
   "quiet": { "nests": 0.85, "meets": 0.85, "finds": 1, "clock": 0.6 },
   "town": { "shore": 16, "mend": 0.05, "you": 3, "finds": 3, "food": 4, "keep": 70 },

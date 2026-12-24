@@ -85,7 +85,7 @@ export function createAbilities(sim, F, friends, kit) {
   }
   /** What is taken off a foe lies at the player's feet. Each has something once. */
   SPECIAL.snatch = (g, u, s) => {
-    const f = goal(u, s.far); if (!f) return false; const at = f.pos.slice(), d = d2(u.pos, at), total = 0.22 + d * 0.02; u.safe = total + 0.5;
+    const f = goal(u, s.far); if (!f) { const S = own.get(g); if (S.load || S.dig > 0) return false; if (S.goal) S.goal.fetched = false; S.goal = null; return digUp(g, s.dig); } const at = f.pos.slice(), d = d2(u.pos, at), total = 0.22 + d * 0.02; u.safe = total + 0.5;
     u.toss = { t: 0, total, x: (at[0] - u.pos[0]) / total, z: (at[2] - u.pos[2]) / total, high: 0.7, lands: () => {
       if (out(f)) return; show('snatch', f.pos, { radius: f.radius + 0.5, up: f.size * 0.6 }); F.hurtFoe(f, might(g) * s.damage, { from: u.pos, who: g.def.name }); if (!f.dead && !f.def.big) f.stun = Math.max(f.stun, s.stun); if (f.def.big) F.shake(f, 30);
       if (f.robbed) return; f.robbed = true; for (let i = 0; i < s.food; i++) F.addMorsel(f.pos); if (f.def.size >= 1 || sim.rng.chance(0.35)) kit.find?.(f.pos);
@@ -164,6 +164,8 @@ export function createAbilities(sim, F, friends, kit) {
     return amount;
   };
 
+  /** Whom a strike would hit right now: { yaw, foes, at }, for the screen. */
+  A.reach = () => F.wouldHit(staff.strike);
   /** Strike with the staff. */
   A.attack = () => {
     const it = { ...staff.strike, damage: staff.strike.damage * mine() }, L = ours()[0] && lead(ours()[0]);
@@ -174,8 +176,35 @@ export function createAbilities(sim, F, friends, kit) {
   };
   /** Something is thrown: how much it counts. The sling remembers it. */
   A.toss = (def) => { sim.mode.sneak?.reveal(); if (!def.food) A.last = def; const a = A.twice > 0 && A.twiceBy; A.twice = 0; return a ? { power: a.power, wider: a.wider } : { power: 1, wider: 1 }; };
-  /** One more of something that is picked up. Only once for each, and never of what is dear. */
-  A.dig = (f) => { const a = ours().map((g) => has(g, 'dig')).find(Boolean); if (!a || f.dug || db.trip.single.includes(f.id)) return; f.dug = true; f.n += a.more; show('dig', f.pos, { radius: 0.8 }); };
+
+  // ---- Whoever finds things: it runs and brings them, digs, and takes from nests that sleep -------------------------------
+  const fetcher = () => ours().find((g) => has(g, 'fetch')) || null;
+  const loose = (f) => !f.taken && !f.far && !f.fetched && !(f.refused > F.time);
+  /** What it would be sent for right now: whatever the player looks at, if that is not a foe. */
+  A.pointed = () => { const g = fetcher(), a = g && has(g, 'fetch'); if (!a || F.sight) return null; const calm = !F.foes.some((f) => f.hunt && !out(f) && d2(f.pos, p.pos) < 14); return F.lookAmong(F.finds.filter(loose), calm ? 0.4 : 0.1, a.far); };
+  const send = (g, f) => { const S = own.get(g); S.goal = f; S.dig = 0; f.fetched = true; f.tagged = true; };
+  F.sendFor = () => { const g = fetcher(), f = g && A.pointed(); if (!f) return false; const S = own.get(g); if (S.goal) S.goal.fetched = false; F.order = { id: 'free' }; for (const u of F.units) u.order = F.order; send(g, f); say('sent', { pos: f.pos.slice(), id: f.id, species: g.species, name: g.def.name }); return true; };
+  /** It digs where it stands. What comes up is mostly food. */
+  function digUp(g, a) { const S = own.get(g); S.dig = a.takes; S.digs = a; return true; }
+  function fetching(g, dt) {
+    const a = has(g, 'fetch'), S = own.get(g), u = lead(g); if (!a) return; sim.mode.drone.longer = a.drone; const now = tick === 0.2;
+    if (now) for (const f of F.finds) if (!f.tagged && !f.taken && d2(f.pos, p.pos) < a.nose) f.tagged = true;
+    const hunted = F.foes.some((f) => f.hunt && !out(f) && d2(f.pos, u.pos) < 7), D = has(g, 'dig');
+    if (S.dig > 0) { u.errand = { pos: u.pos.slice() }; if (hunted) { S.dig = 0; u.errand = null; return; } if (Math.floor(S.dig * 3) !== Math.floor((S.dig - dt) * 3)) show('dig', u.pos, { radius: 0.8 }); if ((S.dig -= dt) <= 0) { S.dig = 0; u.errand = null; const q = S.digs; for (let i = 0; i < q.food; i++) F.addMorsel(u.pos, { left: Infinity }); if (sim.rng.chance(q.luck)) kit.find?.(u.pos); show('dugUp', u.pos, { radius: 0.8 }); } return; }
+    if (S.goal && (S.goal.taken || S.goal.far || !F.finds.includes(S.goal))) S.goal = null; // somebody else was quicker
+    if (S.goal && hunted) { S.goal.fetched = false; S.goal = null; }
+    if (S.goal) { const f = S.goal; u.errand = { pos: f.pos }; if (d2(u.pos, f.pos) < 1) { S.goal = null; f.taken = true; S.load = { ...f, taken: false, pos: u.pos }; show('fetched', f.pos, { radius: 0.6 }); } return; }
+    if (S.load) { // back to the player with it
+      u.errand = { pos: [p.pos[0], 0, p.pos[2]] }; if (d2(u.pos, p.pos) > 1.7) return; const f = { ...S.load, pos: u.pos.slice() }; S.load = null; u.errand = null; if (!db.trip.single.includes(f.id) && !db.trip.forage[f.id]) f.n += a.more;
+      kit.pick(f); if (!f.taken) { f.refused = F.time + 40; f.fetched = false; F.finds.push(f); } return; // no room: it lays it down
+    }
+    u.errand = null; if (hunted || F.order.id !== 'free' || !now) return;
+    if (ready(S, a)) { const room = sim.mode.bag, f = closest(F.finds.filter((x) => loose(x) && d2(x.pos, p.pos) < a.reach && !F.foes.some((o) => !out(o) && !o.def.still && d2(o.pos, x.pos) < 3.5)).map((x) => ({ x, pos: x.pos, radius: 0 })), u.pos); if (f && room) { used(S, a); send(g, f.x); return; } }
+    if (D && ready(S, D) && Q().unseen && Math.hypot(p.vel[0], p.vel[2]) < 9) { used(S, D); digUp(g, D); }
+  }
+  const Q = () => sim.mode.sneak;
+  /** What it is doing, for the screen: { what: 'fetch' | 'bring' | 'dig', id }, or null. */
+  A.errand = (g) => { const S = own.get(g); return S.dig > 0 ? { what: 'dig' } : S.goal ? { what: 'fetch', id: S.goal.id } : S.load ? { what: 'bring', id: S.load.id } : null; };
   /** What a creature has learned: { abilities, learned, special }. */
   A.of = (g) => { const S = own.get(g); return { abilities: S.def.abilities, learned: S.learned, special: S.def.special, heat: S.heat }; };
 
@@ -190,7 +219,7 @@ export function createAbilities(sim, F, friends, kit) {
     for (const g of friends.groups) {
       const S = own.get(g), n = learnedAt(db, g.best); for (const id in S.cds) S.cds[id] = Math.max(0, S.cds[id] - dt);
       while (S.learned < n) { const a = S.def.abilities[S.learned]; S.learned += 1; say('learned', { name: g.def.name, species: g.species, ability: a.name, line: a.line, icon: a.icon, pos: (lead(g) || p).pos.slice() }); }
-      const list = friends.bodies(g); if (g.out || !list.length) continue; const u = list[0]; let a;
+      const list = friends.bodies(g); if (g.out || !list.length) { if (S.goal) S.goal.fetched = false; if (S.load) { S.load.fetched = false; S.load.pos = p.pos.slice(); F.finds.push(S.load); } S.goal = S.load = null; S.dig = 0; continue; } const u = list[0]; let a;
       S.heatLeft -= dt; if (S.heatLeft <= 0) S.heat = 0; S.tough = Math.max(0, (S.tough || 0) - dt); a = has(g, 'frenzy'); for (const o of list) { o.quick = a ? 1 + a.each * S.heat : 1; }
       const guard = g.def.knacks.find((k) => k.kind === 'guard'), lure = has(g, 'lure')?.lure || guard?.lure || 0, armor = 1 - (1 - (has(g, 'thorns')?.armor || 0)) * (1 - (guard?.armor || 0)); for (const o of list) { o.lure = lure; o.armor = 1 - (1 - armor) * (S.tough > 0 ? 1 - S.def.special.armor : 1); }
       S.calm = list.some((o) => o.hurt > 0) ? 0 : S.calm + dt;
@@ -202,10 +231,10 @@ export function createAbilities(sim, F, friends, kit) {
       if ((a = has(g, 'drag')) && ready(S, a) && now && around(u.pos, a.radius).filter((f) => !f.def.big && !f.def.still).length >= a.crowd) { const z = sim.zones.find((q) => q.by === 'slick' && q.ttl > 1 && d2(q.pos, u.pos) < a.radius); if (z) { used(S, a); show('drag', z.pos, { radius: a.radius }); pull(z.pos, a.radius); } }
       if ((a = has(g, 'mend')) && ready(S, a)) { const k = 1 + 0.15 * (g.level - 1), you = d2(u.pos, p.pos) < a.radius && heal(a.you * k); if (you || u.hp < u.max * 0.98) { used(S, a); if (you) show('mend', p.pos, { from: spot(u) }); u.hp = Math.min(u.max, u.hp + u.max * a.own); } }
       if ((a = has(g, 'water'))) { if (ready(S, a) && F.sinceAttack < 2 && d2(u.pos, p.pos) < 14) { used(S, a); show('water', p.pos, { radius: a.radius }); F.addPatch({ status: 'wet', radius: a.radius, seconds: a.seconds, who: g.def.name, by: 'water' }, p.pos); } if (sim.zones.some((z) => z.by === 'water' && z.ttl > 0 && d2(z.pos, p.pos) < z.radius)) quick *= a.quick; }
-      if ((a = has(g, 'nose'))) { sim.mode.drone.longer = a.drone; if (now) for (const f of F.finds) if (!f.tagged && !f.taken && d2(f.pos, p.pos) < a.reach) f.tagged = true; }
+      fetching(g, dt);
       if ((a = has(g, 'thief')) && ready(S, a)) {
-        const Q = sim.mode.sneak, s = Q.unseen && sim.mode.sites.find((q) => !q.fetched && Q.sleeping(q) && d2(q.nest.pos, p.pos) < a.reach);
-        if (s) { used(S, a); const id = Q.take(s, g); show('thief', p.pos, { from: spot(s.nest) }); F.after(0.5, () => kit.find?.(p.pos, id)); }
+        const Q = sim.mode.sneak, s = Q.unseen && sim.mode.sites.find((q) => Q.sleeping(q) && (q.hearts > 0 || q.captive?.captive === 'held') && d2(q.nest.pos, p.pos) < a.reach);
+        if (s) { used(S, a); const id = Q.take(s, g), from = spot(s.nest); show('thief', p.pos, { from }); for (let i = 0; i < a.food; i++) F.addMorsel(p.pos); if (id === 'heartstone') F.after(0.5, () => kit.find?.(p.pos, id)); }
       }
       if ((a = has(g, 'escort'))) {
         const small = swarmOf(g), stay = small.filter((o) => o.left === Infinity); for (const o of small) { if (o.left !== Infinity && (o.left -= dt) <= 0) { o.dead = true; say('back', { pos: spot(o) }); } if (u.stun > 0) o.stun = Math.max(o.stun || 0, 0.15); }

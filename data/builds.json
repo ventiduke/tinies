@@ -91,13 +91,13 @@
       "special": { "kind": "swarm", "icon": "multiply", "name": "All of you", "line": "A whole swarm goes for one foe", "cooldown": 14, "far": 14, "count": 6, "seconds": 8, "stun": 0.8 }
     },
     {
-      "id": "fox", "role": "collector", "line": "Finds things, digs things up, and takes what is not nailed down", "needs": "Quiet. Sneak, take, and leave. It does not like long fights.",
+      "id": "fox", "role": "collector", "line": "Runs off, finds things and brings them to you", "needs": "Quiet. While nobody is after you, it finds enough to eat for two.",
       "abilities": [
-        { "id": "nose", "icon": "eye", "kind": "nose", "name": "Good nose", "line": "Shows what lies around you, and the drone flies longer", "reach": 30, "drone": 1.5 },
-        { "id": "dig", "icon": "hill", "kind": "dig", "name": "Dig", "line": "One more of everything you pick up", "more": 1 },
-        { "id": "thief", "icon": "sack", "kind": "thief", "name": "Light paws", "line": "Brings you something from a nest while it sleeps", "every": 3, "reach": 17 }
+        { "id": "fetch", "icon": "sack", "kind": "fetch", "name": "Fetch", "line": "Runs to what lies around you and brings it, and one more. Look at something farther off and say Get it", "nose": 30, "drone": 1.5, "reach": 14, "far": 42, "every": 0.6, "more": 1 },
+        { "id": "dig", "icon": "hill", "kind": "dig", "name": "Dig", "line": "Digs up food while nobody is after you", "every": 10, "takes": 1.3, "food": 3, "luck": 0.25 },
+        { "id": "thief", "icon": "eye", "kind": "thief", "name": "Light paws", "line": "Empties a sleeping nest bit by bit, as long as nobody sees you", "every": 5, "reach": 17, "food": 4 }
       ],
-      "special": { "kind": "snatch", "icon": "sack", "name": "Snatch", "line": "Takes something off a foe and leaves it dazed", "cooldown": 13, "far": 12, "damage": 2.4, "stun": 2.2, "food": 2 }
+      "special": { "kind": "snatch", "icon": "sack", "name": "Snatch", "line": "Takes food off a foe and leaves it dazed. With nobody there, it digs", "cooldown": 13, "far": 12, "damage": 2.4, "stun": 2.2, "food": 3, "dig": { "takes": 0.9, "food": 3, "luck": 0.35 } }
     }
   ],
   "staffs": [

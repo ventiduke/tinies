@@ -43,6 +43,7 @@ export function createWilds(sim, mode, world, luck, make) {
     else { if (c.nook) { const at = near(0.7); make.find(r.chance(L.finds.nookHeart) ? 'heartstone' : r.pick(own), at, 1 + tier.more); make.find(r.pick(own), near(0.9)); } for (let k = L.finds.woods + tier.more + (calm > 0.5 ? L.quiet.finds : 0); k > 0; k--) make.find(r.pick(own), open(4)); }
     meet(c, r, tier, open, own, calm);
     for (let k = r.int(...L.food); k > 0; k--) make.food(open(2));
+    for (let k = Math.floor(L.biome[c.biome].berries + r.next()); k > 0; k--) make.find('berries', open(3), 1); // enough to grow on for whoever does not fight
   }
   /** Who else is about in a square: a pack on its rounds, somebody asleep on something, or nobody. It is new on every trip, and more often bad news farther out. */
   function meet(c, r, tier, open, own, calm) {

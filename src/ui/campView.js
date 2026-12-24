@@ -245,6 +245,8 @@ export function createCampView(parent, ctx) {
   }
 
   // ---- After a trip, and in the middle of one ----------------------------------------------------------------
+  /** Who did how much of the harm, in words. */
+  const share = (n) => { const all = n && n.you + n.friend; return all > 50 ? `, you did ${Math.round((n.you / all) * 100)}% of the harm and your friend ${100 - Math.round((n.you / all) * 100)}%` : ''; };
   function result() {
     const r = last, safe = r.outcome === 'home', c = camp(), list = safe ? haul(r) : [...r.bag.creatures.map((id) => still(tile('mini gone', face(id), db.species[id].name))), ...Object.entries(r.bag.things).map(([id, n]) => still(tile('mini stuff gone', materialPicture(pictures, id), db.materials[id].name, null, h('span', 'tile-count', `×${n}`))))];
     const m = Math.floor(r.seconds / 60), sec = String(Math.floor(r.seconds % 60)).padStart(2, '0'), many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, list2 = nexts().slice(0, 4);
@@ -252,7 +254,7 @@ export function createCampView(parent, ctx) {
     const s = sheet(safe ? 'Home safe' : 'You fell', safe ? (r.way === 'ring' ? 'The old ring brought you home.' : r.way === 'oldGate' ? 'The old gate is awake. You can start there from now on.' : 'Through the gate, with everything in the sack.') : 'The tiny ones carried you home. The sack is gone, and nothing else.', `trip-result ${safe ? 'safe' : 'lost'}`, { mark: safe ? 'home' : 'fear' });
     s.body.append(h('div', 'result-cols', h('div', '', h('h4', '', safe ? 'You brought home' : 'Lost with the sack'), list.length ? h('div', 'tiles minis', list) : h('p', 'hint', 'Nothing this time.')),
       h('div', '', h('h4', '', 'Who was with you'), h('div', 'tiles minis', friends.map(({ a, level, form }) => still(tile('mini', face(a.species, form), friendDef(db, a.species, form).name, `Level ${level}`)))))),
-      h('p', 'hint', `${m}:${sec} out there, ${many(r.nests, 'nest')} broken${(r.beaten || []).map((id) => `, ${db.modes.foe[id].name} beaten`).join('')}, ${many(r.reactions, 'reaction')}${r.places ? `, ${many(r.places, 'new place')} on the map` : ''}.`),
+      h('p', 'hint', `${m}:${sec} out there, ${many(r.nests, 'nest')} broken${(r.beaten || []).map((id) => `, ${db.modes.foe[id].name} beaten`).join('')}, ${many(r.reactions, 'reaction')}${share(r.harm)}${r.places ? `, ${many(r.places, 'new place')} on the map` : ''}.`),
       ...(Object.keys(r.grown || {}).length ? [h('div', 'grown', h('b', '', 'Grown at home'), h('div', 'cost-row', Object.entries(r.grown).map(([id, n]) => h('span', 'need have', materialPicture(pictures, id), `${n} × ${db.materials[id].name}`))))] : []),
       ...(list2.length ? [h('div', '', h('h4', '', 'What next'), nextList(list2))] : []),
       h('div', 'row', button('To the yard', close, 'main', { done: '' }), button([icon('gate'), 'Set out again'], () => go('gate'), '', { togate: '' })));

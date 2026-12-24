@@ -110,13 +110,13 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     const seen = new Set(), p = (sim.mode?.drone?.eyes() || sim.player).pos;
     for (const f of F ? F.foes : []) {
       if (f.def.big && f === sim.mode.big?.() || f.asleep || f.under) continue;
-      if (f.size < 1 && f !== F.mark && f !== sim.focus) continue;
+      const tiny = f.size < 1 && f !== F.mark && f !== sim.focus; if (tiny && !(sim.mode?.id === 'trip' && F.time - f.seen < 2.4 && f.hp < f.max)) continue; // small ones show their health only for a moment after a hit
       if (Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) > 34 || (f.hp >= f.max && f !== F.sight && f !== F.mark && f !== sim.focus && !f.move)) continue;
       const at = view.project([f.pos[0], f.size * 1.08 + 0.35, f.pos[2]]); if (!at) continue;
       seen.add(f.id);
       let b = bars.get(f.id); if (!b) { const hp = h('i'), e = h('div', 'nametag wild named', h('div', 'marks'), h('div', 'tag-name', f.def.name), h('div', 'hp', hp)); tags.append(e); bars.set(f.id, b = { e, hp }); }
       b.e.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`; b.hp.style.width = `${Math.max(0, (f.hp / f.max) * 100)}%`;
-      setClass(b.e, 'followed', f === sim.focus); if (f.def.guard && sim.mode?.id === 'trip') { const through = F.openTo(f); setClass(b.e, 'guarded', through < 0.7); setClass(b.e, 'bare', through > 1); if (!b.shield) b.e.children[1].prepend(b.shield = icon('shield')); }
+      setClass(b.e, 'followed', f === sim.focus); setClass(b.e, 'tiny', tiny); if (tiny) continue; if (f.def.guard && sim.mode?.id === 'trip') { const through = F.openTo(f); setClass(b.e, 'guarded', through < 0.7); setClass(b.e, 'bare', through > 1); if (!b.shield) b.e.children[1].prepend(b.shield = icon('shield')); }
       const st = Object.keys(f.status).filter((id) => f.status[id].k > 0.3); when(b.e.firstChild, st.join(), () => st.map((id) => badge(db, id, { size: 18 })));
       // Whoever of ours fights it, and how well that goes.
       const T = sim.mode?.friends, at_ = T ? T.groups.filter((g) => T.bodies(g).some((u) => u.target === f)).map((g) => { const u = T.bodies(g)[0]; return [g.species, g.def.form, F.matchOf(f.kind, F.typeOf(u))]; }).filter((q) => q[2]) : [];
@@ -137,6 +137,8 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     return e.el;
   }
 
+  /** The colour of a friend's numbers: its own, light enough to read. */
+  const colors = new Map(); const friendColor = (who) => { if (!colors.has(who)) { const g = sim.mode?.friends?.groups.find((q) => q.def.name === who), c = g ? FUND_COLORS[baseCard(db, g.species).dominant] : '#9cf0c0'; colors.set(who, `color-mix(in srgb, ${c} 62%, white)`); } return colors.get(who); };
   const near = (pos) => { const p = (sim.mode?.drone?.eyes() || sim.player).pos; return Math.hypot(pos[0] - p[0], pos[2] - p[2]) < 24; };
   const spokeOf = (turn) => { if (Math.hypot(turn.x, turn.y) < 22) return -1; let a = Math.atan2(turn.x, -turn.y); if (a < 0) a += Math.PI * 2; const n = sim.mode?.field?.orders.length || 5; return Math.round((a / (Math.PI * 2)) * n) % n; };
 
@@ -175,7 +177,10 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (e.type !== 'field') return;
       if (e.what === 'tagged') { parts.tagged?.(e); return; }
       // Numbers on a trip: gold where a friend does well, grey where it hardly gets through, red where it is one of ours.
-      if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) hud.number(e.id, e.pos, e.damage, { color: e.glance ? '#8f9aa0' : e.match > 0 ? '#ffd75e' : e.match < 0 ? '#aeb8bd' : '#ffffff', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : null }); return; }
+      // Yours are large and white, on the right. A friend's are smaller, in its own colour, with a paw, on the left.
+      if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) { const mine = e.by === 'you'; hud.number(`${e.id}${e.by || ''}`, e.pos, e.damage, { color: mine ? (e.glance ? '#c3cbd0' : '#ffffff') : e.by ? friendColor(e.who) : '#ffb04a', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : e.by === 'friend' ? 'paw' : null, look: mine ? 'mine' : 'theirs', aside: mine ? 36 : e.by ? -36 : 0 }); } return; }
+      if (e.what === 'meHurt') { hud.hurt(e); if (sim.mode?.id === 'trip') hud.number('me', [sim.player.pos[0], 1.5, sim.player.pos[2]], e.damage, { color: '#ff4a34', mark: 'heal', look: 'ouch', aside: 0 }); return; }
+      if (e.what === 'meMissed') { if (sim.mode?.id === 'trip') hud.word([sim.player.pos[0], 1.4, sim.player.pos[2]], 'Missed you', '#bfeaff'); return; }
       if (e.what === 'hurt') { if (near(e.pos)) hud.number(`o${e.id}`, e.pos, e.damage, { color: '#ff8a72', mark: db.effects[e.why]?.kind === 'status' || db.effects[e.why]?.kind === 'control' ? e.why : null }); return; }
       if (e.what === 'gaveUp') { if (near(e.pos)) hud.word(e.pos, '?', '#cfe0e6'); return; }
       const say = (text, s = 1.8) => hud.toast(text, s);

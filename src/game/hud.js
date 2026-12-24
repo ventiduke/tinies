@@ -7,6 +7,7 @@ import { cardElement } from '../ui/card.js';
 import { createHand } from '../ui/hand.js';
 import { h, setText } from '../ui/parts.js';
 import { icon, badge, hasIcon } from '../ui/icons.js';
+import { createHurtView } from '../ui/hurtView.js';
 
 const DRIVE_LABEL = { attack: 'attacking', anchor: 'returning', attract: 'drawn', repel: 'fleeing', idle: '' };
 const HELP = {
@@ -36,8 +37,8 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
   const chargeFill = h('i');
   const reticle = byId('div', 'reticle'), charge = byId('div', 'charge', chargeFill);
   const cards = createHand(db, sim, portrait);
-  const hpFill = h('i'), hpText = h('span'), mine = statusRow(db, 24), nature = byId('div', 'player-nature');
-  const statusLine = byId('div', 'status-line', nature, mine.el, h('div', 'life', icon('heal'), h('div', 'bar', hpFill), hpText));
+  const hurt = createHurtView(root, sim), hpWas = h('em'), hpFill = h('i'), hpText = h('span'), mine = statusRow(db, 24), nature = byId('div', 'player-nature');
+  const statusLine = byId('div', 'status-line', nature, mine.el, h('div', 'life', icon('heal'), h('div', 'bar', hpWas, hpFill), hpText));
   // The creature under the reticle, at the top.
   const foeName = h('b'), foeKind = h('span'), foeHp = h('i'), foeShield = h('em'), foeMarks = statusRow(db, 30), foeWeak = h('div', 'foe-weak');
   const foe = byId('div', 'target-card', h('div', 'foe-head', foeName, foeKind), h('div', 'foe-bar', foeHp, foeShield), foeMarks.el, foeWeak);
@@ -51,7 +52,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
 
   const named = {}; // when each reaction was last named: a chain of them says it once
   function floater(pos, text, color, big = false, mark = null, more = {}) {
-    const el = h('div', `floater${big ? ' big' : ''}`, ...(mark ? [icon(mark)] : []), text);
+    const el = h('div', `floater${big ? ' big' : ''}${more.look ? ` ${more.look}` : ''}`, ...(mark ? [icon(mark)] : []), text);
     el.style.color = color;
     tagLayer.append(el);
     floaters.push({ el, pos: pos.slice(), age: 0, ttl: big ? 1.7 : 0.9, ...more });
@@ -63,11 +64,13 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
     toggleHeldCard() { fullCard.classList.toggle('off'); shownFull = ''; },
     toggleHelp() { helpOff = !helpOff; helpShown = null; try { localStorage.setItem('tinies.help', helpOff ? '1' : '0'); } catch { /* ignore */ } },
     /** The number of a hit, adding up while it goes on. `mark` is a small icon in front of it. */
-    number(id, pos, amount, { color = '#ffffff', big = false, mark = null } = {}) {
+    number(id, pos, amount, { color = '#ffffff', big = false, mark = null, look = '', aside = null } = {}) {
       const last = floaters.find((f) => f.sum != null && f.id === id && f.age < 0.7 && f.mark === mark);
       if (last) { last.sum += amount; last.age = Math.min(last.age, 0.12); last.el.lastChild.textContent = String(Math.round(last.sum)); last.el.classList.toggle('big', big || last.sum >= 60); return; }
-      if (amount >= 0.5) floater(over(pos, 0.35), String(Math.round(amount)), color, big, mark, { id, sum: amount, mark, aside: id % 2 ? 34 : -34 });
+      if (amount >= 0.5) floater(over(pos, 0.35), String(Math.round(amount)), color, big, mark, { id, sum: amount, mark, look, aside: aside ?? (id % 2 ? 34 : -34) });
     },
+    /** The player was hurt: { share, from, slow } as in the event of core/modes/field.js. */
+    hurt(e) { hurt.hit(e); if (!e.slow) { statusLine.classList.remove('struck'); void statusLine.offsetWidth; statusLine.classList.add('struck'); } },
     /** A word over somebody that floats away. */
     word(pos, text, color = '#ffffff') { floater(over(pos, 0.5), text, color, true); },
     setShowDrives(on) { showDrives = on; },
@@ -144,6 +147,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         prompt.dataset.hint = hint; // a single capital at the start of a part is a key
         prompt.replaceChildren(...hint.split(' · ').filter(Boolean).map((part) => { const m = /^([A-Z]) (.*)$/.exec(part); return h('span', '', ...(m ? [h('kbd', '', m[1]), m[2]] : [part])); }));
       }
+      hurt.update(dt, { on: !!sim.wild && !uiOpen && !atHome && p.state === 'active' }); hpWas.style.width = `${Math.min(1, hurt.was) * 100}%`;
       hpFill.style.width = `${Math.max(0, (p.rt.hp / p.rt.maxHp) * 100)}%`;
       setText(hpText, String(Math.max(0, Math.ceil(p.rt.hp))));
       statusLine.classList.toggle('low', p.rt.hp < p.rt.maxHp * 0.3);
