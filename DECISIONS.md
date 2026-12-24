@@ -240,6 +240,7 @@ The guide is `LOOK.md`. The plan and its stages are in `art/look/plan.md`.
 | L21 | **The library stays out of the game until the designer says so.** The designer said so for the big wild (B71). Home and the hand-made middle are as they were. | Trips and home look as they did, and the first load is no bigger. |
 | L22 | **One file moves every library creature,** by the names of its joints (`beasts/pose.js`), instead of animations for each. | A new creature needs shapes only. It walks, strikes and sleeps at once, and its strike lands when the rules say so. |
 | L23 | **Monsters look dangerous, never gory.** Heavier, darker, spiky, with brows or glowing eyes. Gentle ones have big dark eyes. | You can tell them apart before any ring is drawn, and the world stays friendly. |
+| L24 | **A library effect is a function of its own time,** with nothing kept between frames (`fx/`). The game's effects stay as they are until the designer has looked. | It can be stopped, slowed, tested and looked at moment by moment. |
 
 ## Combat as a deck (playtest round 2)
 

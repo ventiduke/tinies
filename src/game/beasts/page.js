@@ -68,7 +68,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 
 function menu() {
-  $('tabs').replaceChildren(...Object.keys(TITLES).filter((g) => known.has(g)).map((g) => button(TITLES[g], !state.only && g === state.group, () => { state.only = null; state.group = g; menu(); show(); })), el('a', { href: 'nature.html', textContent: 'Nature, buildings and places' }));
+  $('tabs').replaceChildren(...Object.keys(TITLES).filter((g) => known.has(g)).map((g) => button(TITLES[g], !state.only && g === state.group, () => { state.only = null; state.group = g; menu(); show(); })), el('a', { href: 'nature.html', textContent: 'Nature, buildings and places' }), el('a', { href: 'effects.html', textContent: 'Effects' }));
   $('controls').replaceChildren(el('div', {}, ...Object.entries(DOES).map(([k, t]) => button(t, k === state.does, () => { state.does = k; menu(); }))), el('div', {}, button('As made', !state.coat, () => { state.coat = ''; menu(); show(); }), ...Object.entries(COATS).map(([k, c]) => { const b = button('', k === state.coat, () => { state.coat = k; menu(); show(); }, { className: 'coat', title: k, ariaLabel: `Coat: ${k}` }); b.style.background = c; return b; })));
 }
 

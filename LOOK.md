@@ -116,7 +116,7 @@ Colours with a meaning stay with that meaning: cyan and red rings, and the statu
 
 **The world is low-poly and flat; the effects are not.** Fire, water, ice and light look like the real
 thing, clear and crisp, so whatever is happening stands out from the scenery. No outlines, no flat
-coloured shapes, no cartoon stars or puffs.
+coloured shapes, no cartoon stars or puffs. 125 ready ones are in `EFFECTS.md`.
 
 - One noise picture and one set of light colours (`effects/air.js`) feed every effect, so smoke has a
   lit side and a shaded side, and water, ice, honey and oil reflect the sky they are under.
