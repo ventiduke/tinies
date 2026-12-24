@@ -198,7 +198,7 @@ async function attacks() {
       const look = () => { for (const [f, id] of due) if (f.act?.id === id && f.act.phase !== 'windup') went.add(f); if (went.size < due.length) requestAnimationFrame(look); }; look(); }, i);
     await until(p, `attack ${i + 1} of each foe`, () => went.size === due.length); await p.waitForTimeout(500); // and what it leaves behind
   }
-  const t = await p.evaluate(() => tinies.sim.time); await p.waitForTimeout(400); say('and the game goes on', (await p.evaluate(() => tinies.sim.time)) > t); await p.context().close();
+  const t = await p.evaluate(() => tinies.sim.time); await until(p, 'and the game goes on', (t) => tinies.sim.time > t + 0.5, t); /* a frame can take half a second without a graphics card */ await p.context().close();
 }
 
 async function saves() {
