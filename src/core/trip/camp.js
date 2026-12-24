@@ -1,10 +1,13 @@
 // Home between trips: the kinds of creatures the player has unlocked, the stables, the staffs, the
 // stores, the hearth. Plain data and pure functions, saved as JSON.
 //
-//   animals: [{ id, species, form, forms, start, best, trips }]   one for each kind, never two. `forms` are
-//            the evolutions it can take, `form` the one it wears (or null), `start` its level when a trip begins.
+//   animals: [{ id, species, form, known, start, best, trips }]   one for each kind, never two. `known` is its
+//            library (mountain.js): each field it has, with { from, find } of how it got there or { pure: true }.
+//            `form` is the evolution it shows at home (or null), `start` its level when a trip begins.
 //            `guest: true` has no stall yet: it lives in the holding pen and can go on one trip (then `spent`).
 //   stables: how many stalls were added. One stall, one kind.
+//   pack:    the evolutions for the next trips, 'kind/1320', up to three of the same
+//   learn:   { rolls: how many finds were shown so far, which decides the next result, fresh: came something home since the last look }
 //   party:   the ids that come along, as many as the staff can lead
 //   wild:    { seed, gates: keys of old gates that were woken, from: the one trips start at, or null for the first,
 //            seen: keys of the squares on the map, flag: where the player put one, [x, z] or null }
@@ -12,13 +15,15 @@
 
 import { startTrip } from './trip.js';
 import { mix } from './world.js';
+import * as M from './mountain.js';
+import { createRng } from '../rng.js';
 import * as H from './homeland.js';
 
 export const CAMP_VERSION = 1;
 
 /** `seed` is the wild's: the land stays the same for a save (world.js). */
 export function createCamp(db, seed = 1) {
-  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], wild: { seed, gates: [], from: null, seen: [], flag: null } };
+  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], pack: [], learn: { rolls: 0, fresh: false }, wild: { seed, gates: [], from: null, seen: [], flag: null } };
   for (const species of S.friends) unlock(db, camp, species);
   camp.party = [camp.animals[0].id];
   return camp;
@@ -26,7 +31,7 @@ export function createCamp(db, seed = 1) {
 /** A kind the player has now. Without a free stall it goes to the holding pen. Returns null if it was known already. */
 export function unlock(db, camp, species) {
   if (camp.animals.some((a) => a.species === species)) return null;
-  const a = { id: camp.nextId++, species, form: null, forms: [], start: 1, best: 1, trips: 0 };
+  const a = { id: camp.nextId++, species, form: null, known: {}, start: 1, best: 1, trips: 0 };
   if (residents(camp).length >= rooms(db, camp)) a.guest = true;
   camp.animals.push(a); note(camp, species);
   return a;
@@ -97,25 +102,68 @@ export function buildStall(db, camp, id = null) {
 export function trainCost(db, camp, id) { const a = animalOf(camp, id), c = a && db.trip.training[a.start - 1]; return c ? { heartstone: c.heartstone, [db.trip.friend[a.species].treat]: c.treat } : null; }
 export function train(db, camp, id) { const a = animalOf(camp, id); if (!a || a.guest || !pay(camp, trainCost(db, camp, id))) return false; a.start += 1; a.best = Math.max(a.best, a.start); return true; }
 
-// ---- Evolving ----------------------------------------------------------------------------------------
+// ---- Evolving: what a creature learned stands in its library ----------------------------------------------
 export const formsOf = (db, species) => db.trip.forms.filter((f) => f.of === species);
-/** Why a creature cannot learn a form yet: 'guest', 'level', 'needs', 'done' (it knows it), or null. */
+/** Does it know a field? The creature as it was found is always there. */
+export const knows = (db, a, key) => !!a.known[key] || M.isBase(db, a.species, key);
+/** Every field it knows, the plain one first, then floor by floor. */
+export const library = (db, a) => [M.kindOf(db, a.species).pures[0], ...Object.keys(a.known).sort((x, y) => M.floorOf(db, a.species, x) - M.floorOf(db, a.species, y) || (a.known[y].pure ? 1 : 0) - (a.known[x].pure ? 1 : 0) || (x < y ? 1 : -1))];
+export const pureOf = (db, formId) => M.idOf(db, db.trip.form[formId].of, formId).split('/')[1];
+/** Why a creature cannot learn a pure form yet: 'guest', 'level', 'needs', 'done' (it knows it), or null. */
 export function whyNotEvolve(db, camp, id, formId) {
   const a = animalOf(camp, id), f = db.trip.form[formId];
   if (!a || !f || f.of !== a.species) return 'no';
   if (a.guest) return 'guest';
-  if (a.forms.includes(formId)) return 'done';
+  if (a.known[pureOf(db, formId)]) return 'done';
   if (a.best < f.level) return 'level';
   return has(camp, f.needs) ? null : 'needs';
 }
 export function evolveTo(db, camp, id, formId) {
   if (whyNotEvolve(db, camp, id, formId)) return false;
-  pay(camp, db.trip.form[formId].needs);
-  const a = animalOf(camp, id); a.forms.push(formId); a.form = formId; note(camp, formId);
+  pay(camp, db.trip.form[formId].needs); animalOf(camp, id).known[pureOf(db, formId)] = { pure: true };
   return true;
 }
-/** Change into a form it knows, or back (null). Free, any time at home. */
-export function wear(camp, id, formId = null) { const a = animalOf(camp, id); if (!a || (formId && !a.forms.includes(formId))) return false; a.form = formId; return true; }
+/** What showing a find costs from a field: one of it, or as many heartstones as the next floor asks for. Null if that leads nowhere. */
+export function showCost(db, a, key, find) {
+  if (find !== db.mountain.lift) return { [find]: 1 };
+  const up = M.climbFrom(db, a.species, key); return up && { [find]: up.stones };
+}
+export const canLearn = (db, camp, id, key, find) => { const a = animalOf(camp, id); return !!a && !a.guest && knows(db, a, key) && M.canShow(db, find) && has(camp, showCost(db, a, key, find)); };
+/** Show a creature something. It gets a few tries: a list of { key, isNew }, or null where nothing came of it. What it learned is kept at once. */
+export function showIt(db, camp, id, key, find) {
+  if (!canLearn(db, camp, id, key, find)) return null;
+  const a = animalOf(camp, id), rng = createRng(mix(camp.wild.seed, camp.learn.rolls, 911)); pay(camp, showCost(db, a, key, find)); camp.learn.rolls += 1;
+  return Array.from({ length: db.mountain.tries }, () => {
+    const to = M.attempt(db, a.species, key, find, rng); if (!to) return null;
+    const isNew = !knows(db, a, to), pure = M.pureAt(db, a.species, to) > 0; if (isNew) a.known[to] = pure ? { pure: true, from: key, find } : { from: key, find };
+    return { key: to, isNew };
+  });
+}
+/** Let an evolution go. The pures stay. */
+export function letGo(db, camp, id, key) {
+  const a = animalOf(camp, id); if (!a?.known[key] || a.known[key].pure) return false;
+  delete a.known[key]; const name = `${a.species}/${key}`; camp.pack = camp.pack.filter((x) => x !== name); if (a.form === name) a.form = null;
+  return true;
+}
+/** How it got there, as steps: [{ key, find }], from a pure on. A step that was let go is where it begins. */
+export function recipe(db, a, key) {
+  const out = [], been = new Set(); let at = key;
+  while (a.known[at] && !a.known[at].pure && !been.has(at)) { been.add(at); out.unshift({ key: at, find: a.known[at].find }); at = a.known[at].from; }
+  return { from: at, steps: out };
+}
+/** Show an evolution at home, or be plain again (null). Free. On a trip everyone starts plain. */
+export function wear(db, camp, id, key = null) { const a = animalOf(camp, id); if (!a || (key && !knows(db, a, key))) return false; a.form = key && !M.isBase(db, a.species, key) ? `${a.species}/${key}` : null; return true; }
+
+// ---- The pack: evolutions for the next trips ----------------------------------------------------------------
+export const packed = (camp, name) => camp.pack.filter((x) => x === name).length;
+/** Why an evolution cannot be packed: 'plain' (those fill the pack by themselves), 'same', 'full', 'no', or null. */
+export function whyNotPack(db, camp, id, key) {
+  const a = animalOf(camp, id), P = db.mountain.pack; if (!a || !knows(db, a, key)) return 'no';
+  if (M.isBase(db, a.species, key)) return 'plain';
+  return packed(camp, `${a.species}/${key}`) >= P.same ? 'same' : camp.pack.length >= P.cards ? 'full' : null;
+}
+export function packEvolution(db, camp, id, key) { if (whyNotPack(db, camp, id, key)) return false; camp.pack.push(`${animalOf(camp, id).species}/${key}`); return true; }
+export function unpack(camp, name) { const i = camp.pack.lastIndexOf(name); if (i < 0) return false; camp.pack.splice(i, 1); return true; }
 
 // ---- The hearth ----------------------------------------------------------------------------------------
 export const hearthNext = (db, camp) => db.trip.hearth.find((l) => l.level === camp.hearth + 1) || null;
@@ -128,7 +176,8 @@ export function ideas(db, camp) {
   if (has(camp, sackCost(db, camp))) out.bench.push('sack');
   if (has(camp, roomCost(db, camp))) out.stables.push('room');
   for (const a of camp.animals) if (!a.guest && has(camp, trainCost(db, camp, a.id))) out.stables.push(a.id);
-  for (const a of camp.animals) if (formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
+  const fresh = camp.learn.fresh && Object.keys(camp.stores).some((id) => M.canShow(db, id));
+  for (const a of residents(camp)) if (fresh || formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
   if (has(camp, hearthNext(db, camp)?.needs)) out.hearth.push('hearth');
   if (has(camp, H.clearCost(db, camp))) out.land.push('clear');
   if (H.allLots(db, camp).some((l) => !l.building)) for (const b of db.buildings.buildings) if (!b.free && !whyNotBuild(db, camp, b.id)) out.land.push(b.id);
@@ -142,7 +191,7 @@ export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { seed: camp.wild.seed, gates: camp.wild.gates, from: camp.wild.from, seen: camp.wild.seen, flag: camp.wild.flag, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
+  return startTrip(sim, { seed: camp.wild.seed, gates: camp.wild.gates, from: camp.wild.from, seen: camp.wild.seen, flag: camp.wild.flag, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), form: null, love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), pack: camp.pack.filter((x) => camp.party.some((id) => x.startsWith(`${animalOf(camp, id).species}/`))), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
 }
 
 /** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */
@@ -158,7 +207,7 @@ export function endTrip(db, camp, sim) {
   for (const key of r.woke || []) if (!camp.wild.gates.includes(key)) camp.wild.gates.push(key);
   if (mode.map) { camp.wild.seen = [...mode.map.seen]; camp.wild.flag = mode.map.flag; } // what was seen stays known, after a fall too
   if (safe) {
-    for (const [id, n] of Object.entries(r.bag.things)) store(camp, id, n);
+    for (const [id, n] of Object.entries(r.bag.things)) { store(camp, id, n); if (M.canShow(db, id)) camp.learn.fresh = true; }
     for (const species of r.bag.creatures) { // one of a kind that is known already goes its own way, and leaves something
       const a = unlock(db, camp, species); summary.newcomers.push({ species, first: !!a, guest: !!a?.guest });
       if (!a) for (const [id, n] of Object.entries(db.trip.thanks)) store(camp, id, n);
@@ -184,11 +233,19 @@ export function leaveTrip(sim) {
 // ---- Saving ------------------------------------------------------------------------------------------------
 export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSION, camp, journal });
 export function loadCamp(text, db = null) {
-  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null }; d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.wild.flag ??= null; return { camp: d.camp, journal: d.journal }; } catch { return null; }
+  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null }; d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.wild.flag ??= null; if (db) toLibrary(db, d.camp); return { camp: d.camp, journal: d.journal }; } catch { return null; }
+}
+/** Saves from before the mountain: forms that were bought are pures in the library, and those that were worn come along in the pack. */
+function toLibrary(db, camp) {
+  camp.learn ??= { rolls: 0, fresh: Object.keys(camp.stores).some((id) => M.canShow(db, id)) };
+  for (const a of camp.animals) if (!a.known) { a.known = Object.fromEntries((a.forms || []).filter((f) => db.trip.form[f]).map((f) => [pureOf(db, f), { pure: true }])); delete a.forms; a.form = M.idOf(db, a.species, a.form); }
+  const first = camp.party.map((id) => animalOf(camp, id)?.form).filter(Boolean);
+  camp.pack ??= first.flatMap((name) => Array(db.mountain.pack.same).fill(name)).slice(0, db.mountain.pack.cards);
+  camp.seen = camp.seen.filter((id) => db.species[id]);
 }
 /** Saves from when home held a stock of creatures: one of each kind stays, with every form any of them had. The others are paid for. */
 function oneOfEach(db, camp) {
-  if (camp.animals.every((a) => a.forms)) return;
+  if (camp.animals.every((a) => a.forms || a.known)) return;
   const kept = [];
   for (const a of camp.animals) {
     const one = kept.find((k) => k.species === a.species), k = one || { id: a.id, species: a.species, form: null, forms: [], start: 1, best: 1, trips: 0 };

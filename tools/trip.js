@@ -13,6 +13,7 @@ import { loadDb } from '../tests/helpers.js';
 import { createSim } from '../src/core/sim.js';
 import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
+import * as M from '../src/core/trip/mountain.js';
 import { haveEverything } from '../src/core/trip/homeland.js';
 import { press } from './tripPlayer.js';
 
@@ -31,14 +32,32 @@ export function spend(db, camp) {
   if (C.strengthen(db, camp, camp.staff)) news.push(`${camp.staff} leads ${C.power(camp)}`);
   if (C.guests(camp).length && C.buildStall(db, camp)) news.push('stall');
   for (const id of camp.party) if (C.power(camp) > 1 && C.train(db, camp, id)) news.push('trained');
-  for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (!a.forms.length && C.power(camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
+  for (const a of camp.animals) for (const f of C.formsOf(db, a.species)) if (!Object.values(a.known).some((k) => k.pure) && C.power(camp) > 1 && C.evolveTo(db, camp, a.id, f.id)) news.push(f.name);
+  learn(db, camp, news);
   if (C.widenSack(db, camp)) news.push('sack');
   const l = C.power(camp) > 1 && C.feedHearth(db, camp); if (l) news.push(`hearth ${l.level}`);
-  const want = camp.animals.filter(C.canGo).sort((a, b) => b.start - a.start || (b.form ? 1 : 0) - (a.form ? 1 : 0) || a.trips - b.trips), team = [];
+  const want = camp.animals.filter(C.canGo).sort((a, b) => b.start - a.start || Object.keys(b.known).length - Object.keys(a.known).length || a.trips - b.trips), team = [];
   for (const a of want) if (team.length < C.power(camp) && !team.some((b) => b.species === a.species)) team.push(a);
   if (team.length) camp.party = team.map((a) => a.id);
+  packBest(db, camp);
   for (const id of ['marshWater', 'ash', 'stoneDust', 'shadeMoss', 'basket']) if ((camp.stores[id] || 0) > (id === 'basket' ? 0 : 3)) C.pack(db, camp, id, 1);
   return news;
+}
+
+const good = (db, a, key) => { const e = M.evolution(db, `${a.species}/${key}`); return e.mods.hp * e.mods.damage * e.mods.rate + e.knacks.length * 0.2; };
+/** Shows finds to those who come along, from the best it knows, and lifts one with spare heartstones. */
+function learn(db, camp, news) {
+  for (const id of camp.party) {
+    const a = C.animalOf(camp, id); if (!a || a.guest) continue;
+    const best = () => C.library(db, a).sort((x, y) => good(db, a, y) - good(db, a, x));
+    for (const find of Object.keys(camp.stores)) while ((camp.stores[find] || 0) > 3 && find !== db.mountain.lift) { const got = C.showIt(db, camp, id, best()[camp.learn.rolls % 2] || best()[0], find); if (!got) break; for (const r of got) if (r?.isNew) news.push(M.evolution(db, `${a.species}/${r.key}`).name); }
+    const up = C.showCost(db, a, best()[0], db.mountain.lift)?.[db.mountain.lift]; if (up && C.power(camp) > 1 && camp.stores[db.mountain.lift] >= up + 1) C.showIt(db, camp, id, best()[0], db.mountain.lift);
+  }
+}
+/** Three each of the best two that everyone who comes along knows. */
+function packBest(db, camp) {
+  camp.pack = []; const team = camp.party.map((id) => C.animalOf(camp, id));
+  for (let n = 0; n < 2; n++) for (const a of team) { const key = Object.keys(a.known).sort((x, y) => good(db, a, y) - good(db, a, x))[n]; if (key) for (let i = 0; i < db.mountain.pack.same; i++) C.packEvolution(db, camp, a.id, key); }
 }
 
 if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
@@ -51,7 +70,7 @@ if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
       for (let t = 0; t < trips; t++) {
         const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, reach: arg.reach, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });
         r.news = spend(db, camp); r.party = camp.party.length; rows[t].push(r);
-        if (arg.log) console.log(`  ${style} g${g} t${t + 1} ${time} ${r.outcome}${r.late ? ' (late)' : ''} ${Math.round(r.seconds)}s nests ${r.nests} hp ${r.hp} stage ${r.stage} levels ${r.levels.map((l) => l.level)} lost ${r.lost} react ${r.reactions} bag ${JSON.stringify(r.bag.things)} ${r.bag.creatures} | ${r.news.join(', ')}`);
+        if (arg.log) console.log(`  ${style} g${g} t${t + 1} ${time} ${r.outcome}${r.late ? ' (late)' : ''} ${Math.round(r.seconds)}s ${r.levels.map((l) => l.form || 'plain').join('+')} nests ${r.nests} hp ${r.hp} stage ${r.stage} levels ${r.levels.map((l) => l.level)} lost ${r.lost} react ${r.reactions} bag ${JSON.stringify(r.bag.things)} ${r.bag.creatures} | ${r.news.join(', ')}`);
       }
     }
     const avg = (l) => Math.round((l.reduce((n, x) => n + x, 0) / Math.max(1, l.length)) * 10) / 10;

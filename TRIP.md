@@ -12,7 +12,7 @@ What reaches the gate in your sack makes the next trip go further.
  home: choose friends, staff, what to pack
    -> out by day or night -> fight, gather, free -> the danger grows -> go deeper, or go home?
    -> home safe: everything in the sack is yours     -> fell: the sack is gone, come home with nothing
-   -> stronger staff, new forms, brighter hearth     -> out again
+   -> stronger staff, new evolutions, brighter hearth     -> out again
 ```
 
 ## What we collect, and why
@@ -21,7 +21,7 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 
 | Find | Out there | At home | Where |
 |---|---|---|---|
-| **Heartstone** | Nothing. It only takes up a place | Everything important: staff slots, forms, the hearth | Inside nests. One more by night in nests that hold someone |
+| **Heartstone** | Nothing. It only takes up a place | Everything important: staff slots, pure forms, the way up the mountain, the hearth | Inside nests. One more by night in nests that hold someone |
 | **Six materials** (marsh water, ash, glow resin, bitterroot, shade moss, stone dust) | Thrown: soak, burn, jolt, poison, freeze, or a heavy blow | The rest of every price | On the ground, each in its own land. Glow resin only by night |
 | **Captive creatures** | Nothing. One takes two places | A new kind, unlocked for good. One you know already leaves 2 heartstones as thanks | Held above nests, new kinds first |
 | **Morsels** | Eaten on the spot: food heals friends first, and what is left over levels them up | Nothing, levels last one trip | The ground, and what falls |
@@ -35,7 +35,7 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 |---|---|---|
 | What is in the sack, packed things and freed creatures too | Yours | **Lost** |
 | Your friends | Safe | Safe |
-| Staffs, forms, the hearth | Safe | Safe |
+| Staffs, evolutions, the hearth | Safe | Safe |
 | The levels of this trip | Gone | Gone |
 
 You lose the trip, never the collection. The creatures are what people grow fond of, so they are not at stake.
@@ -74,8 +74,41 @@ woken it: twelve seconds of holding your ground, and everything nearby hears it.
 - **The level is the health.** One that grows shrinks a level when it is beaten down. One that splits loses a body. Nothing comes back by itself, so running away mends nothing: only food does, or a staff or friend that heals.
 - **Out cold:** with no level left, a friend lies down until it has eaten enough, and starts again at level 1.
 - **Two friends are for reactions.** One soaks, the other burns. What the pair cannot do, a throw can: that is why finds are thrown.
-- **Forms** are learned at home, two for each kind, and a creature can change between the ones it knows. A form can turn a splitter into a grower. Reach level 3 with it once, then pay.
+- **Everyone sets out plain** and evolves out there, with the cards you packed: see "Evolution" below.
 - **Starting level:** training at the stables raises the level a creature begins a trip with, from 1 to 5. It costs heartstones and what that kind likes to eat.
+
+## Evolution
+
+![The map at the changing stones](art/look/mountain-map.jpg)
+
+**The map.** Every kind has 84 evolutions, on a mountain of seven floors. The three corners on the ground are its **pures**: the plain creature
+and two bought with heartstones, once it has reached level 3. All the others have to be discovered. They are the same for every player, so a find can be told and repeated.
+
+- **Show it a find:** three tries. It learns nothing, or it lands on a field nearby, mostly towards what the find is made of. It keeps everything it knew.
+- **A field mixes the pures:** health, strength and speed, and their tricks. From a third of a pure the trick is there, but weaker. From two thirds it is whole.
+- **Luck of its own:** some fields are a bit worse than expected, some far better, and **one on each floor is the best of all three**. A field beside that one glimmers.
+- **Every floor is harder to reach and stronger.** The way up is a heartstone, or a very lucky try:
+
+| Floor | Heartstones a time | A try works | Strength | More |
+|---|---|---|---|---|
+| Ground | finds only | 70% | x1.1 | 28 fields |
+| 1 | 1 | 72% | x1.18 | 21 |
+| 2 | 2 | 55% | x1.27 | 15. A trick borrowed from another kind, weaker |
+| 3 | 3 | 40% | x1.37 | 10 |
+| 4 | 4 | 28% | x1.48 | 6. The borrowed trick is whole |
+| 5 | 5 | 19% | x1.6 | 3 |
+| Peak | 6 | 8% | x1.8 | 1: the best there is |
+
+![The seven friends: plain, two pures, and the best of the ground, floors 2 and 4, and the peak](art/look/mountain-looks.jpg)
+
+*Left to right: plain, the two pures, then the best of the ground, floor 2, floor 4 and the peak. One light circles for each floor.*
+
+**The pack.** Ten cards, at most three of the same. Plain ones fill the rest. At levels 2, 4 and 6 a friend draws three cards that suit it, and you take one with C.
+It becomes that evolution. The same again makes it a fifth stronger, a different one changes it. At home everybody is plain again.
+
+![Three cards, out on a trip](art/look/mountain-choose.jpg)
+
+Numbers: `data/mountain.json`. Rules: `src/core/trip/mountain.js` (the map), `camp.js` (what is known, the pack), `friends.js` (the cards out there).
 
 ## Home
 
@@ -84,7 +117,7 @@ woken it: twelve seconds of holding your ground, and everything nearby hears it.
 | The yard | The kinds you have unlocked roam it, one of each. There is no stock: any of them can go on any trip |
 | Stables | One stall for each kind, 2 at first and 7 in the end. Training is here too |
 | Holding pen | Where a new kind waits without a stall. It can go on one trip, and again once it has a stall |
-| Changing stones | Teach a creature a form |
+| Changing stones | Show a creature what you found, and pack the cards for the next trip |
 | Workbench | Staffs, friend slots, a wider sack |
 | Hearth | The long goal: five levels, each a lasting help |
 | Gate | Pack, choose day or night, go |
@@ -106,7 +139,7 @@ woken it: twelve seconds of holding your ground, and everything nearby hears it.
 ## Adding things
 
 - **A find:** one line in `materials.json` and one in `throws`. Give it both uses, or it does not belong.
-- **A form:** one line in `forms`, a `wears` from `src/game/creatures/forms.js`, and one of the knacks in `src/core/trip/friends.js`.
+- **A pure:** one line in `forms`, a `wears` from `src/game/creatures/forms.js`, one of the knacks in `src/core/trip/friends.js`, and its corner in `kinds` in `data/mountain.json`. Everything between the corners follows by itself.
 - **A site:** one line in `sites`: where, how tough, who guards, who is held by day and by night.
 - **A landmark:** one entry in `marks` in `data/lands.json`: what blocks the way (`solids`), pieces of the nature library (`pieces`), who guards it.
 - Check with `node tools/trip.js games=4 trips=4 nests=3`. Two nests should be safe, four a gamble, and careless play worse than careful.

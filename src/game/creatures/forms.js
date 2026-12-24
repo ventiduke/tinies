@@ -1,8 +1,11 @@
-// How an evolved form looks: the same creature in a colour of its own, wearing something that can
-// be seen from far away. It works on every body, whether it was loaded or made in code.
+// How an evolution looks: the same creature in a colour of its own, wearing something that can be seen
+// from far away. The two forms of a kind have a look each (data/trip.json), and what lies between them has
+// some of both. Lights circle the ones from higher floors, one for each floor. It works on every body.
 
 import * as THREE from 'three';
 import { createKit, matt, shade, speck } from '../scenery/kit.js';
+import { evolution, idOf, kindOf } from '../../core/trip/mountain.js';
+import { FUNDS, FUND_COLORS } from '../../core/vec.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), WHITE = new THREE.Color('#ffffff');
 /** A flat pointed blade standing up from `at`, leaning outwards. */
@@ -21,7 +24,7 @@ const WEARS = {
   crystals(K) { K.lit(0.5, () => { for (const [x, z, t, w] of [[0, 0, 0.95, 0.17], [0.2, 0.08, 0.6, 0.12], [-0.2, 0.05, 0.68, 0.13], [0.06, -0.28, 0.58, 0.12], [-0.08, 0.27, 0.46, 0.1]]) K.within(K.place([x, -0.08, z], [z * 1.3, x * 7, -x * 1.5]), () => K.drum([[0, w * 0.75], [t * 0.7, w], [t, 0.001]], '#c2ecff', { sides: 6, vary: 0.24 })); }); },
   plates(K) { for (let i = 0; i < 5; i++) { const z = 0.42 - i * 0.21, s = 1 - Math.abs(i - 2) * 0.2; blade(K, [0, -0.06, z], 0.52 * s, 0.17 * s, i % 2 ? '#aab7c6' : '#d5dee8', [-0.25, 0.785, 0]); } for (const s of [-1, 1]) for (let i = 0; i < 3; i++) blade(K, [s * 0.3, -0.1, 0.26 - i * 0.26], 0.34, 0.12, '#8e9cad', [0, 0.785, -s * 0.8]); },
 };
-const TURNS = new Set(['embers', 'bolts', 'motes', 'drops']);
+const TURNS = new Set(['embers', 'bolts', 'motes', 'drops']), DROPS = { slickBeetle: '#2a2530', frostSnail: '#d8f2ff' };
 const shapes = new Map(), mat = matt({ side: THREE.DoubleSide }), backs = new Map(), ray = new THREE.Raycaster(), box = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
 
 /** Where the back of a species is, and how wide it is. Measured once, from a body at rest. */
@@ -40,24 +43,36 @@ function backOf(speciesId, body) {
   return out;
 }
 
-/** Turns plain bodies into those of a form. `skins` are their materials, as models.js gives them. */
+/** What an evolution wears: { still, turning } shapes, each about one body wide, and whether there are flames in it. */
+function wearsOf(db, E, k) {
+  if (shapes.has(E.id)) return shapes.get(E.id);
+  const list = k.forms.map((f, i) => ({ f: db.trip.form[f], s: E.gem ? Math.max(0.6, E.share[i]) : E.share[i] })).filter((x) => x.f && x.s >= 0.3 && WEARS[x.f.wears]), out = { flicker: false };
+  for (const turning of [false, true]) {
+    const mine = list.filter((x) => TURNS.has(x.f.wears) === turning), lights = turning ? E.floor : 0; if (!mine.length && !lights) continue;
+    const K = createKit(820 + shapes.size);
+    for (const { f, s } of mine) { const big = Math.min(1, 0.3 + s * 0.75) * (turning ? 0.95 : 1.05); K.within(new THREE.Matrix4().makeScale(big, big, big), () => WEARS[f.wears](K, ...(f.wears === 'drops' && DROPS[f.of] ? [DROPS[f.of]] : []))); out.flicker ||= f.wears === 'flames'; }
+    if (lights) K.lit(1.5, () => { for (let i = 0; i < lights; i++) { const a = (i / lights) * 6.283, at = [Math.sin(a) * 0.96, 0.46 + (i % 2) * 0.12, Math.cos(a) * 0.96]; K.ball(0.06, '#fffbe6', { at, sides: 7, rows: 5 }); for (const y of [1, -1]) K.drum([[0, 0.078], [0.15, 0.001]], FUND_COLORS[FUNDS[k.up]], { at: [at[0], at[1] + y * 0.025, at[2]], turn: y < 0 ? [Math.PI, 0, 0] : [0, 0, 0], sides: 5, vary: 0.1 }); } });
+    out[turning ? 'turning' : 'still'] = K.geometry();
+  }
+  shapes.set(E.id, out); return out;
+}
+const hue = (hex) => new THREE.Color(hex);
+/** Turns plain bodies into those of an evolution. `skins` are their materials, as models.js gives them. */
 export function wearForm(db, speciesId, formId, bodies, skins) {
-  const F = db.trip?.form[formId]; if (!F) return;
-  const tint = new THREE.Color(F.tint).lerp(WHITE, 0.12);
+  const id = db.trip && idOf(db, speciesId, formId); if (!id) return;
+  const E = evolution(db, id), k = kindOf(db, speciesId), tint = hue('#000000');
+  k.forms.forEach((f, i) => tint.add((f ? hue(db.trip.form[f].tint) : WHITE.clone()).multiplyScalar(E.share[i]))); tint.lerp(WHITE, 0.12);
   for (const s of skins) if (s.color) { s.color.multiply(tint); s.mat.color.copy(s.color); }
-  const key = F.wears; if (!WEARS[key]) return;
-  if (!shapes.has(key + (key === 'drops' ? F.of : ''))) { const K = createKit(820 + shapes.size); const c = { slickBeetle: '#2a2530', frostSnail: '#d8f2ff' }[F.of]; WEARS[key](K, ...(key === 'drops' && c ? [c] : [])); shapes.set(key + (key === 'drops' ? F.of : ''), K.geometry()); }
-  const at = backOf(speciesId, bodies[0]);
+  const W = wearsOf(db, E, k), back = backOf(speciesId, bodies[0]);
   for (const b of bodies) {
-    const m = new THREE.Mesh(shapes.get(key + (key === 'drops' ? F.of : '')), mat);
-    m.name = 'wears'; m.position.set(0, at.y, at.z); m.scale.setScalar(at.w * (TURNS.has(key) ? 0.95 : 1.05));
-    if (TURNS.has(key)) m.position.y *= 0.55;
-    b.add(m); b.userData.wears = { m, turns: TURNS.has(key), flicker: key === 'flames', base: m.scale.x };
+    const worn = b.userData.wears = { flicker: W.flicker };
+    for (const part of ['still', 'turning']) if (W[part]) { const m = worn[part] = new THREE.Mesh(W[part], mat); m.name = 'wears'; m.position.set(0, back.y * (part === 'turning' ? 0.55 : 1), back.z); m.scale.setScalar(back.w); b.add(m); }
+    worn.base = back.w;
   }
 }
 /** Things that circle a creature circle, and flames flicker. */
 export function moveWears(body, time, seed) {
   const w = body.userData.wears; if (!w) return;
-  if (w.turns) { w.m.rotation.y = time * 1.3 + seed; }
-  if (w.flicker) w.m.scale.set(w.base, w.base * (1 + 0.14 * Math.sin(time * 9 + seed) + 0.07 * Math.sin(time * 17 + seed)), w.base);
+  if (w.turning) w.turning.rotation.y = time * 1.3 + seed;
+  if (w.flicker && w.still) w.still.scale.set(w.base, w.base * (1 + 0.14 * Math.sin(time * 9 + seed) + 0.07 * Math.sin(time * 17 + seed)), w.base);
 }

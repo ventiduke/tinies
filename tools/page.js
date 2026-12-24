@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves,land,wild,map] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,area,saves,land,wild,map,evolve] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -65,11 +65,30 @@ async function trips() {
 
 async function home() {
   const p = await open('?fresh&seed=1'); await frames(p, 6); say('the camera starts close behind the player', await p.evaluate(() => globalThis.far > 1 && globalThis.far < 12));
-  await p.evaluate(() => { const { game, camp, campView } = tinies, add = (species, more) => camp.animals.push({ id: camp.nextId++, species, form: null, forms: [], start: 1, best: 4, trips: 1, ...more }); Object.assign(camp.animals[0], { best: 5, forms: ['furnaceMite'] }); add('puddleSlug'); add('sparkMoth', { guest: true }); add('gnasherGrub', { guest: true, spent: true }); camp.staffs.oak = 2; game.giveMaterials(); campView.hideWelcome(); }); await frames(p, 5); await shot(p, 'yard');
+  await p.evaluate(() => { const { game, camp, campView } = tinies, add = (species, more) => camp.animals.push({ id: camp.nextId++, species, form: null, known: {}, start: 1, best: 4, trips: 1, ...more }); Object.assign(camp.animals[0], { best: 5, known: { '0060': { pure: true } } }); add('puddleSlug'); add('sparkMoth', { guest: true }); add('gnasherGrub', { guest: true, spent: true }); camp.staffs.oak = 2; game.giveMaterials(); campView.hideWelcome(); }); await frames(p, 5); await shot(p, 'yard');
   for (const kind of ['stables', 'stones', 'bench', 'hearth', 'cottage']) { await p.evaluate((k) => tinies.campView.show(k), kind); await until(p, `menu: ${kind}`, (k) => tinies.campView.kind === k && document.body.innerText.length > 40, kind); await shot(p, `menu-${kind}`); }
   await p.evaluate(() => tinies.campView.show('stables', 4)); say('one that had its trip cannot go again', await p.isDisabled('[data-take="4"]'));
   await p.click('[data-room]'); await until(p, 'a stall for it', () => !tinies.camp.animals[3].guest); await p.click('[data-train="4"]'); await until(p, 'training', () => tinies.camp.animals[3].start === 2);
-  await p.evaluate(() => tinies.campView.show('stables', 1)); await p.click('[data-wear=furnaceMite]'); await key(p, 'Escape'); await until(p, 'another form, seen in the yard', () => tinies.sim.agents.some((a) => a.form === 'furnaceMite')); await p.context().close();
+  await p.evaluate(() => tinies.campView.show('stones', 1)); await field(p, '0060'); await p.click('[data-wear="0060"]'); await key(p, 'Escape'); await until(p, 'another look, seen in the yard', () => tinies.sim.agents.some((a) => a.form === 'emberMite/0060')); await p.context().close();
+}
+
+const field = (p, k) => p.evaluate((k) => document.querySelector(`[data-field="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), k).then(() => frames(p));
+/** Shows a creature what was found, learns a pure form, packs what came of it, and takes the cards on a trip. */
+async function evolve() {
+  const p = await open('?fresh&seed=1'); await p.evaluate(() => { const { game, camp, campView } = tinies; for (let i = 0; i < 3; i++) game.giveMaterials(); campView.hideWelcome(); Object.assign(camp.animals[0], { best: 8, start: 4 }); campView.show('stones'); });
+  await until(p, 'the map, with nothing found yet', () => document.querySelectorAll('.evo-map .field').length === 28 && document.querySelectorAll('[data-field].got').length === 1); await p.click('[data-find=ash]'); await frames(p); say('it shows which way a find pulls', await p.evaluate(() => !!document.querySelector('.pull'))); await shot(p, 'evolve-map');
+  const had = await p.evaluate(() => tinies.camp.stores.ash); for (let i = 0; i < 6; i++) { await p.click('[data-find=ash]'); await p.click('[data-show]'); if (!i) { await until(p, 'three tries, and one of the find is gone', (n) => document.querySelectorAll('.evo-result').length === 3 && tinies.camp.stores.ash === n - 1, had); } }
+  await until(p, 'something was learned', () => Object.keys(tinies.camp.animals[0].known).length > 0); await shot(p, 'evolve-results');
+  await field(p, '0060'); await p.click('[data-form=furnaceMite]'); await until(p, 'a pure form can be learned', () => !!tinies.camp.animals[0].known['0060']?.pure); for (let i = 0; i < 3; i++) await p.click('[data-packit]'); await until(p, 'three of the same, and no more', () => tinies.camp.pack.length === 3 && document.querySelector('[data-packit]').disabled); await shot(p, 'evolve-pure');
+  await p.click('[data-topack]'); await until(p, 'the pack', () => tinies.campView.kind === 'pack' && document.querySelectorAll('[data-out]').length === 3); await p.click('[data-out]'); await until(p, 'a card can be taken out', () => tinies.camp.pack.length === 2); await p.click('[data-add="emberMite/0060"]'); await until(p, 'and put back', () => tinies.camp.pack.length === 3); await shot(p, 'evolve-pack');
+  await p.click('[data-togate]'); await until(p, 'the gate shows it', () => document.querySelectorAll('.evo-strip .portrait').length === 3); await shot(p, 'evolve-gate'); await p.click('#go-day');
+  await until(p, 'out there it starts plain, with a choice to make', () => { const g = tinies.sim.mode?.friends?.groups[0]; return g && !g.def.form && !!g.hand && !!document.querySelector('.trip-friend.can'); }); await p.evaluate(() => { tinies.game.godMode = true; tinies.sim.mode.raidIn = 1e9; });
+  await key(p, 'KeyC'); await until(p, 'C lays out the cards, and the world waits', () => tinies.campView.kind === 'choose' && document.querySelectorAll('[data-take]').length === 3); await shot(p, 'evolve-choose'); 
+  // A hand can hold plain cards as well: take the evolution, wherever it lies.
+  await key(p, `Digit${1 + await p.evaluate(() => tinies.sim.mode.friends.groups[0].hand.findIndex((id) => id))}`); await until(p, 'it changed', () => tinies.sim.mode.friends.groups[0].def.form === 'emberMite/0060');
+  await p.evaluate(() => { const g = tinies.sim.mode.friends.groups[0]; g.owed = 1; g.hand = ['emberMite/0060', null, null]; tinies.campView.show('choose'); }); await p.click('.evo-pick.again'); await until(p, 'the same again makes it stronger', () => tinies.sim.mode.friends.groups[0].cards === 2 && !tinies.campView.open); await frames(p, 6); await shot(p, 'evolve-trip');
+  await p.evaluate(() => tinies.sim.mode.finish(true)); await until(p, 'home again, plain, with all it learned', () => tinies.campView.kind === 'result' && !tinies.camp.animals[0].form && !!tinies.camp.animals[0].known['0060'] && tinies.camp.pack.length === 3); await shot(p, 'evolve-home');
+  const kept = await p.evaluate(() => JSON.stringify([tinies.camp.animals[0].known, tinies.camp.pack])); await p.goto(base); await p.waitForFunction(() => globalThis.__game?.ready); await until(p, 'it was saved', (t) => JSON.stringify([tinies.camp.animals[0].known, tinies.camp.pack]) === t, kept); await p.context().close();
 }
 
 /** Clears land, builds on it, moves a building, carries a lamp out, and finds it all again after a reload. */
@@ -148,11 +167,11 @@ async function saves() {
   const journal = { reactions: {}, species: {}, materials: {}, pockets: [] }, first = JSON.stringify({ version: 1, home: { storage: { creatures: { frostSnail: 2, puddleSlug: 1 }, materials: {} }, loadout: ['sparkMoth'], plots: [], patches: [], unlocked: [], variants: {}, runs: 3, loadoutMaterials: {} }, journal });
   const p = await open('', ['tinies.save.v1', first]); await until(p, 'a save of the first game moves in', () => ['frostSnail', 'puddleSlug', 'sparkMoth'].every((s) => tinies.camp.animals.some((a) => a.species === s))); say('and is left alone', await p.evaluate((t) => localStorage['tinies.save.v1'] === t, first)); await p.context().close();
   const stock = (id, species, form, best) => ({ id, species, form, best, trips: 2, tired: false }), camp = { version: 1, animals: [stock(1, 'emberMite', null, 4), stock(2, 'puddleSlug', 'springSlug', 5), stock(3, 'puddleSlug', null, 2)], party: [3], staff: 'oak', staffs: { oak: 2, horn: 1 }, sack: 1, stables: 0, stores: { heartstone: 1 }, packed: {}, hearth: 2, trips: 5, falls: 1, nextId: 4, seen: ['emberMite', 'puddleSlug', 'springSlug'] };
-  const q = await open('', ['tinies.trip.v1', JSON.stringify({ version: 1, camp, journal })]); await until(q, 'a save with a stock of creatures becomes one of each', () => tinies.camp.animals.length === 2 && tinies.camp.animals[1].forms.includes('springSlug') && tinies.camp.party[0] === 2 && tinies.camp.hearth === 2); await q.context().close();
+  const q = await open('', ['tinies.trip.v1', JSON.stringify({ version: 1, camp, journal })]); await until(q, 'a save with a stock of creatures becomes one of each', () => tinies.camp.animals.length === 2 && Object.values(tinies.camp.animals[1].known).some((k) => k.pure) && tinies.camp.pack.length === 3 && tinies.camp.party[0] === 2 && tinies.camp.hearth === 2); await q.context().close();
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, camera, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

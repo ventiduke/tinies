@@ -92,14 +92,15 @@ The drone can start from its back.
 
 ## 6. Evolution as discovery
 
-Now: two fixed forms for each kind, bought. The first idea was chance and discovery. Its rules still exist and are tested:
-`src/core/evolution.js`, `HANDOFF.md` 12.
+Built: 84 evolutions for each kind to discover, on a map with floors, and a pack of ten. `TRIP.md`, "Evolution".
 
-- [x] 6a. One page with two or three ways to do it, an example for each, and what becomes of the 14 forms: `EVOLUTION.md`
-- [ ] 6b. **From the designer:** which way. **No code until the designer picks**
-
-A place to start: what a creature lives through on trips (food, reactions, places) makes it lean one way, with some luck. Home shows that
-it is changing, not into what.
+- [x] 6a. One page with the ways to do it, an example for each, and what becomes of the 14 forms: `EVOLUTION.md`. Looked at again on
+      2026-12-24 beside the older system of chance: the suggestion is now F, the designer's own: a map between
+      three pures to discover, and a pack of ten
+- [x] 6b. The designer picked F, the mountain, with floors that are harder to reach and stronger going up. Built in full: the map, showing
+      finds, the library, the pack, choosing on a trip, and the seven floors
+- [ ] 6c. **From the designer, after playing:** is a new find common enough, and do the floors feel worth their price?
+- [ ] 6d. Something for a team from the high floors to do: nests or lands that are too much for anybody else. *Suggested, not agreed*
 
 ## Open questions
 
@@ -109,7 +110,7 @@ Build on the right column until the designer says otherwise, and keep it easy to
 |---|---|
 | Is the big wild new on every trip? | The land stays the same for each save, and the map fills in. Nests, finds and foes change |
 | Can buildings stand anywhere? | On lots. Small decorations anywhere |
-| What happens to forms already bought? | They are kept, always |
+| What happens to forms already bought? | They are kept, always. Each became the pure on its corner, and the one a friend wore was packed three times |
 
 **The setting:** the world has a story, and it is private. This repo is public. Do not look for it, quote it or guess: use no names and no
 story in the game until the designer has written here what may be said.

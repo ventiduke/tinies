@@ -20,7 +20,7 @@ export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) =>
 
 /**
  * `seed` is the land's, `gates` the keys of old gates that are awake, `from` the one to start at.
- * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, flag: [x, z] or null }
+ * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, slots, things: { id: n }, hearth: level, known: [species], pack: [evolutions], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, flag: [x, z] or null }
  */
 export function startTrip(sim, kit) {
   const db = sim.db, T = db.trip, W = db.world, L = db.lands, night = kit.time === 'night';
@@ -68,7 +68,7 @@ export function startTrip(sim, kit) {
   const map = mode.map = createMap(db, world, kit.seen, kit.flag); map.look(p.pos); let glance = 0;
 
   const drone = mode.drone = createDrone(sim, mode);
-  const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest);
+  const friends = mode.friends = createFriends(sim, F, kit.party, kit.rest, kit.pack);
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
     if (!sim.journal) return;
@@ -148,6 +148,7 @@ export function startTrip(sim, kit) {
   };
 
   // Whoever flies the drone does nothing else.
+  mode.act.choose = (g, i) => friends.take(g, i);
   for (const what of ['command', 'attack', 'gather', 'drop', 'toss']) { const run = mode.act[what]; mode.act[what] = (...x) => (drone.flying ? false : run(...x)); }
   Object.assign(mode.act, { launch: () => { const up = drone.launch(); if (up) mode.act.aim(false); return up; }, recall: () => drone.back(), tag: () => drone.tag() });
 
@@ -170,7 +171,7 @@ export function startTrip(sim, kit) {
   function end(outcome, way = null) {
     if (mode.state !== 'play') return;
     drone.back('over'); mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
-    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out })), time: kit.time, woke: mode.woke, places: map.fresh, farthest: Math.round(mode.farthest) };
+    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, bag: contents(mode.bag), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out, form: g.def.form })), time: kit.time, woke: mode.woke, places: map.fresh, farthest: Math.round(mode.farthest) };
     sim.emit({ type: 'tripEnd', outcome });
   }
   mode.finish = (won) => end(won ? 'home' : 'fell');

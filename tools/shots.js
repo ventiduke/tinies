@@ -17,6 +17,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { launch, soft } from './browser.js';
+import { loadDb } from '../tests/helpers.js';
+import { kindOf } from '../src/core/trip/mountain.js';
 
 const [outArg, ...rest] = process.argv.slice(2);
 const opt = Object.fromEntries(rest.filter((a) => a.includes('=')).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]));
@@ -63,7 +65,8 @@ for (const time of ['day', 'night']) {
 for (const [view, cam] of Object.entries({ front: [0.9, 1.5, 3], side: [3.1, 1.3, 0.2], back: [-0.9, 1.6, -3] })) add('player', view, '', { ...at(0, 5, 0, 16), around: cam });
 for (const light of ['home', 'day', 'night']) for (const id of SPECIES) add('creatures', `${light}-${id}`, light === 'home' ? '' : `&time=${light}`, { portrait: id });
 
-for (const time of ['day', 'night']) for (const { id } of JSON.parse(readFileSync(new URL('../data/trip.json', import.meta.url))).friends) add('forms', `${time}-${id}`, `&time=${time}`, { forms: id });
+// Each kind as it is found, its two pures, one in between, and one from floors 2, 4 and the peak.
+{ const db = loadDb(); for (const time of ['day', 'night']) for (const { id } of db.trip.friends) { const k = kindOf(db, id); add('forms', `${time}-${id}`, `&time=${time}`, { forms: id, list: [k.pures[1], k.pures[2], k.gems[0], k.gems[2], k.gems[4], k.gems[6]].map((key) => `${id}/${key}`) }); } }
 for (const time of ['day', 'night']) for (const [name, stand, from] of [['near', [6, -26], [13, 7, -6]], ['edge', [-14, -32], [13, 7, -6]]]) add('drone', `${time}-${name}`, `&trip=${time}`, { drone: { stand, from, at: 'marsh' } });
 
 /** Runs in the page. The game is frozen, so nothing moves unless it is moved here. */
@@ -102,9 +105,9 @@ function prepare({ setup, reactions }) {
   }
   if (setup.forms) {
     clear(); if (sim.wild) sim.wild.nodes.length = 0; stand([0, -58], 0);
-    const all = [null, ...db.trip.forms.filter((f) => f.of === setup.forms).map((f) => f.id)].map((form) => Object.assign(put(setup.forms, 0, -38, Math.PI + 0.45), { form }));
-    const gap = Math.max(0.8, all[0].radius * 2.9); all.forEach((a, i) => { a.pos[0] = (1 - i) * gap; });
-    look([[0, gap * 0.95 + all[0].pos[1], -38 - gap * 2.6], [0, gap * 0.25 + all[0].pos[1], -38]]);
+    const all = [null, ...setup.list].map((form) => Object.assign(put(setup.forms, 0, -38, Math.PI + 0.45), { form }));
+    const gap = Math.max(0.8, all[0].radius * 2.9); all.forEach((a, i) => { a.pos[0] = (3 - i) * gap; });
+    look([[0, gap * 1.5 + all[0].pos[1], -38 - gap * 5], [0, gap * 0.25 + all[0].pos[1], -38]]);
   }
   if (setup.line) {
     clear(); stand([0, -58], 0);

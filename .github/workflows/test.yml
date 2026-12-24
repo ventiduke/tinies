@@ -11,7 +11,7 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-  # Plays through the real page, without a graphics card, in four parts at the same time. Only for pull requests.
+  # Plays through the real page, without a graphics card, in six parts at the same time. Only for pull requests.
   page:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [trips, area, 'wild,map', home, 'camera,saves']
+        part: [trips, area, 'wild,map', home, 'camera,saves', evolve]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

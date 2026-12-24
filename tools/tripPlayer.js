@@ -1,6 +1,7 @@
 // The scripted player of tools/trip.js. It also runs in the page, for moving pictures of a real trip.
 
 import { free } from '../src/core/trip/bag.js';
+import { floorOf } from '../src/core/trip/mountain.js';
 
 const STEP = 1 / 60, d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const face = (p, to) => { p.yaw = Math.atan2(to[0] - p.pos[0], to[2] - p.pos[2]); };
@@ -26,6 +27,8 @@ export function press(sim, mode, { style, nests, reach = 'near' }, m) {
   const done = there >= nests || p.rt.hp < p.rt.maxHp * 0.3 || mode.friends.groups.every((g) => !mode.friends.bodies(g).length);
   const target = reach === 'near' ? mode.sites.filter((s) => !s.nest.dead && s.square === 'middle').sort((a, b) => T.sites.findIndex((s) => s.id === a.id) - T.sites.findIndex((s) => s.id === b.id))[0] : fartherOut(sim, mode, reach, m);
   p.pitch = sim.eye.pitch;
+  // Cards from the pack: the same again if there is one, or else the one from the highest floor.
+  for (const g of mode.friends.groups) if (g.hand) { const again = g.hand.indexOf(g.def.form), top = g.hand.map((id, i) => ({ i, f: id ? floorOf(db, g.species, id) : -1 })).sort((a, b) => b.f - a.f)[0]; mode.act.choose(g, g.def.form && again >= 0 ? again : top.i); }
   // Take what lies about when it is quiet.
   if (d > 7 || done) {
     const c = mode.near(); if (c && !c.ring && now > (m.grab || 0)) { m.grab = now + 0.3; if (!mode.act.gather() && style === 'lead' && c.find?.id === 'heartstone') { const i = mode.bag.items.findIndex((it) => it.kind === 'thing' && !WORTH[it.id]); if (i >= 0) mode.act.toss(i); } }
