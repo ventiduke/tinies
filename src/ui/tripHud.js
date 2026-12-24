@@ -76,7 +76,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   /** What was just tagged, until its marker has shown it. */
   let fresh = null;
   const tagged = (e) => {
-    fresh = { kind: e.kind, pos: e.pos, until: performance.now() + 1500 };
+    fresh = { kind: e.kind, pos: e.pos, until: performance.now() + 5000 };
     if (e.kind === 'nest') screen.stamp(e.species ? `Nest with ${an(db.species[e.species].name)}` : 'Nest', e.species ? face(e.species, null) : icon('nest'));
     else if (e.kind === 'chest') screen.stamp('A chest', icon('chest'));
     else if (e.kind === 'find') screen.stamp(db.materials[e.id].name, materialPicture(view.pictures, e.id));
