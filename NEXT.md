@@ -12,8 +12,21 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
 | ~~6~~ | Evolution as discovery. **Done**, at the changing stones | Design first | |
 | ~~7~~ | The big review: hills and rivers, slower growth, clearer fights, careful throws. **Done**, see below | Large | |
+| **8** | One creature, one staff: roles, staffs that grow, mixing. Evolution waits meanwhile. **Read `COMBAT.md`.** The designer gave the go, see 9 | Large, in steps | Cloud, feel checked by the designer |
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
+
+## 9. Light, weather, and one creature with one staff (2026-12-24)
+
+The designer went out into the big wild: "looking better", but the example places of `nature.html` still look better. They want
+slowly changing weather and light, and `COMBAT.md` built. Four releases, one after the other:
+
+1. **The look of the examples, everywhere.** Side by side, the examples win by five things: every one has its own hour and coloured
+   light, fine bright grass, real mountains behind it, flat-bottomed clouds in layers, and small scenes with animals in them.
+   So: the day goes by during a trip, the weather drifts and depends on the country, and the wild takes grass, clouds and mountains from the library.
+2. **One creature, one staff** (`COMBAT.md`, steps 1 to 3): no cards, seven creatures with roles and three abilities each, four staffs that mix, stronger strikes.
+3. **More partners** (steps 3 and 4): Torch, Sling, staff levels at the workbench, Bee and Bell.
+4. **Sneaking** (step 5): hiding, stealing from sleeping nests, Fox and Veil.
 
 ## 8. Open world and ordinary fights (2026-12-24)
 

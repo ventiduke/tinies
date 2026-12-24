@@ -56,7 +56,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
 Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before making a creature and `EFFECTS.md` before making an effect: it may be there already. Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
-`NEXT.md` for what to build next, `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: the options that evolution was picked from), and `DECISIONS.md` for why things are as they are.
+`NEXT.md` for what to build next, `COMBAT.md` for where combat and builds are going (one creature, one staff: agreed as a direction, not built), `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: the options that evolution was picked from), and `DECISIONS.md` for why things are as they are.
 
 ## Rules
 
