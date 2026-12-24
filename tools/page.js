@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,evolve] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -56,7 +56,7 @@ async function trips() {
   await p.keyboard.down('KeyQ'); await p.waitForFunction(() => tinies.sim.player.aiming); await frames(p, 4); await p.keyboard.up('KeyQ'); await until(p, 'Q throws', () => tinies.sim.mode.bag.items.length === 0);
   await p.evaluate(() => { const m = tinies.sim.mode; tinies.game.godMode = true; m.bag.items.push({ kind: 'thing', id: 'heartstone', n: 1 }, { kind: 'creature', species: 'sparkMoth' }); tinies.sim.player.pos = [0, 0, -30]; }); await frames(p, 6); await p.evaluate(() => { tinies.sim.player.pos = [0, 0, -57]; });
   await until(p, 'home by the gate, with everything', () => tinies.mode === 'home' && tinies.campView.kind === 'result' && tinies.camp.animals.length === 2 && tinies.camp.stores.heartstone === 1 && !tinies.sim.mode); await shot(p, 'home-safe');
-  await p.click('[data-todo=bench]'); await p.click('[data-staff=oak]'); await until(p, 'a stronger staff', () => tinies.camp.staffs.oak === 2); await key(p, 'Escape');
+  await p.evaluate(() => { Object.assign(tinies.camp.stores, { heartstone: 3, stoneDust: 3 }); }); await p.click('[data-todo=bench]'); await p.click('[data-staff=oak]'); await until(p, 'a stronger staff', () => tinies.camp.staffs.oak === 2); await key(p, 'Escape');
   await p.reload(); await p.waitForFunction(() => globalThis.__game?.ready); await until(p, 'it was saved', () => tinies.camp.staffs.oak === 2 && tinies.sim.agents.length === 2);
   await p.evaluate(() => { globalThis.ash = tinies.camp.stores.ash || 0; tinies.game.startTrip('night'); tinies.sim.mode.bag.items.push({ kind: 'thing', id: 'ash', n: 2 }); }); await frames(p, 6); await shot(p, 'trip-night'); await p.evaluate(() => tinies.sim.hurtPlayer(1e5));
   await until(p, 'a fall loses the sack and nothing else', () => tinies.mode === 'home' && tinies.campView.kind === 'result' && (tinies.camp.stores.ash || 0) === globalThis.ash && tinies.camp.animals.length === 2); await shot(p, 'fell');
@@ -66,16 +66,30 @@ async function trips() {
 async function home() {
   const p = await open('?fresh&seed=1'); await frames(p, 6); say('the camera starts close behind the player', await p.evaluate(() => globalThis.far > 1 && globalThis.far < 12));
   await p.evaluate(() => { const { game, camp, campView } = tinies, add = (species, more) => camp.animals.push({ id: camp.nextId++, species, form: null, known: {}, start: 1, best: 4, trips: 1, ...more }); Object.assign(camp.animals[0], { best: 5, known: { '0060': { pure: true } } }); add('puddleSlug'); add('sparkMoth', { guest: true }); add('gnasherGrub', { guest: true, spent: true }); camp.staffs.oak = 2; game.giveMaterials(); campView.hideWelcome(); }); await frames(p, 5); await shot(p, 'yard');
-  for (const kind of ['stables', 'stones', 'bench', 'hearth', 'cottage']) { await p.evaluate((k) => tinies.campView.show(k), kind); await until(p, `menu: ${kind}`, (k) => tinies.campView.kind === k && document.body.innerText.length > 40, kind); await shot(p, `menu-${kind}`); }
+  for (const kind of ['stables', 'bench', 'hearth', 'cottage']) { await p.evaluate((k) => tinies.campView.show(k), kind); await until(p, `menu: ${kind}`, (k) => tinies.campView.kind === k && document.body.innerText.length > 40, kind); await shot(p, `menu-${kind}`); }
   await p.evaluate(() => tinies.campView.show('stables', 4)); say('one that had its trip cannot go again', await p.isDisabled('[data-take="4"]'));
   await p.click('[data-room]'); await until(p, 'a stall for it', () => !tinies.camp.animals[3].guest); await p.click('[data-train="4"]'); await until(p, 'training', () => tinies.camp.animals[3].start === 2);
-  await p.evaluate(() => tinies.campView.show('stones', 1)); await field(p, '0060'); await p.click('[data-wear="0060"]'); await key(p, 'Escape'); await until(p, 'another look, seen in the yard', () => tinies.sim.agents.some((a) => a.form === 'emberMite/0060')); await p.context().close();
+  await p.context().close();
+}
+
+/** One creature, one staff: a staff gets better and takes a way, and out there both do what they learned. */
+async function builds() {
+  const p = await open('?fresh&seed=1'); await p.evaluate(() => { const { game, camp, campView } = tinies; for (let i = 0; i < 4; i++) game.giveMaterials(); campView.hideWelcome(); camp.animals[0].start = 3; campView.show('stables', 1); });
+  await until(p, 'the stables say what it can do', () => document.querySelectorAll('.about-side .skill').length === 4 && document.querySelectorAll('.about-side .skill.later').length === 1); await shot(p, 'builds-stables');
+  await p.evaluate(() => tinies.campView.show('bench')); for (const n of [2, 3]) { await p.click('[data-staff=horn]'); await until(p, `the horn at level ${n}`, (n) => tinies.camp.staffs.horn === n, n); }
+  await p.click('[data-way="horn/tide"]'); await until(p, 'it takes the other way', () => tinies.camp.ways.horn === 'tide' && document.querySelector('.way-pick.on').dataset.way === 'horn/tide'); await p.click('[data-carrystaff=horn]'); await until(p, 'and comes along', () => tinies.camp.staff === 'horn'); await shot(p, 'builds-bench');
+  await p.evaluate(() => { const { game, sim } = tinies; game.startTrip('day'); game.godMode = true; sim.mode.raidIn = 1e9; const F = sim.mode.field, q = sim.player; q.rt.hp = 40; for (let i = 0; i < 5; i++) F.addFoe('shard', [q.pos[0] + Math.sin(i) * 5, 0, q.pos[2] + Math.cos(i) * 5], { hunt: true }); globalThis.did = []; const say = sim.emit; sim.emit = (e) => { if (e.what === 'ability') did.push(e.id); return say(e); }; });
+  await until(p, 'five things to tell, with the names of these two', () => ['Fire leap', 'Big wave', 'Wash'].every((n) => [...document.querySelectorAll('.order b')].some((b) => b.textContent === n)));
+  await until(p, 'and two of three things learned', () => document.querySelectorAll('.trip-friend .cards i.on').length === 2); await key(p, 'Digit3'); await until(p, '3: its special thing', () => did.includes('fireRush')); await shot(p, 'builds-special');
+  await key(p, 'Digit4'); await until(p, '4: the wave of the horn, and it mends', () => did.includes('bigWave') && tinies.sim.player.rt.hp > 60); await shot(p, 'builds-wave'); await p.waitForFunction(() => !tinies.sim.mode.field.twirl); await key(p, 'Digit5'); await until(p, '5: the wash', () => did.includes('wash'));
+  await p.evaluate(() => { const g = tinies.sim.mode.friends.groups[0]; g.best = g.level = 5; }); await until(p, 'at level five it learns the last one, and says so', () => document.querySelectorAll('.trip-friend .cards i.on').length === 3 && document.body.innerText.includes('Frenzy')); await shot(p, 'builds-learned'); await p.context().close();
 }
 
 const field = (p, k) => p.evaluate((k) => document.querySelector(`[data-field="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), k).then(() => frames(p));
 /** Shows a creature what was found, learns a pure form, packs what came of it, and takes the cards on a trip. */
 async function evolve() {
-  const p = await open('?fresh&seed=1'); await p.evaluate(() => { const { game, camp, campView } = tinies; for (let i = 0; i < 3; i++) game.giveMaterials(); campView.hideWelcome(); Object.assign(camp.animals[0], { best: 8, start: 4 }); campView.show('stones'); });
+  // Evolution is waiting (`evolution` in data/trip.json). Here it is awake, so that it still works when it comes back.
+  const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.db.trip.evolution = true; const { game, camp, campView } = tinies; for (let i = 0; i < 3; i++) game.giveMaterials(); campView.hideWelcome(); Object.assign(camp.animals[0], { best: 8, start: 4 }); campView.show('stones'); });
   await until(p, 'the map, with nothing found yet', () => document.querySelectorAll('.evo-map .field').length === 28 && document.querySelectorAll('[data-field].got').length === 1); await p.click('[data-find=ash]'); await frames(p); say('it shows which way a find pulls', await p.evaluate(() => !!document.querySelector('.pull'))); await shot(p, 'evolve-map');
   const had = await p.evaluate(() => tinies.camp.stores.ash); for (let i = 0; i < 6; i++) { await p.click('[data-find=ash]'); await p.click('[data-show]'); if (!i) { await until(p, 'three tries, and one of the find is gone', (n) => document.querySelectorAll('.evo-result').length === 3 && tinies.camp.stores.ash === n - 1, had); } }
   await until(p, 'something was learned', () => Object.keys(tinies.camp.animals[0].known).length > 0); await shot(p, 'evolve-results');
@@ -175,7 +189,7 @@ async function touch() {
   await press('.tb.jump'); await until(p, 'jump', () => jumps === 1); // the jump itself: a short one can be over between two slow frames
   await until(p, 'down again', () => tinies.sim.player.onGround); await press('.sack-slot[data-slot="1"]'); await until(p, 'a tap chooses in the sack', () => document.querySelector('.sack-slot[data-slot="1"]').classList.contains('selected'));
   await on('touchStart', ...await middle('.tb.toss')); await until(p, 'held, the throw is aimed', () => tinies.sim.player.aiming); await frames(p, 5); await shot(p, 'touch-aim'); await on('touchEnd'); await until(p, 'let go, it flies', () => tinies.sim.mode.bag.items.length === 1);
-  await press('[data-key=Digit2]'); await until(p, 'a tap gives a command', () => tinies.sim.mode.field.order.id === 'spread'); await press('.tb-menu [data-press=Tab]'); await until(p, 'the map opens', () => tinies.campView.kind === 'map'); await shot(p, 'touch-map'); await p.context().close();
+  await press('[data-key=Digit2]'); await until(p, 'a tap gives a command', () => tinies.sim.mode.field.order.id === 'attack'); await press('.tb-menu [data-press=Tab]'); await until(p, 'the map opens', () => tinies.campView.kind === 'map'); await shot(p, 'touch-map'); await p.context().close();
 }
 
 /** A big foe: its lair is on the map, it wakes, warns before it strikes, falls over, and leaves its hoard. */
@@ -209,7 +223,7 @@ async function saves() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, evolve, camera, touch, big, attacks, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve, camera, touch, big, attacks, saves, wild, map, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

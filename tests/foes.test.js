@@ -128,7 +128,7 @@ test('a howler makes the small ones around it bold, and wolves go for whoever is
 
 test('raids: standing still does not do, and leading beats only fighting', () => {
   const many = (style, stage) => { const st = db.trip.danger.stages[stage]; return [1, 2, 3, 4, 5, 6].map((seed) => skirmish(db, { who: st.raid, tough: st.tough, bite: st.bite, seed, style })).filter((x) => x.won).length; };
-  assert.equal(many('idle', 0), 6, 'the first ones are easy'); assert.ok(many('idle', 2) <= 2); const s = many('silent', 2), c = many('careful', 2); assert.ok(c >= 5 && c > s, `${c} against ${s}`);
+  assert.equal(many('idle', 0), 6, 'the first ones are easy'); assert.ok(many('idle', 2) <= 2); const s = many('silent', 2), c = many('careful', 2); assert.ok(c >= 4 && c > s + 2, `${c} against ${s}`);
 });
 
 test('friends do not beat a big one by themselves', () => {

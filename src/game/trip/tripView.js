@@ -9,6 +9,7 @@ import { FUNDS, FUND_COLORS } from '../../core/vec.js';
 import { high } from '../heights.js';
 import { createShows } from './shows.js';
 import { createFoesView } from './foesView.js';
+import { createBuildsView } from './buildsView.js';
 
 export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const T = db.trip, rand = seeded(909), group = new THREE.Group(), [rx, rz] = T.ring.at; group.visible = false; scene.add(group);
@@ -24,7 +25,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const signs = new THREE.Mesh(G.geometry(), glowMat); group.add(K.mesh(matt()), signs);
 
   // ---- What the drone has just tagged: a beam of light over it, which shoots up and thins out -----
-  const beams = [], BEAM = 1.5, shows = createShows(scene, D), foes = createFoesView(scene, db, { D, floor, bursts, jolt, shows }); let was = null;
+  const beams = [], BEAM = 1.5, shows = createShows(scene, D), foes = createFoesView(scene, db, { D, floor, bursts, jolt, shows }), builds = createBuildsView(db, { D, floor, bursts, jolt, shows, rand }); let was = null;
   function beam(b, t) {
     b.from ??= t; const k = (t - b.from) / BEAM, [x, , z] = b.pos; if (k >= 1 || k < 0) return false;
     const up = 13 * Math.min(1, k * 6), thin = (1 - k) ** 1.5, w = Math.min(0.5, 0.2 + b.radius * 0.12);
@@ -49,6 +50,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
       const [x, z] = q.at, d = Math.hypot(x - seer[0], z - seer[2]), def = db.lands.map.pins.find((a) => a.id === q.kind); if (d > 420 || !def) continue; const w = 0.05 + d * 0.0042, up = 9 + d * 0.16, k = Math.min(1, d / 14), beat = 0.8 + 0.2 * Math.sin(t * 2.4 + x);
       D.streak('spark', [x, 0, z], [x, up, z], w * 2.6, def.color, 0.85 * k * beat); D.streak('spark', [x, 0, z], [x, up * 0.8, z], w * 0.5, '#ffffff', 0.22 * k); if (d < 70) floor.mark('ring', x, z, 1.1 + 0.12 * Math.sin(t * 2.4), def.color, { strength: 0.75 });
     }
+    builds.sync(sim, t);
     const w = mode.waking, wake = w && !w.gate ? w.t / T.ring.seconds : 0, open = mode.ringOpen, me = mode.drone.eyes().pos;
     glowMat.opacity = open ? 0.55 + 0.25 * Math.sin(t * (2 + wake * 8)) + wake * 0.4 : 0.1;
     if (open) {
@@ -74,6 +76,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   onEvent(e, sim) {
     foes.onEvent(e, sim);
     if (e.type !== 'field' || sim.mode?.id !== 'trip') return;
+    builds.onEvent(e, sim);
     const p = e.pos, color = e.status ? db.effects[e.status].color : '#d8c8a8', me = sim.player.pos, close = p ? Math.max(0, 1 - Math.hypot(p[0] - me[0], p[2] - me[2]) / 18) : 0;
     if (e.what === 'tagged') { beams.push({ pos: p, radius: e.radius, from: null }); bursts.hoop(p, e.radius * 1.7, '#4fd2ff', 0.75); bursts.hoop(p, e.radius, '#d8f6ff', 0.5); bursts.spray(16, 'ember', [p[0], 0.3, p[2]], e.radius, 4.5, () => ({ from: 0.06 + rand() * 0.07, to: 0.015, life: 0.7 + rand() * 0.6, drag: 1.2, color: '#8fe8ff' }), e.radius * 0.5); }
     else if (e.what === 'level') {

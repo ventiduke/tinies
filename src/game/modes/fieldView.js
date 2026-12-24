@@ -213,6 +213,7 @@ export function createFieldView(scene, db, { D, floor, bursts, materials, jolt, 
         case 'bolt': bursts.bolt(e.from, e.to, e.color, 1.3); bursts.hit(e.to, '#6a5a80', 9); break;
         case 'mended': bursts.twinkle(e.pos, '#9cf0c0'); break;
         case 'order': {
+          if (e.own) { bursts.hoop([e.pos[0], 0.05, e.pos[2]], 1.6, sim.mode.field.orderOf(e.order)?.color || '#ffffff', 0.3); break; } // an ability shows itself (trip/buildsView.js)
           const o = defs.order[e.order], at = [e.pos[0], 0.05, e.pos[2]];
           if (e.order === 'gather') for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU, r = 3.4; bursts.fly('ember', { x: at[0] + Math.sin(a) * r, y: 0.3, z: at[2] + Math.cos(a) * r, vx: -Math.sin(a) * 7, vz: -Math.cos(a) * 7, from: 0.09, to: 0.03, life: 0.4, color: o.color, drag: 0 }); }
           else if (e.order === 'spread') { bursts.hoop(at, 5.5, o.color, 0.55); bursts.hoop(at, 3.4, o.color, 0.4); }

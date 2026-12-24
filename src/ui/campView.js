@@ -5,6 +5,7 @@
 import * as C from '../core/trip/camp.js';
 import * as H from '../core/trip/homeland.js';
 import { friendDef } from '../core/trip/friends.js';
+import { staffAt } from '../core/trip/abilities.js';
 import { reactionTier } from '../core/journal.js';
 import { FUND_COLORS } from '../core/vec.js';
 import { h, button, materialPicture, sheet as panel, swap, keepFocus, scroller, baseCard } from './parts.js';
@@ -51,8 +52,8 @@ export function createCampView(parent, ctx) {
   function itemPic(id) { const url = pictures.item(id), box = h('span', 'portrait'); box.style.setProperty('--dom', db.modes.item[id].color); if (url) { const img = h('img'); img.src = url; img.alt = ''; img.draggable = false; box.append(img); } return box; }
   const tile = (cls, pic, name, sub, ...more) => { const t = h('button', `tile ${cls}`, pic, h('span', 'tile-words', h('b', '', name), sub ? h('span', '', sub) : null), ...more); t.type = 'button'; return t; };
   function animalTile(a, { chosen = false, sub = null, plain = false } = {}) {
-    const form = plain ? null : a.form, def = friendDef(db, a.species, form);
-    const t = tile(chosen ? 'chosen' : '', face(a.species, form), def.name, sub ?? (a.guest ? (a.spent ? 'Needs a stall' : 'One trip only') : `Starts at ${a.start}`), h('span', 'tile-marks', def.status ? badge(db, def.status, { size: 20 }) : null, def.smash ? badge(db, 'smash', { size: 20 }) : null));
+    const form = plain ? null : C.formOf(db, a), def = friendDef(db, a.species, form);
+    const t = tile(chosen ? 'chosen' : '', face(a.species, form), def.name, sub ?? (a.guest ? (a.spent ? 'Needs a stall' : 'One trip only') : db.builds.role[db.builds.creature[a.species].role].name), h('span', 'tile-marks', def.status ? badge(db, def.status, { size: 20 }) : null, def.smash ? badge(db, 'smash', { size: 20 }) : null));
     t.dataset.animal = a.id; if (a.guest) t.classList.add('guest'); if (!C.canGo(a)) t.classList.add('weary');
     return t;
   }
@@ -69,27 +70,33 @@ export function createCampView(parent, ctx) {
     b.disabled = !able; if (!able) b.title = 'Not enough in the stores yet'; return b;
   }
   const done = (text) => h('span', 'sewn', icon('check'), text);
+  /** One thing a creature or a staff can do. `when` says when it learns it, if it has not yet. */
+  const skill = (a, when = null, tag = null) => h('div', `skill ${when ? 'later' : ''}`, icon(a.icon), h('div', '', h('b', '', a.name, when || tag ? h('i', '', when || tag) : null), h('span', '', a.line)));
+  const roleTag = (species) => { const d = db.builds.creature[species], r = db.builds.role[d.role]; return h('span', `role ${r.id}`, icon(r.icon), r.name); };
+  const dots = (n, most) => h('span', 'leads', Array.from({ length: most }, (_, i) => h('i', i < n ? 'on' : '')));
   const row2 = (def) => h('p', 'path', icon(PATH[def.path][0]), def.per > 1 ? 'Two more of them with every level' : PATH[def.path][1]);
 
   // ---- The gate: who comes, what you carry, and when ------------------------------------------------
   const step = (n, title, note, ...kids) => scroller(`step${n}`, 'step-well', h('header', '', h('span', 'num', String(n)), h('h3', '', title), note ? h('div', 'aside', note) : null), ...kids);
   function gate() {
-    const c = camp(), most = C.power(c), slots = C.sackSlots(db, c), used = C.places(db, c.packed), able = c.animals.filter(C.canGo).length, s = sheet('Set out', 'Break nests, free who they hold, and get home. If you fall, the sack is lost.', 'wide fit', { mark: 'gate' });
-    const tiles = c.animals.slice().sort((a, b) => c.party.includes(b.id) - c.party.includes(a.id) || C.canGo(b) - C.canGo(a)).map((a) => { const on = c.party.includes(a.id), t = animalTile(a, { chosen: on, plain: true }); t.disabled = !C.canGo(a); t.setAttribute('aria-pressed', on); if (on) t.append(h('span', 'tick', icon('check'))); t.addEventListener('click', () => { if (C.togglePlace(c, a.id) === 'last') tell('Somebody has to come along.', false); changed(); }); return t; });
+    const c = camp(), most = C.leads(db, c), slots = C.sackSlots(db, c), used = C.places(db, c.packed), able = c.animals.filter(C.canGo).length, s = sheet('Set out', 'Break nests, free who they hold, and get home. If you fall, the sack is lost.', 'wide fit', { mark: 'gate' });
+    const tiles = c.animals.slice().sort((a, b) => c.party.includes(b.id) - c.party.includes(a.id) || C.canGo(b) - C.canGo(a)).map((a) => { const on = c.party.includes(a.id), t = animalTile(a, { chosen: on, plain: true }); t.disabled = !C.canGo(a); t.setAttribute('aria-pressed', on); if (on) t.append(h('span', 'tick', icon('check'))); t.addEventListener('click', () => { if (C.togglePlace(db, c, a.id) === 'last') tell('Somebody has to come along.', false); changed(); }); return t; });
     for (let i = able; i < most; i++) tiles.push(h('span', 'tile room', 'Room for one more'));
-    const hint = c.animals.length < 2 ? 'More friends are held in the wild. Break a nest to free one.' : able > most && c.animals.length < 5 && most < Math.max(...T.staffs.map((x) => x.most)) ? `Your staff leads ${most}. A stronger one leads more: see the workbench.` : null;
-    const staffs = h('div', 'staff-picks', T.staffs.filter((x) => c.staffs[x.id]).map((x) => { const on = c.staff === x.id, b = h('button', `pick-row ${on ? 'on' : ''}`, itemPic(x.id), h('span', '', h('b', '', db.modes.item[x.id].name), `Leads ${C.power(c, x.id)}`, h('em', 'gift', icon(x.move.id), x.move.name))); b.type = 'button'; b.dataset.staff = x.id; b.title = `${db.modes.item[x.id].does}. ${x.move.line}`; b.setAttribute('aria-pressed', on); b.addEventListener('click', () => { C.takeStaff(c, x.id); changed(); }); return b; }));
+    const hint = c.animals.length < 2 ? 'More friends are held in the wild. Break a nest to free one.' : null;
+    const staffs = h('div', 'staff-picks', T.staffs.filter((x) => c.staffs[x.id]).map((x) => { const on = c.staff === x.id, b = h('button', `pick-row ${on ? 'on' : ''}`, itemPic(x.id), h('span', '', h('b', '', db.modes.item[x.id].name), C.leads(db, c, x.id) > 1 ? `Leads ${C.leads(db, c, x.id)} friends` : null, h('em', 'gift', staffAt(db, x.id, C.staffLevel(c, x.id)).abilities.filter((q) => q.kind).map((q) => h('span', '', icon(q.icon), q.name))))); b.type = 'button'; b.dataset.staff = x.id; b.title = `${db.builds.staff[x.id].line}. ${db.builds.staff[x.id].strike.does}. ${x.move.name}: ${x.move.line}`; b.setAttribute('aria-pressed', on); b.addEventListener('click', () => { C.takeStaff(db, c, x.id); changed(); }); return b; }));
     const bag = h('div', 'bag-slots'); let left = slots;
     for (const [id, n] of Object.entries(c.packed)) for (let k = n; k > 0; k -= T.sack.stack) { const b = h('button', 'bag-slot', materialPicture(pictures, id), h('b', '', `×${Math.min(k, T.sack.stack)}`)); b.type = 'button'; b.dataset.unpack = `${id}/${k}`; b.title = `Take one ${db.materials[id].name} out`; b.addEventListener('click', () => { C.pack(db, c, id, -1); changed(); }); bag.append(b); left -= 1; }
     for (let i = 0; i < left; i++) bag.append(h('span', 'bag-slot'));
     const things = T.throws.filter((t) => c.stores[t.id]).map((t) => { const n = c.stores[t.id] - (c.packed[t.id] || 0), b = h('button', 'pick-row', materialPicture(pictures, t.id), h('span', '', h('b', '', db.materials[t.id].name), t.does), h('b', 'much', String(n))); b.type = 'button'; b.dataset.pack = t.id; b.disabled = !n; b.title = 'Put one in the sack'; b.addEventListener('click', () => { if (!C.pack(db, c, t.id, 1)) tell('The sack is full. Leave room for what you find.', false); changed(); }); return b; });
     const way = (time, name, what) => { const b = button([landscape(time), h('span', 'way-words', h('b', '', icon(time === 'day' ? 'sun' : 'moon'), name), h('span', '', what)), h('span', 'way-go', icon('arrow'))], () => ctx.onGo(time), `way ${time}`); b.id = `go-${time}`; return b; };
     s.body.classList.add('set-out');
-    s.body.append(step(1, 'Who comes along', `${c.party.length} of ${most}`, h('div', `tiles ${tiles.length > 4 ? 'many' : ''}`, tiles), hint ? h('p', 'hint', hint) : null, evo.strip()),
+    s.body.append(step(1, 'Who comes along', `${c.party.length} of ${most}`, h('div', `tiles ${tiles.length > 4 ? 'many' : ''}`, tiles), hint ? h('p', 'hint', hint) : null, T.evolution ? evo.strip() : c.party.length === 1 ? partner(C.animalOf(c, c.party[0])) : null),
       step(2, 'What you carry', `${used} of ${slots} places in the sack`, staffs, bag, things.length ? h('div', 'thing-picks', things) : h('p', 'hint', 'Nothing to throw yet. What you find out there can be thrown, or brought home.')),
       step(3, 'When you go', startGates(c), h('div', 'ways', way('day', 'Go by day', c.trips ? 'Danger grows slowly' : 'Danger grows slowly. Good for a first trip'), way('night', 'Go by night', 'More heartstones, more danger'))));
     return s.el;
   }
+  /** Who comes along, in a few words: what it does and what it needs from the player. */
+  const partner = (a) => { const d = db.builds.creature[a.species]; return h('div', 'partner', h('b', '', friendDef(db, a.species).name, roleTag(a.species)), h('p', '', d.line), h('p', 'needs', icon('paw'), d.needs)); };
   /** Which gate to step out of, once an old one has been woken. */
   function startGates(c) {
     const list = C.startGates(db, c); if (list.length < 2) return null;
@@ -98,16 +105,16 @@ export function createCampView(parent, ctx) {
 
   // ---- Stables and stones ---------------------------------------------------------------------------
   function about(a, main) {
-    const c = camp(), def = friendDef(db, a.species, a.form), out = c.party.includes(a.id), price = a.guest ? null : C.trainCost(db, c, a.id), top = T.training.length + 1;
-    const take = button(out ? 'Leave it home' : 'Take it along', () => { if (C.togglePlace(c, a.id) === 'last') tell('Somebody has to come along.', false); changed(); }, !out && main === 'take' ? 'main' : '', { take: a.id }); take.disabled = !C.canGo(a);
-    return [h('div', 'about', face(a.species, a.form), h('div', '', h('h3', '', def.name), h('p', '', def.does), row2(def), h('div', 'row', take, out ? done('Comes along') : null))),
+    const c = camp(), form = C.formOf(db, a), def = friendDef(db, a.species, form), B2 = db.builds.creature[a.species], out = c.party.includes(a.id), price = a.guest ? null : C.trainCost(db, c, a.id), top = T.training.length + 1;
+    const take = button(out ? 'Leave it home' : 'Take it along', () => { if (C.togglePlace(db, c, a.id) === 'last') tell('Somebody has to come along.', false); changed(); }, !out && main === 'take' ? 'main' : '', { take: a.id }); take.disabled = !C.canGo(a);
+    return [h('div', 'about', face(a.species, form), h('div', '', h('h3', '', def.name, roleTag(a.species)), h('p', '', B2.line), h('p', 'needs', icon('paw'), B2.needs), row2(def), h('div', 'row', take, out ? done('Comes along') : null))),
       a.guest ? h('p', 'path weary', icon('home'), a.spent ? 'It has been on its one trip. With a stall of its own it can go again, and learn.' : 'It has no stall yet. From the holding pen it can go on one trip.')
         : h('div', 'train', h('div', '', h('b', '', `Sets out at level ${a.start}`), h('div', 'leads', Array.from({ length: top }, (_, i) => h('i', i < a.start ? 'on' : '')))), price ? cost(price) : done('As high as it gets'), price ? buy(`Train to level ${a.start + 1}`, price, () => C.train(db, c, a.id), { train: a.id }, { main: main === 'train', said: `${def.name} sets out at level ${a.start + 1} from now on.` }) : null),
-      ...learned(a), ...loves(a)];
+      h('h4', '', 'What it can do'), h('div', 'skills', skill(B2.special, null, 'Your turn'), ...B2.abilities.map((x, i) => skill(x, a.guest || db.builds.learn[i] > a.start ? `At level ${db.builds.learn[i]}` : null))), ...learned(a), ...loves(a)];
   }
   /** How far it has come at the stones, floor by floor. */
   function learned(a) {
-    if (a.guest) return [];
+    if (a.guest || !T.evolution) return [];
     const k = M.kindOf(db, a.species), mine = Object.keys(a.known), top = Math.max(0, ...mine.map((key) => M.floorOf(db, a.species, key)));
     return [h('div', 'train', h('div', '', h('b', '', mine.length ? `${mine.length + 1} of ${k.floors.flat().length} evolutions` : 'No evolutions yet'), h('span', 'hint', top ? `Up to ${db.mountain.floors[top].name.toLowerCase()}` : 'The stones let it learn from what you find')), button([icon('stones'), 'To the changing stones'], () => { picked = a.id; current = { ...current, kind: 'stones' }; render(); }, '', { tostones: '' }))];
   }
@@ -127,13 +134,14 @@ export function createCampView(parent, ctx) {
   /** One thing to make or build: its picture, what it does, and below that its price beside the button. */
   const workCard = (cls, picture, name, words, price, ...foot) => h('div', `staff-card ${cls}`, picture, h('div', '', h('b', '', ...[name].flat()), ...[words].flat(), h('div', 'card-foot', price ? cost(price) : null, h('div', 'row', ...foot))));
   function bench() {
-    const c = camp(), s = sheet('Workbench', 'Make your staff stronger, and it leads one more friend.', 'wide fit', { mark: 'hammer', aside: stores() });
-    const priceOf = (x) => (C.power(c, x.id) ? C.strengthenCost(db, c, x.id) : x.needs), able = T.staffs.filter((x) => C.has(c, priceOf(x))), main = able.find((x) => x.id === c.staff) || able[0];
+    const c = camp(), s = sheet('Workbench', 'A better staff strikes harder and can do more.', 'wide fit', { mark: 'hammer', aside: stores() });
+    const priceOf = (x) => (C.staffLevel(c, x.id) ? C.strengthenCost(db, c, x.id) : x.needs), able = T.staffs.filter((x) => C.has(c, priceOf(x))), main = able.find((x) => x.id === c.staff) || able[0];
     const cards = T.staffs.map((x) => {
-      const it = db.modes.item[x.id], now = C.power(c, x.id), price = priceOf(x), mine = c.staff === x.id;
-      return workCard(`${now ? '' : 'not'} ${mine ? 'carried' : ''}`, itemPic(x.id), [it.name, it.status ? badge(db, it.status, { size: 20 }) : null], [h('p', '', it.does), h('p', 'gift', icon(x.move.id), h('b', '', x.move.name), x.move.line), h('div', 'leads', h('span', '', 'Leads'), Array.from({ length: x.most }, (_, i) => h('i', i < now ? 'on' : '')), mine ? done('You carry it') : null)], price,
-        now && !mine ? button('Carry it', () => { C.takeStaff(c, x.id); changed(); }, '', { carrystaff: x.id }) : null,
-        price ? buy(now ? `Make it lead ${now + 1}` : 'Make it', price, () => (now ? C.strengthen(db, c, x.id) : C.makeStaff(db, c, x.id)), { staff: x.id }, { main: x === main, said: now ? `The ${it.name.toLowerCase()} leads ${now + 1} now.` : `The ${it.name.toLowerCase()} is yours. Carry it, or leave it here.` }) : done('As strong as it gets'));
+      const it = db.modes.item[x.id], S = db.builds.staff[x.id], now = C.staffLevel(c, x.id), top = S.costs.length + 1, price = priceOf(x), mine = c.staff === x.id, way = C.staffWay(db, c, x.id);
+      const ways = S.ways ? (way ? h('div', 'two-ways', S.ways.map((w) => { const b = h('button', `way-pick ${w.id === way ? 'on' : ''}`, h('b', '', w.name), w.line); b.type = 'button'; b.dataset.way = `${x.id}/${w.id}`; b.setAttribute('aria-pressed', w.id === way); b.addEventListener('click', () => { C.chooseWay(db, c, x.id, w.id); changed(); }); return b; })) : skill({ icon: 'star', name: 'One of two ways', line: S.ways.map((w) => w.name).join(' or ') }, `At level ${top}`)) : null;
+      return workCard(`${now ? '' : 'not'} ${mine ? 'carried' : ''}`, itemPic(x.id), [it.name, it.status ? badge(db, it.status, { size: 20 }) : null], [h('div', 'leads', h('span', '', now ? `Level ${now}` : 'Not made yet'), dots(now, top), mine ? done('You carry it') : null), h('p', '', S.strike.does), h('div', 'skills', ...S.abilities.map((q) => skill(q, now && q.level > now ? `At level ${q.level}` : null)), ways, skill({ ...x.move, icon: x.move.id }, null, 'V'))], price,
+        now && !mine ? button('Carry it', () => { C.takeStaff(db, c, x.id); changed(); }, '', { carrystaff: x.id }) : null,
+        price ? buy(now ? `Make it level ${now + 1}` : 'Make it', price, () => (now ? C.strengthen(db, c, x.id) : C.makeStaff(db, c, x.id)), { staff: x.id }, { main: x === main, said: now ? `The ${it.name.toLowerCase()} is at level ${now + 1} now.` : `The ${it.name.toLowerCase()} is yours. Carry it, or leave it here.` }) : done('As good as it gets'));
     });
     const next = C.sackCost(db, c), slots = C.sackSlots(db, c);
     const sack = workCard('', h('span', 'portrait big-icon', icon('sack')), 'The sack', h('p', '', `${slots} places.${next ? ` Next: ${slots + T.sack.more}.` : ''} A rescued creature needs ${T.sack.creature}.`), next, next ? buy('Make it wider', next, () => C.widenSack(db, c), { sack: '' }, { main: !main, said: `The sack has ${slots + T.sack.more} places now.` }) : done('As wide as it gets'));
@@ -195,14 +203,14 @@ export function createCampView(parent, ctx) {
   /** Everything the player could do at home now, the most useful first. With little to do it also says what to save up for. */
   function nexts() {
     const c = camp(), can = C.ideas(db, c), out = [], nameOf = (a) => friendDef(db, a.species).name, pen = C.guests(c), add = (kind, mark, name, what, more = {}) => out.push({ kind, mark, name, what, ...more });
-    const staffWords = (id) => { const it = db.modes.item[id], now = C.power(c, id); return now ? [`Strengthen the ${it.name.toLowerCase()}`, 'It leads one more friend'] : [`Make the ${it.name.toLowerCase()}`, it.does]; };
+    const staffWords = (id) => { const it = db.modes.item[id], now = C.staffLevel(c, id), S = db.builds.staff[id], next = S.abilities.find((q) => q.level === now + 1); return now ? [`Improve the ${it.name.toLowerCase()}`, next ? `${next.name}: ${next.line.toLowerCase()}` : 'It takes one of two ways'] : [`Make the ${it.name.toLowerCase()}`, S.line]; };
     if (can.stables.includes('room') && pen.length) add('stables', 'paw', `Build a stall for ${nameOf(pen[0])}`, 'Then it can go on every trip, and learn', { id: pen[0].id });
     const staff = can.bench.includes(c.staff) ? c.staff : can.bench.find((x) => x !== 'sack'); if (staff) add('bench', 'hammer', ...staffWords(staff));
-    const pures = c.animals.filter((a) => !a.guest).map((a) => ({ a, f: C.formsOf(db, a.species).find((f) => !C.whyNotEvolve(db, c, a.id, f.id)) })).find((x) => x.f);
-    if (can.stones.length && c.learn.fresh) add('stones', 'stones', 'Show a friend what you found', 'It may learn a new shape at the changing stones'); else if (pures) add('stones', 'stones', `${nameOf(pures.a)} can become a ${pures.f.name}`, 'At the changing stones', { id: pures.a.id });
-    if (!c.pack.length && c.animals.some((a) => Object.keys(a.known).length)) add('pack', 'card', 'Pack an evolution', 'The pack is empty, so nobody can change on a trip');
+    const pures = T.evolution && c.animals.filter((a) => !a.guest).map((a) => ({ a, f: C.formsOf(db, a.species).find((f) => !C.whyNotEvolve(db, c, a.id, f.id)) })).find((x) => x.f);
+    if (T.evolution && can.stones.length && c.learn.fresh) add('stones', 'stones', 'Show a friend what you found', 'It may learn a new shape at the changing stones'); else if (pures) add('stones', 'stones', `${nameOf(pures.a)} can become a ${pures.f.name}`, 'At the changing stones', { id: pures.a.id });
+    if (T.evolution && !c.pack.length && c.animals.some((a) => Object.keys(a.known).length)) add('pack', 'card', 'Pack an evolution', 'The pack is empty, so nobody can change on a trip');
     if (can.hearth.length) add('hearth', 'burning', 'Feed the hearth', C.hearthNext(db, c).gives);
-    const train = c.animals.filter((a) => can.stables.includes(a.id)).sort((a, b) => c.party.includes(b.id) - c.party.includes(a.id))[0]; if (train) add('stables', 'grow', `Train ${nameOf(train)}`, `It sets out at level ${train.start + 1}`, { id: train.id });
+    const train = c.animals.filter((a) => can.stables.includes(a.id)).sort((a, b) => c.party.includes(b.id) - c.party.includes(a.id))[0]; if (train) add('stables', 'grow', `Train ${nameOf(train)}`, db.builds.learn.includes(train.start + 1) ? `It sets out at level ${train.start + 1}, knowing one more thing` : `It sets out at level ${train.start + 1}`, { id: train.id });
     if (can.bench.includes('sack')) add('bench', 'sack', 'Widen the sack', `Room for ${T.sack.more} more things`);
     const site = can.land.find((x) => x !== 'clear'); if (site) add('lot', 'home', `Build a ${B.building[site].name.toLowerCase()}`, B.building[site].does);
     if (can.land.includes('clear')) add('land', 'land', 'Clear a piece of land', `Room for ${B.land.lots.length} buildings`);
@@ -229,7 +237,7 @@ export function createCampView(parent, ctx) {
     const c = camp(), J = ctx.getJournal(), s = sheet('The cottage', 'What to do next, and how far you have come.', 'medium', { mark: 'home', aside: stores() });
     const journal = button([icon('book'), 'Open the journal', h('kbd', '', 'J')], () => ctx.onJournal()); journal.id = 'home-journal';
     const known = db.reactions.filter((r) => reactionTier(db, J, r.id) !== 'unknown').length, kinds = T.friends.filter((f) => c.seen.includes(f.id)).length, learnt = c.animals.flatMap((a) => Object.keys(a.known).map((key) => M.floorOf(db, a.species, key)));
-    const facts = h('dl', 'facts home-facts', [['paw', 'Kinds found', `${kinds} of ${T.friends.length}`], ['stones', 'Evolutions', learnt.length ? `${learnt.length}${Math.max(...learnt) ? `, up to ${db.mountain.floors[Math.max(...learnt)].name.toLowerCase()}` : ''}` : 'None yet'], ['book', 'Reactions seen', `${known} of ${db.reactions.length}`], ['burning', 'Hearth', `${c.hearth} of ${T.hearth.length}`], ['gate', 'Trips', String(c.trips)]].map(([mark, k, v]) => h('div', '', h('dt', '', icon(mark), k), h('dd', '', v))));
+    const facts = h('dl', 'facts home-facts', [['paw', 'Kinds found', `${kinds} of ${T.friends.length}`], T.evolution ? ['stones', 'Evolutions', learnt.length ? `${learnt.length}${Math.max(...learnt) ? `, up to ${db.mountain.floors[Math.max(...learnt)].name.toLowerCase()}` : ''}` : 'None yet'] : ['hammer', 'Best staff', (([id, n]) => `${db.modes.item[id].name}, level ${n}`)(Object.entries(c.staffs).sort((p, q) => q[1] - p[1] || (q[0] === c.staff) - (p[0] === c.staff))[0])], ['book', 'Reactions seen', `${known} of ${db.reactions.length}`], ['burning', 'Hearth', `${c.hearth} of ${T.hearth.length}`], ['gate', 'Trips', String(c.trips)]].map(([mark, k, v]) => h('div', '', h('dt', '', icon(mark), k), h('dd', '', v))));
     const reset = erase ? h('div', 'row ask', h('span', '', 'Erase every creature, the stores and the journal?'), button('Erase everything', () => { erase = false; last = null; ctx.onReset(); }, 'danger', { erase: '' }), button('Keep it', () => { erase = false; render(); }, '', { keep: '' })) : button('Start over', () => { erase = true; render(); }, 'quiet', { over: '' });
     const list = nexts().slice(0, 4);
     s.body.classList.add('two', 'even'); s.body.append(h('div', 'side', h('h4', '', 'What next'), nextList(list), h('div', 'row side-foot', button([icon('gate'), c.trips ? 'Set out again' : 'Set out'], () => go('gate'), 'main', { togate: '' }), journal)), h('div', 'side', h('h4', '', 'So far'), facts, ...report(), h('div', 'side-foot', reset)));
@@ -251,7 +259,7 @@ export function createCampView(parent, ctx) {
     return s.el;
   }
   function pause() {
-    const s = sheet('Out in the wild', 'The world waits until you go on.', 'small', { mark: 'land' }), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1 to 5', 'commands. Or hold the right button'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['C', 'take a card from your pack, when a friend can change'], ['X', 'drop what is chosen, or let it out'], ['R', 'send up the drone, or call it back'], ['Space', 'jump'], ['V', 'the move of your staff. Or Space again in the air'], ['Shift', 'dodge, and hold to sprint'], ['Z', 'keep a foe in view, or let it go. Or the middle mouse button'], ['Tab', 'map'], ['J', 'journal']];
+    const s = sheet('Out in the wild', 'The world waits until you go on.', 'small', { mark: 'land' }), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1', 'To me: it comes back to you'], ['2', 'Get it: it goes for what you look at'], ['3', 'Your turn: it does its special thing'], ['4 and 5', 'what your staff can do'], ['Right button', 'hold it to choose from all of these'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['X', 'drop what is chosen, or let it out'], ['R', 'send up the drone, or call it back'], ['Space', 'jump'], ['V', 'the move of your staff. Or Space again in the air'], ['Shift', 'dodge, and hold to sprint'], ['Z', 'keep a foe in view, or let it go. Or the middle mouse button'], ['Tab', 'map'], ['J', 'journal']];
     const ask = erase ? h('div', 'row ask', h('span', '', 'Give up? The sack is lost, as in a fall.'), button('Give up', () => { erase = false; close(); ctx.onGiveUp(); }, 'danger', { giveup: '' }), button('Stay', () => { erase = false; render(); }, '', { stay: '' })) : h('div', 'row', button('Go on', close, 'main', { goon: '' }), button('Give up', () => { erase = true; render(); }, 'quiet', { giveup: '' }));
     const L = ctx.look(), slide = h('input'); Object.assign(slide, { type: 'range', min: 0.4, max: 2.4, step: 0.1, value: L.speed }); slide.setAttribute('aria-label', 'How fast the camera turns'); slide.addEventListener('input', () => ctx.look({ speed: Number(slide.value) }));
     const flip = button(L.invert ? 'Up is down: on' : 'Up is down: off', () => { ctx.look({ invert: !L.invert }); render(); }, 'quiet', { invert: '' });

@@ -69,7 +69,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   }
 
   /** Is a heavy blow about to land on friends who have not been called back? The order that saves them lights up. */
-  const heavyComing = (F) => !['gather', 'spread'].includes(F.order.id) && F.foes.some((f) => f.act?.phase === 'windup' && (f.def.big || f.act.def.heavy) && F.units.some((u) => !u.dead && inReach(f, f.act, u.pos, u.radius)));
+  const heavyComing = (F) => F.order.id !== 'gather' && F.foes.some((f) => f.act?.phase === 'windup' && (f.def.big || f.act.def.heavy) && F.units.some((u) => !u.dead && inReach(f, f.act, u.pos, u.radius)));
 
   /** What was just tagged, until its marker has shown it. */
   let fresh = null;
@@ -92,11 +92,11 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   return Object.assign((mode, { turn, slot }) => {
     const F = mode.field, p = sim.player.pos;
     // Friends: level, how full the next one is, how many there are, and how they are doing.
-    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'cards', Array.from({ length: g.cards }, () => h('i'))), h('div', 'change', h('kbd', '', 'C'), 'Change'), h('div', 'doing'))));
+    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'cards', mode.abilities.of(g).abilities.map(() => h('i'))), h('div', 'change', h('kbd', '', 'C'), 'Change'), h('div', 'doing'))));
     mode.friends.groups.forEach((g, i) => {
       const e = who.children[i], list = mode.friends.bodies(g), hp = list.reduce((n, u) => n + Math.max(0, u.hp), 0), all = list.length * (list[0]?.max || 1), top = !g.out && g.level >= T.levels.most;
       setVar(e, '--k', top ? '1' : (g.out ? g.wake / T.levels.wake : g.xp / foodFor(db, g.level)).toFixed(3)); setText(e.children[1], g.out ? '0' : String(g.level)); setText(e.children[2], g.out ? 'Out cold. Feed it' : list.length > 1 ? `×${list.length}` : ''); setClass(e, 'weak', !g.out && hp / (all || 1) < 0.4);
-      if (e.dataset.level && Number(e.dataset.level) > (g.out ? 0 : g.level)) { e.classList.remove('drop'); void e.offsetWidth; e.classList.add('drop'); } e.dataset.level = g.out ? 0 : g.level; setVar(e, '--hp', (hp / (all || 1)).toFixed(3)); setClass(e, 'gone', g.out); setClass(e, 'top', top); setClass(e, 'can', !!g.hand);
+      if (e.dataset.level && Number(e.dataset.level) > (g.out ? 0 : g.level)) { e.classList.remove('drop'); void e.offsetWidth; e.classList.add('drop'); } e.dataset.level = g.out ? 0 : g.level; setVar(e, '--hp', (hp / (all || 1)).toFixed(3)); setClass(e, 'gone', g.out); setClass(e, 'top', top); setClass(e, 'can', !!g.hand); { const A = mode.abilities.of(g); [...e.querySelector('.cards').children].forEach((c, n) => setClass(c, 'on', n < A.learned)); }
       const [tone, words, ic] = doing(F, g, list, all ? hp / all : 1); when(e.lastChild, `${tone} ${words}`, () => (words ? [ic ? icon(ic) : null, words] : [])); e.lastChild.dataset.tone = tone;
     });
     // The sack. A creature takes two places.
@@ -165,6 +165,8 @@ export function tripWords(e, db, say) {
   else if (e.what === 'woke' && !e.big) say('That was no chest', 1.8);
   else if (e.what === 'freed') say(`${e.name} is free`, 2.2);
   else if (e.what === 'outCold') say(`${e.name} is out cold. Food wakes it`, 2.6);
+  else if (e.what === 'learned') say(`${e.name} learned ${e.ability}. ${e.line}`, 4.6);
+  else if (e.what === 'nobody') say('Nobody close enough', 1);
   else if (e.what === 'choose') say(`${e.name} can change. Press C`, 2.4);
   else if (e.what === 'evolved') say(e.cards > 1 ? `${e.name}, stronger than before` : e.name, 2.2);
   else if (e.what === 'plainCards') say(`${e.name} catches its breath`, 2);

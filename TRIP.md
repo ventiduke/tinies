@@ -12,7 +12,7 @@ What reaches the gate in your sack makes the next trip go further.
  home: choose friends, staff, what to pack
    -> out by day or night -> fight, gather, free -> the danger grows -> go deeper, or go home?
    -> home safe: everything in the sack is yours     -> fell: the sack is gone, come home with nothing
-   -> stronger staff, new evolutions, brighter hearth     -> out again
+   -> better staff, a stall for a new friend, brighter hearth   -> out again
 ```
 
 ## What we collect, and why
@@ -97,7 +97,8 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 
 ## Friends
 
-- **The staff decides how many follow.** Each starts with one. Making it stronger adds a slot: the oak leads three at most, the others two.
+- **One creature and one staff** is the usual way to go. Only the oak leads more: a second friend at level 2, a third at level 3. They share the food, so everybody grows more slowly.
+- **What it can do** comes by itself at level 1, 3 and 5. See "One creature, one staff" below.
 - **Every creature has its own path.** It grows *or* splits, by itself, at each level. You never choose in a fight.
 - **The level is the health.** One that grows shrinks a level when it is beaten down. One that splits loses a body. Nothing comes back by itself, so running away mends nothing: only food does, or a staff or friend that heals.
 - **Out cold:** with no level left, a friend lies down until it has eaten enough, and starts again at level 1.
@@ -105,10 +106,34 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 - **Everybody is good against somebody and bad against somebody else** (`matchups` in `data/trip.json`): half as much again, or not much more than half. The screen says
   so, over the foe, over the friend's picture and in the colour of the numbers. It also says who hurts a friend. What a *reaction* does stays a discovery.
 - **Throws hit everybody:** foes, friends and you. A friend that carries the same thing itself does not mind it. The ring turns red and says who it would hit. Friends walk out of what burns.
-- **Everyone sets out plain** and evolves out there, with the cards you packed: see "Evolution" below.
 - **Starting level:** training at the stables raises the level a creature begins a trip with, from 1 to 5. It costs heartstones and what that kind likes to eat.
 
-## Evolution
+## One creature, one staff
+
+`data/builds.json` holds all names and numbers, `src/core/trip/abilities.js` plays them, `src/game/trip/buildsView.js` draws them. Why it is so: `COMBAT.md`.
+
+| Creature | Role | Level 1 | Level 3 | Level 5 | Your turn |
+|---|---|---|---|---|---|
+| Ember Mite | Fighter, close | Sets foes on fire | Its fire jumps to the foe beside | Every foe that falls makes it faster | Leaps into the middle of them |
+| Spark Moth | Fighter, far | Strikes from afar | The bolt jumps on | A huge bolt when left alone | A bolt for everybody near |
+| Gnasher Grub | Fighter, slow | Many bites, all poison | The poison jumps on when one falls | Bites harder the more poison is in a foe | A pool of poison |
+| Pebbleback | Protector | Foes go for it first | Takes less, gives part back | Heals with every foe around it | Everybody turns on it |
+| Frost Snail | Holder | Slows all around it | Freezes one foe solid | A ring of ice around you | Freezes a whole group |
+| Slick Beetle | Holder | Leaves oil, foes slide | Rams one far away | Drags a crowd into its oil | Pulls them into one puddle |
+| Puddle Slug | Helper | Mends you | In its water you strike faster | A bubble takes the next hard blow | A wave that mends and throws back |
+
+| Staff | Strike | Level 1 | Level 2 | Level 3: one of two |
+|---|---|---|---|---|
+| Oak | Wide and heavy | Stand here | A second friend | A third friend, no choice |
+| Tide horn | A splash that mends | Big wave | Wash | Wider, or the wave comes back sooner |
+| Storm rod | One bolt from afar | Mark | Thunder | Bolts that jump, or one that hits much harder |
+| Harvest sickle | Quick cuts that pass on what is on a foe | From behind | Breath of wind | Longer blade, or From behind is ready again |
+
+**Keys:** 1 To me, 2 Get it, 3 Your turn, 4 and 5 the staff. `node tools/pairs.js` plays every creature with every staff.
+
+## Evolution (waiting)
+
+*Put away for now: `evolution` in `data/trip.json` is `false`, the changing stones sleep, and what was discovered stays in the save.*
 
 ![The map at the changing stones](art/look/mountain-map.jpg)
 

@@ -13,6 +13,7 @@ import { loadDb } from './helpers.js';
 const db = loadDb(), T = db.trip, P = db.mountain.pack, kinds = T.friends.map((f) => f.id), EM = 'emberMite';
 const power = (species, key) => { const d = friendDef(db, species, `${species}/${key}`); return d.hp * d.damage * d.rate; }, avg = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 /** A trip with a pack: `pack` is evolutions, everyone in `party` starts at `start`. */
+db.trip.evolution = true; // it waits for now, but it still works
 function trip({ pack = [], party = [EM], start = 1, seed = 5 } = {}) {
   const camp = C.createCamp(db); camp.party = party.map((s) => (camp.animals.find((a) => a.species === s) || C.unlock(db, camp, s)).id); camp.staffs.oak = 3; for (const a of camp.animals) a.start = start; camp.pack = pack;
   const sim = createSim(db, { seed, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, {}); mode.field.foes.length = 0; mode.raidIn = 1e9;

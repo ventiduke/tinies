@@ -59,19 +59,20 @@ export function addSack(K, [x, y, z], s) {
 }
 
 /** The breeding station: stone steps, three leaning stones and a bowl for the light that floats above. */
-export function addStation(K) {
+export function addStation(K, { awake = true } = {}) {
+  const lit = (power, make) => { if (awake) K.lit(power, make); };
   const slab = '#7b7490', edge = '#9a92b0', deep = '#645d78';
   K.drum([[0, 1.5], [0.26, 1.46]], deep, { sides: 8, wonk: 0.04, vary: 0.16, spin: 0.5 });
   K.drum([[0.26, 1.18], [0.56, 1.12]], slab, { sides: 8, wonk: 0.05, vary: 0.16 });
   K.drum([[0.56, 0.56], [0.8, 0.44], [0.98, 0.62]], edge, { sides: 8, vary: 0.14 });
-  K.lit(0.9, () => K.drum([[0.985, 0.46], [0.995, 0.46]], '#b58cff', { sides: 8 }));
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39; K.lit(0.75, () => K.box([0.05, 0.13, 0.04], '#b58cff', { at: [Math.sin(a) * 1.075, 0.34, Math.cos(a) * 1.075], turn: [0, a, 0], wonk: 0 })); }
+  lit(0.9, () => K.drum([[0.985, 0.46], [0.995, 0.46]], '#b58cff', { sides: 8 }));
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39; lit(0.75, () => K.box([0.05, 0.13, 0.04], '#b58cff', { at: [Math.sin(a) * 1.075, 0.34, Math.cos(a) * 1.075], turn: [0, a, 0], wonk: 0 })); }
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * 6.283 + 0.5, h = 2.0 + i * 0.32, m = K.place([Math.cos(a) * 1.85, 0, Math.sin(a) * 1.85], [0, -a - Math.PI / 2, 0]);
     K.within(m.multiply(K.place([0, 0, 0], [0.13, 0, 0.05 * (i - 1)])), () => {
       K.box([0.62, h, 0.42], slab, { taper: 0.3, wonk: 0.12, vary: 0.18 });
       K.box([0.5, 0.34, 0.36], edge, { at: [0, h - 0.04, 0], taper: 0.55, wonk: 0.1 });
-      for (let k = 0; k < 3; k++) K.lit(1, () => K.box([0.2 - k * 0.04, 0.05, 0.03], '#c49bff', { at: [(k % 2 ? 0.05 : -0.04), 0.75 + k * 0.34, 0.2 - k * 0.018], wonk: 0.01 }));
+      for (let k = 0; k < 3; k++) lit(1, () => K.box([0.2 - k * 0.04, 0.05, 0.03], '#c49bff', { at: [(k % 2 ? 0.05 : -0.04), 0.75 + k * 0.34, 0.2 - k * 0.018], wonk: 0.01 }));
       for (const s of [-1, 1]) K.rock([0.22, 0.17, 0.2], deep, { at: [s * 0.34, 0, 0.12], turn: [0, s + i, 0], sides: 6, rows: 4 });
     });
   }

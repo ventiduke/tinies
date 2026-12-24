@@ -1,9 +1,9 @@
 # One creature, one staff: where combat and builds are going
 
-**Status, 2026-12-24: a direction, not built.** Written so that somebody new can pick it up. The designer asked for this summary and said
-not to build yet: **get their go before starting step 1.** It says what the designer has decided, what is only proposed, what the game does now, and the steps.
+**Status, 2026-12-24: being built.** The designer gave the go. Steps 1 to 3 are in the game: `data/builds.json` has the lists and numbers, `TRIP.md` ("One creature, one staff") says what there is.
+The rest follows in the order of `NEXT.md`, section 9. This page keeps what was decided and why. Section 3 describes the game **before** the change.
 
-When it is built, it replaces "friends do most of the damage" (`DECISIONS.md`, B95) and puts evolution (`TRIP.md`, "Evolution") on the shelf for a while.
+It replaces "friends do most of the damage" (`DECISIONS.md`, B95), and evolution (`TRIP.md`, "Evolution") waits on the shelf.
 
 ## 1. What the designer decided
 

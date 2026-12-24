@@ -36,7 +36,8 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
 | `src/ui/`, `src/game/hud.js` | HUD, cards, menus. Build menus from `ui/parts.js` and `styles/menus.css`; no emoji. `ui/icons.js` draws every icon, `game/portraits.js` takes the creature pictures |
 | `src/core/trip/`, `data/trip.json` | **The main game**: friends, levels, forms, sack, danger, the drone and what is known (`drone.js`), camp and its save. `TRIP.md` says what each part is for |
-| `src/core/trip/mountain.js`, `data/mountain.json` | Evolution: the 84 evolutions of each kind on seven floors, what a find can teach, what each is worth. `camp.js` keeps what is known and the pack, `friends.js` deals the cards on a trip, `src/ui/mountainView.js` shows all of it |
+| `src/core/trip/abilities.js`, `data/builds.json`, `src/game/trip/buildsView.js` | **One creature, one staff**: roles, what each creature learns, its special thing, what each staff strikes with and can do, its levels and ways (rules, numbers, drawing). `COMBAT.md` says why. `node tools/pairs.js` plays every creature with every staff |
+| `src/core/trip/mountain.js`, `data/mountain.json` | Evolution, **waiting** (`evolution` in `data/trip.json` is `false`): the 84 evolutions of each kind on seven floors, what a find can teach, what each is worth. `camp.js` keeps what is known and the pack, `friends.js` deals the cards on a trip, `src/ui/mountainView.js` shows all of it |
 | `src/core/trip/world.js`, `wilds.js`, `data/lands.json` | The big wild: what lies in each square of 60 m, from the save's seed (`world.js`, never moves); what lives there on this trip, asleep far from the player (`wilds.js`). `map.js` remembers which squares were seen and the player's pins. `src/ui/mapView.js` is the map screen, `mapLand.js` paints its land, `compass.js` the compass of a trip |
 | `src/core/trip/regions.js`, `roads.js`, `data/towns.json`, `tools/towns.js` | Big regions of one kind of country each, the towns and ruins in them, roads and small finds. Run `tools/towns.js` after changing pieces: it works out what blocks the way |
 | `src/core/trip/relief.js`, `ground.js`, `src/game/heights.js` | Hills, ridges and rivers: how high the land is, how hard it is to walk, what hides what. `heights.js` lifts everything that is drawn onto it |
@@ -56,7 +57,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `art/` | Originals. `art/look/` has the target pictures and the "before" set |
 
 Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before making a creature and `EFFECTS.md` before making an effect: it may be there already. Read `LOOK.md` before changing how anything looks, `ASSETS.md` before adding a model or picture,
-`NEXT.md` for what to build next, `COMBAT.md` for where combat and builds are going (one creature, one staff: agreed as a direction, not built), `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: the options that evolution was picked from), and `DECISIONS.md` for why things are as they are.
+`NEXT.md` for what to build next, `COMBAT.md` for what combat and builds are about (one creature, one staff), `TRIP.md` and `HANDOFF.md` for the design (`EVOLUTION.md`: the options that evolution was picked from), and `DECISIONS.md` for why things are as they are.
 
 ## Rules
 
