@@ -1,7 +1,7 @@
-# Evolution as discovery: four ways to do it
+# Evolution as discovery: five ways to do it
 
-Step 6a of `NEXT.md`. **Nothing here is built. The designer picks one, or a mix.** The suggestion is **D**, the one in between:
-it takes the dice of the older, chance-based system and leaves out what did not work.
+Step 6a of `NEXT.md`. **Nothing here is built. The designer picks one, or a mix.** The suggestion is **E**, which
+came out of the designer's answer to D: a thing to discover that others can repeat, and a pack to build from it.
 
 **Today:** each of the seven friends has two fixed forms. You see both, reach level 3 once, pay at the changing
 stones, and can switch back and forth. It is clear, but there is nothing to find out: it is a shop.
@@ -47,7 +47,7 @@ Ten creatures of a strain were exposed to a find. Some died, and the rest came o
 - Nothing on screen says what will come out, or why. The journal notes what *did* happen.
 - What is random is decided and saved at once, so loading the page again does not roll again.
 
-## D. It drifts, and you steer (suggested)
+## D. It drifts, and you steer
 
 The old dice on today's forms. Each creature stands somewhere **between its two forms**. After every trip it drifts a step, and you see it
 at once. When it reaches an end, it becomes that form.
@@ -86,6 +86,69 @@ and they broke 3.2 to 3.8 nests (3.0 without). So none is a trap, and all help a
 - **The 14 forms:** all stay as they are, at the two ends. Forms already bought are kept.
 - **New to draw:** almost nothing. Colour, size and all ten signs exist. A first, faint sign (a few sparks, a few drops) would help, since the first small step is hard to see.
 - **Weak side:** more rules than today, and a creature one likes just as it is may change. So the stones can also **hold it still**, for free.
+
+## E. Recipes and a pack (suggested)
+
+The designer's idea, worked out: **at home you discover evolutions, and on the trip you grow into the ones you packed.**
+
+![From a line between two pures to a pack](art/look/evolution-lines.png)
+
+> **Example.** You lay ash on the stones and choose the line from Light to Null. Bold, bold: it stirs, you rolled past something. Next time you go
+> careful there, and you have it: a bolt that jumps. The journal writes down how you got there. You tell a friend "Light to Null, two bold, then careful",
+> and after a few tries they have it as well. You pack it with seven others. On the trip your Spark Moth starts plain. At level 2 you are offered the bolt
+> or a mending song, and take the bolt. At level 4 comes a second card with Light in it, and now both are at full strength.
+
+**At home: find it**
+
+1. **Four pures:** Light, Matter, Null and Soul. Between each two runs a line, so there are six lines.
+2. **One find is one walk of five rolls.** Each roll is *careful* (a short step) or *bold* (a long one), and chance decides how long exactly. One in 25 goes twice as far.
+3. **Things are hidden along each line, in the same places for every player.** A wide one, a narrow one, and one only a hair wide. Land on it and the evolution is yours for good.
+4. **Roll past one and it stirs.** You know something is there, not what.
+5. **The journal notes the way you took.** That is the recipe, and it can be told to others. The dice still have a say, so it is a good chance and never a sure thing.
+
+| Finds needed (half of all players need no more) | Looking for it yourself | With a recipe |
+|---|---|---|
+| The first thing on a line | 1 | |
+| The wide one | 2 | 1 |
+| The narrow one | 3 | 1 |
+| The hair | **16** | **3** |
+
+*Worked out for 700 lines, with a player who aims after a stir. Without the stir, the hair takes 25. A recipe told in words, like the one above, is enough: about one try in four hits the hair.* The last row is what you asked for: hard to find first, easy to repeat.
+A trip near the gate brings home one or two finds today, so a hair is about ten trips of looking.
+
+**Before the trip: pack eight**
+
+6. Every evolution is **one card**. It can go on any friend, and shows on its body. It carries the colours of the two pures it lies between.
+7. The 14 forms of today become the **big cards**, one kind of friend each. Forms already bought are kept, as cards.
+8. A new player starts with simple cards: hits harder, holds out longer, is quicker.
+
+**On the trip: grow into them**
+
+9. **Everyone starts plain.** At every second level, two cards from the pack are offered to that friend, and you pick one. It stays until you are home.
+10. **Two cards that share a colour, on the same friend, work at full strength.** One alone works at about half. This is what makes it a pack and not a pile.
+
+**Does the pack matter?** Tried in a rough copy of the rules, outside the game, with two friends.
+
+| The same 144 fights, at level 5 | Three nests broken in |
+|---|---|
+| No cards | 99 s |
+| Three cards, no shared colour | 85 s |
+| Two of the three share | 79 s |
+| All three share | 75 s |
+
+- So **what fits together counts**: the same three cards are worth two thirds more when their colours match.
+- A trip near the gate for three nests offers about 4 cards, one for all five nests about 6. A pack of 8 leaves some out each time, which is good.
+- **Not proven: that a good pack brings you home more often.** Over 96 trips in the far wild, cards broke more nests (2.0 to 2.2, plain 1.8), but no pack clearly came home more often.
+  The scripted player picks blindly and never holds back, so only people can answer this.
+
+**What to watch for**
+
+- **"Nobody else has found this" cannot be known by the game.** It has no server, so it cannot see other players. It can say "you found this yourself" or "you followed a recipe",
+  and players tell each other the rest. A shared list of first finders would need a server, later, if ever.
+- **This repo is public,** so somebody can read the hidden places in the code. They can be made hard to read, not impossible.
+- **Eighteen hidden things is not endless.** When all are found, that is it, until a new line or a corner between three pures is added.
+- **With two friends, each gets about two cards near the gate.** If that feels thin, offer one at every level.
+- **Picking must not get you killed.** The offer should wait until you want it.
 
 ## A. It becomes what it lives through
 
@@ -132,29 +195,33 @@ blow a blast, a jump to the next foe, a trail, mending, drawing foes) and **some
 
 ## Side by side
 
-| | A. Lives through | B. Feed the stones | C. Mix of parts | D. Drifts |
-|---|---|---|---|---|
-| Feels like | Raising it | Trying things out | Collecting | Raising it, with luck |
-| What the player does | Plays, and notices | Chooses two finds | Rolls, and keeps the best | Plays, notices, nudges |
-| Surprises | Few, but personal | Many small ones | The most | One small one each trip, a rare big one |
-| Gives finds a new use | No | **Yes** | A little | Yes |
-| Two players' creatures differ | Somewhat | Little | **A lot** | **A lot**, once there are strays |
-| New things to draw | Signs of change | About eight small changes | 10 items on 7 bodies | A faint first sign |
-| Balance work | Small: the 14 exist | Small to medium | Large | Small: the 14 exist, strays at half strength |
-| Size | Medium | Medium | Large | Medium, in three steps |
+| | A. Lives through | B. Feed the stones | C. Mix of parts | D. Drifts | E. Recipes and a pack |
+|---|---|---|---|---|---|
+| Feels like | Raising it | Trying things out | Collecting | Raising it, with luck | **Exploring, then building** |
+| What the player does | Plays, and notices | Chooses two finds | Rolls, and keeps the best | Plays, notices, nudges | Rolls, notes, packs, picks |
+| Surprises | Few, but personal | Many small ones | The most | One small one each trip, a rare big one | Rare, big, and worth telling |
+| Gives finds a new use | No | **Yes** | A little | Yes | **Yes** |
+| Two players' creatures differ | Somewhat | Little | **A lot** | **A lot**, once there are strays | **A lot**, on every trip |
+| New things to draw | Signs of change | About eight small changes | 10 items on 7 bodies | A faint first sign | About 8 more signs, and the cards |
+| Balance work | Small: the 14 exist | Small to medium | Large | Small: the 14 exist, strays at half strength | Medium to large: every card on every friend |
+| Size | Medium | Medium | Large | Medium, in three steps | Large, in four steps |
 
-## Suggestion: D
+## Suggestion: E, with the pack first
 
-A was the suggestion before, with a push from B. **D is that idea with the old dice in it**: it keeps "it became this because of what we did together", gives
-you something to do, and brings back real chance without its cruelty. The strays are the small, safe part of C.
+E is the only one that gives both a find worth telling and a choice before every trip. It is also the largest. So build the part that is least
+sure first, with cards that are nearly there already:
 
-It can be built in three steps, each playable: **1.** drifting and the forms, **2.** the push at the stones and holding still, **3.** strays.
+1. **The pack, small.** Everyone starts plain, a pack of eight, one of two at every second level, colours that match. About ten simple cards, all known from the start. **Play it. If picking is not fun, stop here.**
+2. **The lines,** with the wide and narrow things, and the stir.
+3. **The hairs and the recipes** in the journal.
+4. **The 14 forms as big cards,** and their place on the lines.
+
+What becomes of D: its dice and strays live on in E. The slow drift after each trip does not, since everyone starts plain.
 
 ## To decide
 
-1. **D, or another one?**
-2. **How strong is the push?** Suggestion: as in the table. With a find each time you get the one you want about 85 times in 100. More luck is one number.
-3. **Strays: yes or no?** Suggestion: yes, as the last step.
-4. **Should a form be stronger, or only different?** Today it is bolder, and a little riskier. Suggestion: leave it so, since chance is only fair if
-   no result is the bad one. But help the Bulwark and the Ram Beetle.
-5. Reaching level 3 is needed today. Suggestion: drop it, since the trips themselves count.
+1. **Build step 1, the small pack?**
+2. **Does a card last one trip, or for good?** Suggestion: one trip. You own the card for good, but grow into it anew each time.
+3. **One pack for the whole team, or one for each friend?** Suggestion: one for the team. It is less to manage, and who gets the card is a choice.
+4. **The same hidden places for everyone, for good?** Suggestion: yes. That is what makes a recipe worth sharing.
+5. **Where do the pures come from?** Suggestion: you start with one, and find the other three in the wild, one in each far land.
