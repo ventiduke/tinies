@@ -3,7 +3,7 @@
 
 import { FUND_COLORS } from '../core/vec.js';
 import { baseVariant, decode } from '../core/decoder.js';
-import { badge } from './icons.js';
+import { badge, icon } from './icons.js';
 
 export const h = (tag, cls, ...kids) => {
   const e = document.createElement(tag);
@@ -51,18 +51,33 @@ export function materialTile(db, pictures, id, { count = null, sub = null, cls =
   return t;
 }
 
-/** A panel over the game, with a title and a way out. Returns the parts to fill. */
-export function sheet(title, sub, onClose, cls = '') {
-  const shut = button([h('kbd', '', 'Esc'), 'Close'], onClose, 'quiet shut');
-  const body = h('div', 'sheet-body');
-  return { el: h('section', `sheet ${cls}`.trim(), h('header', 'sheet-head', h('h2', '', title), sub ? h('p', '', sub) : null, shut), body), body };
+/**
+ * A panel over the game: an icon, a title, one line that says what it is for, and a way out. Returns the parts to fill.
+ * `mark` is the icon, `aside` something beside the title (the stores), `out` the word for the way out.
+ */
+export function sheet(title, sub, onClose, cls = '', { mark = null, aside = null, out = 'Close' } = {}) {
+  const shut = button([h('kbd', '', 'Esc'), h('span', '', out)], onClose, 'quiet shut'), body = h('div', 'sheet-body'); body.dataset.scroll = title;
+  const el = h('section', `sheet ${cls}`.trim(), h('header', 'sheet-head bar', mark ? h('span', 'head-mark', icon(mark)) : null, h('div', 'head-words', h('h2', '', title), sub ? h('p', '', sub) : null), aside, shut), body);
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title); return { el, body };
 }
 
-/** Rebuild what is inside `root` without losing how far its lists were scrolled. */
+const BUTTONS = 'button:not(:disabled), [href], input';
+/** What tells a button apart after its panel was built anew. */
+const nameOf = (e) => JSON.stringify({ ...e.dataset, id: e.id });
+/** Rebuild what is inside `root` without losing how far its lists were scrolled, or which button the keyboard is on. */
 export function swap(root, ...kids) {
-  const at = [...root.querySelectorAll('[data-scroll]')].map((e) => [e.dataset.scroll, e.scrollTop]);
+  const at = [...root.querySelectorAll('[data-scroll]')].map((e) => [e.dataset.scroll, e.scrollTop]), on = root.contains(document.activeElement) ? document.activeElement : null;
+  const name = on?.matches('button') ? nameOf(on) : null, i = name ? [...root.querySelectorAll('button')].indexOf(on) : -1;
   root.replaceChildren(...kids);
-  for (const [name, top] of at) { const e = root.querySelector(`[data-scroll="${name}"]`); if (e) e.scrollTop = top; }
+  for (const [n, top] of at) { const e = [...root.querySelectorAll('[data-scroll]')].find((x) => x.dataset.scroll === n); if (e) e.scrollTop = top; }
+  const all = [...root.querySelectorAll('button')], same = name && name !== '{"id":""}' ? all.find((e) => nameOf(e) === name) : all[i], first = root.firstElementChild;
+  if (first) first.tabIndex = -1; (same && !same.disabled ? same : first)?.focus({ preventScroll: true });
+}
+/** Tab stays inside an open panel. */
+export function keepFocus(root, e) {
+  if (e.code !== 'Tab') return;
+  const all = [...root.querySelectorAll(BUTTONS)].filter((x) => x.offsetParent), end = e.shiftKey ? all[0] : all[all.length - 1], on = document.activeElement;
+  if (all.length && (on === end || !root.contains(on) || (e.shiftKey && on === root.firstElementChild))) { e.preventDefault(); (e.shiftKey ? all[all.length - 1] : all[0]).focus(); }
 }
 export const scroller = (name, cls, ...kids) => { const e = h('div', cls, ...kids); e.dataset.scroll = name; return e; };
 
