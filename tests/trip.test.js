@@ -38,7 +38,7 @@ test('levels: one that grows stays one, one that splits is one more each time, a
   assert.equal(bodyAt(db, grow, 4).count, 1); assert.ok(bodyAt(db, grow, 4).max > 2 * bodyAt(db, grow, 1).max * 0.9);
   assert.equal(bodyAt(db, split, 4).count, 4); assert.equal(bodyAt(db, split, 4).scale, 1);
   assert.equal(friendDef(db, 'emberMite', 'furnaceMite').path, 'grow');
-  for (const f of T.friends) { const kinds = T.forms.filter((x) => x.of === f.id); assert.equal(kinds.length, 2, `${f.id} has two forms`); }
+  for (const f of T.friends.filter((x) => db.mountain.kind[x.id])) { const kinds = T.forms.filter((x) => x.of === f.id); assert.equal(kinds.length, 2, `${f.id} has two forms`); }
 });
 
 test('food levels a friend by itself, without any choice', () => {
@@ -207,7 +207,7 @@ test('a whole first trip can be won, and is the same every time', () => {
 
 test('at home everyone roams, and every station can be reached', () => {
   const db = loadDb(); db.trip.evolution = true; // the changing stones sleep until then
-  const camp = C.createCamp(db); camp.stables = 3; for (const f of T.friends) C.unlock(db, camp, f.id); camp.animals[0].form = 'emberMite/0060'; assert.equal(C.guests(camp).length, 2);
+  const camp = C.createCamp(db); camp.stables = 3; for (const f of T.friends) C.unlock(db, camp, f.id); camp.animals[0].form = 'emberMite/0060'; assert.equal(C.guests(camp).length, T.friends.length - 5);
   const sim = createSim(db, { seed: 2, journal: createJournal() }); enterCamp(db, camp, sim);
   assert.equal(sim.agents.length, camp.animals.length); assert.ok(sim.agents.some((a) => a.form === 'emberMite/0060'));
   assert.equal(inside(campSolids(db), sim.player.pos, 0.6), null);

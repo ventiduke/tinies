@@ -80,6 +80,32 @@ test('sickle: three cuts that go deep from behind, and wind for both', () => {
   assert.ok(cut(true) > cut(false) * 1.4); const w = out('emberMite', 'sickle'); w.F.command('wind'); w.run(0.3); assert.ok(w.F.quick > 1.3);
 });
 
+test('caller: small ones come back, a hive sends more, and a foe stung often enough changes sides', () => {
+  const w = out('bee', 'horn', { level: 4 }), small = () => w.F.units.filter((u) => u.minion && !u.dead); w.run(1); assert.equal(small().length, 2); assert.equal(w.mode.friends.bodies(w.g).length, 1, 'they are no bodies of it');
+  small()[0].dead = true; w.run(0.2); assert.equal(small().length, 1); w.run(5); assert.equal(small().length, 2, 'the one that fell came back');
+  crowd(w, 5, 3); w.run(3); assert.ok(w.shown('hive')); assert.ok(small().length > 2);
+  const v = out('bee', 'horn', { level: 5 }); crowd(v, 5, 2.5); let turned = null; for (let i = 0; i < 40 && !turned; i++) { v.run(0.25); turned = v.F.foes.find((f) => f.turned); } assert.ok(turned, 'somebody changed sides');
+  const hp = turned.hp, others = v.F.foes.filter((f) => f !== turned); v.F.hurtFoe(turned, 50, {}); assert.equal(turned.hp, hp, 'nobody harms it'); v.run(2); assert.ok(others.some((f) => f.hp < 500)); v.run(12); assert.ok(!turned.turned, 'only for a while');
+});
+
+test('torch: fire along the ground, and what burns burns hotter', () => {
+  const w = out('puddleSlug', 'torch'), f = w.foe('brute', 0, 5, { hp: 2000, max: 2000 }), far = w.foe('brute', 9, 0, { hp: 2000, max: 2000 }); w.p.yaw = 0; w.F.command('fireLine'); w.run(0.7); assert.ok(f.hp < 1990 && f.status.burning); assert.equal(far.status.burning, undefined);
+  assert.ok(w.sim.zones.filter((z) => z.statusId === 'burning').length >= 4); const hp = f.hp; w.F.command('stoke'); w.run(0.4); assert.ok(hp - f.hp > 10, "even through its guard");
+});
+
+test('sling: a stone carries what was thrown last, one throw counts twice, and bait draws them', () => {
+  const w = out('emberMite', 'sling'), f = w.foe('brute', 0, 7, { hp: 5000, max: 5000 }); w.p.yaw = 0; w.mode.bag.items.push({ kind: 'thing', id: 'marshWater', n: 2 }); const A = w.mode.abilities;
+  w.F.command('double'); w.run(0.6); assert.ok(A.twice > 0); assert.ok(w.mode.act.toss(0)); assert.equal(A.twice, 0); w.run(0.9); assert.equal(A.last.id, 'marshWater'); f.status = {}; f.rest = 0; w.sim.focus = f; w.F.sight = f; assert.ok(A.attack()); w.run(0.5); assert.ok(f.status.wet || w.F.react > 0, 'the stone was wet');
+  const b = out('emberMite', 'sling'), all = crowd(b, 5, 6); b.F.command('bait'); b.run(1); assert.equal(b.F.baits.length, 1); b.run(0.5); assert.ok(all.filter((x) => x.target === b.F.baits[0]).length >= 3); b.run(8); assert.equal(b.F.baits.length, 0);
+});
+
+test('bell: it rings with what the friend puts on, shields it, and takes its fear', () => {
+  const w = out('gnasherGrub', 'bell'), f = w.foe('brute', 0, 2.5, { hp: 2000, max: 2000 }); w.g.def.rate = 0; assert.ok(w.mode.abilities.attack()); assert.ok(f.status.toxic);
+  w.F.command('guard'); w.run(0.4); const u = w.body(); assert.ok(u.ward); assert.equal(w.F.onHarm(u, 5, null), 0); u.stun = 2; w.run(0.1); assert.ok(!(u.stun > 0)); w.run(8); assert.ok(!w.body().ward);
+  w.F.command('noFear'); w.run(0.4); assert.ok(w.F.brave > 0);
+  const a = out('emberMite', 'bell', { way: 'answer' }); a.foe('brute', 0, 2.5); a.F.cooldowns.special = 5; a.mode.abilities.attack(); assert.ok(a.F.cooldowns.special < 5);
+});
+
 test('a way changes the staff at the highest level only', () => {
   assert.equal(staffAt(db, 'rod', 2, 'lance').way, null); assert.equal(staffAt(db, 'rod', 3, 'lance').strike.damage > staffAt(db, 'rod', 3, 'fork').strike.damage, true);
   const camp = C.createCamp(db); camp.staffs.horn = 3; assert.equal(C.staffWay(db, camp, 'horn'), 'deep'); C.chooseWay(db, camp, 'horn', 'tide'); assert.equal(C.staffWay(db, camp, 'horn'), 'tide');

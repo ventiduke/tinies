@@ -8,6 +8,7 @@ import { populateTestArena, packDefaultSack } from './arena.js';
 import { createRenderer } from './render.js';
 import { loadModels } from './models.js';
 import { withCoded } from './creatures/index.js';
+import { loadGuests } from './creatures/guests.js';
 import { readTestView, fixedCamera } from './testView.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
@@ -52,7 +53,7 @@ function loadSave(db) {
 const newCamp = (db) => C.createCamp(db, Number(new URLSearchParams(location.search).get('seed')) || 1 + Math.floor(Math.random() * 2 ** 31));
 
 async function boot() {
-  const [db, models] = await Promise.all([loadDb(), loadModels()]);
+  const [db, models, guests] = await Promise.all([loadDb(), loadModels(), loadGuests()]);
   loadSavedTuning(db); // tuning changes made in the debug panel carry over between sessions
   const params = new URLSearchParams(location.search);
   const test = readTestView(params);
@@ -71,7 +72,7 @@ async function boot() {
   const panelOpen = () => campView.open || modesView.open;
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
-  const view = createRenderer(canvas, db, sim, withCoded(models), { steady: test.freeze != null });
+  const view = createRenderer(canvas, db, sim, withCoded(models, undefined, guests), { steady: test.freeze != null });
   const hud = createHud(document.getElementById('hud'), document.getElementById('tags'), db, sim, { portrait: view.pictures.creature });
   const carried = document.getElementById('carried');
 

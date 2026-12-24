@@ -160,16 +160,17 @@ export function startTrip(sim, kit) {
     toss(index) {
       const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null;
       if (!def || mode.throwCd > 0 || F.twirl || p.state !== 'active') return false;
+      const twice = abilities.toss(def); // the sling: { power, wider } if this one counts twice
       takeOne(mode.bag, index); mode.throwCd = T.throwing.every; sim.facePlayer(p.yaw);
       const name = db.materials[def.id].name;
-      sim.emit({ type: 'throw', thing: def.id });
+      sim.emit({ type: 'throw', thing: def.id }); const reach = def.radius * twice.wider, hurt = def.damage * twice.power;
       F.lob([p.pos[0], 1.6, p.pos[2]], sim.throwLanding(1), T.throwing.flight, { side: 'own', thing: def.id, status: def.status, color: def.color, size: 0.24, land: (q) => {
-        F.say('tossed', { id: def.id, pos: q, radius: def.radius, status: def.status, smash: !!def.smash });
-        if (def.food) { friends.feed(def.food); return; } // everyone eats, wherever they are
-        if (def.status && F.setOff(def.status, q, def.radius, name, true)) return; // it met an area it reacts with
-        for (const f of F.foes) if (!f.dead && d2(f.pos, q) - f.radius <= def.radius) F.hurtFoe(f, def.damage, { from: q, status: def.status, gain: def.gain, smash: def.smash, knock: def.knock || 0, who: name });
-        F.hurtOwn(q, def.radius, { status: def.status, damage: def.damage, knock: def.knock || 0 }); // and whoever of ours stands there
-        if (def.status) F.addPatch({ status: def.status, radius: def.radius, seconds: def.seconds, who: name, all: true }, q);
+        F.say('tossed', { id: def.id, pos: q, radius: reach, status: def.status, smash: !!def.smash });
+        if (def.food) { friends.feed(def.food * twice.power); return; } // everyone eats, wherever they are
+        if (def.status && F.setOff(def.status, q, reach, name, true)) return; // it met an area it reacts with
+        for (const f of F.foes) if (!f.dead && d2(f.pos, q) - f.radius <= reach) F.hurtFoe(f, hurt, { from: q, status: def.status, gain: def.gain * twice.power, smash: def.smash, knock: (def.knock || 0) * twice.power, who: name });
+        F.hurtOwn(q, reach, { status: def.status, damage: def.damage, knock: def.knock || 0 }); // and whoever of ours stands there
+        if (def.status) F.addPatch({ status: def.status, radius: reach, seconds: def.seconds * twice.power, who: name, all: true }, q);
       } });
       return true;
     },

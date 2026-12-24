@@ -47,6 +47,12 @@
     "composition": [0, 0.55, 0.10, 0.35], "intensity": 0.8,
     "expect": { "hits": "glowing", "payoff": "chargedAttack", "eat": null, "eatStatus": "glowing", "weak": "M" } },
 
+  { "id": "bee", "name": "Hum Bee", "faction": "player", "tripOnly": true,
+    "body": { "locomotion": "fly", "attackStyle": "melee", "swarmSize": 1,
+      "speed": 5.0, "health": 26, "damage": 5, "attackRate": 1.1, "range": 1.0, "size": 0.36, "weight": 1.5, "shield": 0 },
+    "traits": ["winged"],
+    "composition": [0.25, 0.25, 0.10, 0.40], "intensity": 0.8 },
+
   { "id": "gnasherGrub", "name": "Gnasher Grub", "faction": "player",
     "body": { "locomotion": "crawl", "attackStyle": "melee", "swarmSize": 6,
       "speed": 3.5, "health": 30, "damage": 6, "attackRate": 1.5, "range": 1.0, "size": 0.26, "weight": 2.0, "shield": 0 },

@@ -328,7 +328,7 @@ test('attacks are announced: the target can step away, and a stun breaks the att
 
 test('every signature move goes off, at its target or not at all', () => {
   const db = loadDb();
-  for (const species of db.speciesList) {
+  for (const species of db.speciesList.filter((s) => s.move)) {
     const sim = createSim(db, { seed: 5 });
     const foe = sim.spawn('bristleback', { faction: 'wild', pos: [0, 0, 20] });
     foe.attackCd = foe.moveCd = 1e9; foe.rt.maxHp = foe.rt.hp = 1e5;

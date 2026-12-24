@@ -25,7 +25,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
   const signs = new THREE.Mesh(G.geometry(), glowMat); group.add(K.mesh(matt()), signs);
 
   // ---- What the drone has just tagged: a beam of light over it, which shoots up and thins out -----
-  const beams = [], BEAM = 1.5, shows = createShows(scene, D), foes = createFoesView(scene, db, { D, floor, bursts, jolt, shows }), builds = createBuildsView(db, { D, floor, bursts, jolt, shows, rand }); let was = null;
+  const beams = [], BEAM = 1.5, shows = createShows(scene, D), foes = createFoesView(scene, db, { D, floor, bursts, jolt, shows }), builds = createBuildsView(db, { scene, D, floor, bursts, jolt, shows, rand }); let was = null;
   function beam(b, t) {
     b.from ??= t; const k = (t - b.from) / BEAM, [x, , z] = b.pos; if (k >= 1 || k < 0) return false;
     const up = 13 * Math.min(1, k * 6), thin = (1 - k) ** 1.5, w = Math.min(0.5, 0.2 + b.radius * 0.12);
@@ -43,7 +43,7 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
 
   const show = { shows, foes, sync(sim, t, dt = 0.016) {
     foes.sync(sim, t, dt);
-    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = !!mode; group.position.y = mode ? high(rx, rz) : 0; if (mode !== was) { was = mode; shows.clear(); } if (!mode) { beams.length = 0; return; }
+    const mode = sim.mode?.id === 'trip' ? sim.mode : null; group.visible = builds.group.visible = !!mode; group.position.y = mode ? high(rx, rz) : 0; if (mode !== was) { was = mode; shows.clear(); } if (!mode) { beams.length = 0; return; }
     for (let i = beams.length - 1; i >= 0; i--) if (!beam(beams[i], t)) beams.splice(i, 1);
     // The player's pins: a thin light, wider and taller the farther off it is, so it can be made out over the hills.
     const seer = mode.drone.eyes().pos; for (const q of mode.map.pins) {

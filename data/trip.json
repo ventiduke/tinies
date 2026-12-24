@@ -7,7 +7,8 @@
     { "id": "puddleSlug", "treat": "marshWater", "like": "drop", "path": "grow", "hp": 85, "damage": 5, "rate": 0.9, "range": 6, "speed": 4.6, "radius": 0.42, "gain": 0.6, "splash": 1.1, "does": "Lobs water that soaks a small area" },
     { "id": "frostSnail", "treat": "shadeMoss", "like": "flake", "path": "grow", "hp": 120, "damage": 5, "rate": 0.8, "range": 0.9, "speed": 4.4, "radius": 0.45, "gain": 0.6, "attack": "touch", "splash": 0.9, "does": "Slow, tough, and freezing cold" },
     { "id": "pebbleback", "treat": "stoneDust", "like": "stone", "path": "grow", "hp": 150, "damage": 5.5, "rate": 0.65, "range": 1, "speed": 4.4, "radius": 0.7, "gain": 0, "splash": 1.2, "does": "Slams the ground. Heavy blows" },
-    { "id": "slickBeetle", "treat": "ash", "like": "stone", "path": "grow", "status": "oiled", "smash": false, "hp": 115, "damage": 7.5, "rate": 0.9, "range": 0.9, "speed": 4.8, "radius": 0.45, "gain": 0.6, "splash": 0.8, "does": "Rams foes and leaves them oily" }
+    { "id": "slickBeetle", "treat": "ash", "like": "stone", "path": "grow", "status": "oiled", "smash": false, "hp": 115, "damage": 7.5, "rate": 0.9, "range": 0.9, "speed": 4.8, "radius": 0.45, "gain": 0.6, "splash": 0.8, "does": "Rams foes and leaves them oily" },
+    { "id": "bee", "treat": "glowResin", "like": "spark", "path": "grow", "attack": "touch", "status": null, "hp": 75, "damage": 7, "rate": 1.1, "range": 0.8, "speed": 6, "radius": 0.36, "gain": 0, "does": "Brings small bees along" }
   ],
 
   "forms": [
@@ -38,7 +39,10 @@
     { "id": "oak", "line": "Leads the most friends", "needs": null, "move": { "id": "rush", "name": "Rush", "line": "A long dash, also in the air", "times": 2, "every": 3.5, "seconds": 0.34, "way": 7, "safe": 0.2 } },
     { "id": "horn", "line": "Soaks foes and mends friends", "needs": null, "move": { "id": "spout", "name": "Water jump", "line": "A second jump, high up", "times": 1, "every": 0.5, "oncePerJump": true, "up": 9 } },
     { "id": "rod", "line": "The strongest attack from afar", "needs": { "heartstone": 1, "glowResin": 2, "stoneDust": 1 }, "move": { "id": "blink", "name": "Blink", "line": "Gone, and there again, through anything", "times": 1, "every": 4.5, "way": 8, "least": 1.5, "rise": 3.5, "safe": 0.18 } },
-    { "id": "sickle", "line": "Twice the food, so friends level faster", "needs": { "heartstone": 1, "stoneDust": 3 }, "move": { "id": "glide", "name": "Leaf glide", "line": "Hold it in the air, and sail", "times": 1, "every": 0.5, "oncePerJump": true, "up": 6.4, "fall": 1.45, "speed": 8.6 } }
+    { "id": "sickle", "line": "Twice the food, so friends level faster", "needs": { "heartstone": 1, "stoneDust": 3 }, "move": { "id": "glide", "name": "Leaf glide", "line": "Hold it in the air, and sail", "times": 1, "every": 0.5, "oncePerJump": true, "up": 6.4, "fall": 1.45, "speed": 8.6 } },
+    { "id": "torch", "line": "Fire, close and hot", "needs": { "heartstone": 1, "ash": 3 }, "move": { "id": "rush", "name": "Flare", "line": "One long dash, also in the air", "times": 1, "every": 3, "seconds": 0.42, "way": 9, "safe": 0.3 } },
+    { "id": "sling", "line": "For those who throw a lot", "needs": { "heartstone": 1, "stoneDust": 2, "bitterroot": 1 }, "move": { "id": "spout", "name": "Catapult", "line": "A second jump, higher than any other", "times": 1, "every": 0.5, "oncePerJump": true, "up": 11 } },
+    { "id": "bell", "line": "Makes more of your friend", "needs": { "heartstone": 2, "shadeMoss": 2 }, "move": { "id": "glide", "name": "Drift", "line": "Hold it in the air, and sink slowly", "times": 1, "every": 0.5, "oncePerJump": true, "up": 7.2, "fall": 1, "speed": 7.4 } }
   ],
 
   "sack": { "slots": 8, "stack": 3, "creature": 2, "more": 2, "upgrades": [ { "stoneDust": 2, "marshWater": 2 }, { "heartstone": 2, "ash": 3, "shadeMoss": 2 } ] },
@@ -88,7 +92,7 @@
     { "id": "shatter", "on": "frozen", "by": "smash", "damage": 65, "radius": 0 }
   ],
 
-  "stables": { "rooms": 2, "upgrades": [ { "stoneDust": 2, "marshWater": 1 }, { "heartstone": 1, "stoneDust": 2 }, { "heartstone": 2, "stoneDust": 2, "bitterroot": 2 }, { "heartstone": 3, "stoneDust": 3, "glowResin": 2 }, { "heartstone": 4, "stoneDust": 4, "shadeMoss": 3 } ] },
+  "stables": { "rooms": 2, "upgrades": [ { "stoneDust": 2, "marshWater": 1 }, { "heartstone": 1, "stoneDust": 2 }, { "heartstone": 2, "stoneDust": 2, "bitterroot": 2 }, { "heartstone": 3, "stoneDust": 3, "glowResin": 2 }, { "heartstone": 4, "stoneDust": 4, "shadeMoss": 3 }, { "heartstone": 5, "stoneDust": 4, "glowResin": 3 } ] },
   "training": [ { "heartstone": 2, "treat": 3 }, { "heartstone": 4, "treat": 5 } ],
   "thanks": { "heartstone": 2 },
 
@@ -104,7 +108,7 @@
   "sites": [
     { "id": "sunlitClearing", "at": [2, -14], "scale": 0.6, "tough": 0.85, "hearts": 1, "guards": { "shard": 6 } },
     { "id": "marsh", "at": [27, 8], "scale": 1, "tough": 1.3, "hearts": 1, "guards": { "shard": 8, "spitter": 2 }, "day": ["puddleSlug"], "night": ["puddleSlug", "sparkMoth"] },
-    { "id": "tallGrass", "at": [-29, 3], "scale": 1, "tough": 1.3, "hearts": 1, "guards": { "shard": 9, "howler": 1, "spitter": 1 }, "day": ["gnasherGrub"], "night": ["sparkMoth"] },
+    { "id": "tallGrass", "at": [-29, 3], "scale": 1, "tough": 1.3, "hearts": 1, "guards": { "shard": 9, "howler": 1, "spitter": 1 }, "day": ["gnasherGrub", "bee"], "night": ["sparkMoth"] },
     { "id": "ashField", "at": [-20, 37], "scale": 1.5, "tough": 1.8, "hearts": 2, "guards": { "shard": 9, "spitter": 2, "brute": 1 }, "day": ["slickBeetle", "emberMite"], "night": ["emberMite"] },
     { "id": "shadedRocks", "at": [22, 38], "scale": 1.7, "tough": 1.8, "hearts": 2, "guards": { "shard": 8, "howler": 1, "brute": 2 }, "day": ["pebbleback", "frostSnail"], "night": ["frostSnail"] }
   ],
