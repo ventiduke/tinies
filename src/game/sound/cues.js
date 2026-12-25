@@ -2,7 +2,7 @@
 // Recipes: recipes.js. How they are played: engine.js.
 
 import { waterAt } from '../../core/trip/ground.js';
-import { dice, clamp } from './dsp.js';
+import { dice, clamp, drift } from './dsp.js';
 import { VOICES } from './recipes.js';
 
 const STAFF = { oak: 'strikeOak', sickle: 'strikeSickle', veil: 'strikeVeil', rod: 'strikeRod', horn: 'strikeHorn', torch: 'strikeTorch', sling: 'strikeSling', bell: 'strikeBell' };
@@ -15,7 +15,11 @@ const ABILITY = {
   stoke: ['fireBurst', 0.8, 1.2], guard: ['ward'], noFear: ['strikeBell', 1.2, 0.75], hide: ['smoke', 0.7, 1.3], smoke: ['smoke', 1.1], snatch: ['stolen'], dig: ['dig'], dugUp: ['dugUp'], fetched: ['foraged', 0.6], thief: ['stolen'], thorns: ['stinger', 0.8], stand: ['stoneBurst', 0.6, 0.8], mark: ['mark'],
   double: ['throw'], bait: ['foodDrop'], iceRing: ['iceBurst', 0.8],
 };
-const CRY = { wolf: 'growl', ooze: 'bubbleFoe', oozelet: 'bubbleFoe', flitter: 'screech', spinner: 'clank', burrower: 'growl', mimic: 'clank', watcher: 'hissFoe', giant: 'roar', wyvern: 'roar', guardian: 'clank', spitter: 'bubbleFoe', brute: 'growl', howler: 'growl' };
+const CRY = { wolf: 'growl', ooze: 'bubbleFoe', oozelet: 'bubbleFoe', flitter: 'screech', spinner: 'skitter', burrower: 'growl', mimic: 'snap', watcher: 'hissFoe', giant: 'grind', wyvern: 'roar', guardian: 'grind', shard: 'skitter', spitter: 'bubbleFoe', brute: 'growl', howler: 'growl' };
+/** What each foe is made of: heard under every blow. */
+const BODY = { wolf: 'onFlesh', ooze: 'onWet', oozelet: 'onWet', flitter: 'onFlesh', spinner: 'onCrystal', burrower: 'onFlesh', mimic: 'onWood', watcher: 'onMetal', giant: 'onStone', wyvern: 'onFlesh', guardian: 'onStone', shard: 'onCrystal', spitter: 'onWet', brute: 'onFlesh', howler: 'onFlesh', nest: 'onWood' };
+/** What the player rolls and steps on, by country. Anywhere else it is earth. A road is stone in the city and earth elsewhere. */
+const GROUND = { forest: 'Leaf', autumn: 'Leaf', pine: 'Leaf', snow: 'Snow', coast: 'Sand', desert: 'Sand', ash: 'Sand', marsh: 'Mud', city: 'Stone' }, FLOORS = ['', 'Leaf', 'Sand', 'Snow', 'Stone'];
 const PLAIN = { stirred: 'stirred', emptied: 'emptied', stolen: 'stolen', learned: 'learned', levelLost: 'levelLost', wayOpen: 'gateOpen', waking: 'gateWaking', wakingLost: 'noRoom', noRoom: 'noRoom', noGift: 'noRoom', coldRing: 'noRoom', lookout: 'place', droneUp: 'droneUp', droneBack: 'droneBack', tagged: 'tagged', oldGate: 'gateWaking', haven: 'mend', rested: 'mend', sneaks: 'sneak', walks: 'stand', chestOpen: 'chest', opening: 'stirred', starTaken: 'heartstone', starGone: 'noRoom', leadStep: 'found', again: 'mend', treasure: 'treasure', leadDone: 'treasure', star: 'starFall' };
 /** Who sings by day and by night, and how often a minute. */
 const DAY = { meadow: [['birdA', 5], ['birdB', 3], ['birdD', 3], ['cuckoo', 0.6]], forest: [['birdA', 5], ['birdC', 5], ['birdD', 5], ['knock', 2], ['cuckoo', 1], ['dove', 2], ['creak', 1.4]], autumn: [['birdC', 4], ['birdB', 2], ['crow', 1.4], ['creak', 1.4]], pine: [['birdC', 3], ['knock', 1.6], ['crow', 1], ['creak', 2]], snow: [['birdC', 0.7]], coast: [['gull', 5]], desert: [['birdB', 0.5]], marsh: [['frog', 7], ['birdD', 2]], ash: [['crow', 1.6], ['farStone', 2]], city: [['dove', 4], ['crow', 1.6], ['farStone', 4], ['creak', 1.4]] };
@@ -23,7 +27,7 @@ const NIGHT = { meadow: [['owl', 1.2], ['frog', 1]], forest: [['owl', 3], ['farH
 const TREES = { forest: 1, autumn: 0.9, pine: 0.7, meadow: 0.25, marsh: 0.3, city: 0.3 }, DARK = ['dusk', 'nightfall', 'night', 'deep', 'early'], BUGS = { meadow: 1, forest: 0.7, autumn: 0.5, marsh: 0.9, city: 0.5, coast: 0.3, desert: 0.25 };
 
 export function createCues(sound, { db, sim, view }) {
-  const r = dice(4211), T = db.trip, HEARTH = T.home?.stations?.find((s) => s.id === 'hearth')?.pos || [0, 1]; let wait = {}, beat = 0, far = 0, stepped = 0, rolled = 0, flash = 0, seaAt = 0, water = { river: 0, sea: 0, pan: 0 }, was = 'home';
+  const r = dice(4211), T = db.trip, HEARTH = T.home?.stations?.find((s) => s.id === 'hearth')?.pos || [0, 1]; const blow = drift(4219, 9); let now = 0, wait = {}, beat = 0, far = 0, stepped = 0, rolled = 0, flash = 0, seaAt = 0, water = { river: 0, sea: 0, pan: 0 }, was = 'home';
   const voice = (who, word, more = {}) => { const id = VOICES.includes(who) ? `${who}.${word}` : `any.${word}`; sound.play(id, { near: 9, gap: 0.5, ...more }); };
   const groupOf = (name) => sim.mode?.friends?.groups.find((g) => g.def.name === name || g.species === name);
   const unitKind = (id) => { const u = sim.mode?.field?.units.find((q) => q.id === id); return u?.group?.species || null; };
@@ -35,16 +39,16 @@ export function createCues(sound, { db, sim, view }) {
       case 'bolt': sound.play('strikeRod', { gap: 0.1 }); return;
       case 'splash': sound.play('waterBurst', { pos: at, gain: 0.7 }); return;
       case 'stone': sound.play('hitDull', { pos: at }); return;
-      case 'hit': if (e.damage < 0.5) return; if (e.by === 'you') { sound.play(e.glance ? 'hitDull' : 'hitMine', { pos: at, near: 14, rate: e.size > 1.8 ? 0.78 : e.size > 1 ? 0.9 : 1.05 }); if (e.match > 0) sound.play('hitGood', { pos: at, gap: 0.2, near: 14 }); } else sound.play(e.glance ? 'hitDull' : 'hitFriend', { pos: at, gap: 0.07, gain: e.by ? 1 : 0.7, rate: e.size > 1 ? 0.85 : 1.1 }); return;
+      case 'hit': if (e.damage < 0.5) return; const made = BODY[e.foe]; if (e.by === 'you') { if (made) sound.play(made, { pos: at, near: 14, gain: e.glance ? 0.6 : 1, rate: e.size > 1.8 ? 0.8 : e.size > 1 ? 0.92 : 1.05, gap: 0.06 }); sound.play(e.glance ? 'hitDull' : 'hitMine', { pos: at, near: 14, rate: e.size > 1.8 ? 0.78 : e.size > 1 ? 0.9 : 1.05 }); if (e.match > 0) sound.play('hitGood', { pos: at, gap: 0.2, near: 14 }); } else { if (made && r() < 0.4) sound.play(made, { pos: at, gain: 0.3, rate: 1.1, gap: 0.2 }); sound.play(e.glance ? 'hitDull' : 'hitFriend', { pos: at, gap: 0.07, gain: e.by ? 1 : 0.7, rate: e.size > 1 ? 0.85 : 1.1 }); } return;
       case 'meHurt': sound.play(e.slow ? 'meHurtSlow' : 'meHurt', { gain: e.slow ? 1 : Math.min(1.25, 0.65 + e.share * 5), gap: 0.12 }); return;
       case 'meMissed': case 'dodged': sound.play('meMissed', { gap: 0.3 }); return;
       case 'hurt': if (r() < 0.3) voice(unitKind(e.id), 'ouch', { pos: at, gap: 0.9 }); return;
       case 'felled': { const big = db.modes.foe[e.kind || e.foe]?.size || e.size || 0.5; if ((e.kind || e.foe) === 'nest') sound.play('nestBroken', { pos: at, near: 20, wet: 0.4 }); else sound.play(big > 1.7 ? 'slam' : 'felled', { pos: at, gain: big > 1.7 ? 0.7 : 1, rate: big > 1 ? 0.8 : 1.05 }); return; }
-      case 'broken': sound.play('clank', { pos: at, near: 12, gap: 0.3 }); sound.play('hitGood', { pos: at, near: 14, gap: 0.2 }); return; // stopped in the middle of its blow
+      case 'broken': sound.play('hitDull', { pos: at, near: 12, gap: 0.3 }); sound.play('hitGood', { pos: at, near: 14, gap: 0.2 }); return; // stopped in the middle of its blow
       case 'took': { const id = BURST[e.status]; if (id) sound.play(id, { pos: at, gain: 0.3, rate: 1.35, gap: 0.2 }); return; }
       case 'bigFelled': sound.play('felledBig', { pos: at, near: 30, wet: 0.5 }); sound.play('treasure', { after: 0.9, gain: 0.8 }); return;
       case 'toppled': sound.play('slam', { pos: at, near: 20 }); sound.play('hitGood', { after: 0.1 }); return;
-      case 'enraged': case 'woke': sound.play('roar', { pos: at, near: 24, wet: 0.4, gap: 2 }); return;
+      case 'enraged': case 'woke': sound.play(CRY[sim.mode?.field?.foes.find((f) => f.id === e.id)?.kind] === 'grind' ? 'grind' : 'roar', { pos: at, near: 24, wet: 0.4, gap: 2 }); return;
       case 'windup': { const c = CRY[e.foe], big = db.modes.foe[e.foe]?.big; if (c) sound.play(c, { pos: at, gap: big ? 1.6 : 0.5, gain: big ? 0.8 : 0.9, near: big ? 20 : 8, rate: e.foe === 'oozelet' ? 1.5 : 1 }); return; }
       case 'foeMove': if (e.look === 'fire') sound.play('fireBurst', { pos: at, near: e.big ? 18 : 8 }); else if (e.big) sound.play(e.kind === 'beam' ? 'strikeRod' : 'gust', { pos: at, near: 18 }); else sound.play('throw', { pos: at, gap: 0.12, rate: 0.8 }); return;
       case 'foeLand': case 'slam': case 'crashed': sound.play('slam', { pos: at, near: e.big ? 26 : 12, gain: e.big ? 1 : 0.7, rate: e.big ? 0.85 : 1.1, wet: 0.3 }); return;
@@ -102,8 +106,9 @@ export function createCues(sound, { db, sim, view }) {
 
     // The land
     if ((seaAt -= dt) <= 0) { seaAt = 0.35; if (trip) listen(eyes.pos); else water = { river: 0, sea: 0, pan: 0 }; }
-    const gust = sky ? clamp((sky.wind - 0.6) / 2) : 0.12; sound.loop('wind', 0.35 + 0.65 * gust + 0.3 * up, { ease: 2 }); sound.loop('gale', clamp((sky?.gale || 0) + storm * 0.6 + (sky?.dust || 0) * 0.5), { ease: 2.5 }); sound.loop('leaves', mix(TREES) * (0.35 + 0.65 * gust) * (up ? 0.3 : 1), { ease: 2 });
-    sound.loop('rain', rain, { ease: 2 }); sound.loop('sea', water.sea, { ease: 2 }); sound.loop('river', water.river, { pan: water.pan * 0.8, ease: 1 }); sound.loop('crickets', night ? mix(BUGS) * calm : 0, { ease: 4 }); sound.loop('cicadas', !night && sky?.hour === 'afternoon' ? mix(BUGS) * calm * 0.7 : 0, { ease: 5 }); sound.loop('gloom', trip ? clamp((M.gloom?.() || 0) * 1.25 - 0.3) : 0, { ease: 3 });
+    // Wind: none on a still day (0.7 to 1 in hours.js), all of it in a storm (3). It comes in gusts of several seconds, never evenly.
+    now += dt; const wind = sky ? clamp((sky.wind - 1) / 2) : 0, gust = wind * (0.45 + 1.1 * blow(now)), high = up * 0.25; sound.loop('wind', 0.06 + 0.94 * gust + high, { ease: 2 }); sound.loop('gale', clamp((sky?.gale || 0) + storm * 0.6 + (sky?.dust || 0) * 0.5) * (0.5 + blow(now * 1.3 + 40)), { ease: 2.5 }); sound.loop('leaves', mix(TREES) * (0.08 + 0.92 * clamp(gust * 1.4)) * (up ? 0.3 : 1), { ease: 2 });
+    sound.loop('rain', rain * (0.8 + 0.4 * blow(now * 0.6 + 90)), { ease: 2 }); sound.loop('sea', water.sea, { ease: 2 }); sound.loop('river', water.river, { pan: water.pan * 0.8, ease: 1 }); sound.loop('crickets', night ? mix(BUGS) * calm : 0, { ease: 4 }); sound.loop('cicadas', !night && sky?.hour === 'afternoon' ? mix(BUGS) * calm * 0.7 : 0, { ease: 5 }); sound.loop('gloom', trip ? clamp((M.gloom?.() || 0) * 1.25 - 0.3) : 0, { ease: 3 });
     // Fire close by: whatever burns, and the lamps of home.
     let fire = sim.yard ? sound.hear([HEARTH[0], 0, HEARTH[1]], 5).gain : 0; if (F) { for (const a of sim.zones) if (a.ttl > 0 && a.statusId === 'burning') fire = Math.max(fire, sound.hear(a.pos, 5).gain); let n = 0; for (const f of F.foes) if (f.status?.burning && !f.dead) n = Math.max(n, sound.hear(f.pos, 4).gain); fire = Math.max(fire, n * 0.6); } sound.loop('fire', fire, { ease: 0.4 });
     // Birds and others, each from somewhere around. They fall silent in a fight and in the rain.
@@ -113,8 +118,9 @@ export function createCues(sound, { db, sim, view }) {
 
     // The player: a ball that rolls. Faster is higher. Through grass and water it sounds like that.
     const v = Math.hypot(p.vel?.[0] || 0, p.vel?.[2] || 0), goes = !paused && p.state === 'active' && !drone && p.pos[1] < 0.15 ? clamp(v / 9) : 0, soft = p.sneak ? 0.3 : 1, deep = sim.ground ? waterAt(sim.ground, p.pos[0], p.pos[2]) : 0, grassy = trip && ['tallgrass', 'tallGrass', 'grass'].includes(sim.terrainAt(p.pos)?.id);
-    sound.loop('roll', deep > 0.1 ? 0 : goes * soft * (grassy ? 0.4 : 1), { rate: 0.7 + 0.75 * goes, ease: 0.15 }); sound.loop('motor', goes * soft * 0.8, { rate: 0.7 + 0.9 * goes, ease: 0.15 }); sound.loop('wade', deep > 0.1 ? 0.25 + goes : 0, { rate: 0.8 + 0.5 * goes, ease: 0.25 }); sound.loop('grass', grassy ? goes * soft : 0, { rate: 0.8 + 0.5 * goes, ease: 0.2 });
-    if (goes > 0.15 && (rolled += v * dt) > 2.6) { rolled = 0; if (deep < 0.1) sound.play('step', { gain: 0.6 * soft, gap: 0.1 }); }
+    const top = trip ? M.world.regions.at(p.pos[0], p.pos[2]).top : null, road = trip && goes ? M.world.roads.near(p.pos[0], p.pos[2], M.world.wide).road : null, under = road && top !== 'city' ? '' : GROUND[top] || '', floor = FLOORS.includes(under) ? under : '';
+    for (const f of FLOORS) sound.loop(`roll${f}`, deep > 0.1 || f !== floor ? 0 : goes * soft * (grassy ? 0.4 : 1), { rate: 0.7 + 0.75 * goes, ease: 0.15 }); sound.loop('motor', goes * soft * 0.8, { rate: 0.7 + 0.9 * goes, ease: 0.15 }); sound.loop('wade', deep > 0.1 ? 0.25 + goes : 0, { rate: 0.8 + 0.5 * goes, ease: 0.25 }); sound.loop('grass', grassy ? goes * soft : 0, { rate: 0.8 + 0.5 * goes, ease: 0.2 });
+    if (goes > 0.15 && (rolled += v * dt) > 2.6) { rolled = 0; if (deep < 0.1) sound.play(`step${under}`, { gain: soft, gap: 0.1 }); }
     sound.loop('drone', drone && !paused ? 0.7 : 0, { rate: 0.85 + 0.4 * clamp(drone ? Math.hypot(...M.drone.vel) / 30 : 0), ease: 0.4 });
     // Little health left: the heart is heard.
     const low = p.state === 'active' && out && p.rt.hp < p.rt.maxHp * 0.3; if (low && !paused && (beat -= dt) <= 0) { beat = 0.75 + (p.rt.hp / p.rt.maxHp) * 1.2; sound.play('heartbeat', { gain: 0.9 }); }

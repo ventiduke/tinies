@@ -1,13 +1,15 @@
-// Louder, quieter, silent: a small button in the corner and a slider in the pause menu. Every button of a menu clicks.
+// Louder, quieter, silent: a small button in the corner and three sliders in the pause menu. Every button of a menu clicks.
 
 import { h, button } from './parts.js';
 import { icon } from './icons.js';
 
-/** The slider for menus, as pieces of a row. `told` is called after a change. */
+const PARTS = [[null, 'Sound', 'How loud the game is', 'found'], ['effects', 'Effects', 'How loud steps, hits and voices are', 'hitMine'], ['ambience', 'Ambience', 'How loud wind, water and birds are', 'birdA']];
+/** The sliders for menus, as one row: everything, what somebody does, and the land. `told` is called after a change. */
 export function soundRow(sound, told = () => {}) {
-  const slide = h('input'); Object.assign(slide, { type: 'range', min: 0, max: 1, step: 0.05, value: sound.muted ? 0 : sound.level }); slide.setAttribute('aria-label', 'How loud the game is');
-  slide.addEventListener('input', () => { sound.level = Number(slide.value); told(); }); slide.addEventListener('change', () => sound.play('found'));
-  return [icon('sound'), h('span', '', 'Sound'), slide];
+  return h('div', 'row look-row sound-row', icon('sound'), PARTS.map(([id, name, what, sample]) => {
+    const slide = h('input'); Object.assign(slide, { type: 'range', min: 0, max: 1, step: 0.05, value: id ? sound.part(id) : sound.muted ? 0 : sound.level }); slide.setAttribute('aria-label', what); slide.title = what; slide.dataset.part = id || 'all';
+    slide.addEventListener('input', () => { if (id) sound.setPart(id, Number(slide.value)); else sound.level = Number(slide.value); told(); }); slide.addEventListener('change', () => sound.play(sample)); return h('label', '', h('span', '', name), slide);
+  }));
 }
 export function createSoundButton(root, sound) {
   const el = h('button'); el.id = 'sound-toggle'; el.type = 'button'; let shown = null;

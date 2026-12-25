@@ -53,7 +53,7 @@ async function trips() {
   await until(p, 'E at the gate opens it', () => tinies.campView.kind === 'gate'); await shot(p, 'gate');
   await p.click('[data-pack=marshWater]'); await p.click('#go-day');
   await until(p, 'out on a trip, with what was packed', () => tinies.sim.mode?.id === 'trip' && tinies.sim.mode.bag.items.length === 1 && tinies.sim.mode.time > 0.2); await shot(p, 'trip-day');
-  await key(p, 'KeyM'); await until(p, 'M pauses', () => tinies.campView.kind === 'pause'); const t = await p.evaluate(() => tinies.sim.mode.time); await frames(p, 8);
+  await key(p, 'KeyM'); await until(p, 'M pauses', () => tinies.campView.kind === 'pause'); say('effects and ambience have sliders of their own, and they are kept', await p.evaluate(() => { const s = document.querySelector('[data-part=ambience]'); s.value = 0.4; s.dispatchEvent(new Event('input')); const k = JSON.parse(localStorage['tinies.sound']); return k.ambience === 0.4 && k.effects === 0.7 && tinies.sound.part('ambience') === 0.4 && !!document.querySelector('[data-part=effects]'); })); const t = await p.evaluate(() => tinies.sim.mode.time); await frames(p, 8);
   say('nothing moves while it is paused', await p.evaluate((t) => tinies.sim.mode.time === t, t)); await key(p, 'Escape'); await until(p, 'and it goes on', (t) => tinies.sim.mode.time > t, t);
   await p.keyboard.down('KeyQ'); await p.waitForFunction(() => tinies.sim.player.aiming); await frames(p, 4); await p.keyboard.up('KeyQ'); await until(p, 'Q throws', () => tinies.sim.mode.bag.items.length === 0);
   await p.evaluate(() => { const m = tinies.sim.mode; tinies.game.godMode = true; m.bag.items.push({ kind: 'thing', id: 'heartstone', n: 1 }, { kind: 'creature', species: 'sparkMoth' }); tinies.sim.player.pos = [0, 0, -30]; }); await frames(p, 6); await p.evaluate(() => { tinies.sim.player.pos = [0, 0, -57]; });
@@ -249,8 +249,15 @@ async function saves() {
   const q = await open('', ['tinies.trip.v1', JSON.stringify({ version: 1, camp, journal })]); await until(q, 'a save with a stock of creatures becomes one of each', () => tinies.camp.animals.length === 2 && Object.values(tinies.camp.animals[1].known).some((k) => k.pure) && tinies.camp.pack.length === 3 && tinies.camp.party[0] === 2 && tinies.camp.hearth === 2); await q.context().close();
 }
 
+/** The page to listen on: something plays, before and now, and a mark is kept. */
+async function sounds() {
+  const context = await browser.newContext(), p = await context.newPage(); p.setDefaultTimeout(LONG); p.on('pageerror', (e) => bad.push(e.stack || e.message)); await p.goto(`${new URL('sounds.html', base)}`); await until(p, 'the listening page shows every sound', () => document.querySelectorAll('.row[id]').length > 150);
+  for (const [name, q] of [['before', ':not(.now)'], ['now', '.now']]) { await p.click(`#s-river .play${q}`); await until(p, `the river plays, ${name}`, () => listening.state().playing === 1 && listening.state().on === 'running'); }
+  await p.click('.scenes .now'); await until(p, 'and a whole scene', () => listening.state().playing === 1 && !document.querySelector('#s-river .on')); await p.click('#s-step .bad'); say('what is not good yet is kept', await p.evaluate(() => JSON.parse(localStorage['tinies.listening']).step === 'bad')); await context.close();
+}
+
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve, camera, touch, big, attacks, saves, wild, map, hunt, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);
