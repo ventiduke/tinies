@@ -7,7 +7,7 @@ import { badge, icon } from './icons.js';
 
 /** The keys of each way to fight. */
 export const KEYS = {
-  trip: [['F or click', 'attack'], ['Q', 'throw'], ['Wheel', 'choose what'], ['E', 'pick up'], ['R', 'drone'], ['1 2 3', 'call it, send it, its special thing'], ['4 5', 'what your staff can do'], ['Right-click', 'hold for all of these'], ['C', 'sneak'], ['Tab', 'map'], ['G', 'pin where you look'], ['Space', 'jump'], ['V, or Space in the air', 'the move of your staff'], ['Shift', 'dodge, hold to sprint'], ['Z', 'keep a foe in view']],
+  trip: [['F or click', 'attack'], ['Q', 'throw'], ['Wheel', 'choose what'], ['E', 'pick up'], ['R', 'drone'], ['1 2 3', 'call it, send it, its special thing'], ['4 5', 'what your staff can do'], ['Right-click', 'hold for all of these'], ['C', 'sneak'], ['T', 'let a friend change'], ['Tab', 'map'], ['G', 'pin where you look'], ['Space', 'jump'], ['V, or Space in the air', 'the move of your staff'], ['Shift', 'dodge, hold to sprint'], ['Z', 'keep a foe in view']],
   card: [['F or click', 'throw'], ['R', 'draw again'], ['V or right-click', 'attack'], ['Q', 'whistle them back'], ['WASD', 'walk'], ['Shift', 'sprint']],
   swarm: [['F or click', 'throw a group'], ['Q or wheel', 'next kind'], ['R', 'make more of this kind'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['E', 'pick up'], ['V', 'sweep']],
   friend: [['F or click', 'attack'], ['1 to 5', 'commands'], ['Right-click', 'hold for commands'], ['Z', 'grow'], ['X', 'split in two'], ['E', 'pick up']],

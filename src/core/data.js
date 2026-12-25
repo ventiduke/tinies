@@ -120,6 +120,7 @@ export function validate(db) {
       if (F.length !== M.parts + 1 || F.some((f, i) => i && (f.strength <= F[i - 1].strength || (i > 1 && (f.learn >= F[i - 1].learn || f.stones <= F[i - 1].stones))))) problems.push('mountain: every floor must be harder to reach than the one below, and stronger');
       if (!db.materials[M.lift]) problems.push('mountain: nothing lifts');
       for (const f of T.forms) if (f.knack && !M.tricks[f.knack.kind]) problems.push(`mountain: the knack of ${f.id} is not known`);
+      if (db.builds) for (const f of T.forms) { const c = db.builds.creature[f.of]; if (f.twist && c && ![...c.abilities, c.special].some((a) => a.kind === f.twist.on)) problems.push(`mountain: ${f.id} changes something a ${f.of} cannot do`); }
     }
     if (!(T.drone.fuzzy < T.drone.range)) problems.push('trip: the picture of the drone must break up before the end of its reach');
     for (const s of T.sites) { if (!db.terrains[s.id]) problems.push(`trip: unknown site ${s.id}`); for (const id of [...(s.day || []), ...(s.night || [])]) if (!T.friend[id]) problems.push(`trip: ${s.id} holds unknown ${id}`); }

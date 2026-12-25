@@ -7,13 +7,13 @@ import { createRng } from '../src/core/rng.js';
 import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
 import * as M from '../src/core/trip/mountain.js';
-import { bodyAt, friendDef, foodFor } from '../src/core/trip/friends.js';
+import { bodyAt, friendDef, foodFor, gainAt } from '../src/core/trip/friends.js';
+import { skillsOf } from '../src/core/trip/abilities.js';
 import { loadDb } from './helpers.js';
 
 const db = loadDb(), T = db.trip, P = db.mountain.pack, kinds = db.mountain.kinds.map((k) => k.id), EM = 'emberMite';
 const power = (species, key) => { const d = friendDef(db, species, `${species}/${key}`); return d.hp * d.damage * d.rate; }, avg = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 /** A trip with a pack: `pack` is evolutions, everyone in `party` starts at `start`. */
-db.trip.evolution = true; // it waits for now, but it still works
 function trip({ pack = [], party = [EM], start = 1, seed = 5 } = {}) {
   const camp = C.createCamp(db); camp.party = party.map((s) => (camp.animals.find((a) => a.species === s) || C.unlock(db, camp, s)).id); camp.staffs.oak = 3; for (const a of camp.animals) a.start = start; camp.pack = pack;
   const sim = createSim(db, { seed, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, {}); mode.field.foes.length = 0; mode.raidIn = 1e9;
@@ -66,31 +66,63 @@ test('the pack: ten cards, three of the same, plain ones fill it by themselves',
   assert.ok(C.unpack(camp, `${EM}/1320`)); assert.equal(camp.pack.length, 9); a.form = `${EM}/1410`; assert.ok(C.letGo(db, camp, a.id, '1410')); assert.equal(camp.pack.length, 6); assert.equal(a.form, null); assert.ok(!C.letGo(db, camp, a.id, '0600'));
 });
 
-test('on a trip everyone starts plain, chooses at every new level, and the same again is stronger', () => {
+test('on a trip everyone starts plain, chooses at every other level, and the same again is stronger', () => {
   const id = `${EM}/0060`, w = trip({ pack: [id, id, id] }), [g] = w.H.groups; w.camp.animals[0].form = id; assert.equal(g.def.form, null); assert.equal(g.def.path, 'split');
   w.grow(g, 2); for (let i = 0; i < 9 && !g.hand; i++) g.owed = 1, w.run(0.02); assert.equal(g.hand.length, P.shown); assert.deepEqual(w.H.offer(g), g.hand, 'the same cards until it has chosen'); assert.equal(w.H.bodies(g).length, 2);
   const u = w.F.units[0]; u.hp = u.max / 2; w.F.units[1].hp = w.F.units[1].max / 2; assert.ok(w.mode.act.choose(g, g.hand.indexOf(id)));
   assert.equal(g.def.form, id); assert.equal(g.def.path, 'grow'); w.run(0.1); assert.equal(w.H.bodies(g).length, 1, 'it takes the other path'); assert.ok(Math.abs(w.H.health(g) - 0.5) < 0.05, 'and is as hurt as before'); assert.ok(!g.out); assert.ok(w.sim.agents.some((a) => a.form === id));
-  const one = g.def.hp; w.grow(g, 3); for (let i = 0; i < 9 && !g.hand; i++) g.owed = 1, w.run(0.02); w.H.take(g, g.hand.indexOf(id)); assert.ok(Math.abs(g.def.hp / one - P.again) < 1e-6); assert.equal(g.cards, 2);
+  const one = g.def.hp; w.grow(g, 3); assert.ok(!g.hand && !g.owed, 'level 3 brings an ability instead'); w.grow(g, 4); for (let i = 0; i < 9 && !g.hand; i++) g.owed = 1, w.run(0.02); w.H.take(g, g.hand.indexOf(id)); assert.ok(Math.abs(g.def.hp / one - P.again) < 1e-6); assert.equal(g.cards, 2);
 });
 
 test('levels learned at home count, a level gained twice does not, and nobody is offered the cards of another', () => {
-  const w = trip({ pack: [`${EM}/0060`, `${EM}/0060`, `${EM}/0060`, 'puddleSlug/0600', 'puddleSlug/0600', 'puddleSlug/0600'], party: [EM, 'puddleSlug'], start: 3 }), [a, b] = w.H.groups; assert.equal(a.owed, 2); w.run(0.1);
+  const w = trip({ pack: [`${EM}/0060`, `${EM}/0060`, `${EM}/0060`, 'puddleSlug/0600', 'puddleSlug/0600', 'puddleSlug/0600'], party: [EM, 'puddleSlug'], start: 4 }), [a, b] = w.H.groups; assert.equal(a.owed, 2); w.run(0.1);
   for (const g of [a, b]) for (let n = 0; n < 3 && (g.hand || g.owed); n++) { for (const id of g.hand || []) assert.ok(!id || id.startsWith(g.species)); if (g.hand) w.H.take(g, Math.max(0, g.hand.findIndex(Boolean))); w.run(0.05); }
   assert.equal(a.owed + b.owed, 0); const u = trip({ pack: [`${EM}/0060`], start: 2 }), [g] = u.H.groups; g.owed = 0; g.hand = null; g.level = 1; u.grow(g, 2); assert.equal(g.owed, 0, 'it had that level before');
   const plain = trip({ start: 5 }); plain.run(0.1); assert.equal(plain.H.groups[0].hand, null, 'without a pack there is nothing to choose');
   const other = trip({ pack: ['puddleSlug/0600'], start: 5 }); other.run(0.1); assert.equal(other.H.groups[0].hand, null, 'cards of someone who stayed home');
 });
 
-test('every evolution can be played: all tricks work on every kind', () => {
-  for (const id of kinds) for (const key of [...M.kindOf(db, id).gems, ...M.kindOf(db, id).floors[4], ...M.kindOf(db, id).floors[2].slice(0, 4)]) {
-    const w = trip({ party: [id], pack: [`${id}/${key}`], start: 3 }), [g] = w.H.groups; w.run(0.05); if (!g.hand) continue; w.H.take(g, Math.max(0, g.hand.findIndex(Boolean))); const f = w.F.addFoe('shard', [w.sim.player.pos[0], 0, w.sim.player.pos[2] + 3]); f.hp = f.max = 1e5; for (const k of g.def.knacks) assert.ok(db.mountain.tricks[k.kind], k.kind); w.run(1.5);
-    for (const u of w.F.units) { assert.ok(Number.isFinite(u.hp) && u.armor < 1); w.F.hurtUnit(u, 1e9); } w.run(0.1);
+test('every evolution can be played: all tricks and twists work on every kind', () => {
+  for (const id of kinds) {
+    const k = M.kindOf(db, id), all = [...k.pures.slice(1), ...k.gems, ...k.floors[4], ...k.floors[2].slice(0, 4)].map((key) => `${id}/${key}`);
+    for (let n = 0; n < all.length; n += P.cards) { // ten cards to a trip, one after the other
+      const pack = all.slice(n, n + P.cards), w = trip({ party: [id], pack, start: 5 }), [g] = w.H.groups; w.run(0.05); const f = w.F.addFoe('shard', [w.sim.player.pos[0], 0, w.sim.player.pos[2] + 3]); f.hp = f.max = 1e5;
+      for (const card of pack) {
+        g.owed = 1; g.hand = [card]; assert.ok(w.H.take(g, 0)); assert.equal(g.def.form, card); for (const q of g.def.knacks) assert.ok(db.mountain.tricks[q.kind], q.kind); w.F.cooldowns.special = 0; w.F.command('special'); w.run(0.8);
+        for (const u of w.F.units) { assert.ok(Number.isFinite(u.hp) && (u.armor || 0) < 1); w.F.hurtUnit(u, 1e9); } w.run(0.1); if (g.out) w.H.feed(60);
+      }
+    }
   }
+});
+
+test('an evolution keeps its role, its three abilities and its special thing, and does one of them in its own way', () => {
+  for (const id of kinds) {
+    const k = M.kindOf(db, id), base = db.builds.creature[id], names = (d) => [d.role, d.special.name, ...d.abilities.map((a) => a.name)], changed = (d) => [...d.abilities, d.special].filter((a) => a.twist).map((a) => a.kind);
+    assert.equal(skillsOf(db, id), base); for (const key of k.floors.flat()) assert.deepEqual(names(skillsOf(db, id, M.evolution(db, `${id}/${key}`).twists)), names(base));
+    for (const i of [1, 2]) { const f = T.form[k.forms[i]], d = skillsOf(db, id, M.evolution(db, `${id}/${k.pures[i]}`).twists), a = [...d.abilities, d.special].find((x) => x.kind === f.twist.on); assert.deepEqual(changed(d), [f.twist.on], f.id); for (const [q, v] of Object.entries(f.twist.set)) assert.equal(a[q], v, `${f.id} ${q}`); }
+    assert.notEqual(T.form[k.forms[1]].twist.on, T.form[k.forms[2]].twist.on, `${id}: its two forms differ`); assert.equal(changed(skillsOf(db, id, M.evolution(db, `${id}/${k.gems[0]}`).twists)).length, 2, 'the best has both');
+  }
+  const half = skillsOf(db, EM, M.evolution(db, `${EM}/0330`).twists), base = db.builds.creature[EM]; assert.ok(half.special.radius > base.special.radius && half.special.radius < T.form.furnaceMite.twist.set.radius, 'from a third it is halfway there');
+});
+
+test('on a trip the change is there at once: four little bees instead of two', () => {
+  const w = trip({ party: ['bee'], pack: ['bee/0060'], start: 1 }), [g] = w.H.groups, small = () => w.F.units.filter((u) => u.minion && !u.dead).length; w.run(10); assert.equal(small(), 2);
+  g.owed = 1; g.hand = ['bee/0060']; w.H.take(g, 0); w.run(12); assert.equal(small(), 4); assert.equal(g.def.name, 'Honey Queen'); assert.equal(w.mode.abilities.of(g).learned, 1);
+});
+
+test('levels take turns: abilities at 1, 3 and 5, a choice at 2, 4 and 6', () => { assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => gainAt(db, n)), ['ability', 'card', 'ability', 'card', 'ability', 'card', null]); });
+
+test('something new from the wild calls the player to the stones, until they were there', () => {
+  const camp = C.createCamp(db); assert.equal(C.canShowNow(db, camp), false); camp.learn.fresh = true; assert.ok(C.canShowNow(db, camp)); assert.deepEqual(C.ideas(db, camp).stones, [1]); camp.stores = { basket: 2 }; assert.equal(C.canShowNow(db, camp), false, 'food teaches nothing');
 });
 
 test('an older save keeps every form it bought, and brings the worn one along', () => {
   const camp = C.createCamp(db); delete camp.pack; delete camp.learn; camp.animals[0] = { id: 1, species: EM, form: 'furnaceMite', forms: ['furnaceMite'], start: 2, best: 4, trips: 6 }; camp.seen = [EM, 'furnaceMite'];
   const c = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp, a = c.animals[0]; assert.deepEqual(a.known, { '0060': { pure: true } }); assert.equal(a.forms, undefined); assert.equal(a.form, `${EM}/0060`); assert.deepEqual(c.pack, Array(3).fill(`${EM}/0060`)); assert.ok(C.whyNotEvolve(db, c, 1, 'furnaceMite') === 'done');
   assert.deepEqual(C.loadCamp(C.saveCamp(c, createJournal()), db).camp, c, 'and the next time nothing changes');
+});
+
+test('what was found out before evolution slept is still there', () => {
+  const camp = C.createCamp(db); camp.animals[0].known = { '0060': { pure: true }, '1320': { from: '0600', find: 'ash' } }; camp.pack = [`${EM}/1320`]; camp.learn = { rolls: 9, fresh: true }; C.unlock(db, camp, 'bee');
+  const c = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp; assert.deepEqual(c.animals[0].known, camp.animals[0].known); assert.deepEqual(c.pack, camp.pack); assert.deepEqual(c.learn, camp.learn); assert.deepEqual(c.animals[1].known, {}); assert.ok(C.library(db, c.animals[1]).length === 1, 'and a bee from then can learn now');
 });

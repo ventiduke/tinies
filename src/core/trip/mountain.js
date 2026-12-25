@@ -98,11 +98,16 @@ export function evolution(db, id) {
   F.forEach((f, i) => { if (f?.knack) { if (gem || share[i] >= M.trick.all) add(f.knack.kind, 'all', f); else if (share[i] >= M.trick.some) add(f.knack.kind, 'some', f); } });
   // High up there is something nothing below has: the trick of another kind.
   if (floor >= M.trick.lendSome) { const own = F.map((f) => f?.knack?.kind), fits = Object.keys(M.tricks).filter((t) => !own.includes(t) && !(t === 'trail' && !status) && !(t === 'last' && path === 'grow')); add(fits[Math.floor(chanceOf(`${id} trick`) * fits.length)], floor >= M.trick.lendAll ? 'all' : 'some'); tricks[tricks.length - 1].lent = true; }
-  const out = { id, of: species, key, name: nameOf(db, species, key), floor, worth, pure, gem, share, top, mods, path, per, knacks: tricks, line: pure > 0 ? F[pure].line : pure === 0 ? base.does : tricks.length ? null : base.does, base: pure === 0 };
+  // And what the creature does itself is done in the way of its forms. From a third the change is halfway there.
+  const twists = F.flatMap((f, i) => (f?.twist && (gem || share[i] >= M.trick.twist) ? [{ ...f.twist, from: f.id, much: gem || share[i] >= M.trick.all ? 'all' : 'some' }] : []));
+  const out = { id, of: species, key, name: nameOf(db, species, key), floor, worth, pure, gem, share, top, mods, path, per, knacks: tricks, twists, line: pure > 0 ? F[pure].line : pure === 0 ? base.does : tricks.length ? null : base.does, base: pure === 0 };
   all.set(id, out); return out;
 }
 /** Its tricks in words: [{ text, weak, lent }]. */
 export const tricksOf = (db, e) => e.knacks.map((t) => ({ text: db.mountain.tricks[t.kind].does, weak: t.much === 'some', lent: !!t.lent }));
+
+/** What it does in a way of its own, in words: [{ on, icon, name, text, weak, level }]. `level` is when it learns that, null for its special thing. */
+export const twistsOf = (db, e) => e.twists.map((t) => { const c = db.builds.creature[e.of], i = c.abilities.findIndex((a) => a.kind === t.on), a = i < 0 ? c.special : c.abilities[i]; return { on: t.on, icon: a.icon, name: a.name, text: t.line, weak: t.much === 'some', level: i < 0 ? null : db.builds.learn[i] }; });
 
 /** What can be shown to a creature: the finds with something in them that pulls. */
 export const canShow = (db, id) => id === db.mountain.lift || (!!db.materials[id]?.composition && !db.trip.throwOf[id]?.food);

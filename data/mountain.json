@@ -9,36 +9,38 @@
     { "id": "puddleSlug", "at": ["M", "L", "N"], "forms": ["springSlug", "drizzleSlug"] },
     { "id": "frostSnail", "at": ["N", "M", "L"], "forms": ["glacierSnail", "rimeSnail"] },
     { "id": "pebbleback", "at": ["M", "N", "L"], "forms": ["bulwark", "rubblePup"] },
-    { "id": "slickBeetle", "at": ["M", "L", "N"], "forms": ["ramBeetle", "tarBeetle"] }
+    { "id": "slickBeetle", "at": ["M", "L", "N"], "forms": ["ramBeetle", "tarBeetle"] },
+    { "id": "bee", "at": ["S", "M", "N"], "forms": ["honeyQueen", "duskBee"] },
+    { "id": "fox", "at": ["L", "N", "M"], "forms": ["shadeFox", "burrowFox"] }
   ],
   "show": { "learn": 0.7, "steps": [[0.75, 0.18, 0.36], [0.2, 0.4, 0.65], [0.05, 0.75, 1]], "noise": 0.14, "up": { "S": 0.32, "L": 0.14 } },
   "floors": [
-    { "name": "Ground", "strength": 1.1 },
-    { "name": "Floor 1", "strength": 1.18, "stones": 1, "learn": 0.72, "hard": "Likely" },
-    { "name": "Floor 2", "strength": 1.27, "stones": 2, "learn": 0.55, "hard": "A good chance" },
-    { "name": "Floor 3", "strength": 1.37, "stones": 3, "learn": 0.4, "hard": "Hard" },
-    { "name": "Floor 4", "strength": 1.48, "stones": 4, "learn": 0.36, "hard": "Very hard" },
-    { "name": "Floor 5", "strength": 1.6, "stones": 5, "learn": 0.3, "hard": "Hardly ever" },
-    { "name": "The peak", "strength": 1.8, "stones": 6, "learn": 0.2, "hard": "Almost never" }
+    { "name": "Ground", "strength": 1.04 },
+    { "name": "Floor 1", "strength": 1.08, "stones": 1, "learn": 0.72, "hard": "Likely" },
+    { "name": "Floor 2", "strength": 1.13, "stones": 2, "learn": 0.55, "hard": "A good chance" },
+    { "name": "Floor 3", "strength": 1.18, "stones": 3, "learn": 0.4, "hard": "Hard" },
+    { "name": "Floor 4", "strength": 1.24, "stones": 4, "learn": 0.36, "hard": "Very hard" },
+    { "name": "Floor 5", "strength": 1.31, "stones": 5, "learn": 0.3, "hard": "Hardly ever" },
+    { "name": "The peak", "strength": 1.42, "stones": 6, "learn": 0.2, "hard": "Almost never" }
   ],
   "climb": { "from": 0.75, "to": 1.3, "noise": 0.09 },
   "worth": [
-    { "name": "A bit worse", "share": 0.24, "floor": -0.045, "gain": 0.94 },
+    { "name": "A bit worse", "share": 0.24, "floor": -0.045, "gain": 0.95 },
     { "name": "As expected", "share": 0.44, "floor": -0.02, "gain": 1 },
-    { "name": "Better", "share": 0.24, "floor": 0.02, "gain": 1.06 },
-    { "name": "Far better", "gain": 1.12 },
-    { "name": "Best of all three", "gain": 1.12 }
+    { "name": "Better", "share": 0.24, "floor": 0.02, "gain": 1.04 },
+    { "name": "Far better", "gain": 1.07 },
+    { "name": "Best of all three", "gain": 1.02 }
   ],
-  "trick": { "some": 0.16, "all": 0.65, "lendSome": 2, "lendAll": 4 },
+  "trick": { "twist": 0.3, "some": 0.16, "all": 0.65, "lendSome": 2, "lendAll": 4 },
   "tricks": {
     "burst": { "does": "Every few blows, a blast", "all": { "every": 4, "radius": 2.4, "damage": 1.2 }, "some": { "every": 5, "radius": 2, "damage": 0.7 } },
     "chain": { "does": "Its blows jump on to others", "all": { "jumps": 2, "reach": 4, "damage": 0.55 }, "some": { "jumps": 1, "reach": 3.5, "damage": 0.4 } },
     "trail": { "does": "Leaves a patch where it strikes", "all": { "every": 3.5, "radius": 1.7, "seconds": 6 }, "some": { "every": 6, "radius": 1.3, "seconds": 5 } },
     "last": { "does": "One that falls goes off", "all": { "radius": 2.2, "damage": 12 }, "some": { "radius": 2, "damage": 7 } },
-    "mend": { "does": "Mends you and its friends", "all": { "every": 3.5, "radius": 6, "heal": 0.06, "you": 2.5 }, "some": { "every": 5, "radius": 5, "heal": 0.04, "you": 1.5 } },
+    "mend": { "does": "Mends you and its friends", "all": { "every": 3.5, "radius": 6, "heal": 0.04, "you": 1.6 }, "some": { "every": 5, "radius": 5, "heal": 0.025, "you": 1 } },
     "guard": { "does": "Foes go for it first, and hardly dent it", "all": { "lure": 5, "armor": 0.4 }, "some": { "lure": 3, "armor": 0.25 } }
   },
-  "pack": { "cards": 10, "same": 3, "shown": 3, "from": 2, "every": 1, "again": 1.12 },
+  "pack": { "cards": 10, "same": 3, "shown": 3, "from": 2, "every": 2, "again": 1.08 },
   "words": {
     "one": { "N": ["Dim", "Hollow", "Void"], "L": ["Glinting", "Bright", "Sunlit"], "M": ["Firm", "Stout", "Massive"], "S": ["Lively", "Wild", "Spirited"] },
     "two": {

@@ -160,9 +160,9 @@ Going unnoticed slows the danger down, and hunters who come look around and leav
 
 The ground shows the reach of the staff, gold rings show whom a strike would hit (`F.wouldHit`). Large white numbers are yours, small coloured ones a friend's (`by` in the event `hit`). `meHurt` tells the screen that the player was hurt, how much and from where (`ui/hurtView.js`).
 
-## Evolution (waiting)
+## Evolution
 
-*Put away for now: `evolution` in `data/trip.json` is `false`, the changing stones sleep, and what was discovered stays in the save.*
+**In short:** bring finds home, show them to a friend at the changing stones, pack what it learned, and out on the trip it changes into it.
 
 ![The map at the changing stones](art/look/mountain-map.jpg)
 
@@ -171,29 +171,33 @@ and two bought with heartstones, once it has reached level 3. All the others hav
 
 - **Show it a find:** three tries. It learns nothing, or it lands on a field nearby, mostly towards what the find is made of. It keeps everything it knew.
 - **A field mixes the pures:** health, strength and speed, and their tricks. From a third of a pure the trick is there, but weaker. From two thirds it is whole.
+- **It stays who it is.** Role, abilities and special thing are kept. But each bought pure changes one of them, and so does everything with a third of it: a Furnace Mite's Fire leap
+  leaves the ground burning, a Honey Queen calls four little bees instead of three. The cards say which one, in green.
 - **Luck of its own:** some fields are a bit worse than expected, some far better, and **one on each floor is the best of all three**. A field beside that one glimmers.
 - **Every floor is harder to reach and stronger.** The way up is a heartstone, or a very lucky try:
 
 | Floor | Heartstones a time | A try works | Strength | More |
 |---|---|---|---|---|
-| Ground | finds only | 70% | x1.1 | 28 fields |
-| 1 | 1 | 72% | x1.18 | 21 |
-| 2 | 2 | 55% | x1.27 | 15. A trick borrowed from another kind, weaker |
-| 3 | 3 | 40% | x1.37 | 10 |
-| 4 | 4 | 36% | x1.48 | 6. The borrowed trick is whole |
-| 5 | 5 | 30% | x1.6 | 3 |
-| Peak | 6 | 20% | x1.8 | 1: the best there is |
+| Ground | finds only | 70% | x1.04 | 28 fields |
+| 1 | 1 | 72% | x1.08 | 21 |
+| 2 | 2 | 55% | x1.13 | 15. A trick borrowed from another kind, weaker |
+| 3 | 3 | 40% | x1.18 | 10 |
+| 4 | 4 | 36% | x1.24 | 6. The borrowed trick is whole |
+| 5 | 5 | 30% | x1.31 | 3 |
+| Peak | 6 | 20% | x1.42 | 1: the best there is |
 
-![Eight evolutions of each of the seven friends](art/look/mountain-looks.jpg)
+![Seven shapes of each of the nine friends](art/look/mountain-looks.jpg)
 
-*Left to right: five from the ground, then floors 3 and 4 and the peak. The coat shows the mix of pures, and gems, rings and a star show how high it is.*
+*Left to right: the three pures, then the ground, floor 2, floor 4 and the peak. The coat shows the mix of pures, and gems, rings and a star show how high it is. The last row is the fox again, by night.*
 
-**The pack.** Ten cards, at most three of the same. Plain ones fill the rest, and only heal. With every new level a friend draws three cards, at least one of them an evolution, that suit it, and you take one with C.
-It becomes that evolution. The same again makes it an eighth stronger, a different one changes it. At home everybody is plain again.
+**The pack.** Ten cards, at most three of the same. Plain ones fill the rest, and only heal. **Levels take turns:** at 1, 3 and 5 a friend learns an ability by itself, at 2, 4 and 6 it draws three cards, at least one of them an evolution that suits it, and you take one with **T**.
+It becomes that evolution. The same again makes it a little stronger, a different one changes it. At home everybody is plain again. The row of seven levels on the cards, in the pack and at the stables shows what comes when.
+
+**Finding it:** the stones glow, an arrow stands over them when there is something to show, and after a trip "Show Ember Mite the stone dust" comes first until something was learned. The gate shows the pack beside who comes along.
 
 ![Three cards, out on a trip](art/look/mountain-choose.jpg)
 
-Numbers: `data/mountain.json`. Rules: `src/core/trip/mountain.js` (the map), `camp.js` (what is known, the pack), `friends.js` (the cards out there).
+Numbers: `data/mountain.json`. Rules: `src/core/trip/mountain.js` (the map), `camp.js` (what is known, the pack), `friends.js` (the cards out there), what each pure changes: `twist` in `data/trip.json`. One switch turns it all off: `evolution` in `data/trip.json`.
 
 ## Home
 

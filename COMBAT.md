@@ -1,9 +1,9 @@
 # One creature, one staff: where combat and builds are going
 
 **Status, 2026-12-24: built.** The designer gave the go. Steps 1 to 5 are in the game, nine creatures and eight staffs. The designer has not played it yet: `data/builds.json` has the lists and numbers, `TRIP.md` ("One creature, one staff") says what there is.
-Step 6, evolution and the deck, is for later. This page keeps what was decided and why. Section 3 describes the game **before** the change.
+Evolution is back since 2026-12-25 (`DECISIONS.md`, B161 to B167). Abilities that must be drawn as cards (section 11) are still for later, and only after asking the designer. This page keeps what was decided and why. Section 3 describes the game **before** the change.
 
-It replaces "friends do most of the damage" (`DECISIONS.md`, B95), and evolution (`TRIP.md`, "Evolution") waits on the shelf.
+It replaces "friends do most of the damage" (`DECISIONS.md`, B95). How evolution fits in: `TRIP.md`, "Evolution".
 
 ## 1. What the designer decided
 
@@ -19,7 +19,7 @@ These are settled. Do not design around them.
 8. **Things must mix.** What a creature puts on foes should pair with the staff and with what is thrown. The designer's example: throw water, then strike with a lightning staff, and it shocks.
 9. **A state is neutral.** Burning, wet or frozen has no built-in bonus such as "burning foes take more damage". Whoever uses a state brings the link: a foe, a creature, the player, a place, a build, an action or an ability.
 10. **The five reactions stay for now:** shock, steam, explosion, poison cloud, shatter.
-11. **Evolution waits, and there is no deck.** You pick a creature, and it levels up by itself during a run.
+11. ~~Evolution waits, and there is no deck.~~ **Evolution is back** (2026-12-25, "I liked this system, so keep it"). A creature still learns its abilities by itself, at levels 1, 3 and 5. At 2, 4 and 6 you may change it. It keeps its role, abilities and special thing.
 
 They like **simple** frameworks and plain lists. Two earlier ideas were turned down as too procedural.
 
@@ -154,7 +154,7 @@ One pull request each, or more. A merge is a release, so every step must leave a
 
 **5. Sneaking** *(medium)*: hiding, stealing from a sleeping nest, the Fox and the Veil.
 
-**6. Later:** evolution and the deck, section 11.
+**6. Evolution (done)**, as it was, with what section 11 says about it. **Later:** abilities as cards. Ask the designer first.
 
 ## 9. How to check it
 
@@ -165,13 +165,14 @@ One pull request each, or more. A merge is a release, so every step must leave a
 
 ## 10. What to watch out for
 
-- **Finds lose a use at home** when evolution waits. Making staffs better has to be worth saving for.
 - **The player will be hit more.** In the scripts they ended nearly unhurt. If that stays, a support has nothing to mend.
 - **Training** at the stables lets a creature start at up to level 5. With abilities at levels 3 and 5 that would unlock all of them at once.
 - **Guards, heavy blows and orders** were balanced for friends who do the damage (B97 to B104). `tools/big.js` and `tools/raids.js` have to be looked at again in step 2.
 - **Friend from foe** must stay clear when a foe changes sides, by day and at night.
 
-## 11. Kept for later: evolution and the deck
+## 11. Kept for later: abilities as cards
+
+*Evolution itself is back in the game, and each one changes how a creature does its role. The rest of this section is not built. Ask the designer first.*
 
 The designer's idea, so that it is not lost:
 

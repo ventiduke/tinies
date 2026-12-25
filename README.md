@@ -17,7 +17,7 @@ much. What reaches the gate in your sack makes the next trip go further. If you 
 `TRIP.md` explains the whole idea.
 
 **In the wild:** WASD move, Shift dodges and runs while held, Space jumps, the mouse or arrow keys turn the camera. V, or Space again in the air,
-is the move of your staff. Z keeps a foe in view. C sneaks. Click or F
+is the move of your staff. Z keeps a foe in view. C sneaks. T lets a friend change when it can. Click or F
 strikes with the staff. Hold Q to aim and let go to throw what is chosen in the sack; the wheel chooses. 1 calls your friend, 2 sends it, 3 lets it do its special thing, 4 and 5 are what your staff can do. The right
 button, held, shows them all. R sends up the drone: fly ahead with the same keys, tag nests and finds with a click, R again comes back. E picks up, frees a creature or wakes the far ring. X drops what is chosen. M
 pauses, J opens the journal, H hides the keys.

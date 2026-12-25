@@ -12,7 +12,7 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 | **5** | The player is a robot | Medium | Cloud tries it in code first, Blender if that is not enough |
 | ~~6~~ | Evolution as discovery. **Done**, at the changing stones | Design first | |
 | ~~7~~ | The big review: hills and rivers, slower growth, clearer fights, careful throws. **Done**, see below | Large | |
-| **8** | One creature, one staff: roles, staffs that grow, mixing. Evolution waits meanwhile. **Read `COMBAT.md`.** The designer gave the go, see 9 | Large, in steps | Cloud, feel checked by the designer |
+| **8** | One creature, one staff: roles, staffs that grow, mixing. Evolution is back, see 11. **Read `COMBAT.md`.** The designer gave the go, see 9 | Large, in steps | Cloud, feel checked by the designer |
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
@@ -23,7 +23,8 @@ From the designer, after listening: "too cartoony, and too loud, above all the a
 1. **Sound, realistic and much quieter (done).** Every recipe made anew, each with a loudness that is measured; wind only when there is wind; sliders for effects and ambience;
    and a page to listen on: https://ventiduke.github.io/tinies/sounds.html. B157 to B160. **Open:** the designer listens there and marks what is not good yet.
    Once all is approved, `src/game/sound/before/` and the "Before" buttons can go.
-2. **Evolution, the pyramid** comes next.
+2. **Evolution, the pyramid (done).** Switched on again, with a key of its own (T), choices at levels 2, 4 and 6 between the abilities, evolutions for the bee and the fox, and each pure changes one ability. B161 to B167.
+   **Open:** the designer plays it. Is a choice at every second level enough? Is the change in how a friend fights clear to see? Abilities as cards (`COMBAT.md`, section 11) only after asking.
 
 ## 10. Clear fights, sound, goals, a forest and a city (2026-12-24)
 

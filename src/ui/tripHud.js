@@ -95,7 +95,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   return Object.assign((mode, { turn, slot }) => {
     const F = mode.field, p = sim.player.pos;
     // Friends: level, how full the next one is, how many there are, and how they are doing.
-    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'cards', mode.abilities.of(g).abilities.map(() => h('i'))), h('div', 'change', h('kbd', '', 'C'), 'Change'), h('div', 'doing'))));
+    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'cards', mode.abilities.of(g).abilities.map(() => h('i'))), h('div', 'change', h('kbd', '', 'T'), 'Change'), h('div', 'doing'))));
     mode.friends.groups.forEach((g, i) => {
       const e = who.children[i], list = mode.friends.bodies(g), hp = list.reduce((n, u) => n + Math.max(0, u.hp), 0), all = list.length * (list[0]?.max || 1), top = !g.out && g.level >= T.levels.most;
       setVar(e, '--k', top ? '1' : (g.out ? g.wake / T.levels.wake : g.xp / foodFor(db, g.level)).toFixed(3)); setText(e.children[1], g.out ? '0' : String(g.level)); setText(e.children[2], g.out ? 'Out cold. Feed it' : list.length > 1 ? `×${list.length}` : ''); setClass(e, 'weak', !g.out && hp / (all || 1) < 0.4);
@@ -191,8 +191,8 @@ export function tripWords(e, db, say) {
   else if (e.what === 'outCold') say(`${e.name} is out cold. Food wakes it`, 2.6);
   else if (e.what === 'learned') say(`${e.name} learned ${e.ability}. ${e.line}`, 4.6);
   else if (e.what === 'nobody') say('Nobody close enough', 1);
-  else if (e.what === 'choose') say(`${e.name} can change. Press C`, 2.4);
-  else if (e.what === 'evolved') say(e.cards > 1 ? `${e.name}, stronger than before` : e.name, 2.2);
+  else if (e.what === 'choose') say(`${e.name} can change. Press T`, 3);
+  else if (e.what === 'evolved') say(e.same ? `${e.name}, stronger than before` : e.twist ? `${e.name}. ${e.twist.name}: ${e.twist.text.charAt(0).toLowerCase()}${e.twist.text.slice(1)}` : e.name, e.twist ? 4 : 2.2);
   else if (e.what === 'plainCards') say(`${e.name} catches its breath`, 2);
   else if (e.what === 'awake') say(`${e.name} is back on its feet`, 2);
   else if (e.what === 'stolen') say(e.got === 'creature' ? `The ${e.name} is free. Quick, before they notice` : 'A heartstone. Quick, before they notice', 2.6);

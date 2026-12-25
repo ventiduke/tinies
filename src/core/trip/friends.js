@@ -2,11 +2,12 @@
 // is also its health: one that grows shrinks a level when it is beaten down, one that splits loses a
 // body. Nothing comes back by itself. Food is shared out, heals first, and what is left over counts
 // towards the next level. With no level left to lose a friend is out cold until it has eaten enough.
-// Everyone goes out plain. At a new level a friend may be offered cards from the pack: evolutions
+// Everyone goes out plain. At levels 1, 3 and 5 it learns an ability (abilities.js), at 2, 4 and 6 it is offered cards from the pack: evolutions
 // (mountain.js), which can take the other path and have knacks, or plain ones, which only heal it.
 
-import { evolution, idOf } from './mountain.js';
+import { evolution, idOf, twistsOf } from './mountain.js';
 
+const PLAIN = [];
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 /** A friend's numbers with those of its evolution worked in. `form` is an evolution, a form of data/trip.json, or null.
@@ -14,7 +15,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 export function friendDef(db, species, form = null, cards = 1) {
   const base = db.trip.friend[species], id = idOf(db, species, form), E = id && evolution(db, id), m = E?.mods || {}, more = E ? db.mountain.pack.again ** (cards - 1) : 1;
   return {
-    ...base, name: E?.name || db.species[species].name, form: id, path: E?.path || base.path, per: E?.per || 1, knacks: E?.knacks || [], does: E ? E.line || '' : base.does, floor: E?.floor || 0,
+    ...base, name: E?.name || db.species[species].name, form: id, path: E?.path || base.path, per: E?.per || 1, knacks: E?.knacks || [], twists: E?.twists || PLAIN, does: E ? E.line || '' : base.does, floor: E?.floor || 0,
     hp: base.hp * (m.hp || 1) * more, damage: base.damage * (m.damage || 1) * more, rate: base.rate * (m.rate || 1), speed: base.speed * (m.speed || 1), scale: (m.size || 1) * (1 + 0.05 * (cards - 1)),
     status: base.status !== undefined ? base.status : db.modes.kind[base.like].status, smash: base.smash !== undefined ? base.smash : !!db.modes.kind[base.like].smash,
   };
@@ -26,6 +27,8 @@ export function bodyAt(db, def, level) {
 }
 /** The level a number of bodies stands for. */
 export const levelOf = (def, bodies) => 1 + Math.ceil((bodies - 1) / def.per);
+/** What a level brings: 'ability' (data/builds.json), 'card' (a choice from the pack), or null. */
+export const gainAt = (db, level) => { const P = db.mountain?.pack; return db.builds.learn.includes(level) ? 'ability' : P && level >= P.from && (level - P.from) % P.every === 0 ? 'card' : null; };
 export const foodFor = (db, level) => db.trip.levels.first + db.trip.levels.step * (level - 1);
 
 /** `pack` is the evolutions that were packed. Plain cards fill it up. */
@@ -55,13 +58,13 @@ export function createFriends(sim, F, party, rest = null, pack = []) {
   const fits = (g, id) => !id || id.startsWith(`${g.species}/`), any = (g) => deck.some((id) => id && fits(g, id));
   /** Another evolution, in the middle of it all. It keeps its level and how healthy it was. */
   function become(g, form) {
-    const old = mine(g), health = old.length ? old.reduce((n, u) => n + u.hp / u.max, 0) / old.length : 1, at = old[0]?.pos || beside();
+    const same = g.def.form === form, old = mine(g), health = old.length ? old.reduce((n, u) => n + u.hp / u.max, 0) / old.length : 1, at = old[0]?.pos || beside();
     g.cards += 1; g.def = friendDef(db, g.species, form, g.cards);
     const d = g.def, s = numbers(g), want = bodyAt(db, d, g.level).count;
     old.slice(want).forEach((u) => { u.dead = true; });
     for (const u of old.slice(0, want)) { Object.assign(u, { rate: d.rate, speed: d.speed, who: d.name, blows: 0, knackIn: 0, ...s, hp: s.max * health }); u.agent.form = d.form; u.agent.card = { ...u.agent.card, name: d.name }; }
     if (old.length) for (let i = old.length; i < want; i++) join(g, [at[0] + sim.rng.range(-0.7, 0.7), 0, at[2] + sim.rng.range(-0.7, 0.7)], health);
-    F.say('evolved', { pos: at.slice(), name: d.name, species: g.species, form: d.form, floor: d.floor, cards: g.cards, status: d.status, radius: L.nova.radius });
+    F.say('evolved', { pos: at.slice(), name: d.name, species: g.species, form: d.form, floor: d.floor, cards: g.cards, same, twist: (!same && twistsOf(db, evolution(db, form)).find((t) => (t.level || 1) <= g.best)) || null, status: d.status, radius: L.nova.radius });
   }
   /** What a friend can choose from, the same until it has chosen: a few cards, null for a plain one. Null if it has no choice to make. */
   function offer(g) {
@@ -166,15 +169,15 @@ export function createFriends(sim, F, party, rest = null, pack = []) {
       if (luck) choosing();
       if (rested > 0 && (rested -= dt) <= 0) { for (const g of groups) { const { damage } = numbers(g); for (const u of mine(g)) u.damage = damage; } F.say('restOver'); }
       for (const g of groups) {
-        const k = g.def.knacks.find((q) => q.kind === 'mend');
-        for (const u of mine(g)) {
+        const k = g.def.knacks.find((q) => q.kind === 'mend'), all = mine(g), part = 1 / all.length; // several small ones mend no more than one
+        for (const u of all) {
           u.knackIn = Math.max(0, (u.knackIn || 0) - dt);
           u.safe = Math.max(0, (u.safe || 0) - dt);
           if (k && (u.mendIn = Math.max(0, (u.mendIn || 0) - dt)) <= 0) {
             const near = F.units.filter((o) => !o.dead && o.hp < o.max && d2(o.pos, u.pos) <= k.radius), p = sim.player, me = p.rt.hp < p.rt.maxHp && d2(p.pos, u.pos) <= k.radius;
             if (!near.length && !me) continue;
-            u.mendIn = k.every; for (const o of near) { o.hp = Math.min(o.max, o.hp + o.max * k.heal * (1 + 0.15 * (g.level - 1))); F.say('mended', { pos: [o.pos[0], o.size, o.pos[2]] }); }
-            if (me) { p.rt.hp = Math.min(p.rt.maxHp, p.rt.hp + k.you); F.say('mended', { pos: [p.pos[0], 1, p.pos[2]] }); }
+            u.mendIn = k.every; for (const o of near) { o.hp = Math.min(o.max, o.hp + o.max * k.heal * part * (1 + 0.15 * (g.level - 1))); F.say('mended', { pos: [o.pos[0], o.size, o.pos[2]] }); }
+            if (me) { p.rt.hp = Math.min(p.rt.maxHp, p.rt.hp + k.you * part); F.say('mended', { pos: [p.pos[0], 1, p.pos[2]] }); }
           }
         }
       }

@@ -3,6 +3,7 @@
 
 import * as C from '../core/trip/camp.js';
 import * as M from '../core/trip/mountain.js';
+import { gainAt } from '../core/trip/friends.js';
 import { FUNDS, FUND_COLORS } from '../core/vec.js';
 import { h, button, materialPicture, scroller } from './parts.js';
 import { icon } from './icons.js';
@@ -25,7 +26,15 @@ export function createMountainView(o) {
   /** How it compares with the plain creature: the mark in the middle is as strong as that. */
   const bars = (e) => h('div', 'evo-bars', [['Health', e.mods.hp], ['Strength', e.mods.damage * e.mods.rate], ['Speed', e.mods.speed]].map(([name, v]) => { const b = h('i'); b.style.setProperty('--v', `${Math.max(4, Math.min(100, 25 * v))}%`); return h('div', '', h('span', '', name), b, h('b', v < 0.995 ? 'less' : v > 1.005 ? 'more' : '', percent(v))); }));
   const PATH = { grow: ['grow', 'Grows bigger with every level'], split: ['multiply', 'One more of them with every level'] };
-  const tricks = (e) => h('div', 'evo-tricks', h('span', '', icon(PATH[e.path][0]), e.per > 1 ? 'Two more of them with every level' : PATH[e.path][1]), M.tricksOf(db, e).map((t) => h('span', t.lent ? 'lent' : '', icon(t.lent ? 'star' : 'trick'), t.text, t.weak ? h('small', '', 'a little') : null)));
+  /** What it does in a way of its own comes first. `level` is the friend's, so that it is clear when that starts. */
+  const twists = (e, level = 1) => M.twistsOf(db, e).map((t) => h('span', 'twist', icon(t.icon), h('span', '', h('b', '', t.name), ` ${t.text}`, t.weak ? h('small', '', 'a little') : null, t.level > level ? h('small', '', `from level ${t.level}`) : null)));
+  /** What every level brings: abilities by themselves, and in between a choice from the pack. */
+  function ladder(species, now = 0) {
+    const A = db.builds.creature[species].abilities, L = db.builds.learn;
+    const el = h('div', 'ladder', Array.from({ length: T.levels.most }, (_, i) => { const n = i + 1, what = gainAt(db, n), a = what === 'ability' ? A[L.indexOf(n)] : null, e = h('span', `${what || 'top'} ${n <= now ? 'had' : ''} ${n === now ? 'now' : ''}`, h('b', '', String(n)), icon(a ? a.icon : what === 'card' ? 'card' : 'grow'), h('i', '', a ? a.name : what === 'card' ? 'Change' : 'Stronger')); if (a) e.title = a.line; return e; }));
+    el.setAttribute('aria-label', 'What each level brings'); return el;
+  }
+  const tricks = (e, level) => h('div', 'evo-tricks', twists(e, level), h('span', '', icon(PATH[e.path][0]), e.per > 1 ? 'Two more of them with every level' : PATH[e.path][1]), M.tricksOf(db, e).map((t) => h('span', t.lent ? 'lent' : '', icon(t.lent ? 'star' : 'trick'), t.text, t.weak ? h('small', '', 'a little') : null)));
 
   // ---- The changing stones: the map -------------------------------------------------------------------
   const spot = (k, n, whole = N) => [0, 1].map((c) => k.at.reduce((a, i, j) => a + (n[i] / whole) * CORNERS[j][c], 0) + (n[k.up] / whole) * MID[c]);
@@ -103,12 +112,12 @@ export function createMountainView(o) {
       }))) : null, h('div', 'row', go, find ? h('span', 'hint', results ? `${c.stores[find] || 0} left` : 'Three tries. It forgets nothing.') : null));
   }
   function stones(picked) {
-    const c = o.camp(), list = C.residents(c), a = list.find((x) => x.id === picked) || list.find((x) => c.party.includes(x.id)) || list[0]; c.learn.fresh = false;
+    const c = o.camp(), all = C.residents(c), list = all.filter((x) => M.kindOf(db, x.species)), a = list.find((x) => x.id === picked) || list.find((x) => c.party.includes(x.id)) || list[0]; c.learn.fresh = false;
     if (who !== a.id) { who = a.id; results = null; find = null; chosen[a.species] ??= M.kindOf(db, a.species).pures[0]; floor = M.floorOf(db, a.species, chosen[a.species]); }
     if (!C.knows(db, a, chosen[a.species]) && !(M.pureAt(db, a.species, chosen[a.species]) > 0)) chosen[a.species] = M.kindOf(db, a.species).pures[0];
     const can = choices(a), s = o.sheet('Changing stones', 'Show a creature what you found, and it may learn a new shape.', 'wide', { mark: 'stones', aside: button([icon('card'), `The pack: ${c.pack.length} of ${W.pack.cards}`], () => o.go('pack'), 'to-pack', { topack: '' }) });
     s.body.classList.add('evo-body');
-    s.body.append(scroller('kinds', 'evo-kinds', list.map((x) => { const b = h('button', `wear ${x === a ? 'on' : ''}`, o.face(x.species, null), h('span', '', db.species[x.species].name)); b.type = 'button'; b.dataset.kind = x.species; b.addEventListener('click', () => o.pick(x.id)); return b; })), floors(a, can.up), h('div', 'evo-well', map(a)),
+    s.body.append(scroller('kinds', 'evo-kinds', all.map((x) => { const can = list.includes(x), b = h('button', `wear ${x === a ? 'on' : ''}`, o.face(x.species, null), h('span', '', db.species[x.species].name, can ? null : h('small', '', 'Keeps its shape'))); b.type = 'button'; b.disabled = !can; b.dataset.kind = x.species; b.addEventListener('click', () => o.pick(x.id)); return b; })), floors(a, can.up), h('div', 'evo-well', map(a)),
       scroller('evo-side', 'evo-side', card(a), showing(a, can)));
     return s.el;
   }
@@ -125,16 +134,18 @@ export function createMountainView(o) {
     const shelves = [...coming, ...rest].map((a) => { const list = Object.keys(a.known).sort(best(a.species)); return list.length ? [h('h4', '', db.species[a.species].name, coming.includes(a) ? h('small', '', 'comes along') : h('small', 'stays', 'stays home')), h('div', 'tiles evo-shelf', list.map((key) => { const id = `${a.species}/${key}`, no = C.whyNotPack(db, c, a.id, key), n = C.packed(c, id), e = M.evolution(db, id), t = evoTile(a.species, id, e.pure >= 0 ? 'Pure' : W.worth[e.worth].name); t.append(dots(n, P.same)); t.disabled = !!no; t.title = no === 'same' ? 'All three are in the pack' : no === 'full' ? 'The pack is full' : `Put one ${e.name} in the pack`; t.dataset.add = id; t.addEventListener('click', () => { C.packEvolution(db, c, a.id, key); o.changed(); }); return t; }))] : []; }).flat();
     const home = (id) => !coming.some((a) => a.species === id.split('/')[0]), order = c.pack.slice().sort((x, y) => (home(x) ? 1 : 0) - (home(y) ? 1 : 0) || (x < y ? -1 : 1));
     const slots = Array.from({ length: P.cards }, (_, i) => { const id = order[i]; if (!id) return h('span', 'tile room', 'Plain'); const t = evoTile(id.split('/')[0], id, home(id) ? 'Stays home' : null, home(id) ? 'gone' : ''); t.dataset.out = id; t.dataset.nth = i; t.title = `Take ${M.evolution(db, id).name} out`; t.addEventListener('click', () => { C.unpack(c, id); o.changed(); }); return t; });
-    const how = [['grow', P.every > 1 ? `Every ${P.every} levels a friend can change.` : 'With every level a friend can change.'], ['card', `It draws ${P.shown} cards that suit it, and you take one.`], ['star', 'The same one again makes it stronger.']];
+    const how = [['card', `At levels ${[1, 2, 3, 4, 5, 6, 7].filter((n) => gainAt(db, n) === 'card').join(', ').replace(/, (\d)$/, ' and $1')} it draws ${P.shown} cards, and you take one.`], ['star', 'The same one again makes it stronger.'], ['paw', 'Its abilities stay, whatever it becomes.']];
     s.body.append(scroller('shelves', 'side about-side', h('h3', '', 'What they learned'), shelves.length ? h('p', 'hint', `Click one to pack it, up to ${P.same} of the same.`) : h('p', 'hint', 'Nobody has learned anything yet. Show them something you found at the changing stones.'), ...shelves),
-      h('div', 'side', h('h3', '', 'In the pack', h('small', '', `${c.pack.length} of ${P.cards}`)), h('p', 'hint', 'Click one to take it out. Plain cards fill the free places, and only heal.'), h('div', 'evo-slots', slots), h('ol', 'how', how.map(([mark, words]) => h('li', '', icon(mark), words))),
+      h('div', 'side', h('h3', '', 'In the pack', h('small', '', `${c.pack.length} of ${P.cards}`)), h('p', 'hint', 'Click one to take it out. Plain cards fill the free places, and only heal.'), h('div', 'evo-slots', slots), h('ol', 'how', how.map(([mark, words]) => h('li', '', icon(mark), words))), coming[0] ? ladder(coming[0].species) : null,
         h('div', 'row pack-foot', shelves.length ? button([icon('gate'), 'To the gate'], () => o.go('gate'), 'main', { togate: '' }) : null, button([icon('stones'), 'To the changing stones'], () => o.go('stones'), shelves.length ? '' : 'main', { tostones: '' }))));
     return s.el;
   }
-  /** What of the pack comes along, for the gate. */
+  /** What of the pack comes along, for the gate: small, in the head of the panel, so that it shows on every screen. */
   function strip() {
     const c = o.camp(), mine = c.pack.filter((id) => c.party.some((x) => C.animalOf(c, x)?.species === id.split('/')[0])).sort(), any = c.animals.some((a) => Object.keys(a.known).length);
-    return h('div', 'evo-strip', h('div', '', h('b', '', 'The pack'), h('div', 'strip', mine.length ? mine.map((id) => { const f = o.face(id.split('/')[0], id); f.title = M.evolution(db, id).name; return f; }) : h('span', 'hint', any ? 'Nothing for them in it. They will stay plain.' : 'No evolutions yet. Learn some at the changing stones.'))), any ? button('Change the pack', () => o.go('pack'), mine.length ? '' : 'can', { openpack: '' }) : null);
+    const kinds = [...new Set(mine)], faces = kinds.slice(0, 3).map((id) => { const n = mine.filter((x) => x === id).length, f = o.face(id.split('/')[0], id); f.append(h('b', '', `×${n}`)); f.title = `${M.evolution(db, id).name}, ${n} in the pack`; return f; });
+    const b = button([icon('card'), h('span', '', mine.length ? 'Pack' : any ? 'Pack evolutions' : 'Learn evolutions'), ...faces, kinds.length > 3 ? h('small', '', `+${kinds.length - 3}`) : null], () => o.go(any ? 'pack' : 'stones'), `evo-strip ${!mine.length && any ? 'can' : ''}`, { openpack: '' });
+    b.title = mine.length ? 'What they can change into. Click to change the pack' : any ? 'Nothing for them in the pack. They will stay plain' : 'Show them something you found, at the changing stones'; return b;
   }
 
   // ---- Out there: which card to take --------------------------------------------------------------------
@@ -142,12 +153,12 @@ export function createMountainView(o) {
   function take(i) { const g = next(), m = o.trip(); if (!g || i >= g.hand.length) return; m.act.choose(g, i); if (next()) o.render(); else o.close(); }
   function choose() {
     const g = next(); if (!g) return null;
-    const now = g.def.form, s = o.sheet(`${g.def.name}, level ${g.level}`, 'Take one card. The world waits. Esc to choose later, with C.', 'medium', { mark: 'card' }); s.body.classList.add('evo-choose'); s.el.dataset.panel = 'choose';
+    const now = g.def.form, s = o.sheet(`${g.def.name}, level ${g.level}`, 'Take one card. The world waits. Esc to choose later, with T.', 'medium', { mark: 'card' }); s.body.classList.add('evo-choose'); s.el.dataset.panel = 'choose';
     s.body.append(...g.hand.map((id, i) => {
-      const e = id && M.evolution(db, id), again = id && id === now, b = h('button', `evo-pick ${again ? 'again' : ''}`, o.face(g.species, id || now), h('kbd', '', String(i + 1)), h('b', 'called', e ? e.name : 'Stay as it is'), ...(e ? [again ? h('span', 'tag w4', 'The same again') : tag(e), again ? h('p', '', `${Math.round((W.pack.again - 1) * 100)}% more health and strength.`) : bars(e), again ? null : tricks(e)] : [h('p', '', 'A plain card. Nothing changes.')]));
+      const e = id && M.evolution(db, id), again = id && id === now, b = h('button', `evo-pick ${again ? 'again' : ''}`, o.face(g.species, id || now), h('kbd', '', String(i + 1)), h('b', 'called', e ? e.name : 'Stay as it is'), ...(e ? [again ? h('span', 'tag w4', 'The same again') : tag(e), again ? h('p', '', `${Math.round((W.pack.again - 1) * 100)}% more health and strength.`) : bars(e), again ? null : tricks(e, g.best)] : [h('p', '', 'A plain card. Nothing changes.')]));
       b.type = 'button'; b.dataset.take = i; b.addEventListener('click', () => take(i)); return b;
-    }));
+    }), h('div', 'evo-foot', ladder(g.species, g.level), h('p', 'hint', `It stays a ${db.builds.role[db.builds.creature[g.species].role].name.toLowerCase()} and keeps every ability, whatever you take.`)));
     return s.el;
   }
-  return { stones, pack, strip, choose, take, canChoose: () => !!next() };
+  return { stones, pack, strip, choose, take, ladder, canChoose: () => !!next() };
 }
