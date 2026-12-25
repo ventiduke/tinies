@@ -285,7 +285,7 @@ export function createCampView(parent, ctx) {
     const ask = erase ? h('div', 'row ask', h('span', '', 'Give up? The sack is lost, as in a fall.'), button('Give up', () => { erase = false; close(); ctx.onGiveUp(); }, 'danger', { giveup: '' }), button('Stay', () => { erase = false; render(); }, '', { stay: '' })) : h('div', 'row', button('Go on', close, 'main', { goon: '' }), button('Give up', () => { erase = true; render(); }, 'quiet', { giveup: '' }));
     const L = ctx.look(), slide = h('input'); Object.assign(slide, { type: 'range', min: 0.4, max: 2.4, step: 0.1, value: L.speed }); slide.setAttribute('aria-label', 'How fast the camera turns'); slide.addEventListener('input', () => ctx.look({ speed: Number(slide.value) }));
     const flip = button(L.invert ? 'Up is down: on' : 'Up is down: off', () => { ctx.look({ invert: !L.invert }); render(); }, 'quiet', { invert: '' });
-    s.body.append(h('div', 'keys all', keys.map(([k, what]) => h('div', '', h('kbd', '', k), h('span', '', what)))), h('div', 'row look-row', h('span', '', 'Camera speed'), slide, flip, ...soundRow(ctx.sound, ctx.onSound)), ask);
+    s.body.append(h('div', 'keys all', keys.map(([k, what]) => h('div', '', h('kbd', '', k), h('span', '', what)))), soundRow(ctx.sound, ctx.onSound), ask); if (!erase) ask.append(h('div', 'row look-row turns', h('span', '', 'Camera speed'), slide, flip));
     return s.el;
   }
 

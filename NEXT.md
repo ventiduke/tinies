@@ -16,12 +16,21 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
+## 11. Realistic sound, and evolution back (2026-12-24)
+
+From the designer, after listening: "too cartoony, and too loud, above all the ambience". And evolution should come back as it was. Two releases:
+
+1. **Sound, realistic and much quieter (done).** Every recipe made anew, each with a loudness that is measured; wind only when there is wind; sliders for effects and ambience;
+   and a page to listen on: https://ventiduke.github.io/tinies/sounds.html. B157 to B160. **Open:** the designer listens there and marks what is not good yet.
+   Once all is approved, `src/game/sound/before/` and the "Before" buttons can go.
+2. **Evolution, the pyramid** comes next.
+
 ## 10. Clear fights, sound, goals, a forest and a city (2026-12-24)
 
 From the designer, after playing: "getting better", but it is hard to see the reach of the staff, who does the damage and when one is hurt; the fox and quiet play do not work yet; there is no sound; what are we out there to find; and whole forests and ruined cities to walk through. Four releases:
 
 1. **Clear fights and quiet play (done).** B136 to B141.
-2. **Sound (done)**, made in code: `SOUND.md`. B142 to B144.
+2. **Sound (done)**, made in code: `SOUND.md`. B142 to B144. Made anew as section 11 says.
 3. **Goals (done):** 23 treasures with effects that last, things to set out for, chests, falling stars, and more to win the longer one stays out. B150 to B156.
 4. **A whole forest and a large ruined city (done).** B145 to B149. The city lies next to home, on the side of the desert.
 

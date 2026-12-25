@@ -327,7 +327,7 @@ em.gift { flex-wrap: wrap; } em.gift > span { display: inline-flex; align-items:
 @media (max-height: 600px) { .sheet:has(.set-out) { padding-top: 12px; padding-bottom: 12px; gap: 9px; } .sheet:has(.set-out) .head-words p { display: none; } .set-out { gap: 9px; } .set-out .step-well { padding: 8px 14px 10px; gap: 7px; } .set-out .ways > * { min-height: 0; height: 62px; } .set-out .ways > * svg.scene { height: 100%; } }
 
 /* The pause menu: keys in two columns, so that "Go on" is always in view */
-.sheet.pause { width: min(900px, 94vw); } .sheet.pause .keys.all { grid-template-columns: 1fr 1fr; gap: 7px 26px; } .look-row { flex-wrap: wrap; } .look-row > .icon { font-size: 18px; margin-left: 14px; }
+.sheet.pause { width: min(900px, 94vw); } .sheet.pause .keys.all { grid-template-columns: 1fr 1fr; gap: 7px 26px; } .look-row { flex-wrap: wrap; } .look-row.turns { margin-left: auto; } .sound-row > .icon { font-size: 18px; } .sound-row label { display: flex; align-items: center; gap: 10px; } .sound-row input[type=range] { width: 150px; } .sound-row label + label { margin-left: 10px; }
 
 /* Treasures (data/treasures.json): on the shelf, at the gate and after a trip. And what a trip is for */
 .portrait.gem { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--dom) 55%, #fff6e0), color-mix(in srgb, var(--dom) 60%, #20343a) 78%); } .portrait.gem.dark { background: #1c3138; } .portrait.gem.dark img { filter: brightness(0) invert(.42) sepia(.3); opacity: .55; }
