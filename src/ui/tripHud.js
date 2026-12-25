@@ -5,8 +5,9 @@ import { FUND_COLORS } from '../core/vec.js';
 import { foodFor } from '../core/trip/friends.js';
 import { free } from '../core/trip/bag.js';
 import { inReach } from '../core/modes/foeMoves.js';
+import { energyOf } from '../game/trip/energy.js';
 import { icon, badge } from './icons.js';
-import { h, setText, materialPicture, baseCard } from './parts.js';
+import { h, setText, materialPicture, baseCard, drawEnergy } from './parts.js';
 import { createCompass } from './compass.js';
 
 const an = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
@@ -95,11 +96,12 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   return Object.assign((mode, { turn, slot }) => {
     const F = mode.field, p = sim.player.pos;
     // Friends: level, how full the next one is, how many there are, and how they are doing.
-    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'cards', mode.abilities.of(g).abilities.map(() => h('i'))), h('div', 'change', h('kbd', '', 'T'), 'Change'), h('div', 'doing'))));
+    when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'energy'), h('div', 'cards', mode.abilities.of(g).abilities.map(() => h('i'))), h('div', 'change', h('kbd', '', 'T'), 'Change'), h('div', 'doing'))));
     mode.friends.groups.forEach((g, i) => {
       const e = who.children[i], list = mode.friends.bodies(g), hp = list.reduce((n, u) => n + Math.max(0, u.hp), 0), all = list.length * (list[0]?.max || 1), top = !g.out && g.level >= T.levels.most;
       setVar(e, '--k', top ? '1' : (g.out ? g.wake / T.levels.wake : g.xp / foodFor(db, g.level)).toFixed(3)); setText(e.children[1], g.out ? '0' : String(g.level)); setText(e.children[2], g.out ? 'Out cold. Feed it' : list.length > 1 ? `×${list.length}` : ''); setClass(e, 'weak', !g.out && hp / (all || 1) < 0.4);
       if (e.dataset.level && Number(e.dataset.level) > (g.out ? 0 : g.level)) { e.classList.remove('drop'); void e.offsetWidth; e.classList.add('drop'); } e.dataset.level = g.out ? 0 : g.level; setVar(e, '--hp', (hp / (all || 1)).toFixed(3)); setClass(e, 'gone', g.out); setClass(e, 'top', top); setClass(e, 'can', !!g.hand); { const A = mode.abilities.of(g); [...e.querySelector('.cards').children].forEach((c, n) => setClass(c, 'on', n < A.learned)); }
+      drawEnergy(e.querySelector('.energy'), energyOf(mode, g));
       const [tone, words, ic] = doing(F, g, list, all ? hp / all : 1); when(e.lastChild, `${tone} ${words}`, () => (words ? [ic ? icon(ic) : null, words] : [])); e.lastChild.dataset.tone = tone;
     });
     // The sack. A creature takes two places.

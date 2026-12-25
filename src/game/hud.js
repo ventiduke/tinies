@@ -5,7 +5,8 @@ import { activeStatuses } from '../core/combat.js';
 import { FUND_COLORS } from '../core/vec.js';
 import { cardElement } from '../ui/card.js';
 import { createHand } from '../ui/hand.js';
-import { h, setText } from '../ui/parts.js';
+import { h, setText, drawEnergy } from '../ui/parts.js';
+import { energyOf } from './trip/energy.js';
 import { icon, badge, hasIcon } from '../ui/icons.js';
 import { createHurtView } from '../ui/hurtView.js';
 
@@ -189,10 +190,10 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         seen.add(a.id);
         let t = tags.get(a.id);
         if (!t) {
-          const name = h('div', 'tag-name', a.card.name), hp = h('i'), sh = h('em'), marks = statusRow(db, 18), drive = h('div', 'drive');
-          const el = h('div', `nametag ${a.faction}`, marks.el, name, h('div', 'hp', hp, sh), drive);
+          const name = h('div', 'tag-name', a.card.name), hp = h('i'), sh = h('em'), marks = statusRow(db, 18), drive = h('div', 'drive'), energy = h('div', 'energy');
+          const el = h('div', `nametag ${a.faction}`, marks.el, name, h('div', 'hp', hp, sh), energy, drive);
           tagLayer.append(el);
-          t = { el, hp, sh, marks, drive };
+          t = { el, hp, sh, marks, drive, energy };
           tags.set(a.id, t);
         }
         t.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -203,6 +204,7 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
         t.sh.style.width = a.rt.maxShield > 0 ? `${Math.min(100, (a.rt.shield / a.rt.maxHp) * 100)}%` : '0';
         if (a.faction !== 'player' && a !== target) t.marks.update(a.rt); // the one looked at has them in the bar at the top
         t.marks.el.hidden = a.faction === 'player' || a === target;
+        if (a.faction === 'player' && sim.mode?.abilities) { const g = sim.mode.friends.groups.find((o) => sim.mode.friends.bodies(o)[0]?.agent === a); drawEnergy(t.energy, g ? energyOf(sim.mode, g) : []); }
         setText(t.drive, showDrives ? DRIVE_LABEL[a.drive] || '' : '');
       }
       for (const [id, t] of tags) if (!seen.has(id)) { t.el.remove(); tags.delete(id); }

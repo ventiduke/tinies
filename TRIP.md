@@ -148,6 +148,8 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 | Bell | A ring that leaves on them what your friend does | Shield for your friend | No fear | A wider ring, or Your turn comes back sooner |
 | Veil | A short stab, deep in prey | Hide | Smoke | Hidden longer, or wider smoke |
 
+**Energy:** the thin bar under a friend's health has one piece for each ability that has to recharge. Blue goes off by itself, gold is Your turn. It shows time, nothing costs anything.
+
 **Keys:** 1 To me, 2 Get it, 3 Your turn, 4 and 5 the staff. `node tools/pairs.js` plays every creature with every staff.
 
 ## Going quietly

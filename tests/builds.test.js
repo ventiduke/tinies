@@ -8,6 +8,7 @@ import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
 import { staffAt, learnedAt } from '../src/core/trip/abilities.js';
 import { inside } from '../src/core/solids.js';
+import { energyOf } from '../src/game/trip/energy.js';
 import { loadDb } from './helpers.js';
 
 const db = loadDb(), B = db.builds, STEP = 1 / 60;
@@ -207,4 +208,12 @@ test('a way changes the staff at the highest level only', () => {
 test('an older save: its staff keeps its level, only as many come along as it leads, what was found stays', () => {
   const camp = C.createCamp(db); camp.animals.push({ ...camp.animals[0], id: 9, species: 'puddleSlug', known: { '0060': { pure: true } } }); camp.party = [camp.animals[0].id, 9]; camp.staff = 'rod'; camp.staffs = { oak: 3, rod: 2 }; delete camp.ways;
   const back = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp; assert.deepEqual(back.party.length, 1); assert.equal(back.staffs.rod, 2); assert.deepEqual(back.ways, {}); assert.ok(back.animals[1].known['0060']);
+});
+
+test('the energy of a friend shows what has to recharge, and is full when it is ready', () => {
+  const parts = (w) => energyOf(w.mode, w.g), ids = (w) => parts(w).map((q) => q.id);
+  for (const id of Object.keys(B.creature)) for (const level of [1, 5]) { const w = out(id, 'oak', { level }); assert.equal(ids(w).at(-1), 'special', id); assert.ok(parts(w).every((q) => q.k >= 0 && q.k <= 1), id); }
+  const w = out('frostSnail', 'oak', { level: 1 }); assert.deepEqual(ids(w), ['special'], 'cold air is always there'); w.g.level = w.g.best = 5; w.run(0.1); assert.deepEqual(ids(w), ['freezeOne', 'iceRing', 'special']); assert.deepEqual(parts(w).map((q) => q.k), [1, 1, 1]);
+  w.foe('shard', 0, 2, { hp: 500, max: 500 }); w.run(1); const k = parts(w)[0].k; assert.ok(k < 0.3, 'spent when it freezes somebody'); w.run(2); assert.ok(parts(w)[0].k > k, 'and it comes back');
+  w.F.cooldowns.special = w.F.orders.find((o) => o.id === 'special').cooldown / 2; assert.ok(Math.abs(parts(w).at(-1).k - 0.5) < 0.01); w.g.out = true; assert.ok(parts(w).every((q) => q.k === 0));
 });
