@@ -87,3 +87,12 @@ export function baseCard(db, speciesId) {
   if (!plainCards.has(speciesId)) plainCards.set(speciesId, decode(db, db.species[speciesId], baseVariant(db.species[speciesId])));
   return plainCards.get(speciesId);
 }
+
+/** The thin bar under a friend's health, piece by piece (game/trip/energy.js). A piece that is spent flashes. */
+export function drawEnergy(bar, parts) {
+  const key = parts.map((q) => q.id).join(); if (bar.dataset.parts !== key) { bar.dataset.parts = key; bar.replaceChildren(...parts.map((q) => h('i', q.call ? 'call' : ''))); }
+  parts.forEach((q, n) => {
+    const e = bar.children[n], k = q.k.toFixed(2), was = e.dataset.k; if (was === k) return; e.dataset.k = k; e.style.setProperty('--e', k); e.classList.toggle('full', q.k >= 1);
+    if (was - q.k > 0.5) { e.classList.remove('spent'); void e.offsetWidth; e.classList.add('spent'); }
+  });
+}
