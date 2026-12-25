@@ -26,18 +26,19 @@ Every recipe says how loud it is, in decibels as an ear hears them. `make` bring
 | Your hit, being hit | -20 |
 | What it hit, a friend's hit, a staff | -25 to -31 |
 | Friends, foes, finds | -26 to -34 |
-| Steps, rolling | -34 to -37 |
+| Your ball rolling, with the ground under it | -45 to -50 |
 | Menus | -35 to -39 |
 | The land at its strongest: storm, rain, river, fire | -40 to -45 |
 | The wind of a calm day | -67 |
 
-**The land always stays below a step.** Tests add up all that goes on, on a calm day and in the worst storm.
+**The land always stays far below a blow, and on a calm day below your ball.** Tests add up all that goes on, on a calm day and in the worst storm.
 
 ## What makes it sound real
 
 - **A blow** is a short press, then the ring of the material, then what falls off: `knock(out, { what: 'stone', freq: 330 })`. High parts die first, and no two blows are alike.
 - **Noise, not tones.** Most of what is real is filtered noise. No slides, wobbles or chimes. Only a bell rings cleanly.
 - **Nothing is even.** `drift` gives something that wanders like wind does. Use it for loudness, for pitch, and for the time between two sounds.
+- **The player's ball whirs.** It goes on for the whole trip, so it is quiet, smooth and not deep, with a breath of the ground under it. No knocks while it rolls: they were heard as thumping. A test measures that.
 - **Long ones** (`loop`) are played twice at two speeds, and each has another length. Together they never come round the same.
 - **Friends are small animals:** they chirr, flutter, grunt, squelch and breathe. Five words each (`yes`, `happy`, `ouch`, `call`, `sleepy`).
 - **Magic** may be a little unreal: `glow`, soft tones that swell. A tune only for a level, a treasure, a new place and coming home. No music.

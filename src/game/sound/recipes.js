@@ -1,10 +1,10 @@
 // Every sound of the game, as a recipe: what makes the noise, and how loud it is to the ear. `loop` goes round for ever. SOUND.md says more.
 //
-//   add('step', -34, 0.14, (out, version) => ..., { vary: 6 })
-//   make('step', 0)  // a list of samples, RATE a second, already as loud as it should be
+//   add('jump', -30, 0.3, (out, version) => ..., { vary: 3 })
+//   make('jump', 0)  // a list of samples, RATE a second, already as loud as it should be
 //
 // The number is the loudness in decibels, measured (dsp.js, `loudness`): 6 less is about half of the pressure, 10 less sounds half as loud.
-// Your own hits are at -20, steps at -34, a storm at its worst a little below that, and the wind of a calm day at -67. A test keeps it so.
+// Your own hits are at -20, your ball rolls at -46, a storm at its worst is at -35 and the wind of a calm day at -67. A test keeps it so.
 
 import { RATE, empty, dice, hiss, air, swish, knock, boom, bits, bubbles, splash, flames, arc, throat, wings, hum, glow, bell, drift, press, dull, echo, ends, round, as, early, sooner } from './dsp.js';
 
@@ -18,12 +18,6 @@ const rustle = (o, from, dur, amp, seed, lo = 1800, hi = 7000) => { air(o, { fro
 const LOW = [147, 220, 294], WARM = [220, 330, 440], CALM = [196, 294, 392];
 
 chapter('The robot');
-add('step', -34, 0.16, (o, v) => { knock(o, { what: 'earth', freq: 105 + v * 9, amp: 0.7, seed: 41 + v }); bits(o, { dur: 0.07, count: 16, lo: 500, hi: 2600, amp: 0.4, crowd: early, seed: 61 + v }); }, { vary: 6 });
-add('stepLeaf', -34, 0.2, (o, v) => { knock(o, { what: 'earth', freq: 95 + v * 8, amp: 0.4, seed: 71 + v }); rustle(o, 0, 0.17, 0.6, 81 + v); }, { vary: 6 });
-add('stepSand', -35, 0.2, (o, v) => { hiss(o, { dur: 0.17, freq: 2400 + v * 200, q: 0.5, amp: 0.4, up: 0.03, fall: 0.04, seed: 91 + v }); bits(o, { dur: 0.14, count: 60, lo: 1500, hi: 6000, fall: 0.0012, amp: 0.4, seed: 101 + v }); knock(o, { what: 'earth', freq: 90, amp: 0.25, seed: 95 + v }); }, { vary: 5 });
-add('stepSnow', -34, 0.24, (o, v) => { for (let i = 0; i < 2; i++) bits(o, { from: i * 0.07, dur: 0.08, count: 55, lo: 900, hi: 3400, q: 3, fall: 0.003, amp: 0.6, seed: 111 + v * 3 + i }); hiss(o, { dur: 0.16, freq: 700, q: 0.8, amp: 0.3, up: 0.02, fall: 0.04, seed: 121 + v }); }, { vary: 5 });
-add('stepStone', -33, 0.14, (o, v) => { knock(o, { what: 'stone', freq: 420 + v * 40, amp: 0.6, long: 0.8, seed: 131 + v }); knock(o, { what: 'earth', freq: 130, amp: 0.3, seed: 135 + v }); bits(o, { from: 0.01, dur: 0.08, count: 12, lo: 2000, hi: 7000, amp: 0.3, seed: 141 + v }); }, { vary: 6 });
-add('stepMud', -34, 0.34, (o, v) => { bubbles(o, { dur: 0.14, count: 9, size: [3, 11], amp: 0.6, seed: 151 + v }); hiss(o, { dur: 0.2, freq: [420, 900], q: 0.8, amp: 0.5, up: 0.05, fall: 0.05, seed: 157 + v }); }, { vary: 5 });
 add('jump', -32, 0.4, (o, v) => { knock(o, { what: 'shell', freq: 190 + v * 14, amp: 0.5, seed: 3 + v }); swish(o, { from: 0.01, dur: 0.3, lo: 180, hi: 900, amp: 0.45, peak: 0.25, seed: 7 + v }); bits(o, { dur: 0.12, count: 14, lo: 600, hi: 3000, amp: 0.3, crowd: early, seed: 11 + v }); }, { vary: 3 });
 add('hop', -34, 0.26, (o, v) => { knock(o, { what: 'shell', freq: 230 + v * 20, amp: 0.5, seed: 13 + v }); swish(o, { dur: 0.2, lo: 220, hi: 900, amp: 0.3, peak: 0.3, seed: 17 + v }); }, { vary: 2 });
 add('land', -29, 0.4, (o, v) => { knock(o, { what: 'earth', freq: 78 + v * 5, amp: 1, seed: 19 + v }); bits(o, { dur: 0.18, count: 34, lo: 450, hi: 2800, amp: 0.4, crowd: early, seed: 23 + v }); knock(o, { from: 0.012, what: 'metal', freq: 640 + v * 50, amp: 0.05, long: 0.12, seed: 27 + v }); }, { vary: 3 });
@@ -187,14 +181,15 @@ loop('cicadas', -49, 11, (o) => { air(o, { dur: 12.5, bands: [[5200, 5, 1, 2.1],
 loop('gloom', -43, 21, (o) => air(o, { dur: 22.5, bands: [[52, 2.5, 1, 3.7], [96, 3, 0.7, 2.9], [205, 3, 0.3, 2.3], [430, 4, 0.07, 1.9]], color: 'brown', uneven: 1.6, wander: 0.25, seed: 1987 }));
 
 chapter('Moving', 'effects');
-loop('roll', -37, 5, (o) => { air(o, { dur: 5.6, bands: [[95, 0.7, 1, 0.11], [260, 0.6, 0.7, 0.08], [760, 0.6, 0.2, 0.05]], amp: 0.8, uneven: 1.3, wander: 0.3, seed: 1993 }); bits(o, { dur: 5.5, count: 420, lo: 400, hi: 2600, fall: 0.003, amp: 0.4, seed: 1997 }); }, 0.6);
-loop('rollLeaf', -37, 5, (o) => { air(o, { dur: 5.6, bands: [[110, 0.7, 0.7, 0.1], [2400, 0.5, 0.5, 0.06], [4600, 0.5, 0.3, 0.05]], amp: 0.6, uneven: 1.8, seed: 1999 }); bits(o, { dur: 5.5, count: 900, lo: 1300, hi: 6500, fall: 0.0024, amp: 0.5, seed: 2003 }); }, 0.6);
-loop('rollSand', -37, 5, (o) => { air(o, { dur: 5.6, bands: [[1900, 0.5, 0.8, 0.09], [4200, 0.5, 0.4, 0.07], [170, 0.7, 0.5, 0.12]], amp: 0.5, uneven: 1.1, seed: 2011 }); bits(o, { dur: 5.5, count: 2400, lo: 1300, hi: 6000, fall: 0.0012, amp: 0.4, seed: 2017 }); }, 0.6);
-loop('rollSnow', -36, 5, (o) => { bits(o, { dur: 5.5, count: 2000, lo: 800, hi: 3200, q: 3, fall: 0.003, amp: 0.5, seed: 2027 }); air(o, { dur: 5.6, bands: [[620, 0.6, 1, 0.08], [150, 0.7, 0.6, 0.12]], amp: 0.4, uneven: 1.6, seed: 2029 }); }, 0.6);
-loop('rollStone', -36, 5, (o) => { air(o, { dur: 5.6, bands: [[150, 0.7, 1, 0.08], [520, 0.7, 0.6, 0.05], [2100, 0.6, 0.25, 0.04]], amp: 0.6, uneven: 1.6, seed: 2039 }); const r = dice(2053); for (let i = 0; i < 46; i++) knock(o, { from: r() * 5.4, what: 'stone', freq: r.range(380, 900), amp: 0.04 + 0.2 * r() ** 2, seed: 2063 + i }); }, 0.6);
-loop('motor', -50, 5, (o) => { hum(o, { dur: 5.6, freq: 96, amp: 0.3, many: 2, apart: 0.02, loose: 0.02, bright: 7, up: 0.01, fall: 1e9, seed: 2069 }); air(o, { dur: 5.6, bands: [[1500, 1.2, 1, 0.05]], amp: 0.2, seed: 2081 }); }, 0.6, { once: true });
-loop('grass', -38, 5, (o) => { air(o, { dur: 5.6, bands: [[2700, 0.5, 1, 0.12], [5200, 0.5, 0.6, 0.08]], amp: 0.6, uneven: 2.4, seed: 2083 }); bits(o, { dur: 5.5, count: 380, lo: 1800, hi: 7000, fall: 0.004, amp: 0.3, seed: 2087 }); }, 0.6);
-loop('wade', -35, 7, (o) => { const r = dice(2089); for (let s = 0; s < 7; s += r.range(0.35, 0.7)) splash(o, { from: s, amp: r.range(0.2, 0.5), big: 0.8, dur: 0.7, seed: 2099 + s * 10 }); air(o, { dur: 7.6, bands: [[520, 0.6, 1, 0.3]], amp: 0.3, uneven: 1.6, seed: 2111 }); }, 0.6);
+// The player's one ball: a smooth, soft whir, and under it a breath of the ground. Nothing deep and nothing that beats, or it thumps. Slow wandering only (0.7 s and more).
+loop('motor', -47, 5, (o) => { air(o, { dur: 5.6, bands: [[520, 1.6, 1, 1.3], [980, 1.8, 0.55, 1.1], [2100, 1.2, 0.18, 0.9]], amp: 0.6, uneven: 0.25, wander: 0.05, seed: 2081 }); const d = drift(2069, 0.8); let p = 0; for (let i = 0; i < o.length; i++) { p += (27 + 3 * d(i / RATE)) / RATE; o[i] *= 0.82 + 0.18 * Math.sin(Math.PI * 2 * p); } hum(o, { dur: 5.6, freq: 262, amp: 0.012, many: 2, apart: 0.012, loose: 0.012, bright: 3, up: 0.01, fall: 1e9, seed: 2071 }); }, 0.6, { once: true });
+loop('roll', -54, 5, (o) => { air(o, { dur: 5.6, bands: [[420, 0.7, 1, 0.9], [1100, 0.6, 0.5, 0.7]], amp: 0.6, uneven: 0.4, wander: 0.1, seed: 1993 }); }, 0.6);
+loop('rollLeaf', -51, 5, (o) => { air(o, { dur: 5.6, bands: [[2400, 0.5, 1, 0.8], [4600, 0.5, 0.5, 0.7]], amp: 0.6, uneven: 0.5, wander: 0.1, seed: 1999 }); bits(o, { dur: 5.5, count: 1500, lo: 1300, hi: 5200, fall: 0.0024, amp: 0.14, steep: 1.5, seed: 2003 }); }, 0.6);
+loop('rollSand', -52, 5, (o) => { air(o, { dur: 5.6, bands: [[1900, 0.5, 0.8, 0.9], [4200, 0.5, 0.4, 0.7]], amp: 0.5, uneven: 0.4, wander: 0.1, seed: 2011 }); bits(o, { dur: 5.5, count: 2400, lo: 1300, hi: 6000, fall: 0.0012, amp: 0.2, steep: 1.5, seed: 2017 }); }, 0.6);
+loop('rollSnow', -51, 5, (o) => { bits(o, { dur: 5.5, count: 2600, lo: 800, hi: 3200, q: 3, fall: 0.003, amp: 0.3, steep: 1.5, seed: 2027 }); air(o, { dur: 5.6, bands: [[820, 0.6, 1, 0.8]], amp: 0.4, uneven: 0.4, wander: 0.1, seed: 2029 }); }, 0.6);
+loop('rollStone', -52, 5, (o) => { air(o, { dur: 5.6, bands: [[640, 0.8, 1, 0.9], [1700, 0.7, 0.5, 0.7]], amp: 0.6, uneven: 0.4, wander: 0.08, seed: 2039 }); }, 0.6);
+loop('grass', -49, 5, (o) => { air(o, { dur: 5.6, bands: [[2700, 0.5, 1, 0.7], [5200, 0.5, 0.6, 0.6]], amp: 0.6, uneven: 0.8, wander: 0.15, seed: 2083 }); bits(o, { dur: 5.5, count: 700, lo: 1800, hi: 7000, fall: 0.004, amp: 0.12, steep: 1.5, seed: 2087 }); }, 0.6);
+loop('wade', -42, 7, (o) => { const r = dice(2089); for (let s = 0; s < 7; s += r.range(0.35, 0.7)) splash(o, { from: s, amp: r.range(0.2, 0.5), big: 0.8, dur: 0.7, seed: 2099 + s * 10 }); air(o, { dur: 7.6, bands: [[520, 0.6, 1, 0.3]], amp: 0.3, uneven: 1.6, seed: 2111 }); }, 0.6);
 loop('drone', -38, 5, (o) => { hum(o, { dur: 5.6, freq: 118, amp: 0.3, many: 4, apart: 0.035, loose: 0.03, bright: 12, up: 0.01, fall: 1e9, seed: 2113 }); air(o, { dur: 5.6, bands: [[900, 0.5, 1, 0.04], [2600, 0.6, 0.6, 0.03]], amp: 0.3, seed: 2129 }); }, 0.6, { once: true });
 
 // ---- Friends: small animals, each with noises of its own. The words say how it feels, not what it sings. -----------------------------
