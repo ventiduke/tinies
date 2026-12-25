@@ -16,7 +16,7 @@ import { dice, drift, empty, hiss, bits, early } from './dsp.js';
 const KEEP = 'tinies.sound', MOST = 26, START = 0.7, LAYERS = [1, 0.93]; // voices at once, where the sliders begin, how fast the two of a long sound are
 const curve = (v) => (v / START) ** 2, dB = (g) => 20 * Math.log10(Math.max(g, 1e-6));
 /** What is needed first. The rest follows while the game runs. */
-const FIRST = ['click', 'open', 'close', 'roll', 'wind', 'hitMine', 'strikeOak', 'hitFriend', 'meHurt', 'jump', 'land', 'step', 'felled', 'dodge', 'found', 'outside', 'order', 'birdA', 'leaves'];
+const FIRST = ['click', 'open', 'close', 'motor', 'roll', 'wind', 'hitMine', 'strikeOak', 'hitFriend', 'meHurt', 'jump', 'land', 'felled', 'dodge', 'found', 'outside', 'order', 'birdA', 'leaves'];
 
 export function createSound() {
   let ctx = null, main = null, room = null, worker = null, hushed = 1, waiting = 0, live = 0, ear = { pos: [0, 0, 0], yaw: 0 }, dead = false, level = START, muted = false; const own = { effects: START, ambience: START }, bus = {};

@@ -18,7 +18,7 @@ const ABILITY = {
 const CRY = { wolf: 'growl', ooze: 'bubbleFoe', oozelet: 'bubbleFoe', flitter: 'screech', spinner: 'skitter', burrower: 'growl', mimic: 'snap', watcher: 'hissFoe', giant: 'grind', wyvern: 'roar', guardian: 'grind', shard: 'skitter', spitter: 'bubbleFoe', brute: 'growl', howler: 'growl' };
 /** What each foe is made of: heard under every blow. */
 const BODY = { wolf: 'onFlesh', ooze: 'onWet', oozelet: 'onWet', flitter: 'onFlesh', spinner: 'onCrystal', burrower: 'onFlesh', mimic: 'onWood', watcher: 'onMetal', giant: 'onStone', wyvern: 'onFlesh', guardian: 'onStone', shard: 'onCrystal', spitter: 'onWet', brute: 'onFlesh', howler: 'onFlesh', nest: 'onWood' };
-/** What the player rolls and steps on, by country. Anywhere else it is earth. A road is stone in the city and earth elsewhere. */
+/** What the player rolls on, by country. Anywhere else it is earth. A road is stone in the city and earth elsewhere. */
 const GROUND = { forest: 'Leaf', autumn: 'Leaf', pine: 'Leaf', snow: 'Snow', coast: 'Sand', desert: 'Sand', ash: 'Sand', marsh: 'Mud', city: 'Stone' }, FLOORS = ['', 'Leaf', 'Sand', 'Snow', 'Stone'];
 const PLAIN = { stirred: 'stirred', emptied: 'emptied', stolen: 'stolen', learned: 'learned', levelLost: 'levelLost', wayOpen: 'gateOpen', waking: 'gateWaking', wakingLost: 'noRoom', noRoom: 'noRoom', noGift: 'noRoom', coldRing: 'noRoom', lookout: 'place', droneUp: 'droneUp', droneBack: 'droneBack', tagged: 'tagged', oldGate: 'gateWaking', haven: 'mend', rested: 'mend', sneaks: 'sneak', walks: 'stand', chestOpen: 'chest', opening: 'stirred', starTaken: 'heartstone', starGone: 'noRoom', leadStep: 'found', again: 'mend', treasure: 'treasure', leadDone: 'treasure', star: 'starFall' };
 /** Who sings by day and by night, and how often a minute. */
@@ -27,7 +27,7 @@ const NIGHT = { meadow: [['owl', 1.2], ['frog', 1]], forest: [['owl', 3], ['farH
 const TREES = { forest: 1, autumn: 0.9, pine: 0.7, meadow: 0.25, marsh: 0.3, city: 0.3 }, DARK = ['dusk', 'nightfall', 'night', 'deep', 'early'], BUGS = { meadow: 1, forest: 0.7, autumn: 0.5, marsh: 0.9, city: 0.5, coast: 0.3, desert: 0.25 };
 
 export function createCues(sound, { db, sim, view }) {
-  const r = dice(4211), T = db.trip, HEARTH = T.home?.stations?.find((s) => s.id === 'hearth')?.pos || [0, 1]; const blow = drift(4219, 9); let now = 0, wait = {}, beat = 0, far = 0, stepped = 0, rolled = 0, flash = 0, seaAt = 0, water = { river: 0, sea: 0, pan: 0 }, was = 'home';
+  const r = dice(4211), T = db.trip, HEARTH = T.home?.stations?.find((s) => s.id === 'hearth')?.pos || [0, 1]; const blow = drift(4219, 9); let now = 0, wait = {}, beat = 0, far = 0, stepped = 0, flash = 0, seaAt = 0, water = { river: 0, sea: 0, pan: 0 }, was = 'home';
   const voice = (who, word, more = {}) => { const id = VOICES.includes(who) ? `${who}.${word}` : `any.${word}`; sound.play(id, { near: 9, gap: 0.5, ...more }); };
   const groupOf = (name) => sim.mode?.friends?.groups.find((g) => g.def.name === name || g.species === name);
   const unitKind = (id) => { const u = sim.mode?.field?.units.find((q) => q.id === id); return u?.group?.species || null; };
@@ -116,11 +116,10 @@ export function createCues(sound, { db, sim, view }) {
     if (!paused && mode !== 'carried') { const minute = new Map(); for (const [id, w] of land) for (const [who, n] of (night ? NIGHT : DAY)[id] || []) minute.set(who, (minute.get(who) || 0) + n * w); for (const [who, n] of minute) { if (wait[who] == null) wait[who] = r.range(0.1, 1) * (60 / n); wait[who] -= dt * (fight ? 0.15 : 1) * calm; if (wait[who] <= 0) { wait[who] = (-Math.log(1 - r() * 0.95) * 60) / n + 1.5; const a = r() * 6.283, d = r.range(9, 34); sound.play(who, { pos: [eyes.pos[0] + Math.sin(a) * d, 4, eyes.pos[2] + Math.cos(a) * d], near: 16, wet: 0.5, gap: 0 }); } } }
     if (sky?.lightning && (flash -= dt) <= 0) { flash = r.range(7, 17); sound.play('farThunder', { gain: r.range(0.6, 1.1), rate: r.range(0.8, 1.1) }); }
 
-    // The player: a ball that rolls. Faster is higher. Through grass and water it sounds like that.
+    // The player: a ball that whirs, a little higher and louder the faster it is. No beats: they were heard as thumping. Through grass and water it sounds like that.
     const v = Math.hypot(p.vel?.[0] || 0, p.vel?.[2] || 0), goes = !paused && p.state === 'active' && !drone && p.pos[1] < 0.15 ? clamp(v / 9) : 0, soft = p.sneak ? 0.3 : 1, deep = sim.ground ? waterAt(sim.ground, p.pos[0], p.pos[2]) : 0, grassy = trip && ['tallgrass', 'tallGrass', 'grass'].includes(sim.terrainAt(p.pos)?.id);
     const top = trip ? M.world.regions.at(p.pos[0], p.pos[2]).top : null, road = trip && goes ? M.world.roads.near(p.pos[0], p.pos[2], M.world.wide).road : null, under = road && top !== 'city' ? '' : GROUND[top] || '', floor = FLOORS.includes(under) ? under : '';
-    for (const f of FLOORS) sound.loop(`roll${f}`, deep > 0.1 || f !== floor ? 0 : goes * soft * (grassy ? 0.4 : 1), { rate: 0.7 + 0.75 * goes, ease: 0.15 }); sound.loop('motor', goes * soft * 0.8, { rate: 0.7 + 0.9 * goes, ease: 0.15 }); sound.loop('wade', deep > 0.1 ? 0.25 + goes : 0, { rate: 0.8 + 0.5 * goes, ease: 0.25 }); sound.loop('grass', grassy ? goes * soft : 0, { rate: 0.8 + 0.5 * goes, ease: 0.2 });
-    if (goes > 0.15 && (rolled += v * dt) > 2.6) { rolled = 0; if (deep < 0.1) sound.play(`step${under}`, { gain: soft, gap: 0.1 }); }
+    for (const f of FLOORS) sound.loop(`roll${f}`, deep > 0.1 || f !== floor ? 0 : goes * soft * (grassy ? 0.4 : 1), { rate: 0.8 + 0.4 * goes, ease: 0.3 }); sound.loop('motor', goes * soft, { rate: 0.78 + 0.45 * goes, ease: 0.3 }); sound.loop('wade', deep > 0.1 ? 0.25 + goes : 0, { rate: 0.8 + 0.5 * goes, ease: 0.25 }); sound.loop('grass', grassy ? goes * soft : 0, { rate: 0.8 + 0.5 * goes, ease: 0.2 });
     sound.loop('drone', drone && !paused ? 0.7 : 0, { rate: 0.85 + 0.4 * clamp(drone ? Math.hypot(...M.drone.vel) / 30 : 0), ease: 0.4 });
     // Little health left: the heart is heard.
     const low = p.state === 'active' && out && p.rt.hp < p.rt.maxHp * 0.3; if (low && !paused && (beat -= dt) <= 0) { beat = 0.75 + (p.rt.hp / p.rt.maxHp) * 1.2; sound.play('heartbeat', { gain: 0.9 }); }

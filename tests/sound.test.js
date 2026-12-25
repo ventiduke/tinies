@@ -21,8 +21,8 @@ test('every sound can be made: finite, never too loud, silent at its ends, and a
     if (q.loop) { let step = 0; for (let i = 1; i < o.length; i++) step = Math.max(step, Math.abs(o[i] - o[i - 1])); assert.ok(Math.abs(o[0] - o.at(-1)) <= step * 1.01, `${id} does not close`); assert.ok(o.length / RATE >= 4); } else { assert.ok(Math.abs(o.at(-1)) < 0.03 * peak, `${id} is cut off`); assert.ok(Math.abs(o[0]) < 0.25 * peak, `${id} begins with a click`); assert.ok(o.length / RATE < 6, `${id} is long`); }
   }
 });
-test('the land lies below what the player does: every bit of it below a step, even in a storm', () => {
-  for (const id of all) { const q = RECIPES[id]; assert.ok(['effects', 'ambience'].includes(q.kind) && q.part, id); if (q.kind === 'ambience' && id !== 'farThunder') assert.ok(q.db <= RECIPES.step.db - (q.loop ? 6 : 4), `${id}: ${q.db}`); } assert.ok(RECIPES.hitMine.db >= RECIPES.step.db + 8 && RECIPES.hitFriend.db < RECIPES.hitMine.db - 5);
+test('the land lies far below a blow, every bit of it, even in a storm', () => {
+  for (const id of all) { const q = RECIPES[id]; assert.ok(['effects', 'ambience'].includes(q.kind) && q.part, id); if (q.kind === 'ambience' && id !== 'farThunder') assert.ok(q.db <= RECIPES.hitMine.db - (q.loop ? 20 : 18), `${id}: ${q.db}`); } assert.ok( RECIPES.hitFriend.db < RECIPES.hitMine.db - 5);
 });
 test('every sound has a name on the listening page', () => { for (const id of all) assert.ok(nameOf(id) && !nameOf(id).includes('undefined'), id); for (const id of Object.keys(NAMES)) assert.ok(RECIPES[id], id); });
 test('the same recipe gives the same sound, versions differ', () => { assert.deepEqual(make('hitMine', 1), make('hitMine', 1)); assert.notDeepEqual(make('hitMine', 0), make('hitMine', 1)); });
@@ -45,18 +45,22 @@ test('your hit and a friend\'s sound different, and being hurt is heard', () => 
   const w = listener(), hit = { type: 'field', what: 'hit', damage: 9, pos: [0, 1, 2], size: 0.5 }; w.cues.onEvent({ ...hit, by: 'you' }); w.cues.onEvent({ ...hit, by: 'friend' }); assert.deepEqual(w.heard, ['hitMine', 'hitFriend']); w.cues.onEvent({ type: 'field', what: 'meHurt', damage: 9, share: 0.09, pos: [0, 1, 0] }); assert.ok(w.heard.includes('meHurt'));
 });
 test('rolling is heard while the player rolls, and birds sing at home', () => {
-  const w = listener({ yard: {} }); w.cues.update(0.1, { mode: 'home', paused: false }); assert.equal(w.loops.roll, 0); w.sim.player.vel = [6, 0, 0]; w.cues.update(0.1, { mode: 'home', paused: false }); assert.ok(w.loops.roll > 0.4 && w.loops.wind > 0); for (let i = 0; i < 900; i++) w.cues.update(0.1, { mode: 'home', paused: false }); assert.ok(w.heard.some((id) => id.startsWith('bird')));
+  const w = listener({ yard: {} }); w.cues.update(0.1, { mode: 'home', paused: false }); assert.equal(w.loops.roll + w.loops.motor, 0); w.sim.player.vel = [6, 0, 0]; w.cues.update(0.1, { mode: 'home', paused: false }); assert.ok(w.loops.roll > 0.4 && w.loops.motor > 0.4 && w.loops.wind > 0); for (let i = 0; i < 900; i++) w.cues.update(0.1, { mode: 'home', paused: false }); assert.ok(w.heard.some((id) => id.startsWith('bird')));
 });
 /** The loudness of all that goes on at once, in decibels: only the land, or only the player. */
 const sum = (loops, kind) => 10 * Math.log10(Object.entries(loops).reduce((n, [id, k]) => n + (RECIPES[id].kind === kind ? 10 ** (RECIPES[id].db / 10) * k * k : 0), 1e-9));
 /** A trip through one kind of country in one kind of weather. */
 function trip(top, sky) { const w = listener({ mode: { id: 'trip', field: null, friends: { groups: [] }, world: { wide: 2, regions: { at: () => ({ list: [[top, 1]], top, inland: 400 }) }, roads: { near: () => ({ road: null }) } } } }); w.view.weather = { hour: 'noon', wind: 0.75, ...sky }; let most = -99; for (let i = 0; i < 1200; i++) { w.cues.update(0.1, { mode: 'run', paused: false }); most = Math.max(most, sum(w.loops, 'ambience')); } return { ...w, most }; }
-test('on a calm day the land is far quieter than a step, and a storm is heard but stays below it', () => {
-  for (const top of ['meadow', 'forest', 'snow', 'desert', 'city']) { const w = trip(top); assert.ok(w.most < RECIPES.step.db - 20, `${top}: ${w.most}`); assert.ok(w.loops.wind < 0.1); }
+test('on a calm day the land is quieter than the ball that rolls, and a storm is heard but stays far below a blow', () => {
+  for (const top of ['meadow', 'forest', 'snow', 'desert', 'city']) { const w = trip(top); assert.ok(w.most < RECIPES.motor.db - 7, `${top}: ${w.most}`); assert.ok(w.loops.wind < 0.1); }
   const home = listener({ yard: {} }); for (let i = 0; i < 20; i++) home.cues.update(0.1, { mode: 'home', paused: false }); assert.ok(home.loops.wind < 0.1 && home.loops.leaves < 0.1);
-  const bad = trip('forest', { wind: 3, storm: 1, rain: 1, gale: 0.5 }); assert.ok(bad.most > RECIPES.step.db - 9 && bad.most < RECIPES.step.db, `${bad.most}`);
+  const bad = trip('forest', { wind: 3, storm: 1, rain: 1, gale: 0.5 }); assert.ok(bad.most > RECIPES.hitMine.db - 23 && bad.most < RECIPES.hitMine.db - 14, `${bad.most}`);
 });
-test('the ground is heard: leaves in the woods, snow, sand, stone', () => {
-  for (const [top, id] of [['meadow', 'step'], ['forest', 'stepLeaf'], ['snow', 'stepSnow'], ['desert', 'stepSand'], ['city', 'stepStone'], ['marsh', 'stepMud']]) { const w = trip(top); w.sim.player.vel = [6, 0, 0]; for (let i = 0; i < 20; i++) w.cues.update(0.1, { mode: 'run', paused: false }); assert.ok(w.heard.includes(id), `${top}: ${w.heard}`); }
+test('the ball whirs on every ground, quietly, and never thumps', () => {
+  for (const [top, id] of [['meadow', 'roll'], ['forest', 'rollLeaf'], ['snow', 'rollSnow'], ['desert', 'rollSand'], ['city', 'rollStone'], ['marsh', 'roll']]) {
+    const w = trip(top); w.heard.length = 0; w.sim.player.vel = [6, 0, 0]; for (let i = 0; i < 20; i++) w.cues.update(0.1, { mode: 'run', paused: false }); assert.ok(w.loops[id] > 0.4 && w.loops.motor > 0.4, top); assert.ok(sum(w.loops, 'effects') < RECIPES.hitMine.db - 24, top);
+  }
+  // Thumping is a loudness that jumps, or a deep sound. Every 25 ms: the loud moments stand hardly above the others.
+  for (const id of ['motor', 'roll', 'rollLeaf', 'rollSand', 'rollSnow', 'rollStone', 'grass']) { const o = sound(id), n = RATE / 40, e = []; for (let i = 0; i + n < o.length; i += n) { let a = 0; for (let k = 0; k < n; k++) a += o[i + k] ** 2; e.push(Math.sqrt(a / n)); } e.sort((a, b) => a - b); const up = 20 * Math.log10(e[Math.floor(e.length * 0.95)] / e[e.length >> 1]); assert.ok(up < 4, `${id} thumps: ${up}`); assert.ok(middle(o) > 450, `${id} is deep: ${middle(o)}`); }
 });
 test('a blow is heard on what the foe is made of', () => { const w = listener(); for (const [foe, id] of [['ooze', 'onWet'], ['giant', 'onStone'], ['nest', 'onWood'], ['brute', 'onFlesh']]) { w.heard.length = 0; w.cues.onEvent({ type: 'field', what: 'hit', damage: 9, by: 'you', foe, pos: [0, 1, 2], size: 1 }); assert.deepEqual(w.heard, [id, 'hitMine']); } });

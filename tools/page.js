@@ -268,7 +268,7 @@ async function saves() {
 async function sounds() {
   const context = await browser.newContext(), p = await context.newPage(); p.setDefaultTimeout(LONG); p.on('pageerror', (e) => bad.push(e.stack || e.message)); await p.goto(`${new URL('sounds.html', base)}`); await until(p, 'the listening page shows every sound', () => document.querySelectorAll('.row[id]').length > 150);
   for (const [name, q] of [['before', ':not(.now)'], ['now', '.now']]) { await p.click(`#s-river .play${q}`); await until(p, `the river plays, ${name}`, () => listening.state().playing === 1 && listening.state().on === 'running'); }
-  await p.click('.scenes .now'); await until(p, 'and a whole scene', () => listening.state().playing === 1 && !document.querySelector('#s-river .on')); await p.click('#s-step .bad'); say('what is not good yet is kept', await p.evaluate(() => JSON.parse(localStorage['tinies.listening']).step === 'bad')); await context.close();
+  await p.click('.scenes .now'); await until(p, 'and a whole scene', () => listening.state().playing === 1 && !document.querySelector('#s-river .on')); await p.click('#s-motor .bad'); say('what is not good yet is kept', await p.evaluate(() => JSON.parse(localStorage['tinies.listening']).motor === 'bad')); await context.close();
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
