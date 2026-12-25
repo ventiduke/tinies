@@ -42,7 +42,9 @@ function facetsOf(speciesId, body) {
       if (last && last.tris.length === 1 && old.equals(color) && last.mid.distanceToSquared(mid) < (area + last.area) * 3) { last.mid.lerp(mid, area / Math.max(1e-9, area + last.area)); last.area += area; last.tris.push(t); last = null; continue; }
       last = { mid, area, color, bright, tris: [t], keep: keep || bright < 0.012 || Math.min(color.r, color.g, color.b) > 0.72 }; old = color; facets.push(last);
     }
-    list.push({ mesh: o.name, geometry: g, count: n, facets, matrix: M.clone() });
+    // Where each joint has taken the shape by now: a body of the library already hovers when it is made.
+    const joints = o.isSkinnedMesh ? o.skeleton.bones.map((q, i) => back.clone().multiply(q.matrixWorld).multiply(o.skeleton.boneInverses[i]).multiply(o.bindMatrix)) : null;
+    list.push({ mesh: o.name, geometry: g, count: n, facets, matrix: M.clone(), joints });
   });
   const size = box.getSize(new THREE.Vector3()).multiplyScalar(0.5), mid = box.getCenter(new THREE.Vector3()), all = list.flatMap((m) => m.facets).filter((f) => !f.keep);
   for (const f of all) f.at = [(f.mid.x - mid.x) / size.x, (f.mid.y - mid.y) / size.y, (f.mid.z - mid.z) / size.z];
@@ -63,9 +65,9 @@ function join(m, colors, grown) {
     if (was.glow) glow[i] = was.glow.getX(v);
     if (skinned) for (let k = 0; k < 4; k++) { skin[i * 4 + k] = was.skinIndex.getComponent(v, k); weight[i * 4 + k] = was.skinWeight.getComponent(v, k); }
   }
-  color.set(colors); let at = n; const inside = m.matrix.clone().invert();
+  color.set(colors); let at = n;
   for (const { geometry, bone } of grown) {
-    const h = geometry.clone().applyMatrix4(inside), c = h.attributes.position.count;
+    const h = geometry.clone().applyMatrix4((m.joints?.[bone] || m.matrix).clone().invert()), c = h.attributes.position.count;
     position.set(h.attributes.position.array, at * 3); normal.set(h.attributes.normal.array, at * 3); color.set(h.attributes.color.array, at * 3); if (h.attributes.glow) glow.set(h.attributes.glow.array, at);
     if (skinned) for (let i = at; i < at + c; i++) { skin[i * 4] = bone; weight[i * 4] = 1; }
     at += c;

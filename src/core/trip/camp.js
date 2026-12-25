@@ -179,6 +179,9 @@ export function unpack(camp, name) { const i = camp.pack.lastIndexOf(name); if (
 export const hearthNext = (db, camp) => db.trip.hearth.find((l) => l.level === camp.hearth + 1) || null;
 export function feedHearth(db, camp) { const next = hearthNext(db, camp); if (!next || !pay(camp, next.needs)) return null; camp.hearth = next.level; return next; }
 
+/** Did something come home that was not shown to anybody yet? */
+export const canShowNow = (db, camp) => !!db.trip.evolution && camp.learn.fresh && Object.keys(camp.stores).some((id) => M.canShow(db, id));
+
 /** Which places at home have something the player can do right now. Shown there, so nothing is missed. */
 export function ideas(db, camp) {
   const T = db.trip, out = { bench: [], stones: [], hearth: [], stables: [], land: [] };
@@ -186,8 +189,8 @@ export function ideas(db, camp) {
   if (has(camp, sackCost(db, camp))) out.bench.push('sack');
   if (has(camp, roomCost(db, camp))) out.stables.push('room');
   for (const a of camp.animals) if (!a.guest && has(camp, trainCost(db, camp, a.id))) out.stables.push(a.id);
-  const fresh = T.evolution && camp.learn.fresh && Object.keys(camp.stores).some((id) => M.canShow(db, id));
-  if (T.evolution) for (const a of residents(camp)) if (fresh || formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
+  const fresh = canShowNow(db, camp);
+  if (T.evolution) for (const a of residents(camp)) if (!M.kindOf(db, a.species)) continue; else if (fresh || formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
   if (has(camp, hearthNext(db, camp)?.needs)) out.hearth.push('hearth');
   if (has(camp, H.clearCost(db, camp))) out.land.push('clear');
   if (H.allLots(db, camp).some((l) => !l.building)) for (const b of db.buildings.buildings) if (!b.free && !whyNotBuild(db, camp, b.id)) out.land.push(b.id);

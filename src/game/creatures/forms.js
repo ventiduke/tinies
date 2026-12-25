@@ -28,6 +28,8 @@ const COATS = {
   glacierSnail: ['#22c4b8', [1.12, 1.1, 0.98]], rimeSnail: ['#e58ae2', [0.92, 0.96, 1.1]],
   bulwark: ['#5f80b4', [1.1, 1.04, 0.98]], rubblePup: ['#ea7f2e', [0.92, 1.06, 0.94]],
   ramBeetle: ['#cf3a26', [1.06, 1.06, 1.06]], tarBeetle: ['#3a3158', [1.12, 0.92, 1]],
+  honeyQueen: ['#f07a1c', [1.12, 1.08, 1.08]], duskBee: ['#5b48b8', [0.92, 0.96, 1.06]],
+  shadeFox: ['#4a4a92', [0.92, 0.98, 1.08]], burrowFox: ['#6e8a3a', [1.12, 1.02, 0.98]],
 };
 
 /**
@@ -47,10 +49,10 @@ const WEARS = {
   crystals(K, k) { K.lit(0.5, () => { for (const [x, z, t, w] of some([[0, 0, 0.95, 0.17], [-0.2, 0.05, 0.68, 0.13], [0.2, 0.08, 0.6, 0.12], [0.06, -0.28, 0.58, 0.12], [-0.08, 0.27, 0.46, 0.1]], k)) K.within(K.place([x, -0.08, z], [z * 1.3, x * 7, -x * 1.5]), () => K.drum([[0, w * 0.75], [t * 0.7, w], [t, 0.001]], '#c2ecff', { sides: 6, vary: 0.24 })); }); },
   plates(K, k) { const n = Math.ceil(5 * k), m = Math.floor(3 * k); for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * -0.21, s = 1 - Math.abs(i - (n - 1) / 2) * 0.2; blade(K, [0, -0.06, z], 0.52 * s, 0.17 * s, i % 2 ? '#aab7c6' : '#d5dee8', [-0.25, 0.785, 0]); } for (const s of [-1, 1]) for (let i = 0; i < m; i++) blade(K, [s * 0.3, -0.1, 0.26 - i * 0.26], 0.34, 0.12, '#8e9cad', [0, 0.785, -s * 0.8]); },
 };
-const TURNS = new Set(['embers', 'bolts', 'motes', 'drops']), DROPS = { slickBeetle: '#2a2530', frostSnail: '#d8f2ff' };
+const TURNS = new Set(['embers', 'bolts', 'motes', 'drops']), DROPS = { slickBeetle: '#2a2530', frostSnail: '#d8f2ff', fox: '#8f86ff' };
 
 /** Where the head of a kind is, how large, and the joint it moves with. The rest of the body is measured. */
-const HEADS = { emberMite: [0.12, 0.1], sparkMoth: [0.04, 0.1], gnasherGrub: [0.14, 0.135], puddleSlug: [0.45, 0.15], frostSnail: [0.5, 0.17], pebbleback: [0.84, 0.25], slickBeetle: [0.36, 0.22] };
+const HEADS = { emberMite: [0.12, 0.1], sparkMoth: [0.04, 0.1], gnasherGrub: [0.14, 0.135], puddleSlug: [0.45, 0.15], frostSnail: [0.5, 0.17], pebbleback: [0.84, 0.25], slickBeetle: [0.36, 0.22], bee: [0.2, 0.13], fox: [0.3, 0.17] };
 
 /**
  * What a creature may grow, one each. Each gets the places on its body and two colours, and draws from `r`, its own numbers.
@@ -75,21 +77,21 @@ function placesOf(speciesId, body) {
   if (places.has(speciesId)) return places.get(speciesId);
   body.updateMatrixWorld(true); box.setFromObject(body); if (box.isEmpty()) box.set(V(-0.25, 0, -0.25), V(0.25, 0.4, 0.25));
   box.getSize(size); box.getCenter(mid);
-  const top = box.max.y, wide = speciesId === 'sparkMoth' ? 0.33 : size.x / 2, solid = []; body.traverse((o) => { if (o.isMesh && !/^wing/i.test(o.name)) solid.push(o); }); // the wings of a moth are not its body
-  const hit = (from, dir) => { ray.set(from, dir); return ray.intersectObjects(solid, false)[0]?.point; }, down = (x, z, or = top * 0.8) => hit(V(x + 0.001, top + 1, z), V(0, -1, 0))?.y ?? or;
+  const top = box.max.y, low = Math.min(0, box.min.y) /* a library body that flies hangs below its own ground */, wide = speciesId === 'sparkMoth' ? 0.33 : size.x / 2, solid = []; body.traverse((o) => { if (o.isMesh && !/^wing/i.test(o.name)) solid.push(o); }); // the wings of a moth are not its body
+  const hit = (from, dir) => { ray.set(from, dir); return ray.intersectObjects(solid, false)[0]?.point; }, down = (x, z, or = low + (top - low) * 0.8) => hit(V(x + 0.001, top + 1, z), V(0, -1, 0))?.y ?? or;
   const z = mid.z - size.z * 0.12, w = speciesId === 'sparkMoth' ? 0.66 : Math.min(size.x, size.z * 1.1), [hz, h] = HEADS[speciesId] || [box.max.z - size.z * 0.2, size.x * 0.3], crown = [-0.3, 0, 0.3].map((x) => down(x * h, hz)).sort((a, b) => a - b)[1];
-  const long = hit(V(0.001, top * 0.35, box.min.z - 1), V(0, 0, 1)), out = {
+  const long = hit(V(0.001, low + (top - low) * 0.35, box.min.z - 1), V(0, 0, 1)), out = {
     // The middle of a few places, so that one tuft of moss does not lift everything off the back.
     y: [[0, 0], [0.08, 0], [-0.08, 0], [0, 0.08], [0, -0.08]].map(([x, d]) => down(x * w, z + d * w)).sort((a, b) => a - b)[2], z, w, b: speciesId === 'sparkMoth' ? 0.3 : w, h, zm: speciesId === 'sparkMoth' ? hz : z, z0: hz - h * 1.1, z1: (long?.z ?? box.min.z) + size.z * 0.06,
-    mid: V(0, crown - h * 0.8, hz), tail: long || V(0, top * 0.35, box.min.z), top: (x, at) => down(x, at), head: (x, ahead) => V(x, Math.max(crown - h * 0.45, Math.min(crown + h * 0.3, down(x, hz + ahead * h, crown))), hz + ahead * h),
-    side: (s, at) => [0.45, 0.55, 0.65].map((y) => hit(V(s * (wide + 1), top * y, at), V(-s, 0, 0))).find(Boolean) || V(s * w * 0.3, top * 0.5, at),
+    mid: V(0, crown - h * 0.8, hz), tail: long || V(0, low + (top - low) * 0.35, box.min.z), top: (x, at) => down(x, at), head: (x, ahead) => V(x, Math.max(crown - h * 0.45, Math.min(crown + h * 0.3, down(x, hz + ahead * h, crown))), hz + ahead * h),
+    side: (s, at) => [0.45, 0.55, 0.65].map((y) => hit(V(s * (wide + 1), low + (top - low) * y, at), V(-s, 0, 0))).find(Boolean) || V(s * w * 0.3, low + (top - low) * 0.5, at),
   };
   places.set(speciesId, out); return out;
 }
 const jointsOf = (body) => { let out = []; body.traverse((o) => { if (o.isSkinnedMesh) out = o.skeleton.bones; }); return out; };
 /** The first of these joints a body has, as the number its shape knows it by. */
 const jointOf = (body, names) => { const bones = jointsOf(body).map((b) => b.name); return Math.max(0, bones.indexOf(names.find((n) => bones.includes(n)))); };
-const JOINT = { back: ['trunk', 'seg1', 'root'], head: ['head', 'trunk', 'root'], tail: ['tail', 'seg3', 'trunk', 'root'] };
+const JOINT = { back: ['trunk', 'seg1', 'root', 'body'], head: ['head', 'trunk', 'root'], tail: ['tail', 'tail1', 'seg3', 'trunk', 'root', 'body'] };
 
 /** The lights of the higher floors, in a ring over the back, and the star of the best. In widths of the body. */
 function addSigns(K, E, color) {

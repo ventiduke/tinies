@@ -32,7 +32,7 @@ test('every creature has a role, something it needs, three abilities and a speci
 
 test('no text gives away what two states do together', () => {
   const names = Object.values(db.reactions).flatMap((r) => [r.name, r.id]).filter((n) => typeof n === 'string' && n.length > 3).map((n) => n.toLowerCase());
-  const texts = [...B.creatures.flatMap((c) => [c.line, c.needs, ...[...c.abilities, c.special].map((a) => a.line)]), ...B.staffs.flatMap((s) => [s.line, s.strike.does, ...[...s.abilities, ...(s.ways || [])].map((a) => a.line)])];
+  const texts = [...B.creatures.flatMap((c) => [c.line, c.needs, ...[...c.abilities, c.special].map((a) => a.line)]), ...db.trip.forms.flatMap((f) => [f.line, f.twist.line]), ...B.staffs.flatMap((s) => [s.line, s.strike.does, ...[...s.abilities, ...(s.ways || [])].map((a) => a.line)])];
   for (const t of texts) for (const n of names) assert.ok(!new RegExp(`\\b${n}\\b`).test(t.toLowerCase()), `"${t}" names ${n}`);
 });
 
@@ -150,7 +150,10 @@ test('a sleeping nest: whoever it holds can be freed without a fight, once, and 
   const awake = atNest('emberMite'); awake.p.sneak = false; awake.run(0.3); assert.ok(!awake.mode.near()?.nest, 'not when it is awake');
 });
 
-test('friends without evolutions get by without them', () => { for (const species of ['bee', 'fox']) assert.deepEqual(C.library(db, { species, known: {} }), []); });
+test('a friend that has no evolutions gets by without them', () => {
+  const some = loadDb(); delete some.mountain.kind.bee; assert.deepEqual(C.library(some, { species: 'bee', known: {} }), []);
+  const camp = C.createCamp(some); camp.stores = { ash: 3 }; camp.learn.fresh = true; C.unlock(some, camp, 'bee'); delete camp.animals[1].guest; assert.deepEqual(C.ideas(some, camp).stones, [1], 'the stones only call who can learn there');
+});
 
 const thing = (w, id, x, z, n = 1) => { const f = { id, n, pos: [w.p.pos[0] + x, 0, w.p.pos[2] + z], taken: false, seed: 900 + w.F.finds.length }; w.F.finds.push(f); return f; };
 test('finder: it runs to what lies about and brings it, and one more', () => {

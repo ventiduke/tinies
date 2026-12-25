@@ -2,10 +2,11 @@
 // It shows how long a trip takes, what comes home, how often one goes wrong, and whether throwing
 // and leading well is worth it.
 //
-//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both] [from=0] [built=1] [reach=near|middle|far]
+//   node tools/trip.js [games=6] [trips=5] [style=lead|lazy] [nests=2] [time=day|night|both] [from=0] [built=1] [reach=near|middle|far] [form=pure1|gem2|...] [friend=pebbleback]
 //
 // `from` is the first game, so that a long check can be split over several processes.
 // `built` starts with every kind of building at home, to see how much they help.
+// `form` starts with an evolution already known and packed: a pure, or the best of a floor. `friend` is who it starts with.
 // `reach` is how far from the gate it goes for nests: `near` is the hand-made land around the first gate.
 // `nests` is how many it breaks before it turns for home. More is greedier.
 
@@ -67,6 +68,8 @@ if (process.argv[1]?.endsWith('trip.js') && process.argv[1].includes('tools')) {
     for (let g = Number(arg.from) || 0, end = g + games; g < end; g++) {
       const db = loadDb(), camp = C.createCamp(db, g + 1), journal = createJournal(); if (arg.staff) { camp.staffs[arg.staff] = 1; C.takeStaff(db, camp, arg.staff); }
       if (arg.built) haveEverything(db, camp);
+      if (arg.friend) camp.animals[0].species = arg.friend;
+      if (arg.form) { const a = camp.animals[0], k = M.kindOf(db, a.species), n = Number(arg.form.at(-1)), key = arg.form.startsWith('gem') ? k.gems[n] : k.pures[n]; a.known[key] = { from: k.pures[0], find: 'ash' }; camp.pack = Array(db.mountain.pack.same).fill(`${a.species}/${key}`); }
       for (let t = 0; t < trips; t++) {
         const time = arg.time === 'both' ? (t % 2 ? 'night' : 'day') : arg.time || 'day', r = playTrip(db, camp, { seed: g * 100 + t + 1, reach: arg.reach, style, nests: Math.min(5, nests + (arg.more ? t : 0)), time, journal });
         r.news = spend(db, camp); r.party = camp.party.length; rows[t].push(r);

@@ -7,6 +7,16 @@
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), spot = (o) => [o.pos[0], o.size * 0.5, o.pos[2]];
 
 export const creatureOf = (db, species) => db.builds.creature[species];
+const twisted = new WeakMap();
+/** What a creature can do in the shape it has: the same three abilities and the same special thing, always. `twists` are
+ *  those of its evolution (mountain.js): each changes some numbers of one of them, all the way or halfway. */
+export function skillsOf(db, species, twists = []) {
+  const base = creatureOf(db, species); if (!twists.length) return base;
+  if (twisted.has(twists)) return twisted.get(twists);
+  const change = (a) => twists.filter((t) => t.on === a.kind).reduce((n, t) => { const out = { ...n, twist: t }; for (const [k, v] of Object.entries(t.set)) { const was = n[k] || 0, now = t.much === 'all' ? v : (was + v) / 2; out[k] = Number.isInteger(was) && Number.isInteger(v) && COUNTS.has(k) ? Math.round(now) : now; } return out; }, a);
+  const out = { ...base, abilities: base.abilities.map(change), special: change(base.special) }; twisted.set(twists, out); return out;
+}
+const COUNTS = new Set(['jumps', 'most', 'count', 'food']);
 /** How many abilities a creature has learned at a level. */
 export const learnedAt = (db, level) => db.builds.learn.filter((l) => l <= level).length;
 /** How many friends a staff can lead at a level. */
@@ -23,7 +33,7 @@ export function staffAt(db, staff, level = 1, way = null) {
 /** `kit`: { staff, level, way }. Sets the orders of the field and hooks into it. */
 export function createAbilities(sim, F, friends, kit) {
   const db = sim.db, B = db.builds, p = sim.player, say = F.say, staff = staffAt(db, kit.staff, kit.level || 1, kit.way), boon = kit.boon || { strike: 1, reach: 0, cool: 1 }; staff.strike.damage *= boon.strike; staff.strike.range += boon.reach;
-  const own = new Map(friends.groups.map((g) => [g, { def: creatureOf(db, g.species), learned: learnedAt(db, g.best), cds: {}, heat: 0, heatLeft: 0, calm: 0, bubble: true }]));
+  const own = new Map(friends.groups.map((g) => [g, { get def() { return skillsOf(db, g.species, g.def.twists); }, learned: learnedAt(db, g.best), cds: {}, heat: 0, heatLeft: 0, calm: 0, bubble: true }]));
   const A = { staff, own, marked: null, bubble: false, hives: [], twice: 0, last: null };
 
   // ---- Pieces ---------------------------------------------------------------------------------------
@@ -56,7 +66,7 @@ export function createAbilities(sim, F, friends, kit) {
   const SPECIAL = {
     fireRush(g, u, s) {
       const f = goal(u, s.far); if (!f) return false; const at = f.pos.slice(), d = d2(u.pos, at), total = 0.3 + d * 0.025; u.safe = total + 0.5;
-      u.toss = { t: 0, total, x: (at[0] - u.pos[0]) / total, z: (at[2] - u.pos[2]) / total, high: 1.1 + d * 0.1, lands: () => { show('fireRush', u.pos, { radius: s.radius }); for (const o of around(u.pos, s.radius)) F.hurtFoe(o, might(g) * s.damage, { from: u.pos, status: 'burning', gain: 1, knock: s.knock, who: g.def.name }); } };
+      u.toss = { t: 0, total, x: (at[0] - u.pos[0]) / total, z: (at[2] - u.pos[2]) / total, high: 1.1 + d * 0.1, lands: () => { show('fireRush', u.pos, { radius: s.radius }); for (const o of around(u.pos, s.radius)) F.hurtFoe(o, might(g) * s.damage, { from: u.pos, status: 'burning', gain: 1, knock: s.knock, who: g.def.name }); if (s.ground) F.addPatch({ status: 'burning', radius: s.radius * 0.7, seconds: s.ground, who: g.def.name, by: 'rush' }, u.pos); } };
       return true;
     },
     storm(g, u, s) {
@@ -139,7 +149,7 @@ export function createAbilities(sim, F, friends, kit) {
   const wasStrike = F.onStrike;
   F.onStrike = (u, f) => {
     wasStrike?.(u, f); sim.mode.sneak?.reveal(); sting(u, f); const g = u.group; if (!g || f.dead && !f.status) return; const S = own.get(g), who = g.def.name; let a;
-    if ((a = has(g, 'jumpFire')) && ready(S, a) && f.status.burning?.k >= 0.5) { const b = closest(F.foes.filter((o) => o !== f && !out(o)), f.pos, a.reach); if (b) { used(S, a); jump(f, b, 'burning'); F.hurtFoe(b, u.damage * a.damage, { from: f.pos, status: 'burning', gain: a.gain, who }); } }
+    if ((a = has(g, 'jumpFire')) && ready(S, a) && f.status.burning?.k >= 0.5) { const seen = new Set([f]); for (let i = 0; i < a.jumps; i++) { const b = closest(F.foes.filter((o) => !seen.has(o) && !out(o)), f.pos, a.reach); if (!b) break; seen.add(b); used(S, a); jump(f, b, 'burning'); F.hurtFoe(b, u.damage * a.damage, { from: f.pos, status: 'burning', gain: a.gain, who }); } }
     if ((a = has(g, 'forked'))) { let from = f; const seen = new Set([f]); for (let i = 0; i < a.jumps; i++) { const b = closest(F.foes.filter((o) => !seen.has(o) && !out(o) && o.status.charged?.k > 0.12), from.pos, a.reach); if (!b) break; seen.add(b); jump(from, b, 'charged'); F.hurtFoe(b, u.damage * a.damage, { from: from.pos, status: 'charged', gain: u.gain * 0.5, who }); from = b; } }
     if ((a = has(g, 'slick')) && ready(S, a)) { used(S, a); F.addPatch({ status: 'oiled', radius: a.radius, seconds: a.seconds, who, by: 'slick' }, f.pos); }
     if ((a = has(g, 'ram')) && ready(S, a) && !f.dead && !f.def.still) { used(S, a); show('ram', f.pos, { from: spot(u), up: f.size * 0.5 }); F.hurtFoe(f, u.damage * a.damage, { from: u.pos, status: 'oiled', gain: 0.6, knock: a.knock, who }); if (!f.def.big) f.stun = Math.max(f.stun, f.def.heavy ? a.stun * 0.5 : a.stun); }
