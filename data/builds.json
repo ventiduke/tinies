@@ -139,7 +139,7 @@
     },
     {
       "id": "sickle", "friends": [1], "line": "Quick, close, and it hands on whatever is on them",
-      "strike": { "damage": 9, "every": 0.36, "range": 2.2, "arc": 0.95, "knock": 1.5, "harvest": 2, "passes": 0.4, "reach": 3, "does": "Quick short cuts. What one foe carries goes on to those beside it. Twice the food" },
+      "strike": { "damage": 9, "every": 0.36, "range": 2.2, "arc": 0.95, "knock": 1.5, "harvest": 2, "berries": 3, "passes": 0.4, "reach": 3, "does": "Quick short cuts. What one foe carries goes on to those beside it. Twice the food, and berries mend you more" },
       "abilities": [
         { "id": "behind", "level": 1, "icon": "haste", "kind": "behind", "name": "From behind", "line": "Three hard cuts. On a foe that looks away they go deep", "color": "#d9e2e8", "cooldown": 8, "range": 3.4, "cuts": 3, "damage": 16, "back": 2.4 },
         { "id": "wind", "level": 2, "icon": "order-wind", "kind": "wind", "name": "Breath of wind", "line": "You both do everything faster for a while", "color": "#a8f0c8", "cooldown": 18, "seconds": 6, "quick": 1.4 }
@@ -152,7 +152,7 @@
     },
     {
       "id": "torch", "friends": [1], "line": "Fire, close and hot",
-      "strike": { "damage": 12, "every": 0.6, "range": 4, "arc": 0.6, "status": "burning", "gain": 0.4, "flame": true, "does": "A short burst of flame at whoever stands before you" },
+      "strike": { "damage": 12, "every": 0.6, "range": 4, "arc": 0.6, "status": "burning", "gain": 0.4, "flame": true, "mends": { "small": 2, "large": 4 }, "does": "A short burst of flame at whoever stands before you. Every foe you fell with it mends you a little" },
       "abilities": [
         { "id": "fireLine", "level": 1, "icon": "burning", "kind": "fireLine", "name": "Line of fire", "line": "Fire runs along the ground, and stays", "color": "#ff8a2e", "cooldown": 13, "count": 5, "gap": 1.9, "radius": 1.5, "seconds": 5, "damage": 18 },
         { "id": "stoke", "level": 2, "icon": "explosion", "kind": "stoke", "name": "Stoke", "line": "Whatever burns, burns hotter", "color": "#ffd27a", "cooldown": 12, "radius": 15, "damage": 40, "seconds": 5 }

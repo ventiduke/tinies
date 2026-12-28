@@ -25,6 +25,7 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 | **Six materials** (marsh water, ash, glow resin, bitterroot, shade moss, stone dust) | Thrown: soak, burn, jolt, poison, freeze, or a heavy blow | The rest of every price | On the ground, each in its own land. Glow resin only by night |
 | **Captive creatures** | Nothing. One takes two places | A new kind, unlocked for good. One you know already leaves 2 heartstones as thanks | Held above nests, new kinds first |
 | **Morsels** | Eaten on the spot: food heals friends first, and what is left over levels them up | Nothing, levels last one trip | The ground, and what falls |
+| **Berries** | Eaten on the spot: they feed your friends and mend you 5, or 8 with the Harvest sickle | Nothing | On bushes, everywhere |
 | **Basket of food** | Thrown: everyone eats, near or far | Grown by a food field, 2 with every trip | At home |
 | **Treasures**, 23 of them, each once | An effect that lasts, for the two or three that come along | They stand on the shelf beside the cottage | In golden chests, two in every kind of country, and one with each of the big foes |
 
@@ -142,8 +143,8 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 | Oak | Wide and heavy | Stand here | A second friend | A third friend, no choice |
 | Tide horn | A splash that mends | Big wave | Wash | Wider, or the wave comes back sooner |
 | Storm rod | One bolt from afar | Mark | Thunder | Bolts that jump, or one that hits much harder |
-| Harvest sickle | Quick cuts that pass on what is on a foe | From behind | Breath of wind | Longer blade, or From behind is ready again |
-| Torch | A burst of flame, close | Line of fire | Stoke: what burns, burns hotter | A longer flame, or fire that stays |
+| Harvest sickle | Quick cuts that pass on what is on a foe. Berries mend you more | From behind | Breath of wind | Longer blade, or From behind is ready again |
+| Torch | A burst of flame, close. What it fells mends you a little | Line of fire | Stoke: what burns, burns hotter | A longer flame, or fire that stays |
 | Sling | A stone that carries what you threw last | Double throw | Bait | A big stone, or both abilities sooner |
 | Bell | A ring that leaves on them what your friend does | Shield for your friend | No fear | A wider ring, or Your turn comes back sooner |
 | Veil | A short stab, deep in prey | Hide | Smoke | Hidden longer, or wider smoke |

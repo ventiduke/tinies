@@ -180,6 +180,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       // Yours are large and white, on the right. A friend's are smaller, in its own colour, with a paw, on the left.
       if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) { const mine = e.by === 'you'; hud.number(`${e.id}${e.by || ''}`, e.pos, e.damage, { color: mine ? (e.glance ? '#c3cbd0' : '#ffffff') : e.by ? friendColor(e.who) : '#ffb04a', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : e.by === 'friend' ? 'paw' : null, look: mine ? 'mine' : 'theirs', aside: mine ? 36 : e.by ? -36 : 0 }); } return; }
       if (e.what === 'meHurt') { hud.hurt(e); if (sim.mode?.id === 'trip') hud.number('me', [sim.player.pos[0], 1.5, sim.player.pos[2]], e.damage, { color: '#ff4a34', mark: 'heal', look: 'ouch', aside: 0 }); return; }
+      if (e.what === 'mended' && e.why) { hud.number('mend', [sim.player.pos[0], 1.5, sim.player.pos[2]], e.much, { color: '#9cf0c0', mark: 'heal', look: 'mine', aside: 0, plus: '+' }); return; }
       if (e.what === 'meMissed') { if (sim.mode?.id === 'trip') hud.word([sim.player.pos[0], 1.4, sim.player.pos[2]], 'Missed you', '#bfeaff'); return; }
       if (e.what === 'hurt') { if (near(e.pos)) hud.number(`o${e.id}`, e.pos, e.damage, { color: '#ff8a72', mark: db.effects[e.why]?.kind === 'status' || db.effects[e.why]?.kind === 'control' ? e.why : null }); return; }
       if (e.what === 'gaveUp') { if (near(e.pos)) hud.word(e.pos, '?', '#cfe0e6'); return; }

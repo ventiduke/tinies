@@ -217,3 +217,17 @@ test('the energy of a friend shows what has to recharge, and is full when it is 
   w.foe('shard', 0, 2, { hp: 500, max: 500 }); w.run(1); const k = parts(w)[0].k; assert.ok(k < 0.3, 'spent when it freezes somebody'); w.run(2); assert.ok(parts(w)[0].k > k, 'and it comes back');
   w.F.cooldowns.special = w.F.orders.find((o) => o.id === 'special').cooldown / 2; assert.ok(Math.abs(parts(w).at(-1).k - 0.5) < 0.01); w.g.out = true; assert.ok(parts(w).every((q) => q.k === 0));
 });
+
+test('berries mend the player a little, and more with the sickle', () => {
+  const eat = (staff, hp) => { const w = out('emberMite', staff); w.F.foes.length = w.F.finds.length = w.F.morsels.length = 0; w.p.rt.hp = hp; w.heard.length = 0; thing(w, 'berries', 0.5, 0.5); w.mode.act.gather(); return [w.p.rt.hp - hp, w.heard.filter((e) => e.what === 'mended' && e.why === 'berries')]; };
+  const [oak, told] = eat('oak', 40); assert.equal(oak, db.trip.berryMends); assert.equal(oak, 5); assert.equal(told.length, 1); assert.equal(told[0].much, 5); assert.ok(eat('sickle', 40)[0] > oak);
+  const max = out('emberMite').p.rt.maxHp; assert.equal(eat('oak', max - 2)[0], 2, 'never more than whole'); assert.equal(eat('oak', max)[1].length, 0, 'and says nothing if there was nothing to mend');
+});
+test('the torch: what it fells mends the player, but not what a friend fells or a nest hatches', () => {
+  const M = B.staff.torch.strike.mends, name = db.modes.item.torch.name;
+  const fell = (kind, how, staff = 'torch') => { const w = out('emberMite', staff), f = w.foe(kind, 0, 3); w.p.rt.hp = 40; how(w, f); assert.ok(f.dead); return w.p.rt.hp - 40; };
+  const by = (who) => (w, f) => w.F.hurtFoe(f, 1e5, { who, from: w.p.pos }); assert.equal(fell('shard', by(name)), M.small); assert.equal(fell('brute', by(name)), M.large); assert.ok(M.small < M.large && M.large < 6, 'only a little');
+  assert.equal(fell('shard', by('Ember Mite')), 0); assert.equal(fell('shard', by(db.modes.item.oak.name), 'oak'), 0, 'other staffs do not');
+  assert.equal(fell('shard', (w, f) => { f.fresh = 0; f.nest = 1; by(name)(w, f); }), 0, 'nobody can live beside a nest');
+  assert.equal(fell('shard', (w, f) => { w.F.touch(f, 'burning', 1, false, null, name); w.F.hurtFoe(f, 1e5, { quiet: true }); }), M.small, 'burning down counts');
+});

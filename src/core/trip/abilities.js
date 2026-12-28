@@ -47,7 +47,8 @@ export function createAbilities(sim, F, friends, kit) {
   const mine = () => 1 + B.strength.perFriendLevel * (Math.max(1, ...ours().map((g) => g.level)) - 1);
   /** How hard a friend's special things hit: several small ones count for more than one. */
   const might = (g) => { const l = friends.bodies(g); return l.length ? l[0].damage * Math.sqrt(l.length) : 0; };
-  const heal = (n) => { if (p.rt.hp >= p.rt.maxHp || n <= 0) return false; p.rt.hp = Math.min(p.rt.maxHp, p.rt.hp + n); say('mended', { pos: [p.pos[0], 1, p.pos[2]], me: true }); return true; };
+  const heal = (n, why = null) => { if (p.state !== 'active' || p.rt.hp >= p.rt.maxHp || n <= 0) return false; const was = p.rt.hp; p.rt.hp = Math.min(p.rt.maxHp, was + n); say('mended', { pos: [p.pos[0], 1, p.pos[2]], me: true, much: p.rt.hp - was, why }); return true; };
+  A.mend = heal;
   const show = (id, pos, more = {}) => say('ability', { id, pos: [pos[0], 0, pos[2]], ...more });
   const jump = (from, to, status, color = null) => say('jump', { from: spot(from), to: spot(to), color: color || db.effects[status]?.color || '#f4ead0' });
 
@@ -154,8 +155,9 @@ export function createAbilities(sim, F, friends, kit) {
     if ((a = has(g, 'slick')) && ready(S, a)) { used(S, a); F.addPatch({ status: 'oiled', radius: a.radius, seconds: a.seconds, who, by: 'slick' }, f.pos); }
     if ((a = has(g, 'ram')) && ready(S, a) && !f.dead && !f.def.still) { used(S, a); show('ram', f.pos, { from: spot(u), up: f.size * 0.5 }); F.hurtFoe(f, u.damage * a.damage, { from: u.pos, status: 'oiled', gain: 0.6, knock: a.knock, who }); if (!f.def.big) f.stun = Math.max(f.stun, f.def.heavy ? a.stun * 0.5 : a.stun); }
   };
-  /** A foe has fallen (trip.js). */
-  A.felled = (f) => {
+  /** A foe has fallen (trip.js), and `who` felled it. With some staffs that mends the player: not for what a nest keeps hatching, or one could stand there for ever. */
+  A.felled = (f, who = null) => {
+    const M = staff.strike.mends; if (M && who === staff.strike.name && !(f.fresh !== undefined && f.nest)) heal(f.def.size >= 1 ? M.large : M.small, 'felled');
     for (const g of ours()) {
       const S = own.get(g); let a;
       if ((a = has(g, 'frenzy')) && d2(f.pos, lead(g).pos) < a.reach) { S.heat = Math.min(a.most, S.heat + 1); S.heatLeft = a.seconds; }

@@ -65,10 +65,10 @@ export function createHud(root, tagLayer, db, sim, { portrait = () => null } = {
     toggleHeldCard() { fullCard.classList.toggle('off'); shownFull = ''; },
     toggleHelp() { helpOff = !helpOff; helpShown = null; try { localStorage.setItem('tinies.help', helpOff ? '1' : '0'); } catch { /* ignore */ } },
     /** The number of a hit, adding up while it goes on. `mark` is a small icon in front of it. */
-    number(id, pos, amount, { color = '#ffffff', big = false, mark = null, look = '', aside = null } = {}) {
+    number(id, pos, amount, { color = '#ffffff', big = false, mark = null, look = '', aside = null, plus = '' } = {}) {
       const last = floaters.find((f) => f.sum != null && f.id === id && f.age < 0.7 && f.mark === mark);
-      if (last) { last.sum += amount; last.age = Math.min(last.age, 0.12); last.el.lastChild.textContent = String(Math.round(last.sum)); last.el.classList.toggle('big', big || last.sum >= 60); return; }
-      if (amount >= 0.5) floater(over(pos, 0.35), String(Math.round(amount)), color, big, mark, { id, sum: amount, mark, look, aside: aside ?? (id % 2 ? 34 : -34) });
+      if (last) { last.sum += amount; last.age = Math.min(last.age, 0.12); last.el.lastChild.textContent = plus + Math.round(last.sum); last.el.classList.toggle('big', big || last.sum >= 60); return; }
+      if (amount >= 0.5) floater(over(pos, 0.35), plus + Math.round(amount), color, big, mark, { id, sum: amount, mark, look, aside: aside ?? (id % 2 ? 34 : -34) });
     },
     /** The player was hurt: { share, from, slow } as in the event of core/modes/field.js. */
     hurt(e) { hurt.hit(e); if (!e.slow) { statusLine.classList.remove('struck'); void statusLine.offsetWidth; statusLine.classList.add('struck'); } },
