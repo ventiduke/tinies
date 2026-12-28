@@ -113,6 +113,8 @@ export function validate(db) {
     for (const s of T.staffs) if (!db.modes.item[s.id]) problems.push(`trip: staff ${s.id} has no attack`);
     if (db.builds) for (const [list, all, key] of [[T.friends, db.builds.creature, 'creature'], [T.staffs, db.builds.staff, 'staff']]) for (const x of list) if (!all[x.id]) problems.push(`builds: nothing is known about the ${key} ${x.id}`);
     for (const r of T.reactions) if (!db.effects[r.id]) problems.push(`trip: unknown reaction ${r.id}`);
+    for (const id of [...T.opening.lands, ...T.opening.nests]) if (!db.terrains[id]) problems.push(`trip: the first gate has an unknown land ${id}`); if (T.opening.nests.some((id) => !T.opening.lands.includes(id) || !T.sites.some((s) => s.id === id))) problems.push('trip: a nest at the first gate stands on no land');
+    for (const id of T.opening.first) if (!T.friend[id]) problems.push(`trip: the first nest holds unknown ${id}`); for (const id of T.opening.finds) if (!db.materials[id]) problems.push(`trip: unknown find ${id} at the first gate`);
     for (const id of T.drone.first) if (!T.sites.some((s) => s.id === id)) problems.push(`trip: the first trip knows an unknown site ${id}`);
     if (db.mountain) {
       const M = db.mountain, F = M.floors;

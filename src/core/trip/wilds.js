@@ -59,6 +59,15 @@ export function createWilds(sim, mode, world, luck, make) {
   }
   /** Fills everything within reach, for whoever sees far. What is out of reach goes to sleep again by itself. */
   wilds.scout = (reach) => { const p = sim.player.pos; for (const c of world.around(p[0], p[2], reach)) if (!c.middle && !squares.has(c.key) && world.away(c, p[0], p[2]) <= reach) { squares.set(c.key, { cell: c, awake: true, foes: [], finds: [], food: [] }); fill(c); } wilds.timer = 0; };
+  /** The closest nests out in the wild, `n` of them, for whoever has a map room: nobody needs to be told of the one by the gate. Their squares fill at once, and sleep until somebody comes. */
+  wilds.nests = (n) => {
+    const p = sim.player.pos, out = []; if (!n) return out;
+    for (const c of world.around(p[0], p[2], L.look.sees * 2).filter((q) => q.land).sort((a, b) => Math.hypot(a.at[0] - p[0], a.at[1] - p[2]) - Math.hypot(b.at[0] - p[0], b.at[1] - p[2]))) {
+      if (!squares.has(c.key)) { squares.set(c.key, { cell: c, awake: true, foes: [], finds: [], food: [] }); fill(c); }
+      const s = mode.sites.find((q) => q.square === c.key); if (s && out.push(s) >= n) break;
+    }
+    wilds.timer = 0; return out;
+  };
   /** Is a safe town close by? */
   const town = (x, z) => { for (const c of world.around(x, z, L.town.keep)) if (c.town?.haven && Math.hypot(c.at[0] - x, c.at[1] - z) < L.town.keep + c.radius) return true; return false; };
   const placed = (c, [px, pz]) => { const k = Math.cos(c.turn), n = Math.sin(c.turn), m = c.flip ? -1 : 1; return [c.at[0] + px * m * k + pz * n, c.at[1] - px * m * n + pz * k]; };

@@ -12,3 +12,5 @@ export function loadRaw() {
 }
 /** A fresh database per call, so tests can change tuning without affecting each other. */
 export const loadDb = () => createDb(loadRaw());
+/** For tests that want nests of every kind close by: all five hand-made lands around the first gate, each with its nest. A real trip starts with one (`opening` in data/trip.json). */
+export const everyNest = (db) => { Object.assign(db.trip.opening, { lands: db.trip.sites.map((s) => s.id), nests: db.trip.sites.map((s) => s.id) }); return db; };

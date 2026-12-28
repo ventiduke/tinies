@@ -7,9 +7,9 @@ import { createSim } from '../src/core/sim.js';
 import { createJournal } from '../src/core/journal.js';
 import * as C from '../src/core/trip/camp.js';
 import { inSight } from '../src/core/trip/drone.js';
-import { loadDb } from './helpers.js';
+import { everyNest, loadDb } from './helpers.js';
 
-const db = loadDb(), T = db.trip, R = T.drone, STEP = 1 / 60;
+const db = everyNest(loadDb()), T = db.trip, R = T.drone, STEP = 1 / 60;
 const out = ({ setup = () => {}, calm = true } = {}) => {
   const camp = C.createCamp(db); setup(camp);
   const sim = createSim(db, { seed: 4, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, { time: 'day' }), F = mode.field;

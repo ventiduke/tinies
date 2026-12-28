@@ -7,7 +7,7 @@
 // `from` is the first game, so that a long check can be split over several processes.
 // `built` starts with every kind of building at home, to see how much they help.
 // `form` starts with an evolution already known and packed: a pure, or the best of a floor. `friend` is who it starts with.
-// `reach` is how far from the gate it goes for nests: `near` is the hand-made land around the first gate.
+// `reach` is how far from the gate it goes for nests: `near` takes the nest at the first gate, and then the closest one each time. `middle`, `far` and `deep` are the tiers of data/lands.json.
 // `nests` is how many it breaks before it turns for home. More is greedier.
 
 import { loadDb } from '../tests/helpers.js';

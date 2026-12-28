@@ -57,17 +57,13 @@ export function startTrip(sim, kit) {
     mode.sites.push(site); return site;
   }
   function guard(kind, pos, tough, tier, square, more = {}) { return F.addFoe(kind, pos, { scale: tough * tier.tough * (1 + T.danger.wake * mode.stage), damage: db.modes.foe[kind].damage * tier.bite, square, ...more }); } // the later it is, the tougher is whoever you come across
-  for (const s of T.sites) addSite(s, s.at, sim.rng, 'middle');
+  // Around the first gate there is little: a nest, two sorts of finds, a few berries. Until the player has a second friend, that nest holds one.
+  const O = T.opening, alone = (kit.known?.length || 0) < 2; for (const id of O.nests) { const s = T.sites.find((q) => q.id === id); addSite({ ...s, [kit.time]: alone ? O.first : s[kit.time] }, s.at, sim.rng, 'middle'); }
   let finds = 0;
   const find = (id, pos, n = T.findCount) => { keepOut(sim.solids, pos, 0.8); F.finds.push({ id, n, pos, taken: false, seed: finds++ }); };
   const food = (pos) => { keepOut(sim.solids, pos, 0.5); F.addMorsel(pos, { left: Infinity }); };
-  for (const at of T.early.at) find(T.early.ids[Math.floor(sim.rng.next() * T.early.ids.length)], flat(at));
-  for (const rule of W.materials) {
-    if (rule.time && rule.time !== 'any' && rule.time !== kit.time) continue;
-    const t = db.terrains[rule.terrain];
-    for (let i = 0; i < rule.nodes; i++) { const a = sim.rng.range(0, 6.283), r = t.radius * (rule.edge ? sim.rng.range(0.8, 1) : 0.25 + 0.67 * Math.sqrt(sim.rng.next())); find(rule.material, [t.center[0] + Math.sin(a) * r, 0, t.center[1] + Math.cos(a) * r]); }
-  }
-  for (const at of T.morsels) food(flat(at)); for (const at of T.berries) find('berries', flat(at), 1);
+  O.at.forEach((at, i) => find(O.finds[i % O.finds.length], flat(at)));
+  for (const at of O.food) food(flat(at)); for (const at of O.berries) find('berries', flat(at), 1);
   const hunt = mode.hunt = createHunt(sim, mode, world, luck, { find, siege: (...x) => siege(...x) }); // treasures, chests, stars and what the trip is for
   mode.getUp = hunt.saved;
   const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, chest: hunt.chest, treasure: hunt.at, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
@@ -112,7 +108,7 @@ export function startTrip(sim, kit) {
   };
 
   /** A nest gave something up for the first time: that may be what the trip is for, and late on a trip there is more in it. Returns how many heartstones more. */
-  function emptied(site) { if (site.paid) return 0; site.paid = true; hunt.score('nests'); return hunt.more(); }
+  function emptied(site) { if (site.paid) return 0; site.paid = true; hunt.score('nests'); hunt.score('first'); return hunt.more(); }
 
   /** The last of those that came after the player has given up. */
   let chased = false; const trail = () => { const on = F.foes.some((f) => f.raider && f.hunt && !f.dead && d2(f.pos, p.pos) < 45); if (chased && !on && F.foes.some((f) => f.leaves)) F.say('shaken'); chased = on; };
@@ -266,6 +262,9 @@ export function startTrip(sim, kit) {
     mode.visited.add(c.key); friends.feed(T.discover); if (!c.look && !c.gate && !c.town?.haven) F.say('place', { name: what.name, pos: p.pos.slice() });
   }
 
+  /** Farther out than ever on this trip: whoever goes there should know that it is another country now. */
+  let deepest = L.tiers.indexOf(tierHere()); const deeper = () => { const t = tierHere(), n = L.tiers.indexOf(t); if (n > deepest) { deepest = n; F.say('deeper', { name: t.name, tier: t.id }); } };
+
   /** On top of a lookout one sees far: the map fills in, and every nest in sight is known. Once a trip for each. */
   mode.looks = new Set();
   function lookOut() {
@@ -283,7 +282,7 @@ export function startTrip(sim, kit) {
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
-    wilds.step(dt); lookOut(); newPlace(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); hunt.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); newPlace(); deeper(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); hunt.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

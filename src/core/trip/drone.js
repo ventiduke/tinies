@@ -20,7 +20,7 @@ export function createDrone(sim, mode, more = { flight: 1, charge: 1 }) {
 
   // What a trip starts with: on the very first one the way to the nearest nest, later only what the map room marks.
   for (const s of mode.sites) s.known = !!mode.kit.first && R.first.includes(s.id); // a nest met later starts out unknown
-  const near = (s) => d2(s.nest.pos, sim.player.pos); for (const s of mode.sites.slice().sort((a, b) => near(a) - near(b)).slice(0, mode.kit.marks || 0)) s.known = true;
+  for (const s of mode.wilds.nests(mode.kit.marks || 0)) s.known = true;
 
   /** How long it flies, in seconds. */
   drone.most = () => R.seconds * (drone.longer || 1) * more.flight;

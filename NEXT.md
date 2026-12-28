@@ -16,6 +16,14 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
+## 12. A reason to explore (2026-12-28)
+
+From the designer: the start should not have every resource and many nests, nobody should farm the small opening area. Farther out it gets more rewarding,
+more interesting and more dangerous, and time is against you. And starting somewhere else is something to build towards.
+
+1. **A small start (done).** One nest, two sorts of finds, a few berries. Foes and finds grow with the distance from home, in four steps. B172 to B175.
+2. **Starting gates** that are built, for a price, at old gates one has found and woken.
+
 ## 11. Realistic sound, and evolution back (2026-12-24)
 
 From the designer, after listening: "too cartoony, and too loud, above all the ambience". And evolution should come back as it was. Two releases:
@@ -119,7 +127,7 @@ A new building needs an entry in `data/buildings.json` and a drawing in `buildin
 It was one fixed square of 120 metres, five places, one gate. It should feel endless.
 
 - **From a seed, out of good pieces:** lands are spread by rules, nests and landmarks are made by hand and placed by rules.
-- **Farther is harder:** distance from the nearest gate sets the foes and the finds. Time still raises the danger.
+- **Farther is harder:** distance from home sets the foes and the finds (from the nearest gate until step 12). Time still raises the danger.
 - **Several gates:** old ones are found and woken. Then they are ways home and places to start. The far ring already works like this.
 
 - [x] 3a. The rules, without pictures: `src/core/trip/world.js` and `wilds.js`, numbers in `data/lands.json`. Same seed, same world. Solids are looked up by square

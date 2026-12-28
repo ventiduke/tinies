@@ -67,7 +67,7 @@ for (const light of ['home', 'day', 'night']) for (const id of SPECIES) add('cre
 
 // Each kind as it is found, its two pures, one in between, and one from floors 2, 4 and the peak.
 { const db = loadDb(); for (const time of ['day', 'night']) for (const { id } of db.trip.friends) { const k = kindOf(db, id); if (k) add('forms', `${time}-${id}`, `&time=${time}`, { forms: id, list: [k.pures[1], k.pures[2], k.gems[0], k.gems[2], k.gems[4], k.gems[6]].map((key) => `${id}/${key}`) }); } }
-for (const time of ['day', 'night']) for (const [name, stand, from] of [['near', [6, -26], [13, 7, -6]], ['edge', [-14, -32], [13, 7, -6]]]) add('drone', `${time}-${name}`, `&trip=${time}`, { drone: { stand, from, at: 'marsh' } });
+for (const time of ['day', 'night']) for (const [name, stand, from] of [['near', [6, -44], [-11, 7, -29]], ['edge', [-14, -46], [-11, 7, -29]]]) add('drone', `${time}-${name}`, `&trip=${time}`, { drone: { stand, from, at: 'sunlitClearing' } });
 
 /** Runs in the page. The game is frozen, so nothing moves unless it is moved here. */
 function prepare({ setup, reactions }) {

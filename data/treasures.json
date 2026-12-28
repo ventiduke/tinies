@@ -18,7 +18,8 @@
   "leads": {
     "offers": 3, "farthest": 2600,
     "kinds": [
-      { "id": "nests", "icon": "nest", "first": true, "n": 2, "reward": { "heartstone": 2 }, "name": "Free who they hold", "line": "Break two nests, or take what they keep, and get home." },
+      { "id": "first", "icon": "nest", "n": 1, "reward": { "heartstone": 2 }, "name": "Free somebody", "line": "The nest near the gate holds a creature. Break it, and bring home who it held." },
+      { "id": "nests", "icon": "nest", "n": 2, "reward": { "heartstone": 2 }, "name": "Free who they hold", "line": "Break two nests, or take what they keep, and get home." },
       { "id": "treasure", "icon": "treasure", "name": "{treasure}", "line": "A chest at {place}. {does}." },
       { "id": "lair", "icon": "fear", "reward": { "heartstone": 6 }, "name": "{foe}", "line": "Beat it at {place}, and get home." },
       { "id": "stars", "icon": "star", "n": 2, "reward": { "heartstone": 5 }, "name": "Catch two falling stars", "line": "They fall once something stirs. Stay out that long, and get home." },

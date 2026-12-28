@@ -9,9 +9,9 @@ import * as C from '../src/core/trip/camp.js';
 import { staffAt, learnedAt } from '../src/core/trip/abilities.js';
 import { inside } from '../src/core/solids.js';
 import { energyOf } from '../src/game/trip/energy.js';
-import { loadDb } from './helpers.js';
+import { everyNest, loadDb } from './helpers.js';
 
-const db = loadDb(), B = db.builds, STEP = 1 / 60;
+const db = everyNest(loadDb()), B = db.builds, STEP = 1 / 60;
 /** A trip with one creature and one staff, nobody else around, and everything that is said kept in `heard`. */
 function out(species, staff = 'oak', { level = 5, staffLevel = 3, way = null, seed = 4 } = {}) {
   const camp = C.createCamp(db); camp.animals = [{ ...camp.animals[0], id: 1, species, start: level }]; camp.party = [1]; camp.staffs = { [staff]: staffLevel }; camp.staff = staff; if (way) camp.ways[staff] = way;
@@ -110,13 +110,13 @@ test('bell: it rings with what the friend puts on, shields it, and takes its fea
 
 test('sneaking: they notice much later, later still from behind, and friends leave them alone', () => {
   const seen = (setup) => { const w = out('emberMite'); w.F.foes.length = 0; const f = w.foe('shard', 0, 6, { hp: 500, max: 500 }); f.hunt = false; f.yaw = 3.14; setup(w, f); w.run(1.2); return f.hunt; };
-  assert.ok(seen(() => {})); assert.ok(seen((w, f) => { w.mode.act.sneak(); f.pos[2] = w.p.pos[2] + 3; }), 'right before its nose'); assert.ok(!seen((w, f) => { w.mode.act.sneak(); f.yaw = 0; f.pos[2] = w.p.pos[2] + 3; f.home = f.pos.slice(); for (const u of w.F.units) u.pos = [w.p.pos[0], 0, w.p.pos[2] - 1.5]; }), 'behind its back');
+  assert.ok(seen(() => {})); assert.ok(seen((w, f) => { w.mode.act.sneak(); f.pos[2] = w.p.pos[2] + 3; f.home = f.pos.slice(); }), 'right before its nose'); assert.ok(!seen((w, f) => { w.mode.act.sneak(); f.yaw = 0; f.pos[2] = w.p.pos[2] + 3; f.home = f.pos.slice(); for (const u of w.F.units) u.pos = [w.p.pos[0], 0, w.p.pos[2] - 1.5]; }), 'behind its back');
   const w = out('emberMite'); w.mode.act.sneak(); assert.ok(w.p.sneak); w.run(0.5, { forward: 1 }); const v = Math.hypot(w.p.vel[0], w.p.vel[2]); assert.ok(v < db.tuning.player.walkSpeed * 0.7); w.run(0.3, { forward: 1, sprint: true }); assert.ok(!w.p.sneak, 'nobody runs quietly');
 });
 
 /** A trip beside the nest in the tall grass, its guards far off and looking away. */
 function atNest(species, staff = 'oak', id = 'tallGrass') {
-  const camp = C.createCamp(db); camp.animals = [{ ...camp.animals[0], id: 1, species, start: 5 }]; camp.party = [1]; camp.staffs = { [staff]: 3 }; camp.staff = staff;
+  const camp = C.createCamp(db); camp.animals = [{ ...camp.animals[0], id: 1, species, start: 5 }, { ...camp.animals[0], id: 2, species: 'bee' }]; camp.party = [1]; camp.staffs = { [staff]: 3 }; camp.staff = staff;
   const sim = createSim(db, { seed: 4, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, { time: 'day' }), F = mode.field, site = mode.sites.find((s) => s.id === id), p = sim.player, n = site.nest; mode.raidIn = 1e9;
   F.foes = [n, F.addFoe('shard', [n.pos[0], 0, n.pos[2] + 10])]; F.foes[1].yaw = 0; p.pos = [n.pos[0], 0, n.pos[2] - n.radius - 1.3]; for (const u of F.units) u.pos = [p.pos[0] - 1, 0, p.pos[2] - 1]; mode.act.sneak();
   return { sim, mode, F, site, p, n, guard: F.foes[1], run: (s) => { for (let t = 0; t < s; t += STEP) sim.step(STEP, { yaw: p.yaw, pitch: p.pitch }); } };
