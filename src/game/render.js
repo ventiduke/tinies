@@ -520,6 +520,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   return {
     /** The plants of the big wild have come in. */
     wildReady: wild.squares.ready,
+    /** For checks: squares near the player with no ground drawn. There should never be one. */
+    get bareGround() { return wild.squares.bare(sim.player.pos); },
     /** For our own pictures: { hour: a name of HOURS, front: 0 clear to 1 storm }, or null to let time go by. */
     set sky(to) { held = to; skyIn = 0; shownSky = null; },
     foesReady: () => !trip || trip.foes.ready,

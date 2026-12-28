@@ -171,6 +171,8 @@ async function drone() {
 
 /** Out of the middle into the squares, waking an old gate there, and starting at it the next time. */
 async function wild() {
+  // Straight out, with the plants still on their way: no square of the land may be missing while they come in.
+  const early = await open('?fresh&seed=1'); say('there is ground everywhere from the first picture of a trip on', await early.evaluate(async () => { const { game, view } = tinies; let worst = 0, came = -1, n = 0; view.wildReady.then(() => { came = n; }); game.startTrip('day'); for (; n < 400 && (came < 0 || n < came + 40); n++) { await new Promise(requestAnimationFrame); worst = Math.max(worst, view.bareGround); } return worst === 0 && came >= 0; })); await early.context().close();
   const p = await open('?fresh&seed=1'); await p.evaluate(async () => { const { game, view } = tinies; await view.wildReady; game.startTrip('day'); game.godMode = true; tinies.sim.mode.raidIn = 1e9; });
   const go = (x, z, yaw = Math.PI) => p.evaluate(([x, z, yaw]) => { const { sim, input } = tinies; sim.player.pos = [x, 0, z]; sim.player.yaw = input.state.yaw = yaw; }, [x, z, yaw]);
   say('the land goes on past the middle', await p.evaluate(() => tinies.sim.mode.world.seed === tinies.camp.wild.seed));

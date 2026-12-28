@@ -107,8 +107,8 @@ export function createSquares(mats, sky = null) {
   /** Close by, the light version of a square is not seen, but still throws the shadow: that saves half the work. */
   const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   let nature = null;
-  /** The library comes after the rest, so the game starts as fast as before. */
-  const ready = loadNature(['trees', 'plants', 'rocks', 'ruins', 'city', 'lairs', 'homes', 'village', 'relics']).then((lib) => { nature = lib; for (const key of [...beyond.keys()]) lose(key); }).catch((err) => console.warn(`The wild has no plants: ${err.message}`));
+  /** The library comes after the rest, so the game starts as fast as before. The far shapes made without it stay until each has a better one (`sync`), or the ground would be missing. */
+  const ready = loadNature(['trees', 'plants', 'rocks', 'ruins', 'city', 'lairs', 'homes', 'village', 'relics']).then((lib) => { nature = lib; beyond.wait = 0; }).catch((err) => console.warn(`The wild has no plants: ${err.message}`));
   const group = new THREE.Group(), drawn = new Map(), queue = [];
   // Everything flat of a square is one mesh: later facets cover earlier ones, as paint would.
   const flat = matt(), paint = matt({ lay: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(); // the marks on a gate that sleeps, and on one that is awake
@@ -333,11 +333,12 @@ export function createSquares(mats, sky = null) {
     sync(at, eye, budget = 2.5, now = false, home = null) {
       if (!world) return;
       // What is far away comes one square at a time, the closest first.
-      const start = performance.now(); for (const [key, g] of beyond) { const v = drawn.get(key), d = world.away(g.userData.c, at[0], at[2]); g.visible = !(v?.ready && v.base.visible); if (d > FAR + 60) lose(key); }
-      if (beyond.wait-- > 0 && !now) { /* looked a moment ago */ } else { const list = [], [i0, j0] = world.square(at[0] - FAR, at[2] - FAR), [i1, j1] = world.square(at[0] + FAR, at[2] + FAR); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = world.plan(i, j); if (!beyond.has(c.key) && away(c, at) < FAR) list.push(c); } list.sort((a, b) => away(a, at) - away(b, at)); beyond.wait = list.length ? 0 : 20; for (const c of now ? list : list.slice(0, 1)) { const g = distant(world.cell(c.i, c.j)); g.userData.c = c; beyond.set(c.key, g); far.add(g); } }
+      const start = performance.now(); for (const [key, g] of beyond) if (away(g.userData.c, at) > FAR + 60) lose(key);
+      if (beyond.wait-- > 0 && !now) { /* looked a moment ago */ } else { const list = [], [i0, j0] = world.square(at[0] - FAR, at[2] - FAR), [i1, j1] = world.square(at[0] + FAR, at[2] + FAR); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = world.plan(i, j); const was = beyond.get(c.key); if ((!was || was.userData.plain && nature) && away(c, at) < FAR) list.push(c); } list.sort((a, b) => away(a, at) - away(b, at) + (beyond.has(a.key) - beyond.has(b.key)) * 1e4); beyond.wait = list.length ? 0 : 20; for (const c of now ? list : list.slice(0, 1)) { const g = distant(world.cell(c.i, c.j)); g.userData.c = c; g.userData.plain = !nature; if (beyond.has(c.key)) lose(c.key); beyond.set(c.key, g); far.add(g); } }
       if (!nature) return;
       for (const c of world.around(at[0], at[2], SEEN)) if (!drawn.has(c.key) && away(c, at) <= SEEN) { const v = { c, base: new THREE.Group(), detail: new THREE.Group(), ready: false, done: false, wants: false }; v.steps = build(c, v); v.detail.visible = false; drawn.set(c.key, v); group.add(v.base, v.detail); }
       for (const [key, v] of drawn) { const d = away(v.c, at); if (d > KEPT) { if (home && away(v.c, home) <= SEEN) { v.base.visible = v.detail.visible = false; v.d = 1e3; } else drop(key); continue; } v.d = Math.min(d, eye ? away(v.c, eye) : d); if (v.d < CLOSE) v.wants = true; v.base.visible = d <= (v.c.trees.length > 60 ? WOODS : SEEN + 10); if (v.quarters) nearer(v, at, eye); v.detail.visible = v.d < CLOSE + 8; if (v.detail.visible && v.grass) for (const g of v.grass) { const far = Math.hypot(Math.max(0, Math.abs(at[0] - g.mid[0]) - 15), Math.max(0, Math.abs(at[2] - g.mid[1]) - 15)); g.mesh.count = Math.round(g.all * Math.min(1, Math.max(0, 1 - (far - 12) / 26))); g.mesh.visible = g.mesh.count > 0; } if (v.detail.visible && v.low) for (const g of v.low) g.mesh.visible = Math.hypot(Math.max(0, Math.abs(at[0] - g.mid[0]) - 15), Math.max(0, Math.abs(at[2] - g.mid[1]) - 15)) < LOW; }
+      for (const [key, g] of beyond) { const v = drawn.get(key); g.visible = !(v?.ready && v.base.visible); } // only once it is settled what shows close by, so a square never shows nothing
       for (let round = now ? 2 : 1; round > 0; round--) {
         const leaves = []; for (const v of drawn.values()) if (v.ready && v.quarters) { if (now) nearer(v, at, eye); for (const q of v.quarters) if (q.wants && !q.mesh) leaves.push({ d: q.d - 40, ready: true, steps: q.steps ||= q.make(), q, v }); }
         const todo = [...[...drawn.values()].filter((v) => !v.done && (!v.ready || v.wants)), ...leaves].sort((a, b) => a.d + (a.ready ? 45 : 0) - b.d - (b.ready ? 45 : 0));
@@ -348,6 +349,8 @@ export function createSquares(mats, sky = null) {
         }
       }
     },
+    /** For checks: how many squares within `reach` metres show no ground at all, neither from close by nor from far away. */
+    bare(at, reach = 120) { return world ? world.around(at[0], at[2], reach).filter((c) => { const v = drawn.get(c.key); return !(v?.ready && v.base.visible) && !beyond.get(c.key)?.visible; }).length : 0; },
     /** Lights the marks of the gates that are awake: `gates` as in core/trip/wilds.js. */
     wake(gates, t) { lit.opacity = 0.7 + 0.2 * Math.sin(t * 2); for (const g of gates) { const v = drawn.get(g.key); if (v?.marks) v.marks.material = g.awake ? lit : marks; } },
     /** Is a point in the leaves of a tree? The camera stays out of them. */
