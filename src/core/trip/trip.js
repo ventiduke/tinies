@@ -78,9 +78,11 @@ export function startTrip(sim, kit) {
   const friends = mode.friends = createFriends(sim, F, kit.party.map((a) => ({ ...a, start: Math.min(T.levels.most, (a.start || 1) + boon.level), love: { ...a.love, health: (a.love?.health || 0) + boon.friendHealth, learn: (a.love?.learn || 0) + boon.learn, damage: boon.friendDamage } })), kit.rest, kit.pack);
   const sneak = mode.sneak = createSneak(sim, mode); // being quiet, and taking things from nests that sleep
   F.quietly = () => (sneak.quiet() ? T.sneak.sees : 1) * boon.quiet;
+  /** How much a bush of berries mends the player: more with a staff that knows how to harvest. */
+  mode.eating = () => T.berryMends + (abilities.staff.strike.berries || 0);
   /** Take up something that lies about. Berries are eaten on the spot, everything else goes into the sack. Null if there is no room. */
   function pick(f) {
-    const eat = T.forage[f.id]; if (eat) { f.taken = true; friends.feed(eat * f.n); F.say('foraged', { id: f.id, food: eat * f.n, pos: f.pos }); return f; }
+    const eat = T.forage[f.id]; if (eat) { f.taken = true; friends.feed(eat * f.n); abilities.mend(mode.eating() * f.n, 'berries'); F.say('foraged', { id: f.id, food: eat * f.n, pos: f.pos }); return f; }
     const got = put(T, mode.bag, f.id, f.n); if (!got) { F.say('noRoom', { needs: 1, name: db.materials[f.id].name }); return null; }
     f.n -= got; f.taken = f.n <= 0; mode.picked[f.id] = (mode.picked[f.id] || 0) + got;
     if (sim.journal) { const t = sim.terrainAt(f.pos); noteMaterial(sim.journal, f.id, { terrain: t?.id || null, time: 'any', condition: null }); }
@@ -94,8 +96,8 @@ export function startTrip(sim, kit) {
     const res = witnessReaction(db, sim.journal, r.id, on, by);
     if (res.changed) sim.emit({ type: 'journal', kind: 'reaction', id: r.id, tier: res.tier });
   };
-  F.onFelled = (f) => {
-    abilities.felled(f);
+  F.onFelled = (f, who) => {
+    abilities.felled(f, who);
     if (f.def.big) { // its hoard is worth the fight
       mode.beaten.push(f.kind); mode.raidIn = Math.max(mode.raidIn, 20); F.say('bigFelled', { id: f.id, foe: f.kind, name: f.def.name, pos: f.pos.slice() }); hunt.beaten(f);
       for (let i = 0; i < f.hearts; i++) { const a = (i / f.hearts) * 6.283; find('heartstone', [f.pos[0] + Math.sin(a) * 2.6, 0, f.pos[2] + Math.cos(a) * 2.6], 1); }

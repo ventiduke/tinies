@@ -97,7 +97,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       say('felled', { pos: mid(f), foe: f.kind, size: f.size });
       for (let i = 0; i < (F.dropsOf ? F.dropsOf(f) : f.def.drops) * harvest; i++) F.addMorsel(f.pos);
       if (f.def.splits) for (let i = 0; i < f.def.splits.count; i++) { const a = f.yaw + (i / f.def.splits.count) * TAU + 1.5; F.addFoe(f.def.splits.into, [f.pos[0] + Math.sin(a) * 0.9, 0, f.pos[2] + Math.cos(a) * 0.9], { hunt: true, fresh: 0.5, scale: f.max / f.def.hp, damage: M.foe[f.def.splits.into].damage * (f.damage / f.def.damage), square: f.square, vel: [Math.sin(a) * 6, 0, Math.cos(a) * 6] }); }
-      F.onFelled?.(f);
+      F.onFelled?.(f, who || (quiet && f.status.burning?.who) || null); // whoever set it on fire felled it
       return;
     }
     if (status || smash) F.touch(f, status, gain, smash, from, who);
