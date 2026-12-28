@@ -54,7 +54,7 @@ export function leadsFor(db, camp, world) {
   const X = db.treasures, Q = X.leads, kind = Object.fromEntries(Q.kinds.map((k) => [k.id, k])), found = camp.treasures || [], out = [], r = createRng(mix(camp.wild.seed, camp.trips, 977));
   const from = camp.wild.from ? world.cell(...camp.wild.from.split(',').map(Number)).at : world.first.at, words = (s, w) => s.replace(/\{(\w+)\}/g, (_, k) => w[k] ?? '');
   const add = (k, more = {}, w = {}) => out.push({ id: `${k.id}${more.treasure || more.key || ''}`, kind: k.id, icon: k.icon, n: k.n || 1, reward: k.reward || null, name: words(k.name, w), line: words(k.line, w), ...more });
-  if (camp.trips < 1) { add(kind.nests); return out; }
+  if (camp.trips < 1) { add(kind.first); return out; }
   // Always the closest treasure that is not found yet, so there is a next one to go for.
   const left = hiding(db, world).filter((t) => !found.includes(t.id) && !t.foe).map((t) => ({ ...t, d: gap(t.at, from) })).sort((a, b) => a.d - b.d).filter((t) => t.d < Q.farthest);
   const treasure = (t) => { const T = X.treasure[t.id]; add(kind.treasure, { key: t.key, at: t.at.slice(), treasure: t.id }, { treasure: T.name, place: low(t.name), does: T.does }); };

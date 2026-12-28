@@ -57,8 +57,22 @@ You lose the trip, never the collection. The creatures are what people grow fond
 
 **Danger** rises with time, and jumps with every nest you break: *Quiet, Something stirs, They hunt you, The Gloom*.
 Each stage sends more and tougher foes after you, and the sky shows it. Greed and safety pull against each other:
-the best nests are the farthest from the gate. The clock runs a third faster from 120 metres out and nearly twice as fast from 185. The land goes on for ever (`data/lands.json`). From 120 metres out, and again from
-185, foes are tougher and nests hold more heartstones. The land is the same on every trip, what lives there is not.
+the best nests are the farthest from the gate. The land is the same on every trip, what lives there is not.
+
+**The start is small, on purpose.** Around the gate at home there is one nest, a few berries, some food for your friends and two sorts of finds.
+Nobody gets rich there: everything else has to be found. Until you have a second friend, that nest holds one.
+
+**Farther is richer, and wilder.** What counts is how far you are from home, whichever gate you came out of (`tiers` in `data/lands.json`):
+
+| How far out | | Foes | A nest holds | Danger grows |
+|---|---|---|---|---|
+| to 120 m | Near the gate | plain | 1 to 2 heartstones | as it does |
+| from 120 m | Farther out | tougher | 1 more | a little faster |
+| from 240 m | The far wild | twice as tough | 2 more | a third faster |
+| from 420 m | The deep wild | three times | 3 more | much faster |
+
+The finds of the first country are bitterroot and glow resin. Stone dust and shade moss come from woods, highlands and snow, marsh water from the rivers,
+ash from burnt land far away. New friends wait farther out as well.
 
 **Not knowing.** A trip starts without markers. A nest gets one when you come near enough to see it, or when you tag it
 from **the drone** (R): eighty seconds of flying ahead, up to 240 metres out and faster with Shift, while you stand still, and foes do not wait. It also shows who a

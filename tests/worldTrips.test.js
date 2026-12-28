@@ -8,9 +8,9 @@ import { createWorld, placePiece } from '../src/core/trip/world.js';
 import { keepOut, floorUnder, inside, solidGrid, wayOut } from '../src/core/solids.js';
 import { createRng } from '../src/core/rng.js';
 import * as C from '../src/core/trip/camp.js';
-import { loadDb } from './helpers.js';
+import { everyNest, loadDb } from './helpers.js';
 
-const db = loadDb(), L = db.lands, T = db.trip, S = L.cell, STEP = 1 / 60;
+const db = everyNest(loadDb()), L = db.lands, T = db.trip, S = L.cell, STEP = 1 / 60;
 const plans = (world, reach, run) => { for (let i = -reach; i < reach; i++) for (let j = -reach; j < reach; j++) run(world.plan(i, j)); }; // without what grows there: much faster
 const every = (world, reach, run) => { for (let i = -reach; i < reach; i++) for (let j = -reach; j < reach; j++) run(world.cell(i, j)); };
 const plain = (c) => JSON.stringify([c.kind, c.at, c.turn, c.land?.id, c.mark?.id, c.solids, c.bushes]);
@@ -20,6 +20,19 @@ const out = ({ seed = 4, wild = {}, time = 'day', setup = () => {} } = {}) => {
   const sim = createSim(db, { seed, journal: createJournal() }), mode = C.beginTrip(db, camp, sim, { time });
   return { camp, sim, mode, F: mode.field, p: sim.player, go: (x, z) => { sim.player.pos = [x, 0, z]; mode.wilds.look(); }, run: (s, input = {}) => { for (let t = 0; t < s; t += STEP) sim.step(STEP, { yaw: sim.player.yaw, pitch: sim.player.pitch, ...input }); } };
 };
+
+test('the first gate has little to give: one nest, two sorts of finds, a few berries, and the rest is out there', () => {
+  const plainDb = loadDb(), O = plainDb.trip.opening, begin = (species, time = 'day', seed = 1) => { const camp = C.createCamp(plainDb, seed); camp.trips = 3; for (const s of species) camp.animals.push({ ...camp.animals[0], id: camp.nextId++, species: s }); const sim = createSim(plainDb, { seed }); return C.beginTrip(plainDb, camp, sim, { time }); };
+  for (const time of ['day', 'night']) for (const seed of [1, 2, 3]) {
+    const mode = begin(['bee'], time, seed), here = (list) => list.filter((o) => mode.wilds.keyAt(o.pos) === 'middle'), finds = here(mode.field.finds), things = finds.filter((f) => f.id !== 'berries');
+    const sites = mode.sites.filter((s) => s.square === 'middle'); assert.equal(sites.length, 1); assert.ok(!sites[0].captive, 'with friends at home it holds nobody'); assert.equal(sites[0].hearts, 1);
+    assert.ok(new Set(things.map((f) => f.id)).size <= 2); assert.ok(things.length <= 3); assert.equal(finds.length - things.length, O.berries.length); assert.ok(O.berries.length <= 5);
+  }
+  assert.ok(O.first.includes(begin([]).sites.find((s) => s.square === 'middle').captive.speciesId), 'who has one friend finds a second there');
+  // What the first gate does not have lies out there, and every kind of friend does too.
+  const out_ = new Set(), folk = new Set(); for (const b of plainDb.lands.biomes) { b.finds.forEach((id) => out_.add(id)); for (const id of Object.keys(b.lands)) { plainDb.world.materials.filter((m) => m.terrain === id).forEach((m) => out_.add(m.material)); const s = plainDb.trip.sites.find((q) => q.id === id); [...(s.day || []), ...(s.night || [])].forEach((q) => folk.add(q)); } }
+  for (const m of plainDb.world.materials) assert.ok(out_.has(m.material), m.material); for (const id of Object.keys(plainDb.builds.creature)) assert.ok(folk.has(id) || O.first.includes(id), id);
+});
 
 test('squares fill as you come near, sleep behind you, and are as you left them', () => {
   const w = out(), land = w.mode.wilds, far = () => w.F.foes.length;
@@ -38,7 +51,7 @@ test('what lives there changes with the trip, the land does not', () => {
 
 test('far from a gate foes are tougher and there is more to bring home', () => {
   const w = out(), size = (id) => { let sum = 0, n = 0, hearts = 0; every(w.mode.world, 6, (c) => { if (!c.land || w.mode.world.tierAt(...c.at).id !== id) return; w.go(...c.at); for (const s of w.mode.sites.filter((q) => q.square === c.key)) { sum += s.nest.max / T.sites.find((q) => q.id === s.land).scale; hearts += s.hearts - T.sites.find((q) => q.id === s.land).hearts; n += 1; } }); return [sum / n, hearts / n]; };
-  const [near, middle, far] = L.tiers.map((t) => size(t.id)); assert.ok(near[0] < middle[0] && middle[0] < far[0]); assert.ok(near[1] < middle[1] && middle[1] < far[1]);
+  const [near, middle, far, deep] = L.tiers.map((t) => size(t.id)); for (const k of [0, 1]) assert.ok(near[k] < middle[k] && middle[k] < far[k] && far[k] < deep[k]);
 });
 
 const oldGate = (w) => { let best = null; plans(w, 9, (c) => { if (c.gate && (!best || d2(c.at, [0, 0]) < d2(best.at, [0, 0]))) best = c; }); return best; };

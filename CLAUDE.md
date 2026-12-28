@@ -50,7 +50,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/trip/walk.js`, `src/game/strides.js` | How the player walks, jumps, dodges, and the move of each staff (rules); how that looks (drawing) |
 | `src/game/input.js`, `touch.js`, `follow.js`, `styles/touch.css` | Keys and mouse, two thumbs, and how the camera follows. All feed the same `input.state` |
 | `src/game/trip/`, `src/ui/campView.js`, `tripHud.js` | How a trip looks, the menus of home, the sack on screen. `creatures/forms.js` dresses the evolutions |
-| `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, four exciting, six a gamble, `lazy` worse than `lead`. `reach=middle` or `far` goes farther out |
+| `tools/trip.js` | Scripted trips: `node tools/trip.js games=4 trips=4 nests=3 style=lead`. Two nests should be safe, three exciting, four a gamble (only the first is near the gate), `lazy` worse than `lead`. `reach=middle`, `far` or `deep` goes farther out |
 | `src/core/home.js`, `evolution.js`, `tools/playtest.js` | The older game's home. Tested, but without a screen |
 | `src/core/modes/`, `data/modes.json` | The five test modes (debug panel, "Test area"): rules and numbers. They leave the save alone. `field.js` also runs the trip |
 | `src/game/modes/`, `src/ui/modesView.js`, `modeHud.js` | How they look: small bodies, foes, the staff, their menu and what is on screen |

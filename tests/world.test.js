@@ -29,11 +29,11 @@ test('the same seed gives the same world, whichever way you walk through it', ()
   assert.ok(other > all * 0.95, 'another seed is another world');
 });
 
-test('the hand-made land stays as it is, in the middle', () => {
+test('the hand-made land is the middle, with the few lands a trip begins with', () => {
   const w = createWorld(db, 5), grid = w.solids();
-  for (const [i, j] of [[-1, -1], [0, 0], [-1, 0], [0, -1]]) { const c = w.cell(i, j); assert.ok(c.middle); assert.equal(c.solids.length, 0); for (const t of c.trees) for (const q of db.world.terrains) assert.ok(d2(t.at, q.center) > q.radius); }
-  for (const t of db.world.terrains) assert.equal(w.landAt([t.center[0], 0, t.center[1]]).id, t.id);
-  for (const s of db.world.solids.filter((x) => x.top)) assert.ok(grid.near(...s.at).includes(s));
+  for (const [i, j] of [[-1, -1], [0, 0], [-1, 0], [0, -1]]) { const c = w.cell(i, j); assert.ok(c.middle); assert.equal(c.solids.length, 0); for (const t of c.trees) for (const q of w.middle.lands) assert.ok(d2(t.at, q.center) > q.radius); }
+  for (const t of db.world.terrains) assert.equal(w.landAt([t.center[0], 0, t.center[1]])?.id, T.opening.lands.includes(t.id) ? t.id : undefined);
+  for (const s of db.world.solids.filter((x) => x.top)) assert.equal(grid.near(...s.at).includes(s), s.kind !== 'boulder' && s.kind !== 'trunk', 'boulders and trunks belong to lands that lie elsewhere');
 });
 
 test('every square keeps its things inside, with room to walk between them, and landmarks differ from their neighbours', () => {
@@ -61,7 +61,7 @@ test('a piece can be turned and mirrored, and its walls with it', () => {
 });
 
 test('looking up solids by square gives the same answers as checking all of them', () => {
-  const w = createWorld(db, 9), grid = w.solids(), all = db.world.solids.filter((s) => s.top), r = createRng(3);
+  const w = createWorld(db, 9), grid = w.solids(), all = w.middle.solids.filter((s) => s.top), r = createRng(3);
   every(w, 4, (c) => all.push(...c.solids));
   for (let k = 0; k < 4000; k++) {
     const s = r.pick(all), pos = [s.at[0] + r.range(-4, 4), r.range(0, 2), s.at[1] + r.range(-4, 4)]; if (Math.max(Math.abs(pos[0]), Math.abs(pos[2])) > 230) continue;
@@ -71,13 +71,14 @@ test('looking up solids by square gives the same answers as checking all of them
   assert.equal(solidGrid(() => []).near(1e6, -1e6).length, 0);
 });
 
-test('gates lie far apart and never too far, and farther from them is harder', () => {
+test('gates lie far apart and never too far, and farther from home is harder, all the way out', () => {
   for (const seed of [1, 7, 30]) {
     const w = createWorld(db, seed), gates = new Set(), r = createRng(seed), seen = {}; plans(w, 15, (c) => { if (c.gate) gates.add(c); });
     for (const a of gates) { assert.ok(d2(a.at, w.first.at) > 110); for (const b of gates) assert.ok(a === b || d2(a.at, b.at) > 110); }
-    for (let k = 0; k < 500; k++) { const x = r.range(-800, 800), z = r.range(-800, 800), { d } = w.nearestGate(x, z), t = w.tierAt(x, z); if (w.regions.inland(x, z) < 0) continue; assert.ok(d < 420); assert.ok(d >= t.from); seen[t.id] = (seen[t.id] || 0) + 1; }
+    for (let k = 0; k < 500; k++) { const x = r.range(-800, 800), z = r.range(-800, 800), { d } = w.nearestGate(x, z), t = w.tierAt(x, z); if (w.regions.inland(x, z) < 0) continue; assert.ok(d < 420); assert.ok(d2([x, z], w.first.at) >= t.from); seen[t.id] = (seen[t.id] || 0) + 1; }
     assert.equal(Object.keys(seen).length, L.tiers.length, JSON.stringify(seen));
     for (const s of T.sites) assert.equal(w.tierAt(...s.at).id, 'near', 'the land of the first gate is the easy one');
+    for (const g of gates) assert.notEqual(w.tierAt(...g.at).id, 'near', 'an old gate is no second easy start');
   }
 });
 

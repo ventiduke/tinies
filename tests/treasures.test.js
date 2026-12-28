@@ -75,7 +75,8 @@ test('Stars fall once something stirs, somebody comes for them, and they go out'
 });
 
 test('Leads: one on the first trip, then three to pick from, and a reward for coming home', () => {
-  const camp = C.createCamp(db, 5); assert.equal(C.leadList(db, camp).length, 1); assert.equal(C.leadNow(db, camp).kind, 'nests');
+  const camp = C.createCamp(db, 5); assert.equal(C.leadList(db, camp).length, 1); assert.equal(C.leadNow(db, camp).kind, 'first');
+  { const sim = createSim(db, { seed: 5 }), mode = C.beginTrip(db, camp, sim, { time: 'day' }), s = mode.sites.find((q) => q.square === 'middle'); assert.ok(s.captive, 'the nest by the gate holds somebody'); mode.field.hurtFoe(s.nest, 1e9, { from: s.nest.pos }); assert.ok(mode.hunt.lead.done); camp.lead = null; }
   for (camp.trips = 1; camp.trips < 14; camp.trips++) { const list = C.leadList(db, camp); assert.equal(list.length, 3); assert.equal(new Set(list.map((l) => l.id)).size, 3); assert.equal(list[0].kind, 'treasure'); for (const l of list) assert.ok(!/[{}]/.test(l.name + l.line), l.line); }
   camp.trips = 1; const pick = C.leadList(db, camp).find((l) => l.reward && l.n > 1); assert.ok(C.chooseLead(db, camp, pick.id)); assert.ok(!C.chooseLead(db, camp, 'nothing'));
   const g = { sim: createSim(db, { seed: 5 }) }; const mode = C.beginTrip(db, camp, g.sim, { time: 'day' }); assert.equal(mode.hunt.lead.id, pick.id); mode.hunt.score(pick.kind, pick.n); assert.ok(mode.hunt.lead.done);

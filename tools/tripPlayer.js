@@ -11,9 +11,9 @@ const nearest = (list, pos) => list.reduce((b, o) => (!b || d2(o.pos, pos) < d2(
 /** Turns the camera so that a throw lands on a spot. */
 function aim(sim, to) { const p = sim.player, d = Math.max(0.5, d2(p.pos, to)); face(p, to); p.pitch = -Math.atan2(sim.eye.height, d); p.yaw += Math.atan2(sim.eye.side, d); }
 const WORTH = { heartstone: 9 };
-/** For trips past the middle: the closest nest that far out, or the closest land there that has not been looked at. It walks to `pos`. */
+/** Past the middle: the closest nest that far out (`near`: just the closest), or the closest land there that has not been looked at. It walks to `pos`. */
 function fartherOut(sim, mode, reach, m) {
-  const p = sim.player.pos, W = mode.world, tier = (c) => W.tierAt(...c.at).id === reach;
+  const p = sim.player.pos, W = mode.world, tier = (c) => reach === 'near' || W.tierAt(...c.at).id === reach;
   const nest = nearest(mode.sites.filter((s) => !s.nest.dead && s.square !== 'middle' && tier(W.cell(...s.square.split(',').map(Number)))).map((s) => ({ nest: s.nest, pos: s.nest.pos })), p); if (nest) return nest;
   if (m.goal && !mode.wilds.squares.has(m.goal.key)) return m.goal;
   const c = nearest(W.around(p[0], p[2], 260).filter((q) => q.land && tier(q) && !mode.wilds.squares.has(q.key)).map((q) => ({ key: q.key, pos: [q.at[0], 0, q.at[1]] })), p);
@@ -28,7 +28,7 @@ export function press(sim, mode, { style, nests, reach = 'near' }, m) {
   // Farther out, only the nests out there count: the ones broken on the way are extra.
   const there = reach === 'near' ? mode.goal.done : mode.sites.filter((s) => s.nest.dead && s.square !== 'middle' && mode.world.tierAt(...mode.world.cell(...s.square.split(',').map(Number)).at).id === reach).length;
   const done = there >= nests || p.rt.hp < p.rt.maxHp * 0.3 || mode.friends.groups.every((g) => !mode.friends.bodies(g).length);
-  const target = reach === 'near' ? mode.sites.filter((s) => !s.nest.dead && s.square === 'middle').sort((a, b) => T.sites.findIndex((s) => s.id === a.id) - T.sites.findIndex((s) => s.id === b.id))[0] : fartherOut(sim, mode, reach, m);
+  const target = (reach === 'near' && mode.sites.find((s) => !s.nest.dead && s.square === 'middle')) || fartherOut(sim, mode, reach, m);
   p.pitch = sim.eye.pitch;
   // Cards from the pack: the same again if there is one, or else the one from the highest floor.
   for (const g of mode.friends.groups) if (g.hand) { const again = g.hand.indexOf(g.def.form), top = g.hand.map((id, i) => ({ i, f: id ? floorOf(db, g.species, id) : -1 })).sort((a, b) => b.f - a.f)[0]; mode.act.choose(g, g.def.form && again >= 0 ? again : top.i); }

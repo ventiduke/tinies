@@ -40,8 +40,8 @@
   "middleTrails": [
     [[0, -58], [0.4, -50], [-0.4, -44], [0.1, -38]],
     [[0, -45.5], [-7, -40], [-14, -31], [-17, -20], [-21, -9]],
-    [[0, -45.5], [7, -40], [14, -31], [17, -20], [21, -9]],
-    [[-14, 7], [-6, 14], [1, 20]], [[14, 8], [8, 15], [4, 21]]
+    [[0, -45.5], [7, -40], [14, -31], [17, -18], [15, -4], [10, 9], [4, 20]],
+    [[-14, 7], [-6, 14], [1, 20]]
   ],
   "names": { "middle": "The first gate", "gate": "Old gate", "bank": "The river", "look": "Lookout", "sea": "The sea" },
   "gates": { "every": 6, "inner": 4, "clear": 11, "start": 8, "reach": 3.4 },
@@ -54,26 +54,27 @@
   "food": [2, 4],
   "finds": { "land": 2, "mark": 1, "woods": 1, "bank": 2, "look": 1, "nookHeart": 0.2 },
   "meets": [
-    { "id": "nobody", "share": [4, 2, 1] },
-    { "id": "patrol", "share": [2, 2, 2], "walks": true, "who": { "shard": 5 } },
-    { "id": "hunters", "share": [0.6, 2, 2.4], "walks": true, "who": { "shard": 6, "spitter": 1 } },
-    { "id": "sleeper", "share": [0.7, 1.4, 1.4], "who": { "brute": 1 }, "finds": 2 },
-    { "id": "singers", "share": [0.3, 1.2, 1.6], "who": { "howler": 1, "shard": 5 }, "finds": 1 },
-    { "id": "oldOne", "share": [0, 0.5, 1.4], "who": { "brute": 1 }, "tough": 2, "hearts": 1 },
-    { "id": "feast", "share": [0.7, 0.7, 0.7], "who": {}, "food": 6 },
-    { "id": "pack", "share": [0.5, 1.4, 1.8], "walks": true, "who": { "wolf": 3 } },
-    { "id": "roost", "share": [0.4, 1, 1.2], "who": { "flitter": 5 }, "time": "night" },
-    { "id": "puddle", "share": [0.7, 1, 1.2], "who": { "ooze": 1 }, "finds": 1 },
-    { "id": "web", "share": [0.4, 1, 1.4], "who": { "spinner": 1, "shard": 3 }, "finds": 2 },
-    { "id": "tunnel", "share": [0.3, 1, 1.4], "who": { "burrower": 1 }, "finds": 1 },
-    { "id": "chest", "share": [0.4, 0.8, 1], "who": { "mimic": 1 }, "waits": true }
+    { "id": "nobody", "share": [4, 2, 1.2, 0.7] },
+    { "id": "patrol", "share": [2, 2, 2, 2], "walks": true, "who": { "shard": 5 } },
+    { "id": "hunters", "share": [0.6, 2, 2.4, 2.4], "walks": true, "who": { "shard": 6, "spitter": 1 } },
+    { "id": "sleeper", "share": [0.7, 1.4, 1.4, 1.4], "who": { "brute": 1 }, "finds": 2 },
+    { "id": "singers", "share": [0.3, 1.2, 1.6, 1.6], "who": { "howler": 1, "shard": 5 }, "finds": 1 },
+    { "id": "oldOne", "share": [0, 0.4, 1, 1.8], "who": { "brute": 1 }, "tough": 2, "hearts": 1 },
+    { "id": "feast", "share": [0.7, 0.7, 0.7, 0.7], "who": {}, "food": 6 },
+    { "id": "pack", "share": [0.5, 1.4, 1.8, 1.8], "walks": true, "who": { "wolf": 3 } },
+    { "id": "roost", "share": [0.4, 1, 1.2, 1.2], "who": { "flitter": 5 }, "time": "night" },
+    { "id": "puddle", "share": [0.7, 1, 1.2, 1.2], "who": { "ooze": 1 }, "finds": 1 },
+    { "id": "web", "share": [0.4, 1, 1.4, 1.4], "who": { "spinner": 1, "shard": 3 }, "finds": 2 },
+    { "id": "tunnel", "share": [0.3, 1, 1.4, 1.4], "who": { "burrower": 1 }, "finds": 1 },
+    { "id": "chest", "share": [0.4, 0.8, 1, 1], "who": { "mimic": 1 }, "waits": true }
   ],
   "awake": 78,
   "asleep": 112,
   "tiers": [
     { "id": "near", "name": "Near", "from": 0, "tough": 1, "bite": 1, "hearts": 0, "cache": 0, "more": 0, "raid": 1, "hurry": 1 },
-    { "id": "middle", "name": "Farther out", "from": 120, "tough": 1.7, "bite": 1.35, "hearts": 1, "cache": 1, "more": 1, "raid": 1.4, "hurry": 1.35 },
-    { "id": "far", "name": "The far wild", "from": 185, "tough": 3, "bite": 2, "hearts": 2, "cache": 2, "more": 2, "raid": 2, "hurry": 1.8 }
+    { "id": "middle", "name": "Farther out", "from": 120, "tough": 1.35, "bite": 1.15, "hearts": 1, "cache": 1, "more": 1, "raid": 1.2, "hurry": 1.15 },
+    { "id": "far", "name": "The far wild", "from": 240, "tough": 2, "bite": 1.5, "hearts": 2, "cache": 2, "more": 2, "raid": 1.5, "hurry": 1.35 },
+    { "id": "deep", "name": "The deep wild", "from": 420, "tough": 3, "bite": 2, "hearts": 3, "cache": 3, "more": 3, "raid": 2, "hurry": 1.6 }
   ],
   "lair": { "every": 5, "first": [85, 175], "hearts": 4 },
   "lairs": [

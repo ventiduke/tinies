@@ -26,10 +26,10 @@ export function groundAhead(world, eye, dir, most) {
   t = Math.min(t, most); return [eye[0] + (dir[0] / flat) * t, eye[2] + (dir[2] / flat) * t];
 }
 
-/** What a square of the map is called, and what is worth saying about it: { name, tier, metres to the nearest gate }. */
+/** What a square of the map is called, and what is worth saying about it: { name, tier, metres to the first gate }. */
 export function about(world, c) {
-  const at = c.middle ? [0, 0] : c.at, { d } = world.nearestGate(...at);
-  return { name: world.titleOf(c), tier: world.tierAt(...at), metres: Math.round(d) };
+  const at = c.middle ? [0, 0] : c.at;
+  return { name: world.titleOf(c), tier: world.tierAt(...at), metres: Math.round(Math.hypot(at[0] - world.first.at[0], at[1] - world.first.at[1])) };
 }
 /** How much of the wild is known: { squares, marks, towns }. A landmark counts once for each place it stands. */
 export function known(world, seen) {

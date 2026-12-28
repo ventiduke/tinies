@@ -12,15 +12,15 @@ import { fileURLToPath } from 'node:url';
 
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))), games = Number(arg.games) || 4;
 const workers = Number(arg.workers) || Math.max(1, Math.min(8, availableParallelism() - 1)), trip = fileURLToPath(new URL('./trip.js', import.meta.url));
-// What each plan is meant to be: the share of trips that come home.
+// What each plan is meant to be: the share of trips that come home. The first nest is the one by the gate, each one after that is farther out.
 const PLANS = [
   { name: 'two nests, by day', args: 'nests=2 style=lead', want: [0.95, 1], says: 'safe' },
-  { name: 'all five, by day', args: 'nests=5 style=lead', want: [0.5, 0.9], says: 'a gamble' },
-  { name: 'all five, by night', args: 'nests=5 style=lead time=night', want: [0.2, 0.75], says: 'harder than by day' },
-  { name: 'four, careless', args: 'nests=4 style=lazy', want: [0, 0.9], says: 'worse than careful' },
-  { name: 'four, careful', args: 'nests=4 style=lead', want: [0.6, 1], says: 'better than careless' },
+  { name: 'three, careless', args: 'nests=3 style=lazy', want: [0, 0.9], says: 'brings home less than careful' },
+  { name: 'three, careful', args: 'nests=3 style=lead', want: [0.45, 0.95], says: 'exciting' },
+  { name: 'three, by night', args: 'nests=3 style=lead time=night', want: [0.2, 0.75], says: 'harder than by day' },
+  { name: 'four, by day', args: 'nests=4 style=lead', want: [0.2, 0.65], says: 'a gamble: the fourth is far off' },
   { name: 'two, farther out', args: 'nests=2 style=lead reach=middle', want: [0.6, 1], says: 'harder, and pays more' },
-  { name: 'two, in the far wild', args: 'nests=2 style=lead reach=far', want: [0.25, 0.85], says: 'a gamble, and pays the most' },
+  { name: 'two, in the far wild', args: 'nests=2 style=lead reach=far', want: [0.2, 0.85], says: 'a gamble, and pays the most' },
 ];
 
 const run = (args) => new Promise((done, fail) => { const p = spawn(process.execPath, [trip, ...args], { stdio: ['ignore', 'pipe', 'inherit'] }); let text = ''; p.stdout.on('data', (d) => { text += d; }); p.on('error', fail); p.on('close', (code) => (code ? fail(new Error(`trip.js ${args.join(' ')} stopped with ${code}`)) : done(text))); });
@@ -36,5 +36,5 @@ await Promise.all(Array.from({ length: workers }, async () => {
 const pad = (x, n) => String(x).padEnd(n), share = (p) => p.sum.home / p.sum.all;
 console.log(`  ${pad('plan', 20)}${pad('home', 8)}${pad('nests', 7)}${pad('health', 8)}${pad('level', 7)}${pad('reactions', 11)}${pad('hearts', 8)}meant to be`);
 for (const p of PLANS) { const s = p.sum, avg = (k) => (s[k] / s.lines).toFixed(1), ok = share(p) >= p.want[0] && share(p) <= p.want[1]; console.log(`${ok ? ' ' : '?'} ${pad(p.name, 20)}${pad(`${s.home}/${s.all}`, 8)}${pad(avg('nests'), 7)}${pad(avg('health'), 8)}${pad(avg('level'), 7)}${pad(avg('reactions'), 11)}${pad(avg('hearts'), 8)}${p.says}`); }
-if (share(PLANS[3]) > share(PLANS[4])) console.log('? Careless play comes home more often than careful play.');
+if (PLANS[1].sum.hearts >= PLANS[2].sum.hearts) console.log('? Careless play finds as many heartstones as careful play.');
 console.log(`${games} games of 3 trips each, ${workers} at a time, ${Math.round((Date.now() - began) / 1000)} s`);

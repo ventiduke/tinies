@@ -25,8 +25,10 @@ export function placePiece(solids, [x, z], turn = 0, flip = false) {
 }
 
 export function createWorld(db, seed = 1) {
-  const L = db.lands, W = db.world, S = L.cell, lands = W.terrains, half = db.tuning.world.arenaHalfSize, n = Math.round(half / S);
+  const L = db.lands, W = db.world, S = L.cell, lands = W.terrains.filter((t) => db.trip.opening.lands.includes(t.id)), half = db.tuning.world.arenaHalfSize, n = Math.round(half / S);
   const first = { key: 'first', first: true, at: [W.gate[0], W.gate[2]] }, relief = createRelief(db, seed, first.at), H = L.relief, regions = relief.regions, wet = (x, z, room) => { const r = relief.river(x, z); return r.d - r.half < room || regions.inland(x, z) < room + 24; };
+  // The hand-made middle has five lands. The older game uses all of them, a trip only a few (`opening` in data/trip.json): the rest one has to go and find.
+  const without = W.terrains.filter((t) => !lands.includes(t)), solids = W.solids.filter((s) => s.kind === 'stone' || !without.some((t) => Math.hypot(s.at[0] - t.center[0], s.at[1] - t.center[1]) < t.radius + 3));
   const key = (i, j) => `${i},${j}`, isMiddle = (i, j) => i >= -n && i < n && j >= -n && j < n;
   /** The square a point is in. */
   const square = (x, z) => [Math.floor(x / S), Math.floor(z / S)];
@@ -44,8 +46,8 @@ export function createWorld(db, seed = 1) {
   function gatesNear(x, z) { const [bi, bj] = blockAt(x, z), out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) out.push(gateOf(bi + a, bj + b)); return out.filter(Boolean); }
   /** The gate closest to a point: { gate, d }. `only` can leave some out. */
   function nearestGate(x, z, only = () => true) { let best = null, d = Infinity; for (const gate of gatesNear(x, z)) { const q = Math.hypot(gate.at[0] - x, gate.at[1] - z); if (q < d && only(gate)) { d = q; best = gate; } } return { gate: best, d }; }
-  /** How far out a point is: the last entry of `tiers` it has passed. */
-  const tierAt = (x, z) => { const { d } = nearestGate(x, z); return L.tiers.reduce((t, next) => (d >= next.from ? next : t), L.tiers[0]); };
+  /** How far out a point is: the last entry of `tiers` it has passed. It counts from the first gate, whichever gate a trip began at: the wild gets richer and wilder all the way out. */
+  const tierAt = (x, z) => { const d = Math.hypot(x - first.at[0], z - first.at[1]); return L.tiers.reduce((t, next) => (d >= next.from ? next : t), L.tiers[0]); };
 
   // ---- What each square holds ---------------------------------------------------------------------------
   /** What lands a kind of country has, and how often (data/lands.json, `biomes`). */
@@ -64,7 +66,7 @@ export function createWorld(db, seed = 1) {
     hearts.set(k, best); return best;
   }
   const heartIn = (i, j) => { const G = regions.size, a = Math.round(((i + 0.5) * S) / G), b = Math.round(((j + 0.5) * S) / G); for (let p = a - 1; p <= a + 1; p++) for (let q = b - 1; q <= b + 1; q++) { const h = heartOf(p, q); if (h && h.i === i && h.j === j) return h; } return null; }, isHeart = (i, j) => !!heartIn(i, j);
-  const roads = createRoads(db, seed, relief, heartOf, first, lands.map((t) => ({ at: t.center, r: t.radius + 4 })));
+  const roads = createRoads(db, seed, relief, heartOf, first, W.terrains.map((t) => ({ at: t.center, r: t.radius + 4 })));
   const city = db.city && L.biome.city ? createCity(db, seed, { size: S, regions, relief, roads }) : null, cityAt = (x, z) => !!city?.inCity(x, z);
   /** A lookout stands in one square of every three by three. */
   const K = L.look.every, isLook = (i, j) => { const a = Math.floor(i / K), b = Math.floor(j / K), q = mix(seed, a, b, 13); return mod(i, K) === q % K && mod(j, K) === (q >>> 8) % K; };
@@ -199,7 +201,7 @@ export function createWorld(db, seed = 1) {
     const kindAt = (x, z) => { const list = regions.at(x, z).list; let q = r.next(); for (const [id, w] of list) if ((q -= w) < 0) return id; return list[0][0]; };
     const free = (x, z, room) => (!c.radius || Math.hypot(x - c.at[0], z - c.at[1]) > c.radius * (c.town ? 0.98 : 1) + room) && !hand.some((t) => Math.hypot(x - t.center[0], z - t.center[1]) < t.radius + room) && !(Math.abs(x - first.at[0]) < 6 && z < first.at[1] + 22 && z > first.at[1] - 34) && roads.near(x, z, 5).d > L.roads.wide + 0.9 + room * 0.4 && !ways.some((w) => onLine(w, x, z) < 1.7)
       && (!built.length || (!built.some((s) => wayOut(s, x, z).gap < 0.9 + room * 0.3) && !(city.toStreet(x, z) < db.city.street.half - 0.4 + room * 0.3)))
-      && !(c.side && Math.hypot(x - c.side.at[0], z - c.side.at[1]) < 2.4 + room) && !(c.middle && (Math.hypot(x - db.trip.ring.at[0], z - db.trip.ring.at[1]) < 7 || W.solids.some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < (s.r || 0.6) + 1.6)));
+      && !(c.side && Math.hypot(x - c.side.at[0], z - c.side.at[1]) < 2.4 + room) && !(c.middle && (Math.hypot(x - db.trip.ring.at[0], z - db.trip.ring.at[1]) < 7 || solids.some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < (s.r || 0.6) + 1.6)));
     const grow = (most, rate, others, make) => { for (let k = 0; k < most; k++) {
       const x = r.range(x0 + 1.4, x0 + S - 1.4), z = r.range(z0 + 1.4, z0 + S - 1.4), id = kindAt(x, z), b = B[id], luck = r.next(), size = r.next(), turn = r.range(0, 6.283), pick = r.int(0, 11);
       if (luck > (rate(b) * grove(b, x, z)) / most || !free(x, z, 1.4)) continue; const h = heightAt(x, z); if (h < (b.shore || 0.4) || h > (b.line || 60) || steepAt(x, z) > 0.8 || !others(x, z)) continue; make([x, z], b, size, turn, pick);
@@ -221,7 +223,7 @@ export function createWorld(db, seed = 1) {
   const world = {
     /** The lairs around a point, the closest first: { key, at, def }. */
     lairsNear(x, z) { const a = Math.round((x / S - 0.5) / Y), b = Math.round((z / S - 0.5) / Y), out = []; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const q = lairOf(i, j); if (q) out.push({ ...q, at: plan(q.i, q.j).at }); } return out.sort((p, q) => Math.hypot(p.at[0] - x, p.at[1] - z) - Math.hypot(q.at[0] - x, q.at[1] - z)); },
-    seed, size: S, middle: { half, lands, solids: W.solids }, first, cell, plan, relief, heightAt, steepAt, shape, square, around, gatesNear, nearestGate, tierAt, regions, roads, trailsIn, heartOf, wide: L.roads.wide, city, canopyAt,
+    seed, size: S, middle: { half, lands, solids }, first, cell, plan, relief, heightAt, steepAt, shape, square, around, gatesNear, nearestGate, tierAt, regions, roads, trailsIn, heartOf, wide: L.roads.wide, city, canopyAt,
     /** The safe town a point lies in, as its square, or null. Nobody who hunts goes in there. */
     haven(x, z) { const c = plan(...square(x, z)); return c.town?.haven && Math.hypot(x - c.at[0], z - c.at[1]) < c.radius + 3 ? c : null; },
     /** How far a point is outside a square. */
@@ -242,7 +244,7 @@ export function createWorld(db, seed = 1) {
     },
     /** The solid things of the whole world, looked up by place. `more` are extra ones, like the stones of the old ring. */
     solids(more = []) {
-      const fixed = [...W.solids.filter((s) => s.top), ...more];
+      const fixed = [...solids.filter((s) => s.top), ...more];
       return solidGrid((x0, z0, x1, z1) => {
         const [i0, j0] = square(x0, z0), [i1, j1] = square(x1, z1), list = []; let mid = false;
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = cell(i, j); if (c.middle) mid = true; for (const s of c.middle ? c.trees : c.solids) if (s.top) list.push(s); }

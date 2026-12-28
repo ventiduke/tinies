@@ -111,7 +111,12 @@
   },
 
   "sneak": { "speed": 0.55, "sees": 0.25, "behindFrom": -0.15, "behind": 0.45, "grass": 0.6, "cover": ["tallGrass"], "hidden": 0.1, "loud": 1.6, "friends": 1.3, "gap": 1, "trail": [1, 0.55], "nest": 0.15, "rouse": 9, "wakes": 13, "reach": 1.7, "stirs": 2.2, "food": 8, "search": 26, "clock": 0.4 },
-  "berries": [[-8, -41], [9, -39], [-15, -27], [16, -24], [-20, -8], [14, -4], [-12, 6], [10, 18], [-26, 22], [30, 20]],
+  "opening": {
+    "lands": ["sunlitClearing", "tallGrass"], "nests": ["sunlitClearing"], "first": ["gnasherGrub", "bee"],
+    "finds": ["bitterroot", "glowResin"], "at": [[-6, -36], [11, -6], [-22, 16]],
+    "berries": [[-9, -41], [15, -25], [-14, -4], [9, 12], [27, 30]],
+    "food": [[-3, -40], [4, -38], [0, -33], [8, -26], [-12, -18], [20, -8], [6, 0], [-10, 16], [26, 26]]
+  },
   "forage": { "berries": 4 }, "berryMends": 5, "discover": 4,
   "place": { "start": [0, -49], "yaw": 0 },
   "sites": [
@@ -122,10 +127,9 @@
     { "id": "shadedRocks", "at": [22, 38], "scale": 1.7, "tough": 1.8, "hearts": 2, "guards": { "shard": 8, "howler": 1, "brute": 2 }, "day": ["pebbleback", "frostSnail"], "night": ["frostSnail", "fox"] }
   ],
   "nightHearts": 1,
-  "early": { "ids": ["marshWater", "ash", "stoneDust", "bitterroot", "shadeMoss"], "at": [[-6, -36], [7, -33], [-9, -24], [10, -21]] },
+  "early": { "ids": ["marshWater", "ash", "stoneDust", "bitterroot", "shadeMoss"] },
   "findCount": 2,
   "loot": 0.4,
-  "morsels": [[-3, -40], [4, -38], [0, -33], [8, -26], [-12, -18], [20, -8], [6, 0], [12, 8], [-10, 16], [2, 32], [-24, 12], [26, 26]],
 
   "danger": {
     "stages": [

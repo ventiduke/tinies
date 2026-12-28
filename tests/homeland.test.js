@@ -61,7 +61,7 @@ test('on a trip: more health, faster learning, a marked nest, and food to throw'
   const a = go(plain), b = go(camp), first = (w) => w.mode.friends.bodies(w.mode.friends.groups[0])[0];
   assert.ok(Math.abs(first(b).max / first(a).max - 1 - B.building.climbingRock.gives.health) < 1e-9);
   a.mode.friends.feed(3); b.mode.friends.feed(3); assert.ok(Math.abs(b.mode.friends.groups[0].xp / a.mode.friends.groups[0].xp - 1 - B.building.lamp.gives.learn) < 1e-9);
-  assert.equal(a.mode.sites.filter((s) => s.known).length, 0); const known = b.mode.sites.filter((s) => s.known), d = (s) => Math.hypot(s.nest.pos[0] - b.sim.player.pos[0], s.nest.pos[2] - b.sim.player.pos[2]); assert.equal(known.length, 1); assert.ok(b.mode.sites.every((s) => d(s) >= d(known[0])));
+  assert.equal(a.mode.sites.filter((s) => s.known).length, 0); const known = b.mode.sites.filter((s) => s.known), d = (s) => Math.hypot(s.nest.pos[0] - b.sim.player.pos[0], s.nest.pos[2] - b.sim.player.pos[2]); assert.equal(known.length, 1); assert.notEqual(known[0].square, 'middle', 'nobody needs to be told of the nest by the gate'); assert.ok(b.mode.sites.every((s) => s.square === 'middle' || d(s) >= d(known[0])));
   b.mode.field.foes.length = 0; b.mode.raidIn = 1e9; b.sim.player.yaw = Math.PI; assert.ok(b.mode.act.toss(0)); assert.equal(b.mode.bag.items.length, 0);
   const g = b.mode.friends.groups[0], xp = g.xp; for (let t = 0; t < 1; t += STEP) b.sim.step(STEP, { yaw: b.sim.player.yaw, pitch: b.sim.player.pitch });
   assert.ok(Math.abs(g.xp - xp - db.trip.throwOf.basket.food * (1 + B.building.lamp.gives.learn)) < 1e-9 || g.level > 1, 'everyone eats');
