@@ -53,7 +53,7 @@ const n1 = (v) => v.toFixed(1), safeText = (s) => s.replace(/[&<>]/g, (c) => ({ 
 /** An uneven round patch, always the same for the same place. */
 function blob(x, z, r, sides = 11) { const out = []; for (let i = 0; i < sides; i++) { const a = (i / sides) * Math.PI * 2, q = r * (1 + 0.1 * Math.sin(i * 2.4 + x * 0.7 + z)); out.push(`${n1(x + Math.sin(a) * q)},${n1(z + Math.cos(a) * q)}`); } return out.join(' '); }
 
-/** @param get { db, camp(), trip(): the trip that runs or null, player(), onPins(list), onStart(key), note(): anything changed } */
+/** @param get { db, camp(), trip(): the trip that runs or null, player(), onPins(list), onStart(key), toBuild(key): price and button for a start, note(): anything changed } */
 export function createMapView(get) {
   const { db } = get, L = db.lands, S = L.cell, PINS = L.map.pins, paint = createMapLand(); let world = null, eye = null, picked = null, live = null, last = { t: 0, x: 0, y: 0 };
   const worldNow = () => { const m = get.trip(), seed = get.camp().wild.seed; if (m) return m.world; if (world?.seed !== seed) world = createWorld(db, seed); return world; };
@@ -87,7 +87,7 @@ export function createMapView(get) {
 
   /** The signs. `k`: metres in a pixel, so they stay the same size. */
   function signs(svg, cells, k) {
-    const w = worldNow(), m = get.trip(), camp = get.camp(), awake = new Set([...camp.wild.gates, ...(m?.woke || [])]), me = m ? [get.player().pos[0], get.player().pos[2]] : null, from = camp.wild.from, close = k < 0.85, wide = k > 2;
+    const w = worldNow(), m = get.trip(), camp = get.camp(), awake = new Set([...camp.wild.gates, ...(m?.woke || [])]), starts = new Set(camp.wild.starts), me = m ? [get.player().pos[0], get.player().pos[2]] : null, from = camp.wild.from, close = k < 0.85, wide = k > 2;
     let s = `<g opacity=".85">${cells.map((c) => (c.land ? land(c.land) : '')).join('')}${w.middle.lands.map(land).join('')}</g>`;
     const place = (c, id, size, name, big = false) => spot(c.at, k * size, `${big ? '<circle r="17" cy="-1" fill="#e2543c" stroke="#3a1a16" stroke-width="1.600"/>' : ''}<g transform="translate(-12 -13)"><g stroke="#f7efdc" stroke-width="3.600" stroke-linejoin="round">${shape(PLACES[id] || PLACES.basalt)}</g><g stroke="#3b2c1a" stroke-width=".8" stroke-linejoin="round">${shape(PLACES[id] || PLACES.basalt)}</g></g>${name ? word(name, big ? 29 : 21, 'place') : ''}`);
     // A name that would run into another one is left out. Lairs and towns come first.
@@ -99,7 +99,7 @@ export function createMapView(get) {
     for (const c of cells) if (c.mark) s += place(c, c.mark.id, wide ? 0.9 : 1.25, nameOf.get(c), !!c.mark.boss);
     for (const c of cells) if (c.town) s += place(c, c.town.id, wide ? 1.15 : 1.7, nameOf.get(c));
     s += spot(w.first.at, k, sign('home', '#ffc35c', '#4a2f12'));
-    for (const c of cells) if (c.gate) s += spot(c.at, k, awake.has(c.key) ? sign('gate', '#ffc35c', '#4a2f12') : sign('gate', '#8b8f98', '#eceef2'));
+    for (const c of cells) if (c.gate) s += spot(c.at, k, starts.has(c.key) ? sign('gate', '#a5e06f', '#1f3a16') : awake.has(c.key) ? sign('gate', '#ffc35c', '#4a2f12') : sign('gate', '#8b8f98', '#eceef2'));
     if (from) s += spot(w.cell(...from.split(',').map(Number)).at, k, '<path d="M-6 -17h12l-6 8z" fill="#fff" stroke="#14282e" stroke-width="2"/>');
     if (m) {
       const T = db.trip.ring; for (const q of m.sites) if (q.known && !q.nest.dead) s += spot([q.nest.pos[0], q.nest.pos[2]], k * 0.9, sign('nest', '#d8412f', '#fff0ea'));
@@ -132,17 +132,19 @@ export function createMapView(get) {
       el.append(h('h3', '', there ? name : 'Not seen yet'), h('p', '', [picked.first ? 'Where every way begins.' : c.town?.haven && there && picked.sign ? 'Nobody hunts here. Its fire mends you all.' : a.tier.from && there ? `${a.tier.name}: tougher foes, better finds.` : '', me ? `${Math.round(Math.hypot(me[0] - picked.at[0], me[2] - picked.at[1]))} m from you.` : picked.first ? '' : `${a.metres} m from the gate at home.`].filter(Boolean).join(' ')));
       const who = there && picked.sign && c.mark?.boss && db.modes.foe[c.mark.boss], won = who ? camp.wild.beaten?.[who.id] || 0 : 0; if (who) el.append(h('p', 'big-word', icon('fear'), h('b', '', who.name), ` lives here, on every trip. Its hoard: ${L.lair.hearts + a.tier.hearts} heartstones.${won ? ` Beaten ${won === 1 ? 'once' : `${won} times`}.` : ''}`));
       const goal = get.lead?.(); if (goal?.at && !goal.done && goal.key === picked.key) el.append(h('p', 'big-word', icon(goal.icon), h('b', '', goal.name), ` ${goal.line}`));
-      const key = picked.first ? null : picked.key, woken = key == null || camp.wild.gates.includes(key);
+      const key = picked.first ? null : picked.key, woken = key == null || camp.wild.gates.includes(key), start = key == null || camp.wild.starts.includes(key);
       if (there && (picked.first || (c.gate && picked.sign))) {
         if (!woken) el.append(h('p', 'hint', m?.woke.includes(key) ? 'It is awake.' : 'It sleeps. Go there and wake it.'));
-        else if (!m) el.append(camp.wild.from === key ? h('span', 'sewn', 'Your trips start here') : button('Start trips here', () => { get.onStart(key); get.note(); }, 'main', { mapStart: key ?? 'first' }));
+        else if (!start) el.append(...(m ? [h('p', 'hint', 'It is awake: a way home. At home you can build a start here.')] : [h('p', '', 'It is awake: a way home. Build a start, and trips can begin here.'), get.toBuild(key)]));
+        else if (m) el.append(h('p', 'hint', key ? 'Trips can start here.' : ''));
+        else el.append(camp.wild.from === key ? h('span', 'sewn', 'Your trips start here') : button('Start trips here', () => { get.onStart(key); get.note(); }, 'main', { mapStart: key ?? 'first' }));
       }
       el.append(h('h4', '', mine ? 'Your pin' : 'Put a pin here'), h('div', 'pin-row', PINS.map((p) => { const on = mine?.kind === p.id, b = button([icon(p.icon), h('span', '', p.name)], () => { get.onPins(on ? pinsNow().filter((q) => q !== mine) : withPin(db, pinsNow(), p.id, picked.at)); get.note(); }, `pin-pick ${on ? 'on' : ''}`, { pin: p.id }); b.style.setProperty('--pin', p.color); b.setAttribute('aria-pressed', on); return b; })));
       if (mine) el.append(button('Take the pin away', () => { get.onPins(pinsNow().filter((q) => q !== mine)); get.note(); }, 'quiet', { unpin: '' }));
     } else el.append(h('h3', '', m ? w.nameAt(get.player().pos) : k.squares ? 'What you have seen' : 'Mostly empty, for now'), h('p', '', k.squares > 3 ? `${document.body.dataset.touch ? 'Tap' : 'Click'} a place to see what it is, or to put a pin there. Out there a pin shows as a light, and on the compass.` : 'The map fills in where you walk and where the drone flies.'));
     if (picked) return el;
-    const row = (pic, text) => h('div', 'map-line', pic, text), dot = (id, cls) => h('span', `map-dot ${cls}`, icon(id)), much = (n, one, many) => row(h('b', '', String(n)), n === 1 ? one : many), pins = pinsNow().length;
-    el.append(h('div', 'map-lines', much(k.squares, 'place seen', 'places seen'), much(k.towns, 'town or ruin', 'towns and ruins'), much(k.marks, 'landmark', 'landmarks'), row(dot('gate', 'lit'), 'awake: a way home'), row(dot('gate', ''), 'an old gate, asleep'), row(dot('hill', 'look'), 'a lookout: you see far'), m ? row(dot('nest', 'foe'), 'a nest you know of') : null, pins > 1 ? button(`Take all ${pins} pins away`, () => { get.onPins([]); get.note(); }, 'quiet small', { unpinAll: '' }) : null));
+    const starts = camp.wild.starts, row = (pic, text) => h('div', 'map-line', pic, text), dot = (id, cls) => h('span', `map-dot ${cls}`, icon(id)), much = (n, one, many) => row(h('b', '', String(n)), n === 1 ? one : many), pins = pinsNow().length;
+    el.append(h('div', 'map-lines', much(k.squares, 'place seen', 'places seen'), much(k.towns, 'town or ruin', 'towns and ruins'), much(k.marks, 'landmark', 'landmarks'), starts.length ? row(dot('gate', 'start'), 'a start: trips can begin there') : null, row(dot('gate', 'lit'), 'awake: a way home'), row(dot('gate', ''), 'an old gate, asleep'), row(dot('hill', 'look'), 'a lookout: you see far'), m ? row(dot('nest', 'foe'), 'a nest you know of') : null, pins > 1 ? button(`Take all ${pins} pins away`, () => { get.onPins([]); get.note(); }, 'quiet small', { unpinAll: '' }) : null));
     return el;
   }
 

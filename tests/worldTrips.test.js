@@ -61,7 +61,8 @@ test('an old gate is found, woken, brings you home, and is a way out from then o
   w.p.pos = [g.at[0], 0, g.at[1]]; w.run(1); assert.equal(w.mode.state, 'play', 'a sleeping gate does nothing'); assert.ok(w.mode.near().gate);
   assert.ok(w.mode.act.gather()); w.run(0.1); assert.ok(w.F.foes.length > 5, 'they hear it'); for (let t = 0; t < T.ring.seconds / T.ring.inside + 0.5; t += 0.1) { w.F.foes.length = 0; w.run(0.1); } assert.equal(w.mode.state, 'home'); assert.equal(w.mode.result.way, 'oldGate');
   C.endTrip(db, w.camp, w.sim); assert.deepEqual(w.camp.wild.gates, [g.key]);
-  assert.equal(C.startAt(w.camp, '99,99'), false); assert.ok(C.startAt(w.camp, g.key));
+  assert.equal(C.startAt(w.camp, '99,99'), false); assert.equal(C.startAt(w.camp, g.key), false, 'awake is a way home, not yet a start');
+  Object.assign(w.camp.stores, C.startGates(db, w.camp)[1].needs); assert.ok(C.buildStart(db, w.camp, g.key));
   const again = C.loadCamp(C.saveCamp(w.camp, createJournal()), db).camp, sim = createSim(db, { seed: 8, journal: createJournal() }), mode = C.beginTrip(db, again, sim, { time: 'day' });
   assert.ok(d2([sim.player.pos[0], sim.player.pos[2]], g.at) < 9); assert.ok(!mode.near()?.gate);
   sim.player.pos = [g.at[0], 0, g.at[1] + 14]; sim.step(STEP, {}); assert.equal(mode.state, 'play'); sim.player.pos = [g.at[0], 0, g.at[1]]; sim.step(STEP, {}); assert.equal(mode.state, 'home');
@@ -76,9 +77,24 @@ test('landmarks are made of pieces that exist, and gates to start at come closes
   const ids = new Set(JSON.parse(readFileSync(new URL('../assets/nature/list.json', import.meta.url), 'utf8')).map((p) => p.id));
   for (const m of [...db.lands.marks, ...db.lands.towns, ...db.lands.nooks]) { assert.ok(m.pieces?.length || m.solids.some((s) => s.kind !== 'body'), `${m.id} can be seen`); for (const p of m.pieces || []) assert.ok(ids.has(p.id), p.id); }
   const camp = createCamp(db, 4); assert.equal(startGates(db, camp).length, 1);
-  camp.wild.gates.push('9,-1', '4,-1'); const list = startGates(db, camp);
+  camp.wild.gates.push('9,-1', '4,-1'); camp.wild.starts.push('4,-1'); const list = startGates(db, camp);
   assert.deepEqual(list.map((g) => g.key), [null, '4,-1', '9,-1']); assert.equal(list[1].way, 'east');
   assert.equal(startAt(camp, '4,-1'), true); assert.equal(startAt(camp, '1,1'), false); assert.equal(camp.wild.from, '4,-1');
+});
+
+test('a start is built at a gate that is awake, for a price that grows with the distance', () => {
+  const camp = C.createCamp(db, 4), w = createWorld(db, 4), sorts = Object.fromEntries(db.lands.tiers.map((t) => [t.id, []])); camp.stores = {};
+  for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { const c = w.plan(i, j); if (c.gate) sorts[w.tierAt(...c.at).id].push(c.key); } assert.equal(sorts.near.length, 0, 'no old gate close to home');
+  const [near, far] = [sorts.far[0], sorts.deep[0]]; assert.equal(C.buildStart(db, camp, near), false, 'it sleeps'); camp.wild.gates.push(near, far);
+  const g = C.startGates(db, camp).find((x) => x.key === near), h = C.startGates(db, camp).find((x) => x.key === far); assert.ok(!g.built && h.needs.heartstone > g.needs.heartstone);
+  assert.equal(C.buildStart(db, camp, near), false, 'nothing to pay with'); assert.deepEqual(C.ideas(db, camp).gate, []); Object.assign(camp.stores, g.needs); assert.deepEqual(C.ideas(db, camp).gate, [near]);
+  assert.ok(C.buildStart(db, camp, near)); assert.deepEqual(camp.stores, {}, 'paid'); assert.equal(camp.wild.from, near); assert.deepEqual(camp.wild.starts, [near]); assert.equal(C.buildStart(db, camp, near), false, 'only once');
+  assert.ok(C.startAt(camp, null)); assert.equal(C.startAt(camp, far), false);
+});
+
+test('a save from before starts were built keeps the gates it could start at', () => {
+  const camp = C.createCamp(db, 4); camp.wild.gates.push('4,-1'); camp.wild.from = '4,-1'; delete camp.wild.starts;
+  const { wild } = C.loadCamp(C.saveCamp(camp, createJournal()), db).camp; assert.deepEqual(wild.starts, wild.gates); assert.ok(wild.starts.includes(wild.from));
 });
 
 test('the map fills in where the player or the drone goes, and is kept after a fall', async () => {

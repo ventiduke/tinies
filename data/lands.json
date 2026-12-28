@@ -71,10 +71,10 @@
   "awake": 78,
   "asleep": 112,
   "tiers": [
-    { "id": "near", "name": "Near", "from": 0, "tough": 1, "bite": 1, "hearts": 0, "cache": 0, "more": 0, "raid": 1, "hurry": 1 },
-    { "id": "middle", "name": "Farther out", "from": 120, "tough": 1.35, "bite": 1.15, "hearts": 1, "cache": 1, "more": 1, "raid": 1.2, "hurry": 1.15 },
-    { "id": "far", "name": "The far wild", "from": 240, "tough": 2, "bite": 1.5, "hearts": 2, "cache": 2, "more": 2, "raid": 1.5, "hurry": 1.35 },
-    { "id": "deep", "name": "The deep wild", "from": 420, "tough": 3, "bite": 2, "hearts": 3, "cache": 3, "more": 3, "raid": 2, "hurry": 1.6 }
+    { "id": "near", "name": "Near", "from": 0, "tough": 1, "bite": 1, "hearts": 0, "cache": 0, "more": 0, "raid": 1, "hurry": 1, "start": { "heartstone": 6, "stoneDust": 4, "shadeMoss": 2 } },
+    { "id": "middle", "name": "Farther out", "from": 120, "tough": 1.35, "bite": 1.15, "hearts": 1, "cache": 1, "more": 1, "raid": 1.2, "hurry": 1.15, "start": { "heartstone": 6, "stoneDust": 4, "shadeMoss": 2 } },
+    { "id": "far", "name": "The far wild", "from": 240, "tough": 2, "bite": 1.5, "hearts": 2, "cache": 2, "more": 2, "raid": 1.5, "hurry": 1.35, "start": { "heartstone": 9, "stoneDust": 5, "marshWater": 3 } },
+    { "id": "deep", "name": "The deep wild", "from": 420, "tough": 3, "bite": 2, "hearts": 3, "cache": 3, "more": 3, "raid": 2, "hurry": 1.6, "start": { "heartstone": 14, "stoneDust": 6, "shadeMoss": 4, "ash": 3 } }
   ],
   "lair": { "every": 5, "first": [85, 175], "hearts": 4 },
   "lairs": [

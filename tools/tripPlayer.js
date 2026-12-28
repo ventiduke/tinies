@@ -28,7 +28,7 @@ export function press(sim, mode, { style, nests, reach = 'near' }, m) {
   // Farther out, only the nests out there count: the ones broken on the way are extra.
   const there = reach === 'near' ? mode.goal.done : mode.sites.filter((s) => s.nest.dead && s.square !== 'middle' && mode.world.tierAt(...mode.world.cell(...s.square.split(',').map(Number)).at).id === reach).length;
   const done = there >= nests || p.rt.hp < p.rt.maxHp * 0.3 || mode.friends.groups.every((g) => !mode.friends.bodies(g).length);
-  const target = (reach === 'near' && mode.sites.find((s) => !s.nest.dead && s.square === 'middle')) || fartherOut(sim, mode, reach, m);
+  const target = (reach === 'near' && mode.sites.find((s) => !s.nest.dead && s.square === 'middle' && d2(s.nest.pos, p.pos) < 150)) || fartherOut(sim, mode, reach, m);
   p.pitch = sim.eye.pitch;
   // Cards from the pack: the same again if there is one, or else the one from the highest floor.
   for (const g of mode.friends.groups) if (g.hand) { const again = g.hand.indexOf(g.def.form), top = g.hand.map((id, i) => ({ i, f: id ? floorOf(db, g.species, id) : -1 })).sort((a, b) => b.f - a.f)[0]; mode.act.choose(g, g.def.form && again >= 0 ? again : top.i); }

@@ -26,7 +26,7 @@ export const CAMP_VERSION = 1;
 
 /** `seed` is the wild's: the land stays the same for a save (world.js). */
 export function createCamp(db, seed = 1) {
-  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, ways: {}, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], pack: [], learn: { rolls: 0, fresh: false }, treasures: [], along: [], lead: null, wild: { seed, gates: [], from: null, land: db.lands?.version, seen: [], pins: [] } };
+  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, ways: {}, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], pack: [], learn: { rolls: 0, fresh: false }, treasures: [], along: [], lead: null, wild: { seed, gates: [], starts: [], from: null, land: db.lands?.version, seen: [], pins: [] } };
   for (const species of S.friends) unlock(db, camp, species);
   camp.party = [camp.animals[0].id];
   return camp;
@@ -184,7 +184,7 @@ export const canShowNow = (db, camp) => !!db.trip.evolution && camp.learn.fresh 
 
 /** Which places at home have something the player can do right now. Shown there, so nothing is missed. */
 export function ideas(db, camp) {
-  const T = db.trip, out = { bench: [], stones: [], hearth: [], stables: [], land: [] };
+  const T = db.trip, out = { bench: [], stones: [], hearth: [], stables: [], land: [], gate: [] };
   for (const s of T.staffs) if (!camp.staffs[s.id] ? has(camp, s.needs) : has(camp, strengthenCost(db, camp, s.id))) out.bench.push(s.id);
   if (has(camp, sackCost(db, camp))) out.bench.push('sack');
   if (has(camp, roomCost(db, camp))) out.stables.push('room');
@@ -192,6 +192,7 @@ export function ideas(db, camp) {
   const fresh = canShowNow(db, camp);
   if (T.evolution) for (const a of residents(camp)) if (!M.kindOf(db, a.species)) continue; else if (fresh || formsOf(db, a.species).some((f) => !whyNotEvolve(db, camp, a.id, f.id))) out.stones.push(a.id);
   if (has(camp, hearthNext(db, camp)?.needs)) out.hearth.push('hearth');
+  for (const g of startGates(db, camp)) if (!g.built && has(camp, g.needs)) out.gate.push(g.key);
   if (has(camp, H.clearCost(db, camp))) out.land.push('clear');
   if (H.allLots(db, camp).some((l) => !l.building)) for (const b of db.buildings.buildings) if (!b.free && !whyNotBuild(db, camp, b.id)) out.land.push(b.id);
   return out;
@@ -219,7 +220,7 @@ export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { treasures: camp.along.slice(0, takes(db, camp)), found: camp.treasures, lead: leadOf(db, camp, landOf(db, camp)), seed: camp.wild.seed, gates: camp.wild.gates, from: camp.wild.from, seen: camp.wild.seen, pins: camp.wild.pins, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), form: null, love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, level: staffLevel(camp), way: staffWay(db, camp), slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), pack: !db.trip.evolution ? [] : camp.pack.filter((x) => camp.party.some((id) => x.startsWith(`${animalOf(camp, id).species}/`))), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
+  return startTrip(sim, { treasures: camp.along.slice(0, takes(db, camp)), found: camp.treasures, lead: leadOf(db, camp, landOf(db, camp)), seed: camp.wild.seed, gates: camp.wild.gates, starts: camp.wild.starts, from: camp.wild.from, seen: camp.wild.seen, pins: camp.wild.pins, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), form: null, love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, level: staffLevel(camp), way: staffWay(db, camp), slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), pack: !db.trip.evolution ? [] : camp.pack.filter((x) => camp.party.some((id) => x.startsWith(`${animalOf(camp, id).species}/`))), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
 }
 
 /** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */
@@ -247,13 +248,18 @@ export function endTrip(db, camp, sim) {
   leaveTrip(sim);
   return summary;
 }
-/** The gates a trip can start at, the closest first: { key, metres from the first one, way: which side of it }. The first has no key. */
+/**
+ * The first gate and every old one that was woken, the closest first: { key, metres from the first one, way: which side of it,
+ * built: can a trip start there, needs: what building that costs, tier }. The first has no key. Farther out it costs more.
+ */
 export function startGates(db, camp) {
   const S = db.lands.cell, g = db.world.gate, ways = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'];
-  return [{ key: null, metres: 0, way: null }, ...camp.wild.gates.map((key) => { const [i, j] = key.split(',').map(Number), x = (i + 0.5) * S - g[0], z = (j + 0.5) * S - g[2]; return { key, metres: Math.hypot(x, z), way: ways[(Math.round(Math.atan2(x, z) / (Math.PI / 4)) + 8) % 8] }; }).sort((a, b) => a.metres - b.metres)];
+  return [{ key: null, metres: 0, way: null, built: true, needs: null, tier: null }, ...camp.wild.gates.map((key) => { const [i, j] = key.split(',').map(Number), x = (i + 0.5) * S - g[0], z = (j + 0.5) * S - g[2], tier = landOf(db, camp).tierAt((i + 0.5) * S, (j + 0.5) * S); return { key, built: camp.wild.starts.includes(key), needs: tier.start, tier, metres: Math.hypot(x, z), way: ways[(Math.round(Math.atan2(x, z) / (Math.PI / 4)) + 8) % 8] }; }).sort((a, b) => a.metres - b.metres)];
 }
-/** Start the next trips at an old gate that is awake, or at the first one (null). */
-export function startAt(camp, key = null) { if (key && !camp.wild.gates.includes(key)) return false; camp.wild.from = key; return true; }
+/** Build a start at an old gate that is awake. The next trip begins there. */
+export function buildStart(db, camp, key) { const g = startGates(db, camp).find((x) => x.key === key); if (!g || g.built || !pay(camp, g.needs)) return false; camp.wild.starts.push(key); return startAt(camp, key); }
+/** Start the next trips at an old gate that has a start, or at the first one (null). */
+export function startAt(camp, key = null) { if (key && !camp.wild.starts.includes(key)) return false; camp.wild.from = key; return true; }
 /** Leave without an ending (going home from the menu counts as walking out with nothing). */
 export function leaveTrip(sim) {
   sim.mode = null; sim.eye = null; sim.wild = null; sim.lantern = null; sim.droppedSack = null;
@@ -263,14 +269,14 @@ export function leaveTrip(sim) {
 // ---- Saving ------------------------------------------------------------------------------------------------
 export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSION, camp, journal });
 export function loadCamp(text, db = null) {
-  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null, land: db?.lands.version }; d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.treasures ??= []; d.camp.along ??= []; d.camp.lead ??= null; if (db?.treasures) for (const k of ['treasures', 'along']) d.camp[k] = d.camp[k].filter((id) => db.treasures.treasure[id]); d.camp.wild.pins ??= d.camp.wild.flag ? [{ kind: 'go', at: d.camp.wild.flag }] : []; delete d.camp.wild.flag; if (db) { toLibrary(db, d.camp); toHills(db, d.camp); toPartners(db, d.camp); } return { camp: d.camp, journal: d.journal }; } catch { return null; }
+  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null, land: db?.lands.version }; d.camp.wild.starts ??= [...d.camp.wild.gates]; /* before starts were built, one could begin at every gate that was awake */ d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.treasures ??= []; d.camp.along ??= []; d.camp.lead ??= null; if (db?.treasures) for (const k of ['treasures', 'along']) d.camp[k] = d.camp[k].filter((id) => db.treasures.treasure[id]); d.camp.wild.pins ??= d.camp.wild.flag ? [{ kind: 'go', at: d.camp.wild.flag }] : []; delete d.camp.wild.flag; if (db) { toLibrary(db, d.camp); toHills(db, d.camp); toPartners(db, d.camp); } return { camp: d.camp, journal: d.journal }; } catch { return null; }
 }
 /** Saves from before the land changed: a gate that was woken counts for the closest one of the new land, and training beyond what there is now is paid back. */
 function toHills(db, camp) {
   const most = db.trip.training.length + 1, W = camp.wild;
   for (const a of camp.animals) if (a.start > most) { store(camp, 'heartstone', 3 * (a.start - most)); a.start = most; }
   if (W.land === db.lands.version) return;
-  const w = createWorld(db, W.seed); const S = db.lands.cell, moved = (k) => { const [i, j] = k.split(',').map(Number), q = w.nearestGate((i + 0.5) * S, (j + 0.5) * S, (g) => g.key); return q.gate && q.d < 420 ? q.gate.key : null; }; W.gates = [...new Set(W.gates.map(moved).filter(Boolean))]; W.from = W.from && moved(W.from); if (!W.gates.includes(W.from)) W.from = null; W.seen = [...new Set([...(W.seen || []), ...W.gates])]; W.pins = []; W.land = db.lands.version;
+  const w = createWorld(db, W.seed); const S = db.lands.cell, moved = (k) => { const [i, j] = k.split(',').map(Number), q = w.nearestGate((i + 0.5) * S, (j + 0.5) * S, (g) => g.key); return q.gate && q.d < 420 ? q.gate.key : null; }; W.gates = [...new Set(W.gates.map(moved).filter(Boolean))]; W.starts = [...new Set(W.starts.map(moved).filter(Boolean))]; W.from = W.from && moved(W.from); if (!W.starts.includes(W.from)) W.from = null; W.seen = [...new Set([...(W.seen || []), ...W.gates])]; W.pins = []; W.land = db.lands.version;
 }
 /** Saves from before one creature and one staff: how many a staff led is its level now, and only as many come along as it leads. What was discovered and packed stays, for later. */
 function toPartners(db, camp) {
