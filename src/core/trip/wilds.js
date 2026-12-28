@@ -30,7 +30,7 @@ export function createWilds(sim, mode, world, luck, make) {
       const at = D.caches.map((q) => placed(c, q)); guards(D.guards, null, at[0]); for (const [n, q] of at.entries()) { if (n) guards({ shard: 3 }, null, q); chest(q, n ? 0 : tier.cache, own, n ? null : make.treasure(c.key)); } make.find('heartstone', near(0.4), 1);
       return;
     }
-    if (c.gate) wilds.gates.push({ key: c.key, at: c.gate.at, pos: [x, 0, z], awake: known(c.key), known: known(c.key), tier });
+    if (c.gate) wilds.gates.push({ key: c.key, at: c.gate.at, pos: [x, 0, z], awake: known(c.key), known: known(c.key), start: (mode.kit.starts || []).includes(c.key), tier });
     else if (c.land) {
       const like = T.sites.find((s) => s.id === c.land.id);
       if (like && r.chance(L.nest)) make.site(like, c, r, tier);

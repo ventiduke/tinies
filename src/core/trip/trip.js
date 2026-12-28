@@ -22,7 +22,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0]
 export const ringStones = (T) => Array.from({ length: T.ring.stones }, (_, i) => { const a = Math.PI + ((i + 1) / (T.ring.stones + 1)) * Math.PI * 2, r = T.ring.radius + 0.5; return { what: 'old stone', at: [T.ring.at[0] + Math.sin(a) * r, T.ring.at[1] + Math.cos(a) * r], r: 0.42, top: 1.9 + 0.35 * ((i * 5) % 3) }; });
 
 /**
- * `seed` is the land's, `gates` the keys of old gates that are awake, `from` the one to start at.
+ * `seed` is the land's, `gates` the keys of old gates that are awake, `starts` those with a start built at them, `from` the one to start at.
  * `kit`: { seed, gates, from, time, party: [{ id, species, form, start, love }], staff, level: the staff's, way: the one it has gone, slots, things: { id: n }, hearth: level, known: [species], pack: [evolutions], first: is it the first trip, marks: how many nests are marked, rest: { damage, seconds } or null, seen: squares on the map, pins: what the player put on it, treasures: those that come along, found: all that were found, lead: what this trip is for (treasures.js) }
  */
 export function startTrip(sim, kit) {
@@ -33,7 +33,7 @@ export function startTrip(sim, kit) {
   const world = createWorld(db, kit.seed ?? 1), luck = sim.rng.getState(); sim.ground = world; sim.solids = world.solids(ringStones(T));
   sim.wild = { time: kit.time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
   const p = sim.player, perks = T.hearth.filter((l) => l.level <= kit.hearth), perk = (key, otherwise) => perks.reduce((v, l) => l[key] ?? v, otherwise);
-  const from = kit.from && (kit.gates || []).includes(kit.from) ? world.cell(...kit.from.split(',').map(Number)).at : null;
+  const from = kit.from && (kit.starts || kit.gates || []).includes(kit.from) ? world.cell(...kit.from.split(',').map(Number)).at : null;
   p.pos = from ? [from[0], 0, from[1] + L.gates.start] : flat(T.place.start); p.yaw = T.place.yaw; p.pitch = sim.eye.pitch;
   const boon = boonOf(db, kit.treasures); p.boon = boon; // what the treasures do that came along
   p.rt.maxHp += perk('health', 0) + boon.health; p.rt.hp = p.rt.maxHp;

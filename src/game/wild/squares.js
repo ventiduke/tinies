@@ -111,7 +111,7 @@ export function createSquares(mats, sky = null) {
   const ready = loadNature(['trees', 'plants', 'rocks', 'ruins', 'city', 'lairs', 'homes', 'village', 'relics']).then((lib) => { nature = lib; beyond.wait = 0; }).catch((err) => console.warn(`The wild has no plants: ${err.message}`));
   const group = new THREE.Group(), drawn = new Map(), queue = [];
   // Everything flat of a square is one mesh: later facets cover earlier ones, as paint would.
-  const flat = matt(), paint = matt({ lay: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(); // the marks on a gate that sleeps, and on one that is awake
+  const flat = matt(), paint = matt({ lay: true }), marks = new THREE.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.14, toneMapped: false }), lit = marks.clone(), gold = marks.clone(); gold.color.set('#ffc35c'); // the marks on a gate that sleeps, on one that is awake, and on one where trips can start
   // The land beyond the squares: what one sees from a hill, a mountain with its woods, a river that goes on.
   const far = new THREE.Group(), beyond = new Map(), river = sky && createWater(sky, { real: true, shallow: '#62b4c4', deep: '#26718f', waves: 0.45 }); group.add(far); group.visible = false; // until a trip starts
   let world = null, tod = null, tint = TINT.day;
@@ -352,7 +352,7 @@ export function createSquares(mats, sky = null) {
     /** For checks: how many squares within `reach` metres show no ground at all, neither from close by nor from far away. */
     bare(at, reach = 120) { return world ? world.around(at[0], at[2], reach).filter((c) => { const v = drawn.get(c.key); return !(v?.ready && v.base.visible) && !beyond.get(c.key)?.visible; }).length : 0; },
     /** Lights the marks of the gates that are awake: `gates` as in core/trip/wilds.js. */
-    wake(gates, t) { lit.opacity = 0.7 + 0.2 * Math.sin(t * 2); for (const g of gates) { const v = drawn.get(g.key); if (v?.marks) v.marks.material = g.awake ? lit : marks; } },
+    wake(gates, t) { lit.opacity = gold.opacity = 0.7 + 0.2 * Math.sin(t * 2); for (const g of gates) { const v = drawn.get(g.key); if (v?.marks) v.marks.material = g.start ? gold : g.awake ? lit : marks; } },
     /** Is a point in the leaves of a tree? The camera stays out of them. */
     leaves(x, y, z) {
       if (!world) return false; const [i0, j0] = world.square(x - 4, z - 4), [i1, j1] = world.square(x + 4, z + 4);

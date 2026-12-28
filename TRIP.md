@@ -108,8 +108,11 @@ oak rushes, the tide horn jumps a second time on water, the rod blinks past what
 None of them hurts anything. Numbers: `walk` and `staffs` in `data/trip.json`.
 
 **Three ways out.** The gate, always open and a long walk. An old gate, if you find one and hold your ground while it wakes:
-from then on it is a way home and a place to start. Or the far ring, deep in the wild, once the hearth has
+from then on it is a way home. Or the far ring, deep in the wild, once the hearth has
 woken it: twelve seconds of holding your ground, and everything nearby hears it.
+
+**Starting gates.** At an old gate that is awake the player can build a start, at home from the gate screen or the map. From then on trips can begin there, in richer
+and more dangerous country, with new land in reach. It costs heartstones and finds, more the farther out the gate is: something to save up for.
 
 **Waking a way home.** Touch it, and it wakes by itself in about half a minute, faster beside it, as long as you stay about. But they hear it, and come in three waves to stand on it:
 small ones slow it down, a wolf or a brute holds it until it is gone. You do not have to stand in the circle: fight around it, lead them off, or clear it. Once it is open it stays open, and you step in when you like.

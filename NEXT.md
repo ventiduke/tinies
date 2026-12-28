@@ -22,7 +22,8 @@ From the designer: the start should not have every resource and many nests, nobo
 more interesting and more dangerous, and time is against you. And starting somewhere else is something to build towards.
 
 1. **A small start (done).** One nest, two sorts of finds, a few berries. Foes and finds grow with the distance from home, in four steps. B172 to B175.
-2. **Starting gates** that are built, for a price, at old gates one has found and woken.
+2. **Starting gates (done).** Find an old gate, wake it, then build a start there from the gate screen or the map. The farther out, the dearer. B176 and B177.
+   **Open:** the designer plays it. Are the prices right (6, 9 and 14 heartstones)? Is the first gate too bare now, or still too rich?
 
 ## 11. Realistic sound, and evolution back (2026-12-24)
 
