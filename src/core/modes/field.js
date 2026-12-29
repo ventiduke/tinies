@@ -492,6 +492,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (f.def.big && f.stun > 0) { Moves.shake(f, f.stun * 25); f.stun = 0; } // it is not held up, it only loses its balance
     if (f.stun > 0) { f.stun -= dt; if (f.act && !f.under) { f.act = null; f.aloft = false; f.hop = 0; } slide(f, 0, 0, dt); return; }
     if (f.turned) { turnedStep(f, dt); return; }
+    if (F.still) { if (f.fresh > 0) f.fresh -= dt; slide(f, 0, 0, dt); f.act = f.move = null; f.under = f.aloft = false; f.hop = 0; return; } // told to stand still, in the training ground
     if (f.asleep) { slide(f, 0, 0, dt); for (const o of folk) if (o.player && d2(o.pos, f.pos) < f.def.wakes * (F.quietly?.() ?? 1)) wakeUp(f); return; }
     if (f.def.moves && Moves.step(f, dt)) return;
     if (f.move) { slide(f, 0, 0, dt); stepMove(f, dt, folk); return; }
@@ -584,7 +585,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       }
     }
     const p = sim.player;
-    for (const f of F.foes) { if (f.under || f.aloft || f.hop > 0) continue; const dx = p.pos[0] - f.pos[0], dz = p.pos[2] - f.pos[2], d = Math.hypot(dx, dz), min = f.radius + p.radius; if (d < min && d > 1e-5 && f.def.heavy) { p.pos[0] += (dx / d) * (min - d); p.pos[2] += (dz / d) * (min - d); } }
+    if (!p.through) for (const f of F.foes) { if (f.under || f.aloft || f.hop > 0) continue; const dx = p.pos[0] - f.pos[0], dz = p.pos[2] - f.pos[2], d = Math.hypot(dx, dz), min = f.radius + p.radius; if (d < min && d > 1e-5 && f.def.heavy) { p.pos[0] += (dx / d) * (min - d); p.pos[2] += (dz / d) * (min - d); } }
   }
 
   function stepShots(dt) {

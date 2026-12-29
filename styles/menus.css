@@ -355,3 +355,12 @@ em.gift { flex-wrap: wrap; } em.gift > span { display: inline-flex; align-items:
 .try { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: var(--well); } .pot { display: flex; gap: 9px; } .pot .bag-slot { width: 62px; height: 62px; } .part-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .page-found { display: grid; grid-template-columns: 34px auto minmax(0, 1fr); align-items: center; gap: 10px; } .page-found .portrait { width: 34px; height: 34px; border-radius: 8px; }
 .no-page { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; color: #f0d9a0; } .no-page .icon { flex: none; font-size: 20px; }
+
+/* The training ground (src/ui/trainView.js) */
+.sheet.training .sheet-body.three { grid-template-columns: 1fr 1.2fr 1.15fr; } .tr-col { display: grid; align-content: start; gap: 11px; overflow: auto; min-height: 0; padding: 2px 6px 8px 2px; } .tr-col h4 { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.sheet.training { gap: 12px; } .sheet.training .btn.on { color: var(--ink); background: var(--amber); box-shadow: 0 3px 0 #a86a00; } .tr-go .hint { flex: 1; margin: 0; text-align: right; } .sheet.training .sheet-head { margin: 0; }
+.tr-staffs, .tr-sets { display: grid; gap: 7px; } .cm-tag { font-style: normal; font-size: 13px; color: var(--amber); font-weight: 700; } .cm-tag.none { color: inherit; opacity: .6; font-weight: 400; }
+.pick-row.on .cm-tag { color: #a05a00; } .tr-foes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .tr-foe { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 2px 9px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .05); } .tr-foe.on { background: #2b4850; box-shadow: inset 0 0 0 2px var(--amber); } .tr-foe .portrait { width: 40px; height: 40px; border-radius: 9px; grid-row: span 2; } .tr-foe b { font-size: 14px; }
+.tr-count { display: flex; align-items: center; gap: 6px; } .tr-count i { min-width: 20px; text-align: center; font-style: normal; font-weight: 700; } .tr-count .btn { padding: 1px 9px 3px; font-size: 16px; }
+.tr-about p { margin: 0 0 7px; } .tr-about .keys { display: grid; gap: 5px; font-size: 13.5px; } .tr-sets .icon { font-size: 23px; } .tr-onoff { margin-left: auto; font-style: normal; font-weight: 700; } .tr-go { margin-top: 5px; flex-wrap: wrap; }
+@media (max-width: 1000px) { .sheet.training .sheet-body.three { grid-template-columns: 1fr; } }

@@ -7,6 +7,18 @@ import { itemShape, REACH } from './shapes.js';
 
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k), bump = (k) => Math.sin(clamp(k) * Math.PI);
 
+/** How each blow of combat mode moves the arm and the body, `k` from 0 to 1. Fast into the blow, slow out of it. */
+const quick = (k, to) => ease(clamp(k / to)), back = (k, from) => ease(clamp((k - from) / (1 - from)));
+const BLOWS = {
+  left(k, b) { const go = quick(k, 0.5), h = back(k, 0.6); b.y += (1 - 2 * go) * 0.95 * (1 - h); b.x += 0.12 * bump(k); return { up: -1.5 + 0.85 * h, out: -1.25 + 2.2 * go - 1.1 * h, flat: 1.4 * (1 - h), tilt: 0.1 }; },
+  right(k, b) { const go = quick(k, 0.5), h = back(k, 0.6); b.y += (2 * go - 1) * 0.95 * (1 - h); b.x += 0.12 * bump(k); return { up: -1.35 + 0.7 * h, out: 0.95 - 2.2 * go + 1.1 * h, flat: 1.4 * (1 - h), tilt: 0.1 }; },
+  spin(k, b) { const wind = clamp(k / 0.2), go = ease(clamp((k - 0.16) / 0.5)), h = back(k, 0.75); b.y += -0.9 * wind * (1 - go) + go * TAU; b.x += 0.16 * bump(k); return { up: -1.5 + 0.9 * h, out: -1 + 0.8 * h, flat: 1.45 * (1 - h) }; },
+  slam(k, b, m) { if (m.falls) { b.x -= 0.25; return { up: -2.9, out: -0.05, tilt: 0.5 }; } const h = back(k, 0.4); b.x += 0.62 * (1 - h); return { up: -1.0 + 0.4 * h, out: -0.1, tilt: 1.35 * (1 - h) }; },
+  wheel(k, b, m) { const go = m.falls ? m.t * 13 : 0.6 * (1 - k); b.y += go; b.x += 0.2; return { up: -1.6, out: -0.9, flat: 1.4 }; },
+  lunge(k, b) { const h = back(k, 0.6); b.x += 0.42 * (1 - h); b.y += 0.5 * (1 - h); return { up: -1.5 + 0.85 * h, out: 0.05, tilt: 1.5 * (1 - h) }; },
+  cuts(k, b) { const s = Math.sin(k * Math.PI * 5.2) * (1 - back(k, 0.85)); b.y += s * 0.6; b.x += 0.14; return { up: -1.4 + 0.25 * Math.cos(k * 21), out: -0.1 - s, flat: 1.25, tilt: 0.2 }; },
+};
+
 export function createStaff(traveller) {
   const mat = matt({ rim: true }), grip = new THREE.Group(), meshes = {}, { joints: j } = traveller;
   grip.position.set(-0.13, -0.36, 0.075); // the right hand, seen from the shoulder
@@ -25,13 +37,16 @@ export function createStaff(traveller) {
       meshes[id].visible = true;
     },
     /** After the body has its pose: bend the arm to what is being done. `kind` is how the item is used. */
-    pose({ twirl, since, kind, time, glide = false }) {
+    pose({ twirl, since, kind, time, glide = false, blow = null, guard = false }) {
       if (!shown) return;
       // The staff leans outwards a little and the hand holds it upright, whatever the arm does.
       const arm = j.armR.rotation, body = j.body.rotation;
       let up = -0.62, out = -0.16, turn = 0, tilt = 0.1, spin = 0, flat = 0;
       const swing = kind === 'sweep' ? 0.3 : 0.26, w = since < swing ? since / swing : null;
-      if (twirl) {
+      let cross = 0;
+      if (blow) ({ up = up, out = out, flat = flat, tilt = tilt, cross = cross } = BLOWS[blow.id]?.(blow.k, body, blow) || {});
+      else if (guard) { up = -1.32; out = 0.42; tilt = 0.2; cross = 1.25; body.y += 0.25; j.body.position.y -= 0.03; j.armL.rotation.set(-1.3, 0, -0.35); j.elbowL?.rotation.set(-0.25, 0, 0); }
+      else if (twirl) {
         const k = clamp(twirl.t / twirl.total), rise = Math.min(1, k * 5) * (1 - ease(clamp((k - 0.78) / 0.22))), go = ease(clamp(k / 0.85));
         if (twirl.id === 'gather') { up = -0.62 - 2.1 * rise; flat = 1.45 * rise; spin = -go * TAU * 2; }
         else if (twirl.id === 'spread') { up = -0.62 - 0.95 * rise; out = -0.16 - 0.9 * rise; flat = 1.5 * rise; spin = go * TAU * 1.5; body.y += Math.sin(go * TAU) * 0.8 * rise; }
@@ -48,7 +63,7 @@ export function createStaff(traveller) {
       // Undo the arm, then turn the staff in the player's own directions.
       grip.quaternion.setFromEuler(arm).invert();
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, 0)), lay = new THREE.Quaternion().setFromEuler(new THREE.Euler(flat, 0, 0)), round = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), spin + turn);
-      grip.quaternion.multiply(round).multiply(lay).multiply(q);
+      grip.quaternion.multiply(round); if (cross) grip.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, cross))); grip.quaternion.multiply(lay).multiply(q);
     },
     /** The light behind the tip while it moves fast. */
     draw(D, color, dt, busy) {

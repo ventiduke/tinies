@@ -1,0 +1,48 @@
+{
+  "about": "Combat mode (B): what the player does with a staff in a fight, a different way for each type of staff. Rules in src/core/trip/combat/. `onTrips` is the one switch that lets it into real trips; until then it lives in the training ground. `power` is a share of what the staff strikes with (data/builds.json), times are seconds, distances metres.",
+  "onTrips": false,
+  "types": [
+    {
+      "id": "melee", "name": "Melee", "line": "Three blows in a row. The third is heavy, and how you do it is up to you.",
+      "keys": [["Click", "blow, blow, heavy blow"], ["Space, then click", "the heavy one falls from above"], ["Shift, then click", "the heavy one runs through them"], ["C", "guard. At the last moment it stuns"]],
+      "eye": { "height": 2.05, "side": 0.85, "back": 4.4, "pitch": -0.2, "near": 2.2, "far": 17, "lowest": -1.1, "highest": 0.45, "run": 0.7, "air": 4 },
+      "buffer": 0.28, "keep": 0.85, "swinging": 0.35, "turn": 1.15, "reachOut": 1.1, "hover": 1.2,
+      "guard": { "arc": 1.35, "most": 50, "regen": 16, "after": 0.9, "perfect": 0.2, "stun": 1.7, "shake": 70, "open": 1.8, "back": 18, "walk": 0.4, "broken": 1.7, "daze": 0.5 }
+    }
+  ],
+  "staffs": [
+    {
+      "id": "oak", "type": "melee", "line": "Heavy and slow. Throws them back, and the dive mends you.",
+      "blows": [
+        { "id": "left", "time": 0.4, "at": [0.13], "power": 0.8, "range": 2.6, "arc": 1.25, "knock": 1.5, "step": 1.1 },
+        { "id": "right", "time": 0.42, "at": [0.14], "power": 0.95, "range": 2.6, "arc": 1.25, "knock": 2, "step": 1.1 }
+      ],
+      "thirds": {
+        "ground": { "id": "spin", "name": "Big spin", "time": 0.72, "at": [0.24], "power": 2.2, "range": 3.4, "arc": 3.2, "knock": 16, "step": 0.6, "smash": true },
+        "air": { "id": "slam", "name": "Mending dive", "time": 0.5, "fall": 17, "at": [0], "power": 2, "range": 3.6, "arc": 3.2, "knock": 5, "step": 4, "smash": true, "stun": 0.8, "heal": 0.06, "friends": 0.12 },
+        "rush": { "id": "lunge", "name": "Ram", "time": 0.6, "at": [], "through": 1.3, "power": 1.8, "range": 1.3, "arc": 3.2, "knock": 8, "step": 5.5, "over": 0.3, "smash": true, "stun": 0.5 }
+      }
+    },
+    {
+      "id": "sickle", "type": "melee", "line": "Light and quick. All about damage.",
+      "blows": [
+        { "id": "left", "time": 0.24, "at": [0.07], "power": 1.1, "range": 2.1, "arc": 1.05, "knock": 0, "step": 1.2 },
+        { "id": "right", "time": 0.24, "at": [0.07], "power": 1.1, "range": 2.1, "arc": 1.05, "knock": 0, "step": 1.2 }
+      ],
+      "thirds": {
+        "ground": { "id": "cuts", "name": "Five cuts", "time": 0.62, "at": [0.08, 0.17, 0.26, 0.35, 0.46], "power": 0.9, "range": 2.3, "arc": 1.2, "knock": 0, "step": 1.4 },
+        "air": { "id": "wheel", "name": "Falling wheel", "time": 0.32, "fall": 14, "at": [0, 0.12], "power": 2.2, "range": 2.4, "arc": 3.2, "knock": 0, "step": 4.5 },
+        "rush": { "id": "lunge", "name": "Reap", "time": 0.46, "at": [], "through": 1.5, "power": 4, "range": 1.5, "arc": 3.2, "knock": 0, "step": 7, "over": 0.26 }
+      }
+    }
+  ],
+  "training": {
+    "at": [30, 5], "radius": 17, "start": [30, -6], "spread": [6, 10], "again": 2.6, "safe": 2, "heal": 3, "meter": 5, "friend": 3,
+    "foes": [
+      { "id": "dummy", "count": 1, "most": 6 }, { "id": "shard", "count": 6, "most": 30 }, { "id": "spitter", "count": 2, "most": 10 }, { "id": "howler", "count": 1, "most": 5 }, { "id": "brute", "count": 1, "most": 6 },
+      { "id": "wolf", "count": 3, "most": 9 }, { "id": "ooze", "count": 1, "most": 6 }, { "id": "flitter", "count": 3, "most": 12 }, { "id": "spinner", "count": 1, "most": 5 }, { "id": "burrower", "count": 1, "most": 4 }, { "id": "mimic", "count": 1, "most": 4 }, { "id": "watcher", "count": 1, "most": 4 },
+      { "id": "giant", "count": 1, "most": 1 }, { "id": "wyvern", "count": 1, "most": 1 }, { "id": "guardian", "count": 1, "most": 1 }
+    ],
+    "usual": { "staff": "oak", "time": "day", "level": 1, "way": null, "friend": false, "immune": false, "respawn": true, "again": true, "still": false, "who": { "dummy": 2, "shard": 5, "wolf": 1 } }
+  }
+}

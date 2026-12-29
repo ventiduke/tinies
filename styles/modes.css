@@ -202,3 +202,16 @@ body[data-touch] .trove .portrait { width: 38px; height: 38px; } body[data-touch
 /* What was drunk, and how much longer it works. */
 .drunk { display: none; align-items: center; gap: 8px; position: relative; align-self: start; justify-self: start; padding: 5px 12px 8px 9px; border-radius: 11px; font-size: 14px; color: var(--ivory); background: var(--ink); overflow: hidden; } .drunk.on { display: flex; } .drunk .icon { font-size: 18px; color: var(--c); } .drunk i { position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--k, 1) * 100%); background: var(--c); }
 .quiet-order.can .order-icon { color: #0d2a22; background: var(--mint); }
+
+/* Combat mode, and the training ground (src/ui/combatHud.js) */
+.cm { display: none; justify-items: center; gap: 9px; margin-top: 12px; } .cm.on { display: grid; }
+.cm-head { display: flex; align-items: center; gap: 16px; padding: 7px 17px 8px; border-radius: 14px; background: rgba(13, 30, 35, .82); } .cm-head > b { font-size: 18px; color: var(--amber); } .cm .off { display: none; }
+.cm-pips { display: flex; align-items: center; gap: 7px; } .cm-pips i { width: 15px; height: 15px; border-radius: 50%; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); } .cm-pips i.big { width: 23px; height: 23px; } .cm-pips i.next { box-shadow: inset 0 0 0 2px var(--amber); } .cm-pips i.on { background: var(--amber); box-shadow: 0 0 10px rgba(255, 190, 80, .7); }
+.cm-guard { display: flex; align-items: center; gap: 7px; } .cm-guard .icon { font-size: 21px; color: #a8ecff; } .cm-guard span { width: 112px; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, .16); } .cm-guard i { display: block; height: 100%; width: calc(var(--k, 1) * 100%); background: #a8ecff; } .cm-guard.up span { box-shadow: 0 0 0 2px #e8fbff; } .cm-guard.broken i, .cm-guard.broken .icon { background-color: transparent; color: #ff8a72; }
+.cm-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px 16px; max-width: 860px; font-size: 13.5px; } .cm-keys span { display: inline-flex; align-items: center; gap: 6px; }
+.tr-box { display: none; position: absolute; left: 20px; top: 18px; gap: 9px; padding: 11px 16px 13px; border-radius: 13px; background: rgba(13, 30, 35, .72); } .tr-box.on { display: grid; } .tr-title { font-size: 19px; font-weight: 700; }
+.tr-nums { display: flex; gap: 16px; font-size: 13px; } .tr-nums span { display: grid; } .tr-nums b { font-size: 22px; line-height: 1.1; color: var(--amber); }
+.tr-key { display: flex; align-items: center; gap: 8px; font-size: 15px; } .tr-key.call { color: var(--amber); font-weight: 700; } .tr-key.cannot { opacity: .6; } .tr-key.cannot kbd { display: none; }
+.tr-flags { display: flex; gap: 14px; font-size: 13px; color: #a8ffcc; } .tr-flags:empty { display: none; } .tr-flags span { display: inline-flex; align-items: center; gap: 5px; }
+body[data-training=on] :is(.mode-goal, .mode-keys, .trip-top, .compass, .compass-key, .sack-side, .drone-order, .wake) { display: none; } body[data-training=on]:not([data-combat=on]) .cm { display: none; }
+body[data-combat=on] .quiet-order { display: none; }

@@ -54,7 +54,7 @@ export function createInput(canvas, { isUiOpen }) {
       return;
     }
     if (e.button === 1) { state.pressed.add('KeyZ'); e.preventDefault(); }
-    if (e.button === 0) startThrow();
+    if (e.button === 0) { startThrow(); taps.add('Mouse0'); }
     if (e.button === 2) { if (state.rings) state.ring = { x: 0, y: 0 }; else state.attackHeld = true; }
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -84,6 +84,7 @@ export function createInput(canvas, { isUiOpen }) {
         strafe: thumb ? thumb.x : (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0),
         jump: hit('Space'), dodge: shift, gift: state.gifts && hit('KeyV'),
         sprint: shift || !!thumb?.run,
+        strike: state.throwHeld || taps.has('Mouse0') || taps.has('KeyF'), alt: shift, guard: hit('KeyC'), // what combat mode reads
         yaw: state.yaw, pitch: state.pitch,
       };
     },

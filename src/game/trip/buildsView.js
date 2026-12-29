@@ -64,7 +64,7 @@ export function createBuildsView(db, { scene, D, floor, bursts, jolt, shows, ran
   /** How far the staff reaches, on the ground, and a gold ring under whoever a strike would hit now. It shows while there is somebody to hit. */
   let ready = 0;
   function reach(sim, t, dt) {
-    const mode = sim.mode, F = mode.field, A = mode.abilities, p = sim.player, it = A.staff.strike, me = p.pos; if (p.state !== 'active' || mode.drone.flying || mode.state !== 'play') { ready = 0; return; }
+    const mode = sim.mode, F = mode.field, A = mode.abilities, p = sim.player, it = A.staff.strike, me = p.pos; if (p.state !== 'active' || mode.drone.flying || mode.state !== 'play' || mode.combat?.on) { ready = 0; return; }
     const sweep = it.kind === 'sweep', range = sweep ? it.range : Math.min(it.range, 26), close = F.foes.some((f) => !f.dead && !f.under && !f.turned && !f.asleep && (f.hunt || f.def.still || !mode.sneak.quiet()) && Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]) - f.radius < (sweep ? range + 4.5 : range));
     ready += ((close ? 1 : 0) - ready) * Math.min(1, dt * 7); if (ready < 0.03) return;
     const { yaw, foes, at: land } = A.reach(), on = foes.length > 0, k = ready, tint = on ? '#ffe27a' : '#f3ead2', cool = F.attackCd > 0 ? 0.55 : 1;

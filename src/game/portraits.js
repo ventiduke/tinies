@@ -91,6 +91,8 @@ export function createPortraits(renderer, db, bodiesOf, materials, wearForm = nu
     building: (kind) => kept(`building ${kind}`, () => shoot(single(buildingShape(kind), 0.5), 0.42, 0.92)),
     /** A small unit or a foe of the test modes, and what the player can carry there. */
     shape: (id) => kept(`shape ${id}`, () => shoot(single(new THREE.Mesh(shapeOf(id), matt()), 0.42), 0.2, 1.2)),
+    /** Somebody from the creature library, as `make` builds it. */
+    foe: (id, make) => kept(`foe ${id}`, () => { const g = single(make(), 0.5); g.traverse((o) => { o.frustumCulled = false; }); return shoot(g, 0.16, 1.04); }),
     item: (id) => kept(`item ${id}`, () => { const m = new THREE.Mesh(itemShape(id), matt()), g = new THREE.Group(); m.rotation.set(0, 0.7, -0.6); m.position.y = -0.2; g.add(m); return shoot(g, 0.1, 0.82); }),
     /** A treasure (data/treasures.json). */
     treasure: (id) => kept(`treasure ${id}`, () => shoot(single(new THREE.Mesh(treasureShape(id), matt()), 0.35), 0.3, 1.02)),

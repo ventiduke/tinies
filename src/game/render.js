@@ -425,11 +425,11 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : struck > 0 ? 0xc02a14 : 0x000000); struck = Math.max(0, struck - dt);
-    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, ...sackState(db, sim) });
+    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash && p.dash.kind !== 'blow' ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, ...sackState(db, sim) });
     strides.sync(p, time, dt);
     const F = sim.mode?.field, item = F && !sim.mode.line ? sim.mode.item || sim.mode.def.item : null; // the line needs both hands free
     staff.hold(item);
-    if (item) staff.pose({ twirl: F.twirl, since: F.sinceAttack, kind: db.modes.item[item].kind, time, glide: p.gliding });
+    if (item) staff.pose({ twirl: F.twirl, since: F.sinceAttack, kind: db.modes.item[item].kind, time, glide: p.gliding, ...sim.mode.combat?.way?.pose?.() });
 
     // The camera looks exactly along the aim, so the reticle is the aim. In the test modes the body looks that way too.
     const aim = sim.aimDirection();
@@ -517,6 +517,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     return best;
   }
 
+  const pictures = createPortraits(renderer, db, bodiesOf, materials, wearForm); pictures.foeOf = (id) => { const make = trip?.foes.face(id); return make ? pictures.foe(id, make) : null; };
   return {
     /** The plants of the big wild have come in. */
     wildReady: wild.squares.ready,
@@ -524,8 +525,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     get bareGround() { return wild.squares.bare(sim.player.pos); },
     /** For our own pictures: { hour: a name of HOURS, front: 0 clear to 1 storm }, or null to let time go by. */
     set sky(to) { held = to; skyIn = 0; shownSky = null; },
-    foesReady: () => !trip || trip.foes.ready,
-    pictures: createPortraits(renderer, db, bodiesOf, materials, wearForm), staff,
+    foesReady: () => !trip || trip.foes.ready, loadFoes: () => trip?.foes.load(renderer, camera),
+    pictures, staff,
     /** The hour and the weather of a trip, or null: { hour, wind, rain, storm, gale, dust, lightning, ... }. */
     get weather() { return sky; },
     get animals() { return wild.animals.living; },

@@ -1,6 +1,6 @@
 # The effects library
 
-125 effects for fights, weather, wonders, machines and finds. A shelf to take from, like `NATURE.md` and `CREATURES.md`.
+128 effects for fights, weather, wonders, machines and finds. A shelf to take from, like `NATURE.md` and `CREATURES.md`.
 Trips play about fifteen of them (`src/game/trip/shows.js`: throws, reactions, levels, evolutions, finds, nests, howls). The small, frequent ones are still in `src/game/effects/`.
 
 **Look first:** https://ventiduke.github.io/tinies/effects.html (or `npm run serve` and `/effects.html`).
@@ -13,7 +13,7 @@ length and the line of code that plays it. "See it in the wild" puts it in one o
 
 | Group | Effects |
 |---|---|
-| Blows and movement (18) | `hit` `heavyhit` `finisher` `slash` `doubleslash` `spinslash` `claws` `bite` `pierce`→ `block` `parry` `dash`→ `jump` `dizzy`∞ `defeated` `aimcircle` `aimlane`→ `aimcone`→ |
+| Blows and movement (21) | `hit` `heavyhit` `finisher` `slash` `broadcut` `backcut` `quickcut` `doubleslash` `spinslash` `claws` `bite` `pierce`→ `block` `parry` `dash`→ `jump` `dizzy`∞ `defeated` `aimcircle` `aimlane`→ `aimcone`→ |
 | Fire (14) | `candle`∞ `torch`∞ `campfire`∞ `burning`∞ `fireball`→ `explosion` `flamejet`∞→ `firewall`∞ `firering` `meteor` `firestorm`∞ `eruption` `fireworks` `wisp`∞ |
 | Water and ice (15) | `splash` `waterbolt`→ `geyser`∞ `wave`→ `whirlpool`∞ `bubble`∞ `steam` `steamvent`∞ `iceshards` `icelance`→ `frostbreath`∞→ `icecage`∞ `snowburst` `blizzard`∞ `healrain`∞ |
 | Storm and wind (11) | `lightning` `chain`→ `charged`∞ `ballLightning`∞ `sparkburst` `staticfield`∞ `thunderclap` `gust`→ `airblade`→ `tornado`∞ `dustdevil`∞ |

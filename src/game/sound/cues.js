@@ -36,6 +36,13 @@ export function createCues(sound, { db, sim, view }) {
     const at = e.pos || null;
     switch (e.what) {
       case 'swing': case 'flame': case 'ring': case 'twirl': sound.play(STAFF[e.item || sim.mode?.item] || (e.what === 'ring' ? 'strikeBell' : 'strikeOak'), { gap: 0.09 }); return;
+      case 'blow': sound.play(STAFF[e.item] || 'strikeOak', { gap: 0.05, rate: e.heavy ? 0.78 : 1 + e.n * 0.06, gain: e.heavy ? 1.35 : 1 }); return;
+      case 'blowLands': if (e.id === 'slam') sound.play('slam', { near: 14, gain: 0.8 }); else if (e.heavy && e.hits) sound.play(e.id === 'cuts' ? 'strikeSickle' : 'hitDull', { gap: 0.05 }); return;
+      case 'guarded': sound.play(e.perfect ? 'onMetal' : 'onWood', { gap: 0.05, gain: e.perfect ? 1.2 : 1 }); if (e.perfect) sound.play('hitGood', { after: 0.04 }); return;
+      case 'guardBroken': sound.play('snap'); sound.play('hitDull'); return;
+      case 'combat': sound.play(e.on ? 'ward' : 'stand', { gain: 0.8 }); return;
+      case 'trainingUp': sound.play('mend'); return;
+      case 'steps': sound.play('stomp', { pos: e.pos, near: 10, gap: 0.12, gain: 0.7, rate: e.size > 1.8 ? 0.8 : 1.15 }); return;
       case 'bolt': sound.play('strikeRod', { gap: 0.1 }); return;
       case 'splash': sound.play('waterBurst', { pos: at, gain: 0.7 }); return;
       case 'stone': sound.play('hitDull', { pos: at }); return;

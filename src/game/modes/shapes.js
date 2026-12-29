@@ -117,6 +117,14 @@ export const FOES = {
     }
     for (let i = 0; i < 7; i++) { const a = i * 0.9; K.rock([0.13, 0.08, 0.12], '#2a2036', { at: [Math.sin(a) * 0.46, 0, Math.cos(a) * 0.46], turn: [0, a, 0], sides: 5, rows: 3 }); }
   },
+  dummy(K) { // a sack of straw on a post, with a target on its belly
+    K.tube([[0, 0, -0.02], [0, 0.3, 0]], [0.05, 0.045], '#7a5434', { sides: 6 }); K.box([0.34, 0.05, 0.09], '#6a4830', { at: [0, 0, 0], wonk: 0.02 }); K.box([0.09, 0.05, 0.34], '#6a4830', { at: [0, 0, 0], wonk: 0.02 });
+    K.drum([[0.24, 0.1], [0.32, 0.17], [0.5, 0.185], [0.64, 0.14], [0.7, 0.07]], (r, i) => shade('#d8b46a', (speck(141, r, i) - 0.5) * 0.3), { sides: 9 }); K.rock([0.115, 0.13, 0.11], '#e2c07a', { at: [0, 0.71, 0], sides: 8, rows: 6, wonk: 0.08 });
+    K.tube([[-0.36, 0.6, 0], [0.36, 0.6, 0]], [0.035, 0.035], '#7a5434', { sides: 5 }); for (const s of [1, -1]) for (let i = 0; i < 5; i++) spike(K, [s * 0.35, 0.6, 0], [s, (i - 2) * 0.35, ((i % 2) - 0.5) * 0.7], 0.1, 0.02, '#e8cc84', 3);
+    for (const y of [0.33, 0.655]) K.tube(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * TAU, r = y < 0.5 ? 0.182 : 0.13; return [Math.sin(a) * r, y, Math.cos(a) * r]; }), Array(9).fill(0.014), '#8a5a34', { sides: 4 });
+    for (const [r, c, z] of [[0.115, '#c8443a', 0.178], [0.075, '#f4ead0', 0.188], [0.035, '#c8443a', 0.198]]) K.ball([r, r, 0.012], c, { at: [0, 0.48, z], sides: 12, rows: 4, vary: 0 });
+    for (const s of [1, -1]) K.ball([0.017, 0.022, 0.012], '#3a2a20', { at: [s * 0.04, 0.85, 0.103], sides: 6, rows: 4, vary: 0 });
+  },
 };
 
 /** The hive of a caller: rings of wax with a glowing door. */

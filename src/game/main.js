@@ -17,6 +17,7 @@ import { createLab } from '../ui/lab.js';
 import { createWorldPanel } from '../ui/worldPanel.js';
 import { createJournalView } from '../ui/journalView.js';
 import { createCampView } from '../ui/campView.js';
+import { createTrainView } from '../ui/trainView.js';
 import { createModesView } from '../ui/modesView.js';
 import { createModeHud } from '../ui/modeHud.js';
 import { startMode, endMode } from '../core/modes/index.js';
@@ -72,7 +73,7 @@ async function boot() {
 
   const canvas = document.getElementById('game');
   const debug = createDebugPanel(document.body, { onToggle: (open) => { if (open) input.releaseLock(); } });
-  const panelOpen = () => campView.open || modesView.open;
+  const panelOpen = () => campView.open || modesView.open || trainView.open;
   const uiOpen = () => debug.open || journalView.open || panelOpen() || mode === 'carried';
   const input = createInput(canvas, { isUiOpen: uiOpen });
   const view = createRenderer(canvas, db, sim, withCoded(models, undefined, guests), { steady: test.freeze != null });
@@ -127,8 +128,9 @@ async function boot() {
     testArena() { freeRun('day', true); },
     playTest: (id, more) => playTest(id, more),
     /** Leaving a trip this way counts as a fall. Anything else from the test area just ends. */
-    goHome() { if (sim.mode?.id === 'trip') { sim.mode.finish(false); return; } if (sim.mode) endMode(sim); goHome(); },
+    goHome() { if (sim.mode?.arena) { endMode(sim); goHome(); return; } if (sim.mode?.id === 'trip') { sim.mode.finish(false); return; } if (sim.mode) endMode(sim); goHome(); },
     startTrip: (time) => goOut(time),
+    train: (set = null) => { if (set) trainView.put(set); train(trainView.set); }, trainMenu: () => trainMenu(),
     /** Debug: out on a trip, right at the lair of one of the big foes, with friends who have eaten a little. */
     bigFight(who, time = 'day') {
       goOut(time); const W = sim.mode.world, p = sim.player; let lair = null; for (let r = 0; r < 12 && !lair; r++) lair = W.lairsNear(r * 300, 0).find((l) => l.def.boss === who); if (!lair) return;
@@ -145,7 +147,7 @@ async function boot() {
   const sound = createSound(), speaker = createSoundButton(document.body, sound);
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
   const campView = createCampView(document.body, {
-    db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut,
+    db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut, onTrain: () => { campView.hide(); trainMenu(); },
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
     getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onPins: setPins,
@@ -167,6 +169,15 @@ async function boot() {
 
   const modesView = createModesView(document.body, { db, pictures: view.pictures, onStart: playTest, onHome: () => game.goHome() });
   const modeHud = createModeHud(document.getElementById('hud'), document.getElementById('tags'), { db, sim, hud, view, picture: modesView.picture });
+  const trainView = createTrainView(document.body, { db, pictures: view.pictures, picture: modesView.picture, ready: () => view.foesReady(), onStart: train, onHome: () => game.goHome() });
+  let trainLand = null; // the land of the training ground, kept from one round to the next
+  /** The training ground: a trip that keeps nothing. */
+  function train(set) {
+    freePlay = true; slot = 0; aimed = false; const again = sim.mode?.arena && sim.mode.combat.on;
+    trainLand = C.beginTraining(db, camp, sim, set, trainLand).world; input.state.yaw = sim.player.yaw; input.state.pitch = sim.eye.pitch;
+    campView.hide(); campView.hideWelcome(); modesView.hide(); setMode('run'); if (again) sim.mode.combat.toggle(true);
+  }
+  function trainMenu(after = null) { view.loadFoes(); trainView.show({ on: !!sim.mode?.arena, after }); input.releaseLock(); }
   let slot = 0; // what is chosen in the sack, or the card in stop and go
   function playTest(id, { picks = [], time = 'day' } = {}) {
     freePlay = true; slot = 0;
@@ -179,7 +190,8 @@ async function boot() {
   /** On a trip: the staff strikes, and what is chosen in the sack flies when Q is let go. */
   function tripControls(m, pressed, turned) {
     if (pressed.has('KeyZ')) m.act.focus();
-    if (pressed.has('KeyR')) { if (m.act.launch()) { aimed = false; return; } if (m.drone.wait > 0) hud.toast(`The drone is charging. ${Math.ceil(m.drone.wait)} seconds`, 1.2); }
+    if (pressed.has('KeyB') && m.combat.can) m.act.combat();
+    if (pressed.has('KeyR') && !m.arena) { if (m.act.launch()) { aimed = false; return; } if (m.drone.wait > 0) hud.toast(`The drone is charging. ${Math.ceil(m.drone.wait)} seconds`, 1.2); }
     const n = m.bag.items.length;
     if (turned && n) slot = (((slot + turned) % n) + n) % n;
     slot = Math.max(0, Math.min(slot, n - 1));
@@ -269,6 +281,7 @@ async function boot() {
   // `?trip=day` or `?trip=night` skips home. `?mode=swarm` starts a test mode with its usual picks,
   // and `?time=day` or `?time=night` the older game with a default sack.
   if (db.modes.mode[params.get('mode')]) playTest(params.get('mode'), { time: params.get('time') === 'night' ? 'night' : 'day' });
+  else if (params.has('train')) { train(trainView.set); trainMenu(); }
   else if (params.has('trip')) goOut(params.get('trip') === 'night' ? 'night' : 'day');
   else if (params.has('time')) freeRun(params.get('time') === 'night' ? 'night' : 'day'); else goHome();
 
@@ -302,7 +315,7 @@ async function boot() {
   function moment(e) {
     if (!game.slowMoments || mode !== 'run' || !e.pos || Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]) > 16) return;
     if (e.type === 'fuse' && sinceSlow > 4) { slow = 0.75; sinceSlow = 0; }
-    if (e.type === 'field') { if (e.what === 'dodged' && e.big && sinceSlow > 2) { slow = 0.55; sinceSlow = 0; } else if (e.what === 'bigThrow' && (e.id === 'resinBomb')) stop = Math.max(stop, 0.09); else if (e.what === 'toppled') { stop = Math.max(stop, 0.12); slow = 0.5; } else if (e.what === 'bigFelled') { stop = 0.16; slow = 1.1; } return; }
+    if (e.type === 'field') { if (e.what === 'dodged' && e.big && sinceSlow > 2) { slow = 0.55; sinceSlow = 0; } else if (e.what === 'bigThrow' && (e.id === 'resinBomb')) stop = Math.max(stop, 0.09); else if (e.what === 'toppled') { stop = Math.max(stop, 0.12); slow = 0.5; } else if (e.what === 'bigFelled') { stop = 0.16; slow = 1.1; } else if (e.what === 'blowLands' && e.hits && e.heavy) stop = Math.max(stop, e.id === 'cuts' ? 0.02 : 0.075); else if (e.what === 'guarded' && e.perfect) { stop = Math.max(stop, 0.09); slow = Math.max(slow, 0.3); } return; }
     if (e.type === 'reaction') stop = Math.max(stop, slow > 0 ? 0.09 : 0.04);
   }
   function pace(dt) {
@@ -329,14 +342,16 @@ async function boot() {
     input.state.gifts = !!sim.yard || !!sim.mode?.free; input.state.digitsThrow = !testing; input.state.rings = testing && !!sim.mode.field && !sim.mode.line && !sim.mode.drone?.flying;
     const loose = !!sim.yard || !!sim.mode?.free; const look = sim.mode?.drone?.flying ? db.trip.drone : loose ? db.trip.eye : null; input.state.lowest = look ? look.lowest : -0.6; input.state.highest = look ? look.highest : 1;
     const out = sim.mode?.id === 'trip';
-    if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
-    if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying) sim.mode.act.sneak();
+    if (fighting && out && sim.mode.arena && (pressed.has('KeyN') || pressed.has('KeyM'))) trainMenu();
+    else if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
+    if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying && !sim.mode.combat.on) sim.mode.act.sneak();
     if (fighting && out && pressed.has('KeyT') && !sim.mode.drone.flying && campView.canChoose()) { campView.show('choose'); input.releaseLock(); }
     if (fighting && out && pressed.has('KeyY') && !sim.mode.drone.flying) { campView.show('mix'); input.releaseLock(); }
-    if (fighting && out && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
-    if (fighting && out && pressed.has('KeyG')) pinAhead();
+    if (fighting && out && !sim.mode.arena && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
+    if (fighting && out && !sim.mode.arena && pressed.has('KeyG')) pinAhead();
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
-    if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }
+    if (testing && out && sim.mode.arena) { if (sim.mode.state !== 'play' && sim.mode.after > 1.3 && !trainView.open) trainMenu(`You fell after ${Math.round(sim.mode.time)} seconds. Change something, or start again.`); }
+    else if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }
     // At home: walk up to things and use them with E.
     let homeHint = '';
     if (atHome && sim.yard?.carry) homeHint = placing(pressed);
@@ -377,7 +392,7 @@ async function boot() {
       const F = sim.mode?.field, p = sim.player, E = db.trip.eye, face = aimed ? aimAt || sim.focus : sim.focus, v = Math.hypot(p.vel[0], p.vel[2]);
       const slope = sim.ground && v > 1 ? Math.max(-0.8, Math.min(0.8, (sim.ground.heightAt(p.pos[0] + (p.vel[0] / v) * 5, p.pos[2] + (p.vel[2] / v) * 5) - sim.ground.heightAt(p.pos[0], p.pos[2])) / 5)) : 0;
       if (looked) aimAt = null;
-      const w = follow.step(dt, ctl, { looked, busy: (aimed && !face) || !!input.state.ring, fight: F ? F.sinceAttack < E.follow.fight || !!F.twirl : false, run: v / db.tuning.player.sprintSpeed, slope, pitch: input.state.pitch, level: E.pitch, target: face && !face.dead ? facing(face, aimed) : null });
+      const w = follow.step(dt, ctl, { looked, busy: (aimed && !face) || !!input.state.ring, fight: F ? F.sinceAttack < E.follow.fight || !!F.twirl : false, run: v / db.tuning.player.sprintSpeed, slope, pitch: input.state.pitch, level: sim.eye?.pitch ?? E.pitch, target: face && !face.dead ? facing(face, aimed) : null });
       input.state.yaw += w.turn; input.state.pitch = Math.max(input.state.lowest, Math.min(input.state.highest, input.state.pitch + w.tilt)); ctl.yaw = input.state.yaw; ctl.pitch = input.state.pitch; ctl.forward = w.forward; ctl.strafe = w.strafe;
     } else follow.reset();
     if (!up) { sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch; }
@@ -436,7 +451,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // For poking at from the console.
-  globalThis.tinies = { sound, db, sim, view, journal, journalView, campView, modesView, modeHud, tuning, debug, lab, hud, game, input, touch, get camp() { return camp; }, get mode() { return mode; }, variants };
+  globalThis.tinies = { sound, db, sim, view, journal, journalView, campView, modesView, trainView, modeHud, tuning, debug, lab, hud, game, input, touch, get camp() { return camp; }, get mode() { return mode; }, variants };
 }
 
 boot().catch((err) => {
