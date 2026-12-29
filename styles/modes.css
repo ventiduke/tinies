@@ -235,3 +235,6 @@ body[data-wheel=on]::after { content: ''; position: fixed; inset: 0; pointer-eve
 /* Getting ready for a fight, or calming down: the picture gets two dark edges and nothing lies over it. */
 body::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .25s; background: linear-gradient(#04090c 0 7%, transparent 7% 93%, #04090c 93%); } body:is([data-turning=in], [data-turning=out])::before { opacity: 1; }
 body:is([data-turning=in], [data-turning=out]) :is(#hud, #tags, #debug-toggle, #sound-toggle) { opacity: 0; transition: opacity .15s; } #hud { transition: opacity .3s; }
+
+/* The others of a party */
+.far.mate-tag { color: #fff; font-size: 14px; gap: 3px; } .mate-tag b { padding: 1px 9px 2px; border-radius: 8px; font: 700 14px/1.35 var(--display); color: #10222a; background: var(--c); } .mate-tag i { width: 58px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #8ff0b8 calc(var(--k, 1) * 100%), rgba(10, 24, 30, .75) 0); }

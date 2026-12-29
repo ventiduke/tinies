@@ -32,7 +32,7 @@ export function wayOut(f, a, pos) {
 /** `harm(o, amount, from, fling, why)` hurts one of ours. `push(f, wx, wz, dt)` moves a foe. `keepOut` as in core/solids.js. */
 export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
   const rng = sim.rng, say = F.say, foes = sim.db.modes.foe, mid = (o) => [o.pos[0], o.pos[1] + o.size * 0.5, o.pos[2]];
-  const B = sim.db.modes.big, crowd = (f) => F.units.reduce((n, u) => n + (!u.dead && d2(u.pos, f.pos) - u.radius - f.radius < 1.6 ? (u.firm ? 2 : 1) : 0), 0);
+  const B = sim.db.modes.big, crowd = (f) => (F.company ? F.company().filter((o) => !o.player) : F.units).reduce((n, u) => n + (!u.dead && d2(u.pos, f.pos) - u.radius - f.radius < 1.6 ? (u.firm ? 2 : 1) : 0), 0);
   const quick = (f) => (f.stage === 2 ? f.def.hurry || 0.85 : 1);
 
   /** The player was in the way of it and is not hurt: a dodge, a move of the staff, or a jump over it. A small foe stumbles, a big one has given itself away: it stays open longer. */
@@ -44,6 +44,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
   function hit(f, a, o, from, share = 1) {
     if (a.met?.has(o.id ?? 'you')) return; a.met?.add(o.id ?? 'you');
     const m = a.def, amount = f.damage * (m.power ?? 1) * share;
+    if (o.mate) { const was = F.striker; F.striker = f; F.onMate(o, o.player ? amount : amount * (m.heavy || 1), from, m.fling ?? 4, f.kind, !!f.def.big || !!m.heavy, null, true); F.striker = was; return; } // who plays them knows whether they got out of the way
     if (o.player && sim.player.safe > 0) return missed(f, a);
     harm(o, o.player ? amount : amount * (m.heavy || 1), from, m.fling ?? 4, f.kind, !!f.def.big || !!m.heavy); // a heavy blow throws friends about
   }
@@ -99,7 +100,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
         const met = { def: m, met: new Set() };
         F.lob([f.pos[0], f.size * (f.aloft ? 1.9 : 0.95), f.pos[2]], to, m.flight, { side: 'foe', look: m.look, color: m.color || '#c04bd8', size: m.size || 0.24, radius: m.radius, total: m.flight, land: (at) => {
           say('burst', { pos: at, radius: m.radius, look: m.look }); met.met.clear();
-          if (m.web) { for (const o of everyone()) if (d2(o.pos, at) - o.radius <= m.radius) { if (o.player) { if (!(sim.player.safe > 0)) F.web = m.web; } else o.web = m.web; } }
+          if (m.web) { for (const o of everyone()) if (d2(o.pos, at) - o.radius <= m.radius) { if (o.mate) F.onMate(o, 0, null, 0, 'web', false, m.web); else if (o.player) { if (!(sim.player.safe > 0)) F.web = m.web; } else o.web = m.web; } }
           blast(f, met, at, m.radius); if (m.leaves) F.addPatch({ ...m.leaves, all: true, foe: true }, at);
         } });
       }
@@ -110,7 +111,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
   }
 
   return {
-    shake,
+    shake, missed: (f) => { if (f.act) missed(f, f.act); },
     /** Plays the move that is under way. True while there is one. */
     step(f, dt) {
       f.cds ||= Object.fromEntries(f.def.moves.map((m) => [m.id, m.cooldown * rng.range(0.1, 0.5)])); f.stage ||= 1; if (f.def.poise) f.poiseMax ||= f.def.poise;
@@ -133,7 +134,7 @@ export function createFoeMoves(sim, F, { harm, everyone, push, keepOut }) {
       if (f.pause > 0 || f.held > 0) return false; gap = Math.max(0, gap); // pressed against it is as close as it gets
       if (f.stage === 1 && f.def.turns && f.hp < f.max * f.def.turns) { f.stage = 2; const r = f.def.moves.find((m) => m.kind === 'roar'); say('enraged', { id: f.id, pos: mid(f), name: f.def.name }); if (r) { begin(f, r, o); return true; } }
       if (f.def.big) { // it knows who gives the orders
-        const p = sim.player, d = d2(p.pos, f.pos) - f.radius - p.radius; if (!o.player && !(f.taunt?.left > 0) && p.state === 'active' && d < f.def.sees && rng.next() < B.eyes) { o = { player: true, pos: p.pos, radius: p.radius }; gap = d; }
+        const p = sim.player, d = d2(p.pos, f.pos) - f.radius - p.radius; if (!o.player && !(f.taunt?.left > 0) && p.state === 'active' && d < f.def.sees && rng.next() < B.eyes) { o = F.standing || { player: true, pos: p.pos, radius: p.radius }; gap = d; }
       }
       const near = f.def.big ? crowd(f) : 0, able = f.def.moves.filter((m) => f.cds[m.id] <= 0 && !m.only && near >= (m.crowd || 0) && gap >= (m.near || 0) && gap <= m.far && (m.stage || 1) <= f.stage), fresh = able.filter((m) => m.id !== f.lastMove), list = fresh.length ? fresh : able; if (!list.length) return false;
       if (f.def.pack) { if (F.foes.some((b) => b !== f && b.kind === f.kind && b.act && b.act.phase !== 'rest' && d2(b.pos, f.pos) < 12)) return false; for (const b of F.foes) if (b !== f && b.kind === f.kind && b.cds) for (const id in b.cds) b.cds[id] = Math.max(b.cds[id], rng.range(0.4, 1)); } // a pack takes turns

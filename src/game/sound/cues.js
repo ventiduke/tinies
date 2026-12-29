@@ -122,6 +122,7 @@ export function createCues(sound, { db, sim, view }) {
     }
   }
   function onEvent(e) {
+    if (e.guest) { const m = sim.mode?.party?.mates.get(e.mate); if (!m || Math.hypot(m.pos[0] - sim.player.pos[0], m.pos[2] - sim.player.pos[2]) > 20) return; } // what the others do is only heard close by
     if (e.type === 'field') field(e);
     else if (e.type === 'walk') { const p = sim.player, wet = sim.ground ? waterAt(sim.ground, p.pos[0], p.pos[2]) > 0.05 : false; if (e.what === 'land') sound.play(wet ? 'splash' : e.hard > 0.45 ? 'landHard' : 'land', { gain: 0.5 + 0.6 * (e.hard || 0) }); else if (e.what === 'dodge' || e.what === 'jump' || e.what === 'hop') sound.play(e.what); else if (e.what === 'gift') sound.play({ blink: 'jumpSpark', glide: 'gust', spout: 'waterBurst', burst: 'fireBurst' }[e.id] || 'dash', { gap: 0.2, gain: 0.9 }); }
     else if (e.type === 'reaction') sound.play(REACTION[e.id] || 'reaction', { pos: e.pos, near: 18, wet: 0.34, gain: Math.min(1, 0.6 + 0.4 * (e.power || 1)), gap: 0.06 });

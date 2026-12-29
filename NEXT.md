@@ -16,6 +16,14 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
+## 15. Playing together (2026-12-29)
+
+From the designer: several people in one shared wild, the same mode, a party that goes out together. No balance yet, it only has to work.
+
+1. **It works (done).** Up to four, with a code or a link, from the gate or the cottage. No server and no account. `PARTY.md`, B200 to B204.
+2. **Now the designer tries it with somebody else.** What to look at: do both get in, does the other move smoothly, do hits feel right, does anything happen twice or not at all.
+3. Ideas, *not planned*: helping up somebody who fell, sharing what is found, foes that grow with the party, pointing at things, visiting each other's home, a server of our own.
+
 ## 14. Three robots and their colours (2026-12-28)
 
 From the designer: two more robots to play, after pictures of their own, and highlight colours to choose from for all of them. **Done:** on tracks and on a wheel, made in

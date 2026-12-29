@@ -40,6 +40,10 @@ import * as C from '../core/trip/camp.js';
 import { groundAhead, pinAt, withPin } from '../core/trip/map.js';
 import * as H from '../core/trip/homeland.js';
 import * as M from '../core/trip/mountain.js';
+import { createParty, codeOf } from '../net/party.js';
+import { peerLines, tabLines } from '../net/lines.js';
+import { startWorld } from '../net/world.js';
+import { readName } from '../ui/partyView.js';
 import { enterCamp, refreshCamp, nearStation, pettable, carry, hold, putDown, letGo } from '../core/trip/yard.js';
 
 const SAVE_KEY = 'tinies.trip.v1', OLD_SAVE = 'tinies.save.v1'; // the older game's save is read once and never changed
@@ -110,6 +114,24 @@ async function boot() {
     campView.hide(); campView.hideWelcome(); setMode('run');
     hud.toast(time === 'night' ? 'Into the wild, by night' : 'Into the wild, by day', 1.8);
   }
+  // ---- Playing together (src/net/) ------------------------------------------------------------------------------
+  const net = createParty(db, {
+    lines: params.get('party') === 'tabs' ? tabLines() : peerLines(db.party.broker), world: startWorld,
+    who: () => ({ name: readName(), look: view.traveller.look, staff: camp.staff }), land: (time) => C.sharedKit(db, camp, time),
+    onChange: () => { if (campView.open && ['party', 'gate'].includes(campView.kind)) campView.render(); }, onGo: goShared,
+    onLost: (link) => { if (sim.mode?.party === link && sim.mode.state === 'play') sim.mode.finish(true, 'lost'); },
+  });
+  addEventListener('pagehide', () => net.leave());
+  /** Somebody of the party set out. Whoever is at home goes along. */
+  function goShared(trip) {
+    if (mode !== 'home') { hud.toast('Your party has set out. Follow them through the gate at home', 4); return; }
+    freePlay = false; slot = 0; if (sim.yard?.carry) letGo(db, sim);
+    C.beginTrip(db, camp, sim, { time: trip.time, shared: net.join() });
+    input.state.yaw = sim.player.yaw; input.state.pitch = sim.eye.pitch; journalView.toggle(false);
+    campView.hide(); campView.hideWelcome(); setMode('run'); hud.toast('Into the wild, together', 1.8);
+  }
+  /** The trip is over: the party hears of it, and what was found is kept. */
+  function tripOver() { net.back(); return C.endTrip(db, camp, sim); }
   /** Debug: a run that does not touch storage. */
   function freeRun(time, arena = false) {
     freePlay = true;
@@ -149,11 +171,11 @@ async function boot() {
   const sound = createSound(), speaker = createSoundButton(document.body, sound);
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
   const campView = createCampView(document.body, {
-    db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, onChange: campChanged, onGo: goOut, onTrain: () => { campView.hide(); trainMenu(); },
+    db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, party: net, onChange: campChanged, onGo: (time) => (net.state === 'on' ? net.start(time) : goOut(time)), onTrain: () => { campView.hide(); trainMenu(); },
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
     getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onPins: setPins,
-    robot: { get look() { return view.traveller.look; }, wear(look) { keepLook(look); return view.traveller.wear(look); }, load: loadRobots, ready: (id) => !needs(id) },
+    robot: { get look() { return view.traveller.look; }, wear(look) { keepLook(look); const done = view.traveller.wear(look); net.changed(); return done; }, load: loadRobots, ready: (id) => !needs(id) },
     look: (to) => { if (to) input.keep(to); return { speed: input.state.speed, invert: input.state.invert }; }, sound, onSound: () => speaker.update(), onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
       camp = newCamp(db);
@@ -289,6 +311,9 @@ async function boot() {
   else if (params.has('trip')) goOut(params.get('trip') === 'night' ? 'night' : 'day');
   else if (params.has('time')) freeRun(params.get('time') === 'night' ? 'night' : 'day'); else goHome();
 
+  // `?join=ABCDE`: a link somebody of a party sent.
+  if (codeOf(db, params.get('join') || '')) { const code = codeOf(db, params.get('join')); campView.partyCode(code); campView.show('party'); if (readName()) net.enter(code); else hud.toast('Say who you are, then press Join', 3); }
+
   function onRunEnd(e) {
     if (mode !== 'run' || sim.mode) return;
     if (freePlay) {
@@ -355,7 +380,7 @@ async function boot() {
     if (fighting && out && !sim.mode.arena && pressed.has('KeyG')) pinAhead();
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
     if (testing && out && sim.mode.arena) { if (sim.mode.state !== 'play' && sim.mode.after > 1.3 && !trainView.open) trainMenu(`You fell after ${Math.round(sim.mode.time)} seconds. Change something, or start again.`); }
-    else if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(C.endTrip(db, camp, sim)); else fall(); }
+    else if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(tripOver()); else { net.back(); fall(); } }
     // At home: walk up to things and use them with E.
     let homeHint = '';
     if (atHome && sim.yard?.carry) homeHint = placing(pressed);
@@ -406,8 +431,8 @@ async function boot() {
     if (released && playing && (released.slot ?? 0) < size && !sim.deployOne(selected, chargeOf(released.held)) && !sim.sack.hand[selected]) hud.toast(sim.sack.items.length ? 'The next one is still climbing up' : 'The sack is empty', 0.9);
 
     // The world runs during a run, the carried-home scene and at home (where it is peaceful); it waits while the journal is open.
-    const running = !journalView.open && test.freeze == null && !(testing && panelOpen());
-    acc += running ? dt * game.timeScale * pace(dt) * (sim.mode?.combat?.way?.slow ?? 1) : 0;
+    const shared = !!sim.mode?.party, running = test.freeze == null && (shared || (!journalView.open && !(testing && panelOpen()))); // with others in it the wild never waits, and never slows down
+    acc += running ? (shared ? dt : dt * game.timeScale * pace(dt) * (sim.mode?.combat?.way?.slow ?? 1)) : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
       between.mark(); sim.step(FIXED_DT, up && !sim.mode?.drone?.flying ? {} : ctl); // the drone came back in the middle of a frame
@@ -426,7 +451,7 @@ async function boot() {
     }
     if (mode === 'carried') {
       carriedTimer -= dt;
-      if (carriedTimer <= 0) goHome(sim.mode?.id === 'trip' ? C.endTrip(db, camp, sim) : null);
+      if (carriedTimer <= 0) goHome(sim.mode?.id === 'trip' ? tripOver() : null);
     }
 
     const held = playing && aiming && sim.sack.hand[selected] ? aiming.held : null;
@@ -458,7 +483,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // For poking at from the console.
-  globalThis.tinies = { sound, db, sim, view, journal, journalView, campView, modesView, trainView, modeHud, tuning, debug, lab, hud, game, input, touch, get camp() { return camp; }, get mode() { return mode; }, variants };
+  globalThis.tinies = { net, sound, db, sim, view, journal, journalView, campView, modesView, trainView, modeHud, tuning, debug, lab, hud, game, input, touch, get camp() { return camp; }, get mode() { return mode; }, variants };
 }
 
 boot().catch((err) => {

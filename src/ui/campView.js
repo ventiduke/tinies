@@ -16,12 +16,13 @@ import { createMapView } from './mapView.js';
 import { createMountainView } from './mountainView.js';
 import { createBrewView } from './brewView.js';
 import { createRobotView } from './robotView.js';
+import { createPartyView } from './partyView.js';
 import * as M from '../core/trip/mountain.js';
 import { takes } from '../core/trip/treasures.js';
 
 const PATH = { grow: ['grow', 'Grows bigger with every level'], split: ['multiply', 'One more of them with every level'] };
 
-/** @param ctx { db, pictures, getCamp(), getJournal(), onChange(), onGo(time), onJournal(), onReset(), onGiveUp(), onBuilt(at, size), onCarry(kind), robot (robotView.js), getTrip(), getPlayer(), onFlag(at) } */
+/** @param ctx { db, pictures, getCamp(), getJournal(), onChange(), onGo(time), onJournal(), onReset(), onGiveUp(), onBuilt(at, size), onCarry(kind), robot (robotView.js), party (net/party.js), getTrip(), getPlayer(), onFlag(at) } */
 export function createCampView(parent, ctx) {
   const { db, pictures } = ctx, T = db.trip;
   const root = h('div', 'over'), welcome = h('div', 'welcome');
@@ -32,7 +33,7 @@ export function createCampView(parent, ctx) {
   const close = () => { if (root.hidden) return; root.hidden = true; current = null; ctx.onClose?.(); };
   /** Leave a panel: to the one that sent the player here (what to do next), or out. */
   const back = () => { if (!current?.from) { close(); return; } current = { kind: current.from }; erase = false; spot = null; render(); };
-  const go = (kind, id = null) => { const from = ['result', 'cottage', ...(kind === 'robot' ? ['pause'] : []), ...(kind === 'treasures' || kind === 'starts' ? ['gate'] : [])].includes(current?.kind) ? current.kind : null; current = { kind, any: true, from }; spot = null; if (id != null) picked = id; render(); };
+  const go = (kind, id = null) => { const from = ['result', 'cottage', ...(kind === 'robot' ? ['pause'] : []), ...(['treasures', 'starts', 'party'].includes(kind) ? ['gate'] : [])].includes(current?.kind) ? current.kind : null; current = { kind, any: true, from }; spot = null; if (id != null) picked = id; render(); };
   const sheet = (title, sub, cls, more = {}) => panel(title, sub, back, cls, { out: current?.from ? 'Back' : 'Close', ...more });
   /** Say something for a moment at the bottom of the panel: good news in green, a no in red. */
   const tell = (text, good = true) => { message = text; glad = good; };
@@ -95,13 +96,13 @@ export function createCampView(parent, ctx) {
     for (let i = 0; i < left; i++) bag.append(h('span', 'bag-slot'));
     const things = [...db.recipes.brews, ...T.throws].filter((t) => c.stores[t.id]).map((t) => { const n = c.stores[t.id] - (c.packed[t.id] || 0), b = h('button', 'pick-row', materialPicture(pictures, t.id), h('span', '', h('b', '', db.materials[t.id].name), t.does), h('b', 'much', String(n))); b.type = 'button'; b.dataset.pack = t.id; b.disabled = !n; b.title = 'Put one in the sack'; b.addEventListener('click', () => { if (!C.pack(db, c, t.id, 1)) tell('The sack is full. Leave room for what you find.', false); changed(); }); return b; });
     const way = (time, name, what) => { const b = button([landscape(time), h('span', 'way-words', h('b', '', icon(time === 'day' ? 'sun' : 'moon'), name), h('span', '', what)), h('span', 'way-go', icon('arrow'))], () => ctx.onGo(time), `way ${time}`); b.id = `go-${time}`; return b; };
-    s.body.classList.add('set-out'); s.el.querySelector('.shut').before(button([icon('smash'), 'Training ground'], () => ctx.onTrain(), '', { train: '' }));
+    s.body.classList.add('set-out'); s.el.querySelector('.shut').before(button([icon('party'), ctx.party.state === 'on' ? `Party of ${ctx.party.members.length}` : 'Play together'], () => go('party'), ctx.party.state === 'on' ? 'on' : '', { toparty: '' }), button([icon('smash'), 'Training ground'], () => ctx.onTrain(), '', { train: '' }));
     const along = h('div', 'along', c.treasures.length ? [...c.along.map((id) => { const b = button([gem(id), h('span', '', X.treasure[id].name)], () => go('treasures'), 'along-pick', { along: id }); b.title = `${X.treasure[id].does}. Click to change`; return b; }), ...(c.along.length < takes(db, c) ? [button([icon('treasure'), h('span', '', c.along.length < c.treasures.length ? 'Take a treasure' : 'Room for a treasure')], () => go('treasures'), 'along-pick none', { along: 'none' })] : [])] : null);
-    const leads = C.leadList(db, c), now = C.leadNow(db, c), from = c.wild.from ? C.landOf(db, c).cell(...c.wild.from.split(',').map(Number)).at : C.landOf(db, c).first.at;
+    const away = ctx.party.state === 'on' && !ctx.party.host, leads = C.leadList(db, c), now = C.leadNow(db, c), from = c.wild.from ? C.landOf(db, c).cell(...c.wild.from.split(',').map(Number)).at : C.landOf(db, c).first.at;
     const aims = h('div', 'leads-row', leads.map((l) => { const on = l.id === now?.id, b = h('button', `lead-card ${on ? 'on' : ''}`, l.treasure && l.kind === 'treasure' ? gem(l.treasure) : h('span', 'lead-mark', icon(l.icon)), h('span', 'lead-words', h('b', '', l.name), h('span', '', l.line), h('em', '', l.at ? h('i', '', `${Math.round(Math.hypot(l.at[0] - from[0], l.at[1] - from[1]) / 10) * 10} m`) : null, ...Object.entries(l.reward || {}).map(([id, n]) => h('i', '', `+${n}`, materialPicture(pictures, id))), l.kind === 'lair' && l.treasure ? h('i', '', icon('treasure'), 'and a treasure') : null))); b.type = 'button'; b.dataset.lead = l.id; b.setAttribute('aria-pressed', on); b.addEventListener('click', () => { C.chooseLead(db, c, l.id); changed(); }); return b; }));
     s.body.append(step(1, 'Who comes along', h('span', 'who-head', T.evolution ? evo.strip() : null, `${c.party.length} of ${most}`), h('div', `tiles ${tiles.length > 4 ? 'many' : ''} ${tiles.length > 8 ? 'crowd' : ''}`, tiles), hint ? h('p', 'hint', hint) : null, c.party.length === 1 ? partner(C.animalOf(c, c.party[0])) : null),
       step(2, 'What you carry', `${used} of ${slots} places in the sack`, staffs, along, bag, things.length ? h('div', 'thing-picks', things) : h('p', 'hint', 'Nothing to throw yet. What you find out there can be thrown, or brought home.')),
-      step(3, 'What for, and when', startGates(c), aims, h('div', 'ways', way('day', 'Go by day', c.trips ? 'Danger grows slowly' : 'Danger grows slowly. Good for a first trip'), way('night', 'Go by night', 'More heartstones, more danger'))));
+      step(3, away || ctx.party.trip ? 'Together' : 'What for, and when', together.note(), away || ctx.party.trip ? null : startGates(c), away || ctx.party.trip ? null : aims, ctx.party.trip ? h('div', 'ways', way(ctx.party.trip.time, 'Go to them', ctx.party.trip.time === 'day' ? 'They set out by day' : 'They set out by night')) : h('div', 'ways', way('day', 'Go by day', c.trips ? 'Danger grows slowly' : 'Danger grows slowly. Good for a first trip'), way('night', 'Go by night', 'More heartstones, more danger'))));
     return s.el;
   }
   /** Who comes along, in a few words: what it does and what it needs from the player. */
@@ -257,6 +258,7 @@ export function createCampView(parent, ctx) {
   const nextList = (list) => h('div', 'todo', list.map((x, i) => button([h('span', 'head-mark', icon(x.mark)), h('span', 'todo-words', h('b', '', x.name), h('span', '', x.what), x.needs ? cost(x.needs) : null), icon('arrow')], () => go(x.kind, x.id), `${x.needs ? 'goal' : ''} ${!i && !x.needs ? 'first' : ''}`.trim(), { todo: x.kind, n: i })));
 
   const robot = createRobotView({ pictures, robot: ctx.robot, sheet: (...a) => sheet(...a), render: () => render(), showing: () => !root.hidden && current?.kind === 'robot' }), robotButton = (cls = '') => button([icon('robot'), 'Your robot'], () => go('robot'), cls, { torobot: '' });
+  const together = createPartyView({ db, party: ctx.party, pictures, robot: ctx.robot, sheet: (...a) => sheet(...a), go, tell, render: () => render(), showing: () => !root.hidden && current?.kind === 'party', onGo: ctx.onGo }), party = () => together.panel();
 
   // ---- The cottage -----------------------------------------------------------------------------------------
   const haul = (r) => [...(r.treasures || []).map((id) => tile('mini gold', gem(id), X.treasure[id].name, X.treasure[id].does, h('span', 'tile-count', 'Treasure'))), ...(r.newcomers || []).map((n) => { const t = tile('mini', face(n.species), db.species[n.species].name, n.first ? (n.guest ? 'Holding pen' : null) : `Left ${T.thanks.heartstone} heartstones`, n.first ? h('span', 'tile-count', 'New') : null); return t; }), ...Object.entries(r.bag.things).map(([id, n]) => tile('mini stuff', materialPicture(pictures, id), db.materials[id].name, null, h('span', 'tile-count', `×${n}`)))].map(still);
@@ -274,7 +276,7 @@ export function createCampView(parent, ctx) {
     const facts = h('dl', 'facts home-facts', [['paw', 'Kinds found', `${kinds} of ${T.friends.length}`], T.evolution ? ['stones', 'Evolutions', learnt.length ? `${learnt.length}${Math.max(...learnt) ? `, up to ${db.mountain.floors[Math.max(...learnt)].name.toLowerCase()}` : ''}` : 'None yet'] : ['hammer', 'Best staff', (([id, n]) => `${db.modes.item[id].name}, level ${n}`)(Object.entries(c.staffs).sort((p, q) => q[1] - p[1] || (q[0] === c.staff) - (p[0] === c.staff))[0])], ['book', 'Reactions seen', `${known} of ${db.reactions.length}`], ['treasure', 'Treasures', `${c.treasures.length} of ${X.treasures.length}`], ['burning', 'Hearth', `${c.hearth} of ${T.hearth.length}`], ['gate', 'Trips', String(c.trips)]].map(([mark, k, v]) => h('div', '', h('dt', '', icon(mark), k), h('dd', '', v))));
     const reset = erase ? h('div', 'row ask', h('span', '', 'Erase every creature, the stores and the journal?'), button('Erase everything', () => { erase = false; last = null; ctx.onReset(); }, 'danger', { erase: '' }), button('Keep it', () => { erase = false; render(); }, '', { keep: '' })) : button('Start over', () => { erase = true; render(); }, 'quiet', { over: '' });
     const list = nexts().slice(0, 4);
-    s.body.classList.add('two', 'even'); s.body.append(h('div', 'side', h('h4', '', 'What next'), nextList(list), h('div', 'row side-foot', button([icon('gate'), c.trips ? 'Set out again' : 'Set out'], () => go('gate'), 'main', { togate: '' }), journal, robotButton())), h('div', 'side', h('h4', '', 'So far'), facts, ...report(), h('div', 'side-foot', reset)));
+    s.body.classList.add('two', 'even'); s.body.append(h('div', 'side', h('h4', '', 'What next'), nextList(list), h('div', 'row side-foot', button([icon('gate'), c.trips ? 'Set out again' : 'Set out'], () => go('gate'), 'main', { togate: '' }), journal, robotButton(), button([icon('party'), 'Play together'], () => go('party'), '', { toparty: '' }))), h('div', 'side', h('h4', '', 'So far'), facts, ...report(), h('div', 'side-foot', reset)));
     return s.el;
   }
 
@@ -285,7 +287,7 @@ export function createCampView(parent, ctx) {
     const r = last, safe = r.outcome === 'home', c = camp(), list = safe ? haul(r) : [...(r.trove || []).map((id) => still(tile('mini gone', gem(id), X.treasure[id].name))), ...r.bag.creatures.map((id) => still(tile('mini gone', face(id), db.species[id].name))), ...Object.entries(r.bag.things).map(([id, n]) => still(tile('mini stuff gone', materialPicture(pictures, id), db.materials[id].name, null, h('span', 'tile-count', `×${n}`))))];
     const m = Math.floor(r.seconds / 60), sec = String(Math.floor(r.seconds % 60)).padStart(2, '0'), many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, list2 = nexts().slice(0, 4);
     const friends = r.levels.map((l) => ({ a: C.animalOf(c, l.animal), level: l.level, form: l.form || null })).filter((x) => x.a);
-    const s = sheet(safe ? 'Home safe' : 'You fell', safe ? (r.way === 'ring' ? 'The old ring brought you home.' : r.way === 'oldGate' ? 'The old gate is awake: a way home from now on. Build a start there, and trips can begin at it.' : 'Through the gate, with everything in the sack.') : 'The tiny ones carried you home. The sack is gone, and nothing else.', `trip-result ${safe ? 'safe' : 'lost'}`, { mark: safe ? 'home' : 'fear' });
+    const s = sheet(safe ? 'Home safe' : 'You fell', safe ? (r.way === 'lost' ? 'The connection to the party broke off. You are home, with everything in the sack.' : r.way === 'ring' ? 'The old ring brought you home.' : r.way === 'oldGate' ? 'The old gate is awake: a way home from now on. Build a start there, and trips can begin at it.' : 'Through the gate, with everything in the sack.') : 'The tiny ones carried you home. The sack is gone, and nothing else.', `trip-result ${safe ? 'safe' : 'lost'}`, { mark: safe ? 'home' : 'fear' });
     const L = r.lead; if (L) s.body.append(h('div', `lead-end ${safe && L.done ? 'won' : ''}`, icon(safe && L.done ? 'check' : L.icon), h('b', '', L.name), h('span', '', safe && L.done ? 'Done.' : L.n > 1 ? `${L.count} of ${L.n}.` : safe ? 'Not this time.' : 'You had to get home with it.'), ...(safe && L.done ? Object.entries(L.reward || {}).map(([id, n]) => h('span', 'need have', materialPicture(pictures, id), `+${n}`)) : [])));
     if (!safe && r.kept && (r.kept.creatures.length || Object.keys(r.kept.things).length)) s.body.append(h('p', 'hint', `The tin safe brought home: ${[...r.kept.creatures.map((id) => db.species[id].name), ...Object.entries(r.kept.things).map(([id, n]) => `${n} × ${db.materials[id].name}`)].join(', ')}.`));
     if (r.pages?.length) s.body.append(h('div', 'grown pages', h('b', '', r.pages.length > 1 ? 'New recipes' : 'A new recipe'), ...r.pages.map(brews.page)));
@@ -298,7 +300,7 @@ export function createCampView(parent, ctx) {
     return s.el;
   }
   function pause() {
-    const s = sheet('Out in the wild', 'The world waits until you go on.', 'pause', { mark: 'land' }), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1', 'To me: it comes back to you'], ['2', 'Get it: it goes for what you look at'], ['3', 'Your turn: it does its special thing'], ['4 and 5', 'what your staff can do'], ['Right button', 'hold it to choose from all of these'], ['C', 'sneak: they notice you much later, most of all from behind'], ['T', 'let a friend change, when it can'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['Y', 'mix finds from the sack into something stronger'], ['X', 'drop what is chosen, or let it out'], ['R', 'send up the drone, or call it back'], ['Space', 'jump'], ['V', 'the move of your staff. Or Space again in the air'], ['Shift', 'dodge, and hold to sprint'], ['Z', 'keep a foe in view, or let it go. Or the middle mouse button'], ['Tab', 'map'], ['J', 'journal']];
+    const s = sheet('Out in the wild', ctx.getTrip()?.party ? 'You are not alone here, so the world goes on while you read.' : 'The world waits until you go on.', 'pause', { mark: 'land' }), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1', 'To me: it comes back to you'], ['2', 'Get it: it goes for what you look at'], ['3', 'Your turn: it does its special thing'], ['4 and 5', 'what your staff can do'], ['Right button', 'hold it to choose from all of these'], ['C', 'sneak: they notice you much later, most of all from behind'], ['T', 'let a friend change, when it can'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['Y', 'mix finds from the sack into something stronger'], ['X', 'drop what is chosen, or let it out'], ['R', 'send up the drone, or call it back'], ['Space', 'jump'], ['V', 'the move of your staff. Or Space again in the air'], ['Shift', 'dodge, and hold to sprint'], ['Z', 'keep a foe in view, or let it go. Or the middle mouse button'], ['Tab', 'map'], ['J', 'journal']];
     const ask = erase ? h('div', 'row ask', h('span', '', 'Give up? The sack is lost, as in a fall.'), button('Give up', () => { erase = false; close(); ctx.onGiveUp(); }, 'danger', { giveup: '' }), button('Stay', () => { erase = false; render(); }, '', { stay: '' })) : h('div', 'row', button('Go on', close, 'main', { goon: '' }), button('Give up', () => { erase = true; render(); }, 'quiet', { giveup: '' }), robotButton('quiet'));
     const L = ctx.look(), slide = h('input'); Object.assign(slide, { type: 'range', min: 0.4, max: 2.4, step: 0.1, value: L.speed }); slide.setAttribute('aria-label', 'How fast the camera turns'); slide.addEventListener('input', () => ctx.look({ speed: Number(slide.value) }));
     const flip = button(L.invert ? 'Up is down: on' : 'Up is down: off', () => { ctx.look({ invert: !L.invert }); render(); }, 'quiet', { invert: '' });
@@ -318,7 +320,7 @@ export function createCampView(parent, ctx) {
   const brews = createBrewView({ db, pictures, camp, changed, render: () => render(), sheet, stores, buy, tell, trip: ctx.getTrip, close });
   const { mix } = brews, research = () => brews.research(spot ? button('Change this lot', () => { current = { kind: 'lot' }; render(); }, 'quiet', { lot: '' }) : null);
 
-  const PANELS = { robot, mix, research, pack, choose, map, land, lot, gate, starts, treasures, stables, stones, bench, hearth, cottage, result, pause };
+  const PANELS = { party, robot, mix, research, pack, choose, map, land, lot, gate, starts, treasures, stables, stones, bench, hearth, cottage, result, pause };
   function render() {
     if (!current) return;
     const el = PANELS[current.kind](); if (!el) { close(); return; }
@@ -331,7 +333,7 @@ export function createCampView(parent, ctx) {
     get kind() { return current?.kind ?? null; },
     /** Open a panel: gate, stables (with an animal), stones, bench, hearth, cottage, robot, pause, or land and lot with where it is. */
     show(kind, animal = null) { current = { kind }; if (kind === 'map') paper.fresh(); brews.forget(); if (kind === 'land' || kind === 'lot' || kind === 'map' || kind === 'research') spot = animal; else if (animal != null) picked = animal; erase = false; welcome.hidden = true; root.hidden = false; render(); },
-    hide: close, render, canChoose: () => evo.canChoose(),
+    hide: close, render, partyCode: (c) => together.setCode(c), canChoose: () => evo.canChoose(),
     result(summary) { last = summary; this.show('result'); },
     /** The first thing a new player reads. */
     welcome() {

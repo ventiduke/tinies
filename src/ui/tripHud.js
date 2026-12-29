@@ -150,6 +150,9 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     for (const g of mode.wilds.gates) if (g.known && !g.awake && far(g.pos) > 9) metres(point(`o${g.key}`, [g.pos[0], 5, g.pos[2]], () => h('div', 'far thing', icon('gate'), h('span'))), g.pos, 'gate', p);
     for (const f of mode.field.foes) if (f.def.big && f.asleep && far(f.pos) > 16 && far(f.pos) < 95) metres(point(`b${f.id}`, [f.pos[0], f.size + 1.5, f.pos[2]], () => h('div', 'far big', icon('fear'), h('span')), true), f.pos, '', p);
     for (const q of mode.map.pins) { const def = PIN[q.kind] || PIN.go, id = `${q.kind}${q.at}`; if (far([q.at[0], 0, q.at[1]]) < 3) continue; const e = point(`p${id}`, [q.at[0], 3.4, q.at[1]], () => { const el = h('div', 'far pinned', icon(def.icon), h('span')); el.style.color = def.color; return el; }); metres(e, [q.at[0], 0, q.at[1]], '', p); }
+    // The others of a party: their name, how they are, and how far off they are.
+    const mates = mode.party ? [...mode.party.mates.values()].filter((m) => m.active) : [];
+    for (const m of mates) { const d = far(m.pos), e = point(`m${m.id}`, [m.pos[0], m.pos[1] + 2.25, m.pos[2]], () => { const el = h('div', 'far mate-tag', h('b', '', m.name), h('i'), h('span')); el.style.setProperty('--c', m.color); return el; }, d > 30); if (e) { setVar(e, '--k', Math.max(0, m.hp / (m.max || 1)).toFixed(3)); setText(e.lastChild, d > 30 ? `${Math.round(d)} m` : ''); } }
     const star = H.star && !(H.star.falls > 0) ? H.star : null, goalAt = lead?.at && !lead.done && !(lead.treasure && H.trove.includes(lead.treasure)) ? [lead.at[0], 0, lead.at[1]] : null, sensed = H.sensed();
     if (star && far(star.pos) > 6) metres(point('star', [star.pos[0], 4, star.pos[2]], () => h('div', 'far fallen', icon('star'), h('span'))), star.pos, '', p);
     if (goalAt && far(goalAt) > 14) metres(point('lead', [goalAt[0], 4.4, goalAt[2]], () => h('div', 'far lead', icon(lead.icon), h('span'))), goalAt, '', p);
@@ -157,6 +160,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     if (H.opening) { const c = H.opening, e = point('opening', [c.pos[0], 2.5, c.pos[2]], () => h('div', 'do opening', h('i'), h('span', '', 'Stay with it'))); if (e) setVar(e, '--k', c.t.toFixed(2)); }
     // The same on the compass, where what lies behind can be found too.
     const eyes = drone.eyes(), sure = [...mode.map.pins.map((q) => ({ id: `p${q.kind}${q.at}`, what: 'pin', pos: q.at, icon: (PIN[q.kind] || PIN.go).icon, color: (PIN[q.kind] || PIN.go).color, near: 3 }))], flat = (pos) => [pos[0], pos[2]];
+    for (const m of mates) sure.push({ id: `m${m.id}`, what: 'mate', pos: flat(m.pos), icon: 'robot', color: m.color, near: 12 });
     if (goalAt) sure.push({ id: 'lead', what: 'lead', pos: flat(goalAt), icon: lead.icon, color: '#ffcf5a', near: 14 }); if (star) sure.push({ id: 'star', what: 'star', pos: flat(star.pos), icon: 'star', color: '#c4dcff', near: 5 }); if (sensed && sensed.key !== lead?.key) sure.push({ id: 'sensed', what: 'lead', pos: sensed.at, icon: 'treasure', color: '#a8e0ff', near: 10 });
     if (sim.wild.leftGate) sure.push({ id: 'home', what: 'home', pos: flat(gate), icon: 'home', color: '#ffe2a0' }); if (mode.ringOpen && drone.ringKnown) sure.push({ id: 'ring', what: 'home', pos: flat(ring), icon: 'ring', color: '#ffe2a0' });
     for (const s of mode.sites.filter((s) => s.known && !s.nest.dead && far(s.nest.pos) < 220).sort((a, b) => far(a.nest.pos) - far(b.nest.pos)).slice(0, 3)) sure.push({ id: `n${s.nest.id}`, what: 'nest', pos: flat(s.nest.pos), icon: 'nest', color: '#ff8a76', near: 13 });
@@ -179,6 +183,8 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
 /** Words for the things that happen on a trip. */
 export function tripWords(e, db, say) {
   if (e.what === 'stage') say(e.line ? `${e.name}. ${e.line}` : e.name, 4);
+  else if (e.what === 'mateJoined') say(`${e.name} is with you`, 2.4);
+  else if (e.what === 'mateLeft') say(`${e.name} is not out here any more`, 2.8);
   else if (e.what === 'treasure') say(`${e.name}. ${e.does}. Now get it home`, 5);
   else if (e.what === 'leadStep') say(`${e.count} of ${e.n}`, 1.6);
   else if (e.what === 'leadDone') { if (e.reward) say('Done. Your reward waits at home', 3.4); }

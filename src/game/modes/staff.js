@@ -24,7 +24,8 @@ const BLOWS = {
 /** Where the tip of the staff in hand was last drawn, for what comes out of it. Its height counts from the ground. */
 export const TIP = { pos: null };
 
-export function createStaff(traveller) {
+/** `own`: it is the player's, so what comes out of its tip starts there. */
+export function createStaff(traveller, own = true) {
   const mat = matt({ rim: true }), grip = new THREE.Group(), meshes = {}, { joints: j } = traveller;
   grip.position.set(-0.13, -0.36, 0.075); // the right hand, seen from the shoulder
   grip.visible = false; traveller.hang(() => j.armR.add(grip), () => grip.removeFromParent()); // the player can change its body
@@ -85,7 +86,7 @@ export function createStaff(traveller) {
       }
       tip.set(0, REACH[shown] || 1, 0).applyMatrix4(grip.matrixWorld);
       tip.y -= surface(tip.x, tip.z); // effects count from the ground
-      TIP.pos = [tip.x, tip.y, tip.z]; trail.unshift({ x: tip.x, y: tip.y, z: tip.z, age: 0 });
+      if (own) TIP.pos = [tip.x, tip.y, tip.z]; trail.unshift({ x: tip.x, y: tip.y, z: tip.z, age: 0 });
       for (const q of trail) q.age += dt;
       while (trail.length > 1 && trail[trail.length - 1].age > 0.2) trail.pop();
       if (!busy) return;
