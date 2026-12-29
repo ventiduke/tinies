@@ -236,7 +236,8 @@ async function boot() {
     const m = sim.mode, act = m.act, id = m.id, main = released || pressed.has('KeyF') && id !== 'friend';
     if (id === 'trip') tripControls(m, pressed, turned);
     if (m.field && !m.line) {
-      m.field.orders.forEach((o) => { if (pressed.has(`Digit${o.key}`) || pressed.has(`Numpad${o.key}`)) act.command(o.id); });
+      const spells = m.combat?.on && m.combat.way.wheel; if (spells) for (let i = 0; i < 9; i++) if (pressed.has(`Digit${i + 1}`)) m.combat.way.choose(i); // on the open wheel the numbers are the spells
+      if (!spells) m.field.orders.forEach((o) => { if (pressed.has(`Digit${o.key}`) || pressed.has(`Numpad${o.key}`)) act.command(o.id); });
       const ring = input.takeRing(), order = ring && modeHud.orderOf(ring); if (order) act.command(order);
       if (pressed.has('KeyE')) act.gather();
     }
@@ -386,8 +387,10 @@ async function boot() {
     // The drone looks around by itself. Afterwards the camera is where the player left it.
     const up = !!sim.mode?.drone?.flying;
     if (up !== wasUp) { wasUp = up; input.state.yaw = up ? sim.mode.drone.yaw : sim.player.yaw; input.state.pitch = up ? sim.mode.drone.pitch : sim.player.pitch; }
+    const magic = sim.mode?.combat?.on ? sim.mode.combat.way.wheel : null; if (magic) input.state.spells ||= { x: 0, y: 0 }; else input.state.spells = null;
     input.state.fine = sim.eye?.fine || 1; // through a narrow look the mouse goes slower
     const ctl = playing || atHome || fighting ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
+    if (magic) ctl.pick = input.state.spells;
     const looked = input.takeLook();
     if (loose && !up && ctl.forward != null) { // the free camera goes along (follow.js)
       const F = sim.mode?.field, p = sim.player, E = db.trip.eye, face = aimed ? aimAt || sim.focus : sim.focus, v = Math.hypot(p.vel[0], p.vel[2]);
@@ -401,7 +404,7 @@ async function boot() {
 
     // The world runs during a run, the carried-home scene and at home (where it is peaceful); it waits while the journal is open.
     const running = !journalView.open && test.freeze == null && !(testing && panelOpen());
-    acc += running ? dt * game.timeScale * pace(dt) : 0;
+    acc += running ? dt * game.timeScale * pace(dt) * (sim.mode?.combat?.way?.slow ?? 1) : 0;
     let steps = 0;
     while (acc >= FIXED_DT && steps < 12) {
       between.mark(); sim.step(FIXED_DT, up && !sim.mode?.drone?.flying ? {} : ctl); // the drone came back in the middle of a frame

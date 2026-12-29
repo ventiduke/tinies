@@ -2,6 +2,8 @@
 // home, without danger and without finds, so everything works as it does out there, and nothing of it is kept.
 // Numbers are in data/combat.json, "training".
 
+import { spellsOf } from './combat/casting.js';
+
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 /** What the player set, made whole: every field there and allowed. */
@@ -9,6 +11,7 @@ export function trainingSet(db, set = {}) {
   const R = db.combat.training, U = R.usual, out = { ...U, ...set }, B = db.builds.staff;
   if (!B[out.staff]) out.staff = U.staff; out.level = Math.max(1, Math.min(B[out.staff].costs.length + 1, Math.round(out.level) || 1)); if (!B[out.staff].ways?.some((w) => w.id === out.way)) out.way = null; if (out.time !== 'night') out.time = 'day';
   for (const k of ['friend', 'immune', 'respawn', 'again', 'still']) out[k] = !!out[k];
+  out.spells = spellsOf(db, out.staff, out.level, out.spells); if (!out.spells.length) out.spells = null;
   out.who = Object.fromEntries(R.foes.map((f) => [f.id, Math.max(0, Math.min(f.most, Math.round(out.who?.[f.id]) || 0))]).filter(([, n]) => n)); return out;
 }
 
