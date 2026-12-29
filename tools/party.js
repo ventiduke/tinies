@@ -36,7 +36,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (let g = 0; g < num('games', 3); g++) {
     const party = createParty(db, { seed: g + 1, time: arg.time || 'day', delay: num('delay', 0.08) }), what = {};
     for (let i = 0; i < num('players', 2); i++) { const camp = i ? C.createCamp(db) : party.camp; if (arg.staff) camp.staff = arg.staff; party.join(`p${i + 1}`, camp); }
-    while (party.now < num('limit', 400) && party.players.some((w) => !w.gone)) party.step((w) => { for (const e of w.heard || []) if (e.type === 'field') what[e.what] = (what[e.what] || 0) + 1; return press(w.sim, w.mode, { style: arg.style || 'lead', nests: num('nests', 2), reach: arg.reach || 'near' }, w.m); });
+    while (party.now < num('limit', 400) && party.players.some((w) => !w.gone)) party.step((w) => { for (const e of w.heard || []) if (e.type === 'field') what[e.what] = (what[e.what] || 0) + 1; return press(w.sim, w.mode, { style: arg.style || 'lead', nests: num('nests', 2), combat: num('combat', 0), reach: arg.reach || 'near' }, w.m); });
     console.log(`game ${g + 1}: ${Math.round(party.now)} s, ${(party.sent / party.now / 1024).toFixed(1)} KB a second in all, nests ${party.world.mode.goal.done}, felled ${party.world.mode.field.felled}`);
     for (const w of party.players) { const r = w.mode.result; console.log(`  ${w.id}: ${w.mode.state}${r ? ` (${r.way || 'fell'}) after ${Math.round(r.seconds)} s` : ''}, felled ${w.F.felled}, sack ${JSON.stringify(r?.bag.things || {})} ${r?.bag.creatures || ''}, levels ${w.mode.friends.groups.map((q) => q.level)}`); }
     if (arg.what) console.log(what);

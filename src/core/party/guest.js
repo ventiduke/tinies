@@ -197,7 +197,7 @@ export function createGuest(db, { send, me: own = 'me', n: place = 0 }) {
   /** A foe fell. Whoever felled it has something of it, and what a big one or a nest is worth everybody who was there. */
   function felled(e) {
     const f = foes.get(e.id) || [...sites.values()].find((s) => s.nest.id === e.id)?.nest; if (!f) return; const site = [...sites.values()].find((s) => s.nest === f), with_ = d2(f.pos, p.pos) < P.together; f.dead = true; f.hp = 0;
-    if (e.mate === link.me) { F.felled += 1; mode.abilities.felled(f, e.who); }
+    if (e.mate === link.me) { F.felled += 1; mode.abilities.felled(f, e.who); mode.combat.spirit.felled(f); }
     if (f.def.big && with_) { mode.beaten.push(f.kind); mode.hunt.beaten(f); mode.brews.found(f.pos, true, true); } if (site && with_ && !site.scored) { site.scored = true; mode.hunt.score('nests'); mode.hunt.score('first'); }
   }
   /** Something over there hit the player or a friend. Whether it gets through is decided here: a dodge counts when it was made here. */

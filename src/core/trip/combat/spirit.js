@@ -15,10 +15,11 @@ export function createSpirit(sim, mode, F, C) {
 
   const dealt = F.onDealt; F.onDealt = (f, n, who, quiet) => {
     dealt?.(f, n, who, quiet); if (!C.can) return;
-    if (C.on) { if (f.hp <= 0 && !f.counted) { f.counted = true; S.gain(f.def.size >= 1 ? 'large' : 'small'); } return; }
-    if (quiet || !(n > 0)) return; const it = A()?.staff.strike; if (!it) return; // what only burns on is nobody's work
+    if (C.on || quiet || !(n > 0)) return; const it = A()?.staff.strike; if (!it) return; // what only burns on is nobody's work
     const share = who === it.name ? 1 : mode.friends.groups.some((g) => g.def.name === who) ? R.friend : R.other; fill(((n * it.every) / (it.damage * A().mine())) * share);
   };
+  /** Somebody has fallen (trip.js, and party/guest.js for who plays with others). */
+  S.felled = (f) => S.gain(f.def.size >= 1 ? 'large' : 'small');
   /** Healing is seen from the outside: somebody has more health than a moment ago. */
   function healed() {
     let n = 0; if (!mode.arena?.set.immune && p.state === 'active' && p.rt.hp > hp) n += (p.rt.hp - hp) / p.rt.maxHp; hp = p.rt.hp;

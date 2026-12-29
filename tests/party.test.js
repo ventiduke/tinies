@@ -95,6 +95,12 @@ test('two scripted players come home together from a nest or two', () => {
   assert.deepEqual(party.players.map((w) => w.mode.state), ['home', 'home']); assert.ok(party.world.mode.goal.done >= 1); assert.ok(party.sent / party.now < 90 * 1024, 'and not much was sent');
 });
 
+test('combat mode is earned in somebody else\'s land too, and who falls there gives time back to whoever felled them', () => {
+  const party = createParty(db, { seed: 2 }), a = party.join('a'), b = party.join('b'); party.run(1); const near = () => b.mode.field.foes.filter((f) => !f.dead && !f.def.big && f.kind !== 'nest'), S = b.mode.combat.spirit, p = b.sim.player;
+  for (const k of ['shard', 'shard']) party.world.mode.field.addFoe(k, [p.pos[0] + 3, 0, p.pos[2]], { hunt: true }); party.run(0.5); const f = near().sort((x, y) => Math.hypot(x.pos[0] - p.pos[0], x.pos[2] - p.pos[2]) - Math.hypot(y.pos[0] - p.pos[0], y.pos[2] - p.pos[2]))[0]; assert.ok(f);
+  b.mode.field.hurtFoe(f, 3, { who: b.mode.abilities.staff.strike.name }); assert.ok(S.k > 0); assert.equal(a.mode.combat.spirit.k, 0); b.mode.combat.toggle(true, true); S.k = 0.4; b.mode.field.hurtFoe(f, 9999, { who: b.mode.abilities.staff.strike.name }); party.run(0.4); assert.ok(f.dead); assert.ok(S.given > 0, `${S.given}`);
+});
+
 // ---- Who is in a party, and how they reach each other (src/net/) ------------------------------------------------------------
 /** A few games on lines inside this program. `run` moves the shared world and every player on. */
 function games(n = 2) {

@@ -59,7 +59,15 @@ test('foes stand still if told to, and come again once all are gone', () => {
   for (const f of w.F.foes.slice()) w.F.hurtFoe(f, 9999, {}); w.run(1); assert.equal(w.F.foes.length, 0); w.run(R.again + 0.5); assert.equal(w.F.foes.length, 2);
 });
 
-test('combat mode stays out of real trips until the switch is set, and home keeps nothing of the training', () => {
+test('spirit: on a trip it begins empty and is earned there, whoever falls gives time back, and a town mends for nothing', () => {
+  const sim = createSim(db, { seed: 3 }), m = C.beginTrip(db, C.createCamp(db, 3), sim, {}), S = m.combat.spirit; assert.equal(S.k, 0); m.act.combat(); assert.ok(!m.combat.on); assert.equal(sim.drainEvents().filter((e) => e.what === 'combatNot').length, 1);
+  const p = sim.player, f = m.field.addFoe('brute', [p.pos[0] + 2, 0, p.pos[2]], {}); m.field.hurtFoe(f, 20, { who: m.abilities.staff.strike.name }); assert.ok(S.k > 0); S.k = 1; m.act.combat(); assert.ok(m.combat.on); m.combat.turning = null; S.k = 0.5; m.field.hurtFoe(f, 99999, { who: 'somebody' }); assert.ok(S.k > 0.55, `${S.k}`);
+});
+test('melee stands in the middle of them and bears more, the others do not', () => {
+  for (const [staff, k] of [['oak', db.combat.type.melee.bears], ['sling', 1]]) { const w = ground({ staff }); assert.equal(w.C.harm(10, null, null), 10 * k); w.C.toggle(false, true); assert.equal(w.C.harm(10, null, null), 10); } assert.ok(db.combat.type.melee.bears < 1);
+});
+
+test('combat mode goes into real trips by one switch, and home keeps nothing of the training', () => {
   const camp = C.createCamp(db, 3), sim = createSim(db, { seed: 3 }), before = JSON.stringify(camp), m = C.beginTrip(db, C.createCamp(db, 3), sim, {}); assert.equal(m.combat.can, db.combat.onTrips); assert.equal(m.combat.toggle(true), db.combat.onTrips);
   C.beginTraining(db, camp, sim, trainingSet(db, { friend: true, who: { shard: 3 } }), land); for (let i = 0; i < 200; i++) sim.step(STEP, {}); assert.equal(JSON.stringify(camp), before);
 });
@@ -115,7 +123,7 @@ test('melee: the oak throws them back, the sickle does the damage', () => {
 
 test('melee: a guard holds what comes from the front until it breaks', () => {
   const w = ground(), f = w.foe('brute', 1.8), hp = w.p.rt.hp, hit = (n) => w.F.onHarm({ player: true }, n, f, f.pos); w.F.still = true; w.mode.arena.set.still = true; w.run(0.5, { guard: true });
-  assert.equal(hit(10), 0); w.run(0.1, { guard: true }); assert.equal(w.F.onHarm({ player: true }, 10, f, [w.p.pos[0], 0, w.p.pos[2] - 3]), 10, 'not from behind'); assert.equal(hit(10), 0); w.run(0.1, { guard: true }); assert.ok(hit(60) > 0); assert.equal(w.said('guardBroken').length + w.sim.drainEvents().filter((e) => e.what === 'guardBroken').length, 1); w.run(0.2, { guard: true }); assert.equal(w.C.way.guard.up, false); assert.equal(w.p.rt.hp, hp);
+  assert.equal(hit(10), 0); w.run(0.1, { guard: true }); assert.equal(w.F.onHarm({ player: true }, 10, f, [w.p.pos[0], 0, w.p.pos[2] - 3]), 10 * db.combat.type.melee.bears, 'not from behind'); assert.equal(hit(10), 0); w.run(0.1, { guard: true }); assert.ok(hit(60) > 0); assert.equal(w.said('guardBroken').length + w.sim.drainEvents().filter((e) => e.what === 'guardBroken').length, 1); w.run(0.2, { guard: true }); assert.equal(w.C.way.guard.up, false); assert.equal(w.p.rt.hp, hp);
 });
 
 test('melee: a guard at the last moment stuns, and the next blow is the heavy one', () => {

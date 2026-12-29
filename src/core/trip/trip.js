@@ -105,7 +105,7 @@ export function startTrip(sim, kit) {
     if (res.changed) sim.emit({ type: 'journal', kind: 'reaction', id: r.id, tier: res.tier });
   };
   F.onFelled = (f, who) => {
-    abilities.felled(f, who); if (arena) { arena.fell(f); return; }
+    abilities.felled(f, who); combat.spirit.felled(f); if (arena) { arena.fell(f); return; }
     if (f.def.big) { // its hoard is worth the fight
       mode.beaten.push(f.kind); mode.raidIn = Math.max(mode.raidIn, 20); F.say('bigFelled', { id: f.id, foe: f.kind, name: f.def.name, pos: f.pos.slice() }); hunt.beaten(f); brews.beaten(f);
       for (let i = 0; i < f.hearts; i++) { const a = (i / f.hearts) * 6.283; find('heartstone', [f.pos[0] + Math.sin(a) * 2.6, 0, f.pos[2] + Math.cos(a) * 2.6], 1); }

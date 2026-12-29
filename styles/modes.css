@@ -247,3 +247,8 @@ body:is([data-turning=in], [data-turning=out]) :is(#hud, #tags, #debug-toggle, #
 #reticle.draws { transform: none; } #reticle.draws::before { content: ''; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%; background: conic-gradient(#ffd84a calc(var(--draw, 0) * 360deg), rgba(8, 18, 22, .45) 0); -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px); mask: radial-gradient(circle, transparent 17px, #000 18px); }
 #reticle.draws.full::before { width: 40px; height: 40px; background: #fff; box-shadow: 0 0 14px #ffd84a; animation: full .22s ease-out; } @keyframes full { 0% { transform: translate(-50%, -50%) scale(1.7); } }
 body[data-training=on] .trip-low { position: absolute; right: 100%; bottom: 0; margin-right: 18px; } /* beside the bars, not over the player */
+/* On a trip: the friend stands left of the bars and the sack right of them, smaller, so that the middle is free */
+body[data-combat=on]:not([data-training=on]) :is(.mode-keys, .sack-name) { display: none; } body[data-combat=on]:not([data-training=on]) .trip-low { display: contents; }
+body[data-combat=on]:not([data-training=on]) .trip-friends { position: absolute; right: 100%; bottom: 0; margin-right: 16px; } body[data-combat=on]:not([data-training=on]) .sack-side { position: absolute; left: 100%; bottom: 0; margin-left: 16px; transform: scale(.7); transform-origin: 0 100%; }
+body[data-combat=on]:not([data-training=on]) .trip-sack { flex-wrap: wrap; width: 246px; }
+body[data-touch] .cm-keys { display: none; } body[data-touch][data-combat=on] .trip-friends { transform: scale(.76); transform-origin: 100% 100%; } body[data-touch][data-combat=on]:not([data-training=on]) .sack-side { transform: scale(.55); }
