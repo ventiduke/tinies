@@ -2,6 +2,7 @@
 // How the staff itself moves is in game/modes/staff.js. It reads the state and never changes it.
 
 import { high } from '../heights.js';
+import { TIP } from '../modes/staff.js';
 
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k);
 const GUARD = '#a8ecff', GOLD = '#ffe08a';
@@ -26,11 +27,25 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
   };
   let cuts = 1;
   const SHOT = { sling: ['#fff0c0', '#ffe08a', 0.06], torch: ['#ffd27a', '#ff7a2a', 0.09], sniper: ['#ffffff', '#8fe8ff', 0.12] };
+  const reachOf = (C, R) => (C.def.bow.reach ? (R.alt ? C.def.alt.range : C.def.bow.reach) + 1.5 : 34);
+  /** A stream of flame from the tip of the staff to where the player aims: a thin white-hot jet that opens into rolling fire. */
+  function flames(sim, R, X, t) {
+    const p = sim.player, yaw = p.yaw, [x, y, z] = p.pos, land = (q) => sim.ground?.heightAt(q[0], q[2]) || 0, f = [Math.sin(yaw), Math.cos(yaw)], tip = TIP.pos && Math.hypot(TIP.pos[0] - x, TIP.pos[2] - z) < 2 ? TIP.pos : [x + f[0] - f[1] * 0.4, y + 1.6, z + f[1] + f[0] * 0.4], a = [tip[0], land([tip[0], 0, tip[2]]) + tip[1], tip[2]];
+    let d = [R.sight.at[0] - a[0], R.sight.at[1] - a[1], R.sight.at[2] - a[2]]; const far = Math.hypot(...d) || 1, long = Math.min(far + 0.4, X.range); d = d.map((v) => v / far); const flat = Math.hypot(d[0], d[2]) || 1, r = [-d[2] / flat, 0, d[0] / flat], u = [-r[2] * d[1], 1, r[0] * d[1]];
+    const at = (k, side, up) => { const q = a.map((v, i) => v + d[i] * k * long + r[i] * side + u[i] * up); q[1] = Math.max(0.1, q[1] - land(q)); return q; }, n = 46, go = t * 2.6;
+    for (let i = 0; i < n; i++) { // each puff flies out, grows, cools and rises a little
+      const T = go + i / n, k = T % 1, s = i * 2.399 + Math.floor(T) * 1.7, w = k * k * long * Math.tan(X.arc) * 0.55, m = 0.07 + 0.72 * k ** 1.25;
+      D.sprite('blast', ...at(k, Math.sin(s) * w, Math.cos(s) * w * 0.6 + k * k * 0.35), m, m, '#ffffff', { age: 0.02 + 0.4 * k ** 1.6, seed: s % 17, turn: s + k * 2.5, fade: Math.min(1, (1 - k) * 3.2) * 0.9 });
+      if (i % 5 === 0) D.glow(...at(k, 0, 0), 0.35 + m * 1.5, k < 0.5 ? '#ffb050' : '#ff7a2a', 0.38 * (1 - k)); if (i % 6 === 0) D.sprite('ember', ...at(k, Math.sin(s * 3) * w * 1.5, Math.cos(s * 3) * w + k * 0.5), 0.06, 0.06, '#ffd27a', { fade: 1 - k * 0.6 });
+    }
+    D.streak('spark', at(0.42, 0, 0), at(0, 0, 0), 0.2, '#ffe9b0', 0.9); D.glow(...at(0, 0, 0), 0.5, '#ffe0a0', 0.8); const m = at(0.55, 0, 0); D.shine(...m, '#ff8a3a', 34);
+  }
   /** Arrows in the air, and the weak spots of whoever is near enough. Heights here are in the world. */
   function ranged(sim, R, t) {
     const F = sim.mode.field, me = sim.player.pos, low = (q) => [q[0], q[1] - high(q[0], q[2]), q[2]];
     for (const a of R.arrows) { const [hot, c, w] = SHOT[a.look] || SHOT.sling, v = Math.hypot(...a.vel) || 1, tail = a.pos.map((x, i) => x - (a.vel[i] / v) * Math.min(a.look === 'sniper' ? 7 : 1.7, Math.hypot(a.pos[0] - a.from[0], a.pos[2] - a.from[2]))), p = low(a.pos), q = low(tail); D.streak('spark', q, p, w * 2, c, 0.8); D.streak('spark', q, p, w * 0.8, hot, 1); if (a.look === 'torch') D.sprite('flame', p[0], p[1], p[2], 0.14, 0.2, '#ffb04a', { age: t, seed: a.id % 9 }); else D.glow(...p, 0.3, c, 0.7); }
-    const far = R.eye.back === 0 ? 70 : 34;
+    if (R.spray) flames(sim, R, sim.mode.combat.def.alt, t);
+    const far = R.eye.back === 0 ? 70 : reachOf(sim.mode.combat, R);
     for (const f of F.foes) { const d = Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]); if (f.dead || f.under || f.turned || f.far || d > far || (f.asleep && f.def.hides)) continue; const s = R.spotOf(f), seen = !s.back || ((f.pos[0] - me[0]) * Math.sin(f.yaw) + (f.pos[2] - me[2]) * Math.cos(f.yaw)) / (d || 1) > 0.25; if (!seen) continue; const on = R.sight?.f === f && R.sight.crit, q = low(s.at), k = s.r * (on ? 1.25 : 0.85 + 0.12 * Math.sin(t * 5 + f.seed)); D.glow(...q, k * 1.9, on ? '#ffffff' : '#ffd84a', on ? 0.75 : 0.42); D.sprite('flash', ...q, k * 0.8, k * 0.8, on ? '#ffffff' : '#ffe27a', { fade: on ? 1 : 0.65 }); }
   }
 
@@ -114,7 +129,7 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
       else if (e.what === 'arrowStop') { sparks(p, 3, '#e8dcc0', 1.8); if (e.look === 'sniper') bursts.dust(p, 4, 0.5); }
       else if (e.what === 'arrowBurst') { if (!shows.play('explosion', [p[0], 0, p[2]], { size: (e.radius / 2.8) * 0.9, up: Math.max(0, p[1] - 0.4) })) bursts.spray(8, 'blast', p, 2, 1, () => ({ from: 0.2, to: 0.6, life: 0.4 })); jolt(0.12); }
       else if (e.what === 'altReady') { bursts.hoop([me[0], 0, me[2]], 1.5, '#ffffff', 0.35); bursts.twinkle(at(me, 1.2), '#ffe27a'); }
-      else if (e.what === 'alt' && e.on && e.id === 'storm') { bursts.hoop([me[0], 0, me[2]], 2.2, '#ff8a2e', 0.4); shows.play('firering', [me[0], 0, me[2]], { size: 0.5 }); }
+      else if (e.what === 'alt' && e.on && e.id === 'flame') { bursts.hoop([me[0], 0, me[2]], 2.2, '#ff8a2e', 0.4); shows.play('firering', [me[0], 0, me[2]], { size: 0.5 }); }
       else if (e.what === 'mana') { const [c] = MANA[e.color]; sparks(p, 4, c, 2.2); D.glow(...p, 0.9, c, 0.9); }
       else if (e.what === 'spell') { SPELL[e.id]?.(e, sim); const s = db.combat.spell[e.id]; if (e.wait) casts.push({ at: e.at, r: e.radius, color: s.color, until: now + e.wait }); bursts.hoop([me[0], 0, me[2]], 1.2, s.color, 0.25); }
       else if (e.what === 'spellEnds') { shows.play('shadowbolt', [e.at[0], 0, e.at[2]], { size: 1.2 }); shows.play('explosion', [e.at[0], 0, e.at[2]], { size: e.radius / 2.8, tint: '#a06aff' }); bursts.hoop(e.at, e.radius, '#c79aff', 0.4); jolt(0.7); }

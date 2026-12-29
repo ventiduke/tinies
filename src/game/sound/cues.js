@@ -60,6 +60,7 @@ export function createCues(sound, { db, sim, view }) {
       case 'toll': sound.play('strikeBell', { gain: 1.2, rate: 0.6 }); return;
       case 'warded': sound.play('onCrystal', { gap: 0.05 }); return;
       case 'wardEnds': sound.play('shatter', { gain: 0.6 }); return;
+      case 'flaming': sound.play('fireBurst', { gap: 0.16, gain: 0.42, rate: 0.75 }); return;
       case 'loose': sound.play(e.alt && e.item === 'sling' ? 'snap' : 'throw', { gap: 0.05, gain: e.alt ? 1.1 : 0.55 + 0.35 * e.power, rate: e.item === 'torch' ? 1.4 : 1.15 }); if (e.item === 'torch') sound.play('strikeTorch', { gap: 0.2, gain: 0.6, rate: 1.3 }); return;
       case 'arrowHit': if (e.crit) sound.play('hitGood', { pos: at, near: 20, gap: 0.04, rate: 1.15 }); return;
       case 'arrowStop': sound.play('hitDull', { pos: at, gain: 0.5, gap: 0.08 }); return;

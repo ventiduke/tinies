@@ -85,10 +85,10 @@
       "alt": { "id": "sniper", "name": "Sharp eye", "needs": 9, "seconds": 14, "shots": 4, "every": 0.55, "power": 2.4, "speed": 170, "drop": 0, "pierce": 9, "look": "sniper", "eye": { "height": 1.5, "side": 0, "back": 0, "pitch": 0, "near": 2, "far": 80, "lowest": -1.1, "highest": 0.95, "run": 0, "air": 16, "fov": 26, "fine": 0.4 } }
     },
     {
-      "id": "torch", "type": "ranged", "line": "Quick arrows of fire for as long as you hold. Shift makes every shot three, and they burst.",
-      "keys": [["Hold click", "quick fire arrows"], ["Glowing spot", "hits twice as hard"], ["Shift", "fire storm, once charged"], ["C", "roll"]],
-      "bow": { "draw": 0, "every": 0.23, "power": 0.62, "speed": 27, "drop": 9, "wide": 0.03 },
-      "alt": { "id": "storm", "name": "Fire storm", "needs": 20, "seconds": 4.5, "every": 0.3, "at_once": 3, "power": 0.55, "wide": 0.07, "speed": 25, "drop": 12, "boom": 1.7, "look": "torch" }
+      "id": "torch", "type": "ranged", "line": "Quick arrows of fire that burn out after a few steps, so get close. Stand still to shoot straight. Shift is a stream of flame.",
+      "keys": [["Hold click", "fire arrows"], ["Stand still", "shoot straight"], ["Shift", "flamethrower"], ["C", "roll"]],
+      "bow": { "draw": 0, "every": 0.23, "power": 0.42, "speed": 27, "drop": 9, "wide": 0.03, "reach": 12, "sway": { "wide": 0.07, "grow": 7, "calm": 4 } },
+      "alt": { "id": "flame", "name": "Flamethrower", "needs": 20, "seconds": 3.5, "every": 0.2, "power": 0.85, "range": 6.5, "arc": 0.3, "gain": 0.5, "pace": 0.8 }
     },
     {
       "id": "rod", "type": "movement", "line": "Shift leaves a path of lightning behind you. Run a loop, close it, and everybody inside is struck.",

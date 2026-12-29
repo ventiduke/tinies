@@ -10,7 +10,7 @@ const add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], le
 export function createRanged(sim, mode, F, C) {
   const p = sim.player, S = C.def, T = C.rule, X = S.alt, B = sim.db.combat, base = sim.db.builds.staff[S.id].strike, A = () => mode.abilities;
   const land = (x, z) => (sim.ground ? sim.ground.heightAt(x, z) : 0);
-  const R = { aims: true, draw: 0, cd: 0, charge: 0, needs: X.needs, alt: null, arrows: [], since: 9, sight: null };
+  const R = { aims: true, draw: 0, cd: 0, charge: 0, needs: X.needs, alt: null, arrows: [], since: 9, sight: null, sway: 0, spray: false };
 
   /** How far somebody is off the ground right now. */
   const lift = (f) => (f.hop || 0) + (B.spots[f.kind]?.lift || 0) + (f.aloft ? (f.def.big ? T.aloft[1] : T.aloft[0]) : 0);
@@ -40,12 +40,12 @@ export function createRanged(sim, mode, F, C) {
   /** One arrow leaves, towards whatever is under the reticle. */
   function loose(def, power, wide = 0) {
     const to = R.look().at, x = -Math.cos(p.yaw), z = Math.sin(p.yaw), from = [p.pos[0] + x * 0.22 + Math.sin(p.yaw) * 0.45, land(p.pos[0], p.pos[2]) + p.pos[1] + T.hand, p.pos[2] + z * 0.22 + Math.cos(p.yaw) * 0.45], v = less(to, from), d = Math.max(1.2, long(v)), t = d / def.speed;
-    const vel = [(v[0] / d) * def.speed, (v[1] / d) * def.speed + 0.5 * def.drop * t, (v[2] / d) * def.speed]; if (wide) for (let i = 0; i < 3; i++) vel[i] += (sim.rng.next() - 0.5) * 2 * wide * def.speed;
-    R.arrows.push({ id: sim.nextId++, pos: from, vel, g: def.drop, left: def.seconds || 1.6, power, boom: def.boom || 0, pierce: def.pierce || 1, met: new Set(), look: def.look || S.id, from: from.slice() }); F.sinceAttack = 0; R.since = 0; mode.sneak?.reveal();
+    const vel = [(v[0] / d) * def.speed, (v[1] / d) * def.speed + 0.5 * def.drop * t, (v[2] / d) * def.speed]; if (wide) { const w = sim.rng.next() * Math.PI * 2, k = Math.sqrt(sim.rng.next()) * wide * def.speed, side = Math.cos(w) * k; vel[0] += x * side; vel[1] += Math.sin(w) * k; vel[2] += z * side; } // anywhere in the ring that the screen shows
+    R.arrows.push({ id: sim.nextId++, pos: from, vel, g: def.drop, left: def.reach ? def.reach / def.speed : 1.6, power, boom: def.boom || 0, pierce: def.pierce || 1, met: new Set(), look: def.look || S.id, from: from.slice() }); F.sinceAttack = 0; R.since = 0; mode.sneak?.reveal();
   }
 
   function strike(a, f, crit, share = 1) {
-    const it = A().staff.strike, status = it.stone ? A().last?.status || null : it.status || null, from = [a.from[0], 0, a.from[2]], hit = { from, status, gain: (it.gain || 0) * Math.min(1, a.power * share), smash: !!it.stone && !status, knock: (it.knock || 0) * a.power * share, harvest: it.harvest || 1, who: it.name, crit };
+    const it = A().staff.strike, status = it.stone ? A().last?.status || null : it.status || null, from = [a.from[0], 0, a.from[2]], hit = { from, status, gain: a.gain ?? (it.gain || 0) * Math.min(1, a.power * share), smash: !!it.stone && !status, knock: (it.knock || 0) * a.power * share, harvest: it.harvest || 1, who: it.name, crit };
     let much = it.damage * A().mine() * a.power * share; if (crit) much *= T.crit / Math.max(0.2, F.openTo(f)); // a weak spot has no armour
     F.hurtFoe(f, much, hit); F.onStruck?.(f, it, hit);
     if (!R.alt) { const was = R.charge; R.charge = Math.min(R.needs, was + (crit ? T.gain.crit : T.gain.hit) * share); if (was < R.needs && R.charge >= R.needs) F.say('altReady', { pos: p.pos.slice(), item: S.id }); }
@@ -68,8 +68,19 @@ export function createRanged(sim, mode, F, C) {
     R.arrows = R.arrows.filter((a) => !a.dead);
   }
 
+  /** The stream of flame: everybody in a short cone ahead, unless something stands between. */
+  function burn() {
+    const hand = [p.pos[0], land(p.pos[0], p.pos[2]) + p.pos[1] + T.hand, p.pos[2]], to = less(R.look(X.range + C.eye.back).at, hand), n = long(to) || 1; let hits = 0;
+    for (const f of F.foes.slice()) {
+      if (!open(f) || f.far) continue; const v = less([f.pos[0], land(f.pos[0], f.pos[2]) + lift(f) + Math.min(f.size * 0.5, 1.2), f.pos[2]], hand), d = long(v) || 1, gap = d - f.radius; if (gap > X.range || (gap > 0.5 && Math.acos(Math.max(-1, Math.min(1, dot(v, to) / (d * n)))) > X.arc + Math.atan(f.radius / d))) continue;
+      let shut = false; for (let t = 0.6; t < gap && !shut; t += 0.4) { const q = add(hand, v, t / d); shut = inside(sim.solids, [q[0], q[1] - land(q[0], q[2]), q[2]]); } if (shut) continue;
+      hits += 1; strike({ from: hand, power: X.power, gain: X.gain }, f, false);
+    }
+    F.sinceAttack = 0; mode.sneak?.reveal(); F.say('flaming', { item: S.id, hits, pos: p.pos.slice() });
+  }
+
   function setAlt(on) {
-    if (on) { R.alt = { left: X.seconds, shots: X.shots || Infinity }; R.charge = 0; R.draw = 0; R.cd = 0.12; } else { if (R.alt && X.shots) R.charge = Math.floor((R.needs * 0.5 * R.alt.shots) / X.shots); R.alt = null; R.draw = 0; R.cd = 0.25; }
+    if (on) { R.alt = { left: X.seconds, shots: X.shots || Infinity }; R.charge = 0; R.draw = 0; R.cd = 0.12; } else { const rest = R.alt && (X.shots ? R.alt.shots / X.shots : X.range ? Math.max(0, R.alt.left) / X.seconds : 0); if (rest) R.charge = Math.floor(R.needs * 0.5 * rest); R.spray = false; R.alt = null; R.draw = 0; R.cd = 0.25; }
     F.say('alt', { on: !!on, item: S.id, id: X.id, pos: p.pos.slice() });
   }
 
@@ -78,27 +89,31 @@ export function createRanged(sim, mode, F, C) {
     meter: { get: () => ({ k: R.alt ? (X.shots ? R.alt.shots / X.shots : R.alt.left / X.seconds) : R.charge / R.needs, runs: !!R.alt, ready: !R.alt && R.charge >= R.needs, name: R.alt && X.shots ? `${X.name}, ${R.alt.shots} left` : X.name }) },
     eye: { get: () => (R.alt && X.eye) || T.eye },
     /** How far the bow is drawn, 0 to 1. */
+    /** How far off a shot may go, as an angle: the ring round the reticle. 0 for a bow that does not mind. */
+    spread: { get: () => (S.bow.sway && !R.alt ? S.bow.wide * (R.wide || 0) + S.bow.sway.wide * R.sway : 0) },
     pull: { get: () => (R.alt?.shots < Infinity ? 1 : S.bow.draw ? Math.min(1, R.draw / S.bow.draw) : R.since < 1 ? 0.65 : 0.3) },
   });
   return Object.assign(R, {
-    leave() { if (R.alt) setAlt(false); R.draw = 0; p.pace = null; p.aiming = false; },
+    leave() { if (R.alt) setAlt(false); R.draw = 0; R.sway = 0; R.spray = false; p.pace = null; p.aiming = false; },
     step(dt, input, now, first) {
       fly(dt); R.since += dt; R.cd = Math.max(0, R.cd - dt); if (p.state !== 'active') { R.leave(); return input; }
       p.aiming = true; const D = S.bow, it = A().staff.strike, pace = it.every / base.every, able = !(p.rt.stun > 0) && !(p.dash?.kind === 'dodge');
       if (first.alt) { if (R.alt) setAlt(false); else if (R.charge >= R.needs) setAlt(true); else F.say('altNot', { left: R.needs - R.charge }); }
-      if (R.alt && ((R.alt.left -= dt) <= 0 || R.alt.shots <= 0)) setAlt(false);
-      if (R.alt && able) { // what Shift did
+      const W = D.sway; if (W) { const to = p.onGround ? Math.min(1, Math.hypot(p.vel[0], p.vel[2]) / 3.5) : 1; R.sway += (to - R.sway) * Math.min(1, dt * (to > R.sway ? W.grow : W.calm)); }
+      R.spray = !!R.alt && !!X.range && now.strike && able;
+      if (R.alt && ((!X.range || R.spray ? (R.alt.left -= dt) : 1) <= 0 || R.alt.shots <= 0)) setAlt(false);
+      if (R.alt && X.range) { if (R.spray && R.cd <= 0) { burn(); R.cd = X.every; } } else if (R.alt && able) { // what Shift did
         if (R.cd <= 0 && (X.shots ? first.strike : now.strike)) { for (let i = 0; i < (X.at_once || 1); i++) loose(X, X.power, i ? X.wide : X.wide * 0.3 || 0); R.cd = X.every; R.alt.shots -= 1; F.say('loose', { item: S.id, power: X.power, alt: true, pos: p.pos.slice() }); }
       } else if (D.draw) { // slow and strong: hold to draw, let go
         if (now.strike && able && R.cd <= 0) { if (!R.draw) F.say('drawn', { item: S.id }); R.draw += dt * F.quick / pace; } else if (R.draw > 0) {
           const k = Math.min(1, R.draw / D.draw); if (able) { const power = D.least + (D.power - D.least) * k * k; loose({ ...D, speed: D.speed * (0.55 + 0.45 * k), drop: D.drop * (2 - k) }, power); F.say('loose', { item: S.id, power, full: k >= 1, pos: p.pos.slice() }); }
           R.draw = 0; R.cd = D.every * pace;
         }
-      } else if (now.strike && able && R.cd <= 0) { R.wide = Math.min(1, (R.wide || 0) + 0.12); loose({ ...D, speed: D.speed * (it.range / base.range) ** 0.5 }, D.power, D.wide * R.wide); R.cd = (D.every * pace) / F.quick; F.say('loose', { item: S.id, power: D.power, pos: p.pos.slice() }); }
+      } else if (now.strike && able && R.cd <= 0) { R.wide = Math.min(1, (R.wide || 0) + 0.12); loose({ ...D, speed: D.speed * (it.range / base.range) ** 0.5 }, D.power, R.spread); R.cd = (D.every * pace) / F.quick; F.say('loose', { item: S.id, power: D.power, pos: p.pos.slice() }); }
       if (!now.strike) R.wide = Math.max(0, (R.wide || 0) - dt * 2);
-      R.sight = R.look(); p.pace = R.alt?.shots < Infinity ? T.pace.alt : D.draw && R.draw > 0 ? T.pace.draw : T.pace.free;
+      R.sight = R.alt && X.range ? R.look(X.range + T.eye.back) : R.look(D.reach ? D.reach + T.eye.back : T.far); p.pace = R.alt && X.pace ? X.pace : R.alt?.shots < Infinity ? T.pace.alt : D.draw && R.draw > 0 ? T.pace.draw : T.pace.free;
       return { ...input, sprint: false, dodge: now.guard };
     },
-    pose: () => ({ bow: { pull: R.pull, since: R.since, first: !!(R.alt && X.eye) } }),
+    pose: () => (R.alt && X.range ? { draws: true } : { bow: { pull: R.pull, since: R.since, first: !!(R.alt && X.eye) } }),
   });
 }

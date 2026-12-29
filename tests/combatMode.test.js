@@ -104,8 +104,19 @@ test('ranged: charged, Shift is the sharp eye of the sling: a few shots through 
   lookAt(w, w.C.way.spotOf(foes[0]).at.map((v, i) => (i === 1 ? v - 0.7 : v))); w.run(0.2); w.tap('strike', {}, 0.3); assert.ok(foes.every((f) => f.hp < f.max), foes.map((f) => f.hp).join()); for (let i = 0; i < 3; i++) { w.run(0.5); w.tap('strike'); } w.run(0.1); assert.ok(!w.C.way.alt, 'and then it is over');
 });
 
-test('ranged: the torch shoots as long as it is held, sets on fire, and its storm bursts', () => {
-  const w = ground({ staff: 'torch' }), f = w.foe('dummy', 8), g = w.foe('dummy', 8, 1.6); w.run(0.1); lookAt(w, [f.pos[0], w.C.way.spotOf(f).at[1] - 0.7, f.pos[2]]); w.run(2, { strike: true }); assert.ok(w.said('loose').length > 6); assert.ok(f.hp < f.max && f.status.burning); const side = g.hp; w.C.way.charge = w.C.way.needs; w.tap('alt'); w.run(1.5, { strike: true }); assert.ok(w.said('arrowBurst').length > 2); assert.ok(g.hp < side, 'whoever stands next to it as well');
+/** Aim at the middle of the weak spot of a foe that stands still. */
+const aimAt = (w, f) => lookAt(w, w.C.way.spotOf(f).at);
+test('ranged: the torch shoots as long as it is held and sets on fire, but only close by', () => {
+  const hurt = (z) => { const w = ground({ staff: 'torch' }), f = w.foe('dummy', z); w.run(0.1); aimAt(w, f); w.run(2, { strike: true }); return { shots: w.said('loose').length, much: f.max - f.hp, burns: !!f.status.burning, reach: w.C.def.bow.reach }; };
+  const near = hurt(7), far = hurt(near.reach + 4); assert.ok(near.shots > 6); assert.ok(near.much > 0 && near.burns); assert.equal(far.much, 0, 'the arrows burn out on the way');
+});
+test('ranged: the torch shoots wide on the move, the sling does not mind', () => {
+  const w = ground({ staff: 'torch' }); w.run(0.5); assert.ok(w.C.way.spread < 0.01, 'standing still'); w.run(0.6, { strafe: 1 }); const moving = w.C.way.spread; assert.ok(moving > 0.06, `${moving}`); w.run(1.2); assert.ok(w.C.way.spread < 0.01, 'calm again');
+  const s = ground({ staff: 'sling' }); s.run(0.6, { strafe: 1 }); assert.equal(s.C.way.spread, 0);
+});
+test('ranged: charged, Shift makes the torch a flamethrower: everybody close ahead, nobody far off or behind', () => {
+  const w = ground({ staff: 'torch' }), a = w.foe('dummy', 4), b = w.foe('dummy', 4.5, 1.2), far = w.foe('dummy', 11), back = w.foe('dummy', -3); w.run(0.1); aimAt(w, a); w.C.way.charge = w.C.way.needs; w.tap('alt'); const X = w.C.def.alt, left = w.C.way.alt.left; w.run(0.5); assert.equal(w.C.way.alt.left, left, 'it only burns while the button is held');
+  w.run(1, { strike: true }); assert.equal(w.C.way.arrows.length, 0); assert.ok(w.said('flaming').length > 3); for (const f of [a, b]) assert.ok(f.hp < f.max && f.status.burning); for (const f of [far, back]) assert.equal(f.hp, f.max); w.run(X.seconds, { strike: true }); assert.equal(w.C.way.alt, null, 'and then it is empty');
 });
 
 // ---- Movement ---------------------------------------------------------------------------------------
