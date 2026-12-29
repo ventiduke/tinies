@@ -386,13 +386,14 @@ async function boot() {
     // The drone looks around by itself. Afterwards the camera is where the player left it.
     const up = !!sim.mode?.drone?.flying;
     if (up !== wasUp) { wasUp = up; input.state.yaw = up ? sim.mode.drone.yaw : sim.player.yaw; input.state.pitch = up ? sim.mode.drone.pitch : sim.player.pitch; }
+    input.state.fine = sim.eye?.fine || 1; // through a narrow look the mouse goes slower
     const ctl = playing || atHome || fighting ? input.read(dt) : { yaw: input.state.yaw, pitch: input.state.pitch };
     const looked = input.takeLook();
     if (loose && !up && ctl.forward != null) { // the free camera goes along (follow.js)
       const F = sim.mode?.field, p = sim.player, E = db.trip.eye, face = aimed ? aimAt || sim.focus : sim.focus, v = Math.hypot(p.vel[0], p.vel[2]);
       const slope = sim.ground && v > 1 ? Math.max(-0.8, Math.min(0.8, (sim.ground.heightAt(p.pos[0] + (p.vel[0] / v) * 5, p.pos[2] + (p.vel[2] / v) * 5) - sim.ground.heightAt(p.pos[0], p.pos[2])) / 5)) : 0;
       if (looked) aimAt = null;
-      const w = follow.step(dt, ctl, { looked, busy: (aimed && !face) || !!input.state.ring, fight: F ? F.sinceAttack < E.follow.fight || !!F.twirl : false, run: v / db.tuning.player.sprintSpeed, slope, pitch: input.state.pitch, level: sim.eye?.pitch ?? E.pitch, target: face && !face.dead ? facing(face, aimed) : null });
+      const w = follow.step(dt, ctl, { looked, busy: (aimed && !face) || !!input.state.ring || !!sim.mode?.combat?.aims, fight: F ? F.sinceAttack < E.follow.fight || !!F.twirl : false, run: v / db.tuning.player.sprintSpeed, slope, pitch: input.state.pitch, level: sim.eye?.pitch ?? E.pitch, target: face && !face.dead && !sim.mode?.combat?.aims ? facing(face, aimed) : null });
       input.state.yaw += w.turn; input.state.pitch = Math.max(input.state.lowest, Math.min(input.state.highest, input.state.pitch + w.tilt)); ctl.yaw = input.state.yaw; ctl.pitch = input.state.pitch; ctl.forward = w.forward; ctl.strafe = w.strafe;
     } else follow.reset();
     if (!up) { sim.player.yaw = ctl.yaw; sim.player.pitch = ctl.pitch; }

@@ -195,5 +195,13 @@ const ITEMS = {
   },
 };
 export function itemShape(id) { const key = `item ${id}`; if (!made[key]) { const K = createKit(980); (ITEMS[id] || ITEMS.oak)(K); made[key] = K.geometry(); } return made[key]; }
+/** The same item bent into a bow: its back to the front, its tips towards whoever holds it. */
+export const BOW = { reach: 0.74, bend: 0.4 };
+export function bowShape(id) {
+  const key = `bow ${id}`; if (made[key]) return made[key];
+  const g = itemShape(id).clone(), q = g.attributes.position; g.computeBoundingBox(); const { min, max } = g.boundingBox;
+  for (let i = 0; i < q.count; i++) { const k = q.getY(i) < 0 ? q.getY(i) / -min.y : q.getY(i) / max.y; q.setXYZ(i, q.getX(i) * 0.75, k * BOW.reach, q.getZ(i) * 0.6 - BOW.bend * k * k); }
+  g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return made[key] = g;
+}
 /** How far the top of an item is from the grip. */
 export const REACH = { oak: 1.0, rod: 1.0, horn: 1.0, sickle: 0.62, torch: 1.1, sling: 0.75, bell: 0.95, veil: 0.7 };

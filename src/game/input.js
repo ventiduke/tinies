@@ -31,7 +31,7 @@ export function createInput(canvas, { isUiOpen }) {
 
   const press = (code) => { state.pressed.add(code); keys.add(code); taps.add(code); if (code === 'KeyF') startThrow(); if (digit(code) != null && state.digitsThrow) startThrow(digit(code)); };
   const release = (code) => { keys.delete(code); if (code === 'KeyF') endThrow(); if (digit(code) != null) endThrow(digit(code)); };
-  const look = (dx, dy) => { if (dx || dy) state.looked = true; state.yaw -= dx * SENS * state.speed; state.pitch = tilt(state.pitch - dy * SENS * state.speed * (state.invert ? -1 : 1)); };
+  const look = (dx, dy) => { if (dx || dy) state.looked = true; state.yaw -= dx * SENS * state.speed * (state.fine || 1); state.pitch = tilt(state.pitch - dy * SENS * state.speed * (state.fine || 1) * (state.invert ? -1 : 1)); };
 
   addEventListener('keydown', (e) => {
     // The debug key works from anywhere, a focused field included (and is never typed into it).

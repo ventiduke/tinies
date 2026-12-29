@@ -1,6 +1,8 @@
 // What combat mode looks like (core/trip/combat/): the light of the blows, the guard, the ring of the training ground.
 // How the staff itself moves is in game/modes/staff.js. It reads the state and never changes it.
 
+import { high } from '../heights.js';
+
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k);
 const GUARD = '#a8ecff', GOLD = '#ffe08a';
 
@@ -23,6 +25,14 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
     wheel(e) { if (!shows.play('spinslash', e.pos, { size: e.range / 1.8, up: -0.1, speed: 1.5 })) arc({ p: e.pos, yaw: e.yaw, from: -1, to: 5.4, r: e.range, up: 0.7, life: 0.24, wide: 0.24, color: '#f2fbff' }); bursts.hoop(e.pos, e.range, '#d9e2e8', 0.3); jolt(e.hits ? 0.35 : 0.1); },
   };
   let cuts = 1;
+  const SHOT = { sling: ['#fff0c0', '#ffe08a', 0.06], torch: ['#ffd27a', '#ff7a2a', 0.09], sniper: ['#ffffff', '#8fe8ff', 0.12] };
+  /** Arrows in the air, and the weak spots of whoever is near enough. Heights here are in the world. */
+  function ranged(sim, R, t) {
+    const F = sim.mode.field, me = sim.player.pos, low = (q) => [q[0], q[1] - high(q[0], q[2]), q[2]];
+    for (const a of R.arrows) { const [hot, c, w] = SHOT[a.look] || SHOT.sling, v = Math.hypot(...a.vel) || 1, tail = a.pos.map((x, i) => x - (a.vel[i] / v) * Math.min(a.look === 'sniper' ? 7 : 1.7, Math.hypot(a.pos[0] - a.from[0], a.pos[2] - a.from[2]))), p = low(a.pos), q = low(tail); D.streak('spark', q, p, w * 2, c, 0.8); D.streak('spark', q, p, w * 0.8, hot, 1); if (a.look === 'torch') D.sprite('flame', p[0], p[1], p[2], 0.14, 0.2, '#ffb04a', { age: t, seed: a.id % 9 }); else D.glow(...p, 0.3, c, 0.7); }
+    const far = R.eye.back === 0 ? 70 : 34;
+    for (const f of F.foes) { const d = Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]); if (f.dead || f.under || f.turned || f.far || d > far || (f.asleep && f.def.hides)) continue; const s = R.spotOf(f), seen = !s.back || ((f.pos[0] - me[0]) * Math.sin(f.yaw) + (f.pos[2] - me[2]) * Math.cos(f.yaw)) / (d || 1) > 0.25; if (!seen) continue; const on = R.sight?.f === f && R.sight.crit, q = low(s.at), k = s.r * (on ? 1.25 : 0.85 + 0.12 * Math.sin(t * 5 + f.seed)); D.glow(...q, k * 1.9, on ? '#ffffff' : '#ffd84a', on ? 0.75 : 0.42); D.sprite('flash', ...q, k * 0.8, k * 0.8, on ? '#ffffff' : '#ffe27a', { fade: on ? 1 : 0.65 }); }
+  }
 
   return {
     sync(sim, t, dt) {
@@ -44,6 +54,7 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
         if (M.blow?.def.through) { const s = p.vel, l = Math.hypot(s[0], s[2]) || 1; for (let i = 0; i < 4; i++) { const w = (i - 1.5) * 0.28; D.streak('spark', [x - (s[0] / l) * 1.8 + (s[2] / l) * w, y + 0.6 + (i % 2) * 0.4, z - (s[2] / l) * 1.8 - (s[0] / l) * w], [x + (s[2] / l) * w, y + 0.6 + (i % 2) * 0.4, z - (s[0] / l) * w], 0.12, color(C.def.id), 0.8); } }
         if (M.blow?.falls) D.streak('spark', [x, y + 2.6, z], [x, y + 0.6, z], 0.5, color(C.def.id), 0.5);
       }
+      const R = C?.on && C.type === 'ranged' ? C.way : null; if (R) ranged(sim, R, t);
       const A = mode.arena; if (A) for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, x = A.at[0] + Math.sin(a) * (A.radius + 0.4), z = A.at[1] + Math.cos(a) * (A.radius + 0.4), near = clamp(1 - Math.hypot(x - p.pos[0], z - p.pos[2]) / 9); if (i % 4 === 0) D.draw('chunk', x, 0.14, z, [0.34, 0.6, 0.34], '#b9b2a4', [0, a, 0]); if (near > 0) floor.mark('ring', x, z, 0.5, '#8fe8ff', { strength: 0.5 * near }); }
     },
     onEvent(e, sim) {
@@ -52,6 +63,12 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
       else if (e.what === 'combat' && e.on) { bursts.hoop([me[0], 0, me[2]], 1.6, GOLD, 0.4); bursts.twinkle(at(me, 1), GOLD); }
       else if (e.what === 'guarded') { const q = [p[0] + Math.sin(e.yaw) * 0.9, p[1] + 0.9, p[2] + Math.cos(e.yaw) * 0.9]; flash = 0; sparks(q, e.perfect ? 26 : 9, e.perfect ? '#fff2b0' : GUARD, e.perfect ? 6 : 3.5); if (e.perfect) { shows.play('parry', [q[0], p[1], q[2]], { up: 0.9 }); bursts.hoop([p[0], 0, p[2]], 2.4, '#fff2b0', 0.35); bursts.strong(q); } jolt(e.perfect ? 0.45 : 0.18); }
       else if (e.what === 'guardBroken') { sparks(at(p, 0.9), 24, '#ff9a7a', 5); bursts.hoop([p[0], 0, p[2]], 1.8, '#ff9a7a', 0.4); jolt(0.6); }
+      else if (e.what === 'arrowHit') { const c = SHOT[e.look]?.[1] || '#ffffff'; sparks(p, e.crit ? 16 : 5, e.crit ? '#ffe27a' : c, e.crit ? 5.5 : 3); if (e.crit) { bursts.strong(p); shows.play('hit', [p[0], 0, p[2]], { up: p[1] - 0.6, size: 1, tint: '#ffe27a' }); jolt(0.16); } }
+      else if (e.what === 'arrowStop') { sparks(p, 3, '#e8dcc0', 1.8); if (e.look === 'sniper') bursts.dust(p, 4, 0.5); }
+      else if (e.what === 'arrowBurst') { if (!shows.play('explosion', [p[0], 0, p[2]], { size: (e.radius / 2.8) * 0.9, up: Math.max(0, p[1] - 0.4) })) bursts.spray(8, 'blast', p, 2, 1, () => ({ from: 0.2, to: 0.6, life: 0.4 })); jolt(0.12); }
+      else if (e.what === 'altReady') { bursts.hoop([me[0], 0, me[2]], 1.5, '#ffffff', 0.35); bursts.twinkle(at(me, 1.2), '#ffe27a'); }
+      else if (e.what === 'alt' && e.on && e.id === 'storm') { bursts.hoop([me[0], 0, me[2]], 2.2, '#ff8a2e', 0.4); shows.play('firering', [me[0], 0, me[2]], { size: 0.5 }); }
+      else if (e.what === 'loose') jolt(e.alt && e.item === 'sling' ? 0.5 : e.full ? 0.12 : 0.04);
       else if (e.what === 'trainingUp') { shows.play('heal', p, { size: 1.1 }); bursts.hoop([p[0], 0, p[2]], 2.2, '#a8ffcc', 0.6); }
       else if (e.what === 'steps') { bursts.dust(p, 9, 1); bursts.hoop([p[0], 0, p[2]], 0.6 + e.size * 0.5, '#e8dcc0', 0.35); }
     },

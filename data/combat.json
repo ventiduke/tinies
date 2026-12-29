@@ -8,8 +8,21 @@
       "eye": { "height": 2.05, "side": 0.85, "back": 4.4, "pitch": -0.2, "near": 2.2, "far": 17, "lowest": -1.1, "highest": 0.45, "run": 0.7, "air": 4 },
       "buffer": 0.28, "keep": 0.85, "swinging": 0.35, "turn": 1.15, "reachOut": 1.1, "hover": 1.2,
       "guard": { "arc": 1.35, "most": 50, "regen": 16, "after": 0.9, "perfect": 0.2, "stun": 1.7, "shake": 70, "open": 1.8, "back": 18, "walk": 0.4, "broken": 1.7, "daze": 0.5 }
+    },
+    {
+      "id": "ranged", "name": "Ranged", "line": "The staff is a bow. Aim for the spot that glows: it counts for much more, and hits charge what Shift does.",
+      "keys": [["Hold click", "draw and shoot"], ["Glowing spot", "hits twice as hard"], ["Shift", "when charged"], ["C", "roll"]],
+      "eye": { "height": 1.85, "side": 1.05, "back": 3.3, "pitch": -0.08, "near": 2.2, "far": 60, "lowest": -1.1, "highest": 0.95, "run": 0.2, "air": 7, "fov": 56 },
+      "far": 60, "hand": 1.2, "thick": 0.1, "spot": 0.19, "crit": 2.2, "splash": 0.6, "gain": { "hit": 1, "crit": 3 }, "aloft": [0.5, 3.4], "pace": { "free": 1.15, "draw": 0.7, "alt": 0.4 }
     }
   ],
+  "spots": {
+    "any": { "up": 0.8, "out": 0.4, "r": 0.16 },
+    "dummy": { "up": 0.88, "out": 0.1, "r": 0.13 }, "shard": { "up": 0.6, "out": 0, "r": 0.3 }, "spitter": { "up": 0.85, "out": 0.2, "r": 0.17 }, "howler": { "up": 0.85, "out": 0.3, "r": 0.15 }, "brute": { "up": 0.68, "out": -0.75, "r": 0.17 },
+    "wolf": { "up": 0.9, "out": 1, "r": 0.18 }, "ooze": { "up": 0.62, "out": 0.5, "r": 0.17 }, "oozelet": { "up": 0.6, "out": 0.4, "r": 0.26 }, "flitter": { "up": 0.55, "out": 0.2, "r": 0.2, "lift": 1.05 }, "spinner": { "up": 0.7, "out": -0.5, "r": 0.2 },
+    "burrower": { "up": 0.83, "out": 0.7, "r": 0.11 }, "mimic": { "up": 0.62, "out": 0.7, "r": 0.17 }, "watcher": { "up": 0.85, "out": 0.4, "r": 0.13 }, "nest": { "up": 0.8, "out": 0, "r": 0.12 },
+    "giant": { "up": 0.9, "out": 0.4, "r": 0.09 }, "wyvern": { "up": 0.85, "out": 1.1, "r": 0.11 }, "guardian": { "up": 0.66, "out": -0.6, "r": 0.1 }
+  },
   "staffs": [
     {
       "id": "oak", "type": "melee", "line": "Heavy and slow. Throws them back, and the dive mends you.",
@@ -34,6 +47,18 @@
         "air": { "id": "wheel", "name": "Falling wheel", "time": 0.32, "fall": 14, "at": [0, 0.12], "power": 2.2, "range": 2.4, "arc": 3.2, "knock": 0, "step": 4.5 },
         "rush": { "id": "lunge", "name": "Reap", "time": 0.46, "at": [], "through": 1.5, "power": 4, "range": 1.5, "arc": 3.2, "knock": 0, "step": 7, "over": 0.26 }
       }
+    },
+    {
+      "id": "sling", "type": "ranged", "line": "Draw it all the way, then let go. Shift looks through your own eyes: four shots that go through everybody.",
+      "keys": [["Hold click", "draw, let go to shoot"], ["Glowing spot", "hits twice as hard"], ["Shift", "sharp eye, once charged"], ["C", "roll"]],
+      "bow": { "draw": 0.6, "every": 0.22, "least": 0.35, "power": 1.5, "speed": 46, "drop": 7 },
+      "alt": { "id": "sniper", "name": "Sharp eye", "needs": 9, "seconds": 14, "shots": 4, "every": 0.55, "power": 3, "speed": 170, "drop": 0, "pierce": 9, "look": "sniper", "eye": { "height": 1.5, "side": 0, "back": 0, "pitch": 0, "near": 2, "far": 80, "lowest": -1.1, "highest": 0.95, "run": 0, "air": 16, "fov": 26, "fine": 0.4 } }
+    },
+    {
+      "id": "torch", "type": "ranged", "line": "Quick arrows of fire for as long as you hold. Shift makes every shot three, and they burst.",
+      "keys": [["Hold click", "quick fire arrows"], ["Glowing spot", "hits twice as hard"], ["Shift", "fire storm, once charged"], ["C", "roll"]],
+      "bow": { "draw": 0, "every": 0.23, "power": 0.62, "speed": 27, "drop": 9, "wide": 0.03 },
+      "alt": { "id": "storm", "name": "Fire storm", "needs": 20, "seconds": 4.5, "every": 0.3, "at_once": 3, "power": 0.55, "wide": 0.07, "speed": 25, "drop": 12, "boom": 1.7, "look": "torch" }
     }
   ],
   "training": {

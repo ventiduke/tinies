@@ -58,6 +58,7 @@ export function createMelee(sim, mode, F, C) {
     g.up = up;
   }
 
+  Object.defineProperties(M, { pips: { get: () => ({ n: M.blow ? M.blow.n + 1 : M.count, of: 3, next: M.open > 0 ? 2 : M.blow ? M.blow.n + 1 : M.count, big: true }) } });
   return Object.assign(M, {
     leave() { M.blow = null; M.count = 0; M.left = M.wish = M.open = 0; M.guard.up = false; p.through = false; },
     step(dt, input, now, first) {

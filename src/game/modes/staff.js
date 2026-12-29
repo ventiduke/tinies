@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 import { matt } from '../scenery/kit.js';
-import { itemShape, REACH } from './shapes.js';
+import { surface } from '../heights.js';
+import { BOW, bowShape, itemShape, REACH } from './shapes.js';
 
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k), bump = (k) => Math.sin(clamp(k) * Math.PI);
 
@@ -24,27 +25,28 @@ export function createStaff(traveller) {
   grip.position.set(-0.13, -0.36, 0.075); // the right hand, seen from the shoulder
   j.armR.add(grip); grip.visible = false;
   const tip = new THREE.Vector3(), trail = [];
-  let shown = null;
+  let shown = null, bow = null; const a_ = new THREE.Vector3(), b_ = new THREE.Vector3(), c_ = new THREE.Vector3();
+  const mesh = (id, bent) => { const key = bent ? `${id} bow` : id; if (!meshes[key]) { const m = meshes[key] = new THREE.Mesh(bent ? bowShape(id) : itemShape(id), mat); m.castShadow = true; m.renderOrder = 1; grip.add(m); } return meshes[key]; };
 
   return {
     /** Put an item in the hand, or null for none. */
     hold(id) {
       if (id === shown) return;
-      shown = id; grip.visible = !!id; trail.length = 0;
+      shown = id; bow = null; grip.visible = !!id; trail.length = 0;
       for (const k in meshes) meshes[k].visible = false;
       if (!id) return;
-      if (!meshes[id]) { const m = meshes[id] = new THREE.Mesh(itemShape(id), mat); m.castShadow = true; m.renderOrder = 1; grip.add(m); }
-      meshes[id].visible = true;
+      mesh(id).visible = true;
     },
     /** After the body has its pose: bend the arm to what is being done. `kind` is how the item is used. */
-    pose({ twirl, since, kind, time, glide = false, blow = null, guard = false }) {
-      if (!shown) return;
+    pose({ twirl, since, kind, time, glide = false, blow = null, guard = false, bow: bent = null }) {
+      if (!shown) return; if (!!bent !== !!bow) { mesh(shown, !!bow).visible = false; mesh(shown, !!bent).visible = true; } bow = bent;
       // The staff leans outwards a little and the hand holds it upright, whatever the arm does.
       const arm = j.armR.rotation, body = j.body.rotation;
       let up = -0.62, out = -0.16, turn = 0, tilt = 0.1, spin = 0, flat = 0;
       const swing = kind === 'sweep' ? 0.3 : 0.26, w = since < swing ? since / swing : null;
       let cross = 0;
       if (blow) ({ up = up, out = out, flat = flat, tilt = tilt, cross = cross } = BLOWS[blow.id]?.(blow.k, body, blow) || {});
+      else if (bow) { up = -1.5; out = 0.1; tilt = 0; cross = -0.16; body.y += 0.55; const k = bow.pull; j.armL.rotation.set(-1.45 + 0.1 * k, 0, 0.75 - 0.35 * k); j.elbowL?.rotation.set(-0.5 - 1.25 * k, 0, 0); }
       else if (guard) { up = -1.32; out = 0.42; tilt = 0.2; cross = 1.25; body.y += 0.25; j.body.position.y -= 0.03; j.armL.rotation.set(-1.3, 0, -0.35); j.elbowL?.rotation.set(-0.25, 0, 0); }
       else if (twirl) {
         const k = clamp(twirl.t / twirl.total), rise = Math.min(1, k * 5) * (1 - ease(clamp((k - 0.78) / 0.22))), go = ease(clamp(k / 0.85));
@@ -68,7 +70,14 @@ export function createStaff(traveller) {
     /** The light behind the tip while it moves fast. */
     draw(D, color, dt, busy) {
       if (!shown) return;
-      grip.updateWorldMatrix(true, false); tip.set(0, REACH[shown] || 1, 0).applyMatrix4(grip.matrixWorld);
+      grip.updateWorldMatrix(true, false);
+      if (bow) { // a string of light, and what lies on it
+        const at = (v, y, z) => { v.set(0, y, z).applyMatrix4(grip.matrixWorld); return [v.x, v.y - surface(v.x, v.z), v.z]; }, k = bow.since < 0.09 ? 0 : bow.pull, top = at(a_, BOW.reach * 0.97, -BOW.bend), low = at(b_, -BOW.reach * 0.97, -BOW.bend), nock = at(c_, 0, -BOW.bend - 0.36 * k);
+        for (const end of [top, low]) D.streak('spark', nock, end, 0.03, '#ffffff', 0.75); if (k > 0.12 || bow.pull > 0.12) { const head = at(a_, 0, 0.3 - 0.3 * k); D.streak('spark', nock, head, 0.05 + 0.03 * k, color, 0.4 + 0.6 * k); D.glow(...head, 0.14 + 0.16 * k * k, color, 0.3 + 0.5 * k); if (k >= 1) D.sprite('flash', ...head, 0.16, 0.16, '#ffffff'); }
+        trail.length = 0; return;
+      }
+      tip.set(0, REACH[shown] || 1, 0).applyMatrix4(grip.matrixWorld);
+      tip.y -= surface(tip.x, tip.z); // effects count from the ground
       trail.unshift({ x: tip.x, y: tip.y, z: tip.z, age: 0 });
       for (const q of trail) q.age += dt;
       while (trail.length > 1 && trail[trail.length - 1].age > 0.2) trail.pop();

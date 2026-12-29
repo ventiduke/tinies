@@ -201,11 +201,14 @@ go on as before. For now it works only in the **training ground** (`src/core/tri
 | Type | Staffs | In short |
 |---|---|---|
 | **Melee** (built) | Oak, Sickle | Three blows in a row, the third is heavy. Standing: all around. Out of a jump: from above. With Shift: right through them. C guards; at the last moment it stuns, and the next blow is the heavy one |
-| **Ranged** | Sling, Torch | Over the shoulder. The staff bends into a bow. Weak spots count double and charge what Shift does |
+| **Ranged** (built) | Sling, Torch | Over the shoulder. The staff bends into a bow. Every foe has a weak spot, ringed in gold, that counts more than double and charges what Shift does. C rolls |
 | **Movement** | Rod, Veil | Fighting is moving. A closed path of lightning, or passing through foes to mark them |
 | **Casting** | Horn, Bell | Gather coloured mana from the air, choose a spell from a wheel |
 
 - **Two staffs of one type must not feel alike.** The oak is slow, throws them back, and its dive mends you and your friends. The sickle is quick and all about harm.
+  The sling draws slowly and hits hard, and its Shift is a look through your own eyes with four shots that go through everybody. The torch shoots for as long as one holds,
+  and its Shift makes each shot three that burst.
+- **Weak spots** are in `spots` (`data/combat.json`) for each kind of foe, measured on the drawn body. A brute, a spider and the old guardian have theirs on the back.
 - **A new type** is one file next to `melee.js` that gives `step` (what happens, and what the walk still gets of the keys), `leave`, and `harm` if it can stop a blow;
   then a line in `MAKE` (`combat.js`), its numbers, and what it looks like.
 - **To judge it:** the training ground shows harm in each second. Is it more fun than clicking? Is each of the three third blows used?

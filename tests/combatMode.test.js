@@ -78,3 +78,32 @@ test('melee: a guard holds what comes from the front until it breaks', () => {
 test('melee: a guard at the last moment stuns, and the next blow is the heavy one', () => {
   const w = ground(), f = w.foe('wolf', 1.6); w.run(0.06, { guard: true }); assert.equal(w.F.onHarm({ player: true }, 10, f, f.pos), 0); assert.ok(f.stun > 1); w.run(0.1); w.tap('strike'); assert.equal(w.said('blow').at(-1).heavy, true);
 });
+
+// ---- Ranged -----------------------------------------------------------------------------------------
+/** Turn the look so that the reticle lies on a point. */
+function lookAt(w, at) {
+  const { p, C } = w, h = (q) => w.sim.ground?.heightAt(q[0], q[2]) || 0; for (let i = 0; i < 12; i++) { const E = C.eye, from = [p.pos[0] - Math.cos(p.yaw) * E.side, h(p.pos) + p.pos[1] + E.height, p.pos[2] + Math.sin(p.yaw) * E.side], d = [at[0] - from[0], at[1] - from[1], at[2] - from[2]]; p.yaw = Math.atan2(d[0], d[2]); p.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); }
+}
+const shoot = (w, hold = 0.75) => { w.run(hold, { strike: true }); w.run(0.8); };
+
+test('ranged: an arrow goes where the reticle is, and the weak spot counts for much more', () => {
+  const hit = (where) => { const w = ground({ staff: 'sling' }), f = w.foe('dummy', 12, 1); w.run(0.1); const s = w.C.way.spotOf(f); lookAt(w, where === 'spot' ? s.at : where === 'body' ? [f.pos[0], s.at[1] - 1, f.pos[2]] : [f.pos[0] + 3, s.at[1], f.pos[2]]); w.run(STEP); const hp = f.hp; shoot(w); return { lost: hp - f.hp, crit: w.said('arrowHit')[0]?.crit, charge: w.C.way.charge }; };
+  const body = hit('body'), spot = hit('spot'), past = hit('past'); assert.ok(body.lost > 0 && !body.crit, JSON.stringify(body)); assert.ok(spot.crit && spot.lost > body.lost * 2, JSON.stringify(spot)); assert.equal(past.lost, 0); assert.ok(spot.charge > body.charge && body.charge > 0);
+});
+
+test('ranged: every kind of foe has a weak spot that can be hit, some only from behind', () => {
+  for (const { id } of R.foes) { const S = db.combat.spots[id]; assert.ok(S, id); const w = ground({ staff: 'sling', still: true }), f = w.foe(id, 11); f.hp = f.max = 9999; w.run(0.7); f.yaw = S.out < -0.3 ? 0 : Math.PI; lookAt(w, w.C.way.spotOf(f).at); w.run(STEP); assert.equal(w.C.way.look().f, f, id); assert.ok(w.C.way.look().crit, `${id} can be hit there`); if (S.out < -0.3) { f.yaw = Math.PI; assert.ok(!w.C.way.look().crit, `${id} only from behind`); } }
+});
+
+test('ranged: a short pull is a weak shot', () => {
+  const pull = (s) => { const w = ground({ staff: 'sling' }), f = w.foe('dummy', 7, 0.5); w.run(0.1); lookAt(w, [f.pos[0], w.C.way.spotOf(f).at[1] - 0.9, f.pos[2]]); w.run(STEP); const hp = f.hp; shoot(w, s); return hp - f.hp; }; const weak = pull(0.05), full = pull(0.8); assert.ok(weak > 0 && full > weak * 2.5, `${weak} ${full}`);
+});
+
+test('ranged: charged, Shift is the sharp eye of the sling: a few shots through everybody', () => {
+  const w = ground({ staff: 'sling' }), foes = [6, 9, 12].map((z) => w.foe('dummy', z)); w.run(0.1); w.tap('alt'); assert.ok(!w.C.way.alt, 'not before it is charged'); w.C.way.charge = 99; w.C.way.charge = w.C.way.needs; w.tap('alt'); assert.ok(w.C.way.alt); assert.equal(w.C.eye.back, 0);
+  lookAt(w, w.C.way.spotOf(foes[0]).at.map((v, i) => (i === 1 ? v - 0.7 : v))); w.run(0.2); w.tap('strike', {}, 0.3); assert.ok(foes.every((f) => f.hp < f.max), foes.map((f) => f.hp).join()); for (let i = 0; i < 3; i++) { w.run(0.5); w.tap('strike'); } w.run(0.1); assert.ok(!w.C.way.alt, 'and then it is over');
+});
+
+test('ranged: the torch shoots as long as it is held, sets on fire, and its storm bursts', () => {
+  const w = ground({ staff: 'torch' }), f = w.foe('dummy', 8), g = w.foe('dummy', 8, 1.6); w.run(0.1); lookAt(w, [f.pos[0], w.C.way.spotOf(f).at[1] - 0.7, f.pos[2]]); w.run(2, { strike: true }); assert.ok(w.said('loose').length > 6); assert.ok(f.hp < f.max && f.status.burning); const side = g.hp; w.C.way.charge = w.C.way.needs; w.tap('alt'); w.run(1.5, { strike: true }); assert.ok(w.said('arrowBurst').length > 2); assert.ok(g.hp < side, 'whoever stands next to it as well');
+});

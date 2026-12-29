@@ -394,7 +394,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   let camDist = NEAR.back;
   // The free camera of trips and home swings around the player, follows a little softly, and comes over the shoulder for a throw.
   const strides = createStrides(playerView, db, { D, floor, bursts, shows: trip?.shows || { play: () => false } });
-  let far_ = 0, lens = 60; // how much further back the camera is while running, and how wide it looks
+  let far_ = 0, lens = 60, zoom_ = 60; // how much further back the camera is while running, and how wide it looks
   const boom = { height: NEAR.height, side: 0, back: NEAR.back, at: [0, 0, 0], world: null };
   const thin = (s) => !s.half && s.r < 0.75, thick = (s) => !thin(s); // a trunk may pass between the camera and the player: it turns see-through there
   /** How far one can go from a point before something solid is in the way. Trunks and leaves do not count, but it does not end inside one. */
@@ -435,7 +435,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const aim = sim.aimDirection();
     const rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw);
     // With a rock or a wall behind the player it comes closer at once, and drifts back out afterwards.
-    let eye = sim.eye || NEAR, stand = [p.pos[0], me_, p.pos[2]]; const at_ = stand;
+    const eye_ = sim.eye || NEAR; let eye = eye_, stand = [p.pos[0], me_, p.pos[2]]; const at_ = stand;
     if (p.face != null) {
       const world = sim.mode || sim.yard, snap = boom.world !== world || Math.hypot(p.pos[0] - boom.at[0], p.pos[2] - boom.at[2]) > 14, ease = snap ? 1 : 1 - Math.exp(-9 * dt); boom.world = world;
       const C = db.trip.focus, fast = p.aiming ? 0 : Math.max(0, (Math.hypot(p.vel[0], p.vel[2]) - db.tuning.player.walkSpeed) / (db.tuning.player.sprintSpeed - db.tuning.player.walkSpeed)), foe = sim.focus && !p.aiming ? Math.min(1.4, sim.focus.size / 2.2) : 0;
@@ -456,7 +456,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const cx = focus[0] - aim[0] * dist, cz = focus[2] - aim[2] * dist; camera.position.set(cx, Math.max(0.3 + Math.max(0, high(cx, cz)), focus[1] - aim[1] * dist), cz);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
     // Through the drone: its own place, its own look, and a wider picture.
-    const drone = sim.mode?.drone?.flying ? sim.mode.drone : null; lens += (60 + strides.wide * 7 + Math.min(1, far_) * 3 - lens) * Math.min(1, dt * 8); const wide = drone ? 72 : fixed ? 60 : p.face == null ? 60 : lens;
+    const drone = sim.mode?.drone?.flying ? sim.mode.drone : null; lens += (60 + strides.wide * 7 + Math.min(1, far_) * 3 - lens) * Math.min(1, dt * 8); const wide = drone ? 72 : fixed ? 60 : p.face == null ? 60 : eye_.fov ? (zoom_ += (eye_.fov - zoom_) * Math.min(1, dt * 14)) : (zoom_ = lens);
     if (Math.abs(camera.fov - wide) > 0.01) { camera.fov = wide; camera.updateProjectionMatrix(); }
     if (drone) {
       const cp = Math.cos(drone.pitch); boom.world = null;

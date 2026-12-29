@@ -3,14 +3,17 @@
 // own move on V. Numbers are in data/combat.json. The type decides what the walk still gets to see of the keys.
 
 import { createMelee } from './melee.js';
+import { createRanged } from './ranged.js';
 
-const MAKE = { melee: createMelee };
+const MAKE = { melee: createMelee, ranged: createRanged };
 export const KEYS = ['strike', 'alt', 'guard'];
 
 export function createCombat(sim, mode, F) {
   const B = sim.db.combat, p = sim.player, S = B.staff[mode.kit.staff] || null, T = S && B.type[S.type], held = {};
   const C = {
     on: false, def: S, rule: T, can: !!S && !!MAKE[S.type] && (B.onTrips || !!mode.arena), way: null,
+    /** The keys of this staff, for the screen. */
+    get keys() { return S?.keys || T?.keys || []; },
     get type() { return S?.type || null; },
     get eye() { return C.way?.eye || T.eye; },
     /** Does the body turn along with the look? */
