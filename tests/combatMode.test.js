@@ -107,3 +107,34 @@ test('ranged: charged, Shift is the sharp eye of the sling: a few shots through 
 test('ranged: the torch shoots as long as it is held, sets on fire, and its storm bursts', () => {
   const w = ground({ staff: 'torch' }), f = w.foe('dummy', 8), g = w.foe('dummy', 8, 1.6); w.run(0.1); lookAt(w, [f.pos[0], w.C.way.spotOf(f).at[1] - 0.7, f.pos[2]]); w.run(2, { strike: true }); assert.ok(w.said('loose').length > 6); assert.ok(f.hp < f.max && f.status.burning); const side = g.hp; w.C.way.charge = w.C.way.needs; w.tap('alt'); w.run(1.5, { strike: true }); assert.ok(w.said('arrowBurst').length > 2); assert.ok(g.hp < side, 'whoever stands next to it as well');
 });
+
+// ---- Movement ---------------------------------------------------------------------------------------
+test('movement: a dash goes through somebody and hurts, three in a row and then it waits', () => {
+  const w = ground({ staff: 'rod' }), f = w.foe('dummy', 2.5), z = f.pos[2]; w.tap('strike', {}, 0.18); assert.ok(w.p.pos[2] > z, 'through'); assert.ok(f.hp < f.max); assert.equal(w.said('ranInto').length, 1); w.tap('strike', {}, 0.18); w.tap('strike', {}, 0.18); w.tap('strike', {}, 0.02); assert.equal(w.said('dashed').length, 3); w.run(1.2); w.tap('strike'); assert.equal(w.said('dashed').length, 4);
+});
+
+test('movement: landing on a head hurts, stuns and bounces up again', () => {
+  const w = ground({ staff: 'veil', still: true }), f = w.foe('wolf', 0); f.hp = f.max = 900; w.p.pos[1] = 3; w.p.onGround = false; w.p.vel = [0, -2, 0]; let up = 0; w.run(0.9, () => { up = Math.max(up, w.p.vel[1]); return {}; }); assert.ok(w.said('stomp').length >= 1); assert.ok(up > 5 && f.hp < f.max);
+});
+
+/** Walk along points at a run. */
+function along(w, pts) { for (const [x, z] of pts) for (let i = 0; i < 400; i++) { const dx = x - w.p.pos[0], dz = z - w.p.pos[2], d = Math.hypot(dx, dz); if (d < 0.6) break; w.p.yaw = Math.atan2(dx, dz); w.run(STEP, { forward: 1 }); } }
+
+test('movement: the path of the rod strikes who is inside once it is closed, and nobody outside', () => {
+  const w = ground({ staff: 'rod' }), [x, z] = [w.p.pos[0], w.p.pos[2]], inn = w.foe('dummy', 3, 3), out = w.foe('dummy', 3, -5); w.tap('alt'); assert.ok(w.C.way.chain); along(w, [[x, z + 6], [x + 6, z + 6], [x + 6, z], [x - 1, z]]); w.run(0.2);
+  const c = w.said('circuit'); assert.equal(c.length, 1); assert.equal(c[0].how, 'closed'); assert.equal(c[0].hits, 1); assert.ok(inn.hp < inn.max && inn.stun > 0); assert.equal(out.hp, out.max); assert.ok(w.C.way.cool > 0); w.tap('alt'); assert.ok(!w.C.way.chain, 'it has to rest');
+});
+
+test('movement: a path that is never closed fades, and hurts nobody at the end', () => {
+  const w = ground({ staff: 'rod' }), f = w.foe('dummy', 4, 4); w.tap('alt'); w.run(7, { forward: 0 }); assert.equal(w.said('circuit')[0].how, 'over'); assert.equal(f.hp, f.max);
+});
+
+test('movement: moving into foes charges the veil, and in the phase tags add up', () => {
+  const w = ground({ staff: 'veil', still: true }), a = w.foe('dummy', 3), b = w.foe('dummy', 3, 5); w.tap('alt'); assert.ok(!w.C.way.phase); w.tap('strike', {}, 0.3); assert.ok(w.C.way.charge > 0); w.C.way.charge = 100; w.tap('alt'); assert.ok(w.C.way.phase);
+  const hp = [a.hp, b.hp], pass = (f, n) => { for (let i = 0; i < n; i++) { const s = i % 2 ? -1 : 1; w.p.pos = [f.pos[0], 0, f.pos[2] - 1.6 * s]; w.p.vel = [0, 0, 0]; w.run(0.02); w.p.yaw = s > 0 ? 0 : Math.PI; w.run(0.4, { forward: 1 }); } }; pass(a, 3); pass(b, 1); assert.equal(w.C.way.tags.get(a), 3); assert.equal(w.C.way.tags.get(b), 1);
+  w.sim.hurtPlayer(20); const me = w.p.rt.hp; w.F.striker = null; w.tap('alt'); w.run(1); assert.ok(!w.C.way.phase && me); const lost = [hp[0] - a.hp, hp[1] - b.hp]; assert.ok(lost[1] > 0 && lost[0] > lost[1] * 1.5, lost.join()); assert.equal(w.said('tagBurst')[0].total, 4);
+});
+
+test('movement: nothing touches the player in the phase', () => {
+  const w = ground({ staff: 'veil', who: {} }); for (let i = 0; i < 4; i++) w.foe('shard', 1 + i * 0.5); w.C.way.charge = 100; w.tap('alt'); w.run(4); assert.equal(w.p.rt.hp, w.p.rt.maxHp);
+});

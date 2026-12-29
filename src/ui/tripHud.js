@@ -189,7 +189,7 @@ export function tripWords(e, db, say) {
   else if (e.what === 'trainingUp') say('Up again', 1.2);
   else if (e.what === 'combat') say(e.on ? `Combat mode: ${db.combat.type[e.type].name.toLowerCase()}` : 'Out of combat mode', 1.6);
   else if (e.what === 'altReady') say('Charged. Press Shift', 1.8);
-  else if (e.what === 'altNot') say('Not charged yet. Hits charge it', 1.4);
+  else if (e.what === 'altNot') say(e.why === 'cool' ? 'Not yet, it has to gather' : sim.mode?.combat?.type === 'movement' ? 'Not charged yet. Move through them' : 'Not charged yet. Hits charge it', 1.4);
   else if (e.what === 'guardBroken') say('Your guard is broken', 1.4);
   else if (e.what === 'again') say('The spare core lights up. You get up again', 3);
   else if (['opening', 'chestOpen', 'starTaken'].includes(e.what)) return true;

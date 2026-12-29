@@ -26,7 +26,7 @@ combat mode of its own, tried out in a place made for testing.
    each staff needs its own page and something only a big foe has. `TRIP.md`, "Recipes". B178 to B181.
 2. **The training ground (done).** Different foes, every staff at every level, "nothing hurts you" on or off, up again at once after a fall. From the gate, the Test area, or
    https://ventiduke.github.io/tinies/?train. Leaves the save alone. B182 to B184.
-3. **Combat mode, one type after the other,** first in that zone only: **Melee (done)** (oak, sickle; B185 and B186), **Ranged (done)** (sling, torch; B187 and B188), **Movement** (rod, veil), **Casting** (horn, bell).
+3. **Combat mode, one type after the other,** first in that zone only: **Melee (done)** (oak, sickle; B185 and B186), **Ranged (done)** (sling, torch; B187 and B188), **Movement (done)** (rod, veil; B189 and B190), **Casting** (horn, bell).
    When the designer says it is fun, it goes to trips: one switch in the data.
 
 ## 12. A reason to explore (2026-12-28)

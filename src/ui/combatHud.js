@@ -4,6 +4,8 @@
 import { icon } from './icons.js';
 import { h, setText } from './parts.js';
 
+const clamp = (k) => Math.max(0, Math.min(1, k));
+
 export function createCombatHud({ db, sim, setClass, setVar, when, point }) {
   const pips = h('div', 'cm-pips', h('i'), h('i'), h('i', 'big')), guard = h('div', 'cm-guard', icon('shield'), h('span', '', h('i'))), fill = h('div', 'cm-fill', h('span', '', h('i')), h('kbd', '', 'Shift'), h('b')), keys = h('div', 'cm-keys'), name = h('b'), el = h('div', 'cm', h('div', 'cm-head', name, pips, guard, fill), keys);
   const rate = h('b'), felled = h('b'), falls = h('b'), flags = h('div', 'tr-flags'), mode_ = h('div', 'tr-key', h('kbd', '', 'B'), h('span')), box = h('div', 'tr-box', h('div', 'tr-title', 'Training ground'), h('div', 'tr-nums', h('span', '', rate, 'harm a second'), h('span', '', felled, 'felled'), h('span', '', falls, 'falls')), flags, mode_, h('div', 'tr-key', h('kbd', '', 'N'), h('span', '', 'Staffs, foes and settings')));
@@ -17,15 +19,18 @@ export function createCombatHud({ db, sim, setClass, setVar, when, point }) {
       const e = point(`w${f.id}`, s.at, () => h('div', 'weak')); if (!e) continue; setVar(e, '--s', `${Math.max(11, Math.min(120, (s.r * 2 * zoom) / (d + eye.back))).toFixed(0)}px`); setClass(e, 'on', R.sight?.f === f && R.sight.crit);
     }
   }
+  /** How often each foe has been passed through. */
+  function tags(mode, M) { for (const [f, n] of M.tags) { if (f.dead) continue; const e = point(`v${f.id}`, [f.pos[0], f.size + 0.75, f.pos[2]], () => h('div', 'phase-tag')); if (e) setText(e, String(n)); } }
   return { el, box, update(mode) {
     const C = mode.combat, A = mode.arena, on = C.on, scope = on && C.eye.back === 0 ? 'on' : ''; if (document.body.dataset.scope !== scope) document.body.dataset.scope = scope; const spot = on && C.way.sight?.crit ? 'spot' : on && C.way.sight?.f ? 'foe' : ''; if (document.body.dataset.sight !== spot) document.body.dataset.sight = spot; setClass(el, 'on', on); setClass(box, 'on', !!A); const mark = on ? 'on' : ''; if (document.body.dataset.combat !== mark) document.body.dataset.combat = mark;
     if (on) {
       when(keys, C.def.id, () => C.keys.map(([k, what]) => h('span', '', h('kbd', '', k), what))); setText(name, C.rule.name);
-      const R = C.type === 'ranged' ? C.way : null; setClass(fill, 'off', !R); if (R) { const n = R.alt ? (R.alt.shots < Infinity ? R.alt.shots / C.def.alt.shots : R.alt.left / C.def.alt.seconds) : R.charge / R.needs; setVar(fill, '--k', n.toFixed(3)); setClass(fill, 'ready', !R.alt && n >= 1); setClass(fill, 'runs', !!R.alt); setText(fill.lastChild, R.alt?.shots < Infinity ? `${C.def.alt.name}, ${R.alt.shots} left` : C.def.alt.name); }
-      const M = C.type === 'melee' ? C.way : null; setClass(pips, 'off', !M); setClass(guard, 'off', !M);
-      if (M) { const n = M.blow ? M.blow.n + 1 : M.count; [...pips.children].forEach((e, i) => { setClass(e, 'on', i < n); setClass(e, 'next', i === (M.open > 0 ? 2 : n)); }); setVar(guard, '--k', (M.guard.left / C.rule.guard.most).toFixed(3)); setClass(guard, 'broken', M.guard.broken > 0); setClass(guard, 'up', M.guard.up); }
+      const way = C.way, dots = way.pips, m = way.meter, g = way.guard;
+      setClass(pips, 'off', !dots); if (dots) [...pips.children].forEach((e, i) => { setClass(e, 'big', !!dots.big && i === 2); setClass(e, 'on', i < dots.n); setClass(e, 'next', i === dots.next); setClass(e, 'gone', i >= dots.of); });
+      setClass(fill, 'off', !m); if (m) { setVar(fill, '--k', clamp(m.k).toFixed(3)); setClass(fill, 'ready', m.ready); setClass(fill, 'runs', m.runs); setText(fill.lastChild, m.name); }
+      setClass(guard, 'off', !g); if (g) { setVar(guard, '--k', (g.left / C.rule.guard.most).toFixed(3)); setClass(guard, 'broken', g.broken > 0); setClass(guard, 'up', g.up); }
     }
-    if (on && C.type === 'ranged') spots(mode, C.way);
+    if (on && C.type === 'ranged') spots(mode, C.way); if (on && C.way.phase) tags(mode, C.way); const veil = on && C.way.phase ? 'on' : ''; if (document.body.dataset.phase !== veil) document.body.dataset.phase = veil;
     if (A) {
       setText(rate, String(Math.round(A.rate))); setText(felled, String(A.felled)); setText(falls, String(A.falls)); const s = A.set;
       when(flags, `${s.immune}${s.still}`, () => [s.immune ? h('span', '', icon('shield'), 'Nothing hurts you') : null, s.still ? h('span', '', icon('stun'), 'They stand still') : null]);

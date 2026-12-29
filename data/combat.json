@@ -14,6 +14,13 @@
       "keys": [["Hold click", "draw and shoot"], ["Glowing spot", "hits twice as hard"], ["Shift", "when charged"], ["C", "roll"]],
       "eye": { "height": 1.85, "side": 1.05, "back": 3.3, "pitch": -0.08, "near": 2.2, "far": 60, "lowest": -1.1, "highest": 0.95, "run": 0.2, "air": 7, "fov": 56 },
       "far": 60, "hand": 1.2, "thick": 0.1, "spot": 0.19, "crit": 2.2, "splash": 0.6, "gain": { "hit": 1, "crit": 3 }, "aloft": [0.5, 3.4], "pace": { "free": 1.15, "draw": 0.7, "alt": 0.4 }
+    },
+    {
+      "id": "movement", "name": "Movement", "line": "The way you move is the attack. Dash through them, jump on their heads, never stand still.",
+      "keys": [["Click", "dash through them"], ["Space", "land on somebody"], ["C", "roll"]],
+      "eye": { "height": 2.35, "side": 0.35, "back": 6.2, "pitch": -0.3, "near": 2.2, "far": 17, "lowest": -1.2, "highest": 0.45, "run": 1, "air": 4, "fov": 66 },
+      "swift": 1.12, "dash": { "count": 3, "every": 0.95, "seconds": 0.17, "way": 4.6, "reach": 0.5, "power": 0.75, "stun": 0.5, "knock": 0 },
+      "roll": { "power": 0.4, "stun": 0.8, "knock": 5 }, "stomp": { "power": 1.3, "stun": 0.9, "up": 8.6, "radius": 1.4 }
     }
   ],
   "spots": {
@@ -59,6 +66,18 @@
       "keys": [["Hold click", "quick fire arrows"], ["Glowing spot", "hits twice as hard"], ["Shift", "fire storm, once charged"], ["C", "roll"]],
       "bow": { "draw": 0, "every": 0.23, "power": 0.62, "speed": 27, "drop": 9, "wide": 0.03 },
       "alt": { "id": "storm", "name": "Fire storm", "needs": 20, "seconds": 4.5, "every": 0.3, "at_once": 3, "power": 0.55, "wide": 0.07, "speed": 25, "drop": 12, "boom": 1.7, "look": "torch" }
+    },
+    {
+      "id": "rod", "type": "movement", "line": "Shift leaves a path of lightning behind you. Run a loop, close it, and everybody inside is struck.",
+      "keys": [["Click", "dash through them"], ["Space", "land on somebody"], ["Shift", "start a path, then close the loop"], ["C", "roll"]],
+      "power": 0.8,
+      "alt": { "id": "chain", "name": "Lightning path", "seconds": 6, "gap": 0.45, "least": 7, "longest": 80, "close": 0.8, "edge": 0.5, "power": 3.2, "more": 0.25, "stun": 1.4, "snap": 0.9, "touch": 0.18, "every": 0.4, "cool": { "closed": 4.5, "open": 3 } }
+    },
+    {
+      "id": "veil", "type": "movement", "line": "Moving into them fills the meter. Then Shift: nothing touches you, every pass tags them, and at the end all tags go off.",
+      "keys": [["Click", "dash through them"], ["Space", "land on somebody"], ["Shift", "phase, once charged"], ["C", "roll"]],
+      "power": 1.1,
+      "alt": { "id": "phase", "name": "Phase", "needs": 100, "dash": 11, "roll": 9, "stomp": 17, "seconds": 6, "swift": 1.2, "most": 9, "own": 1.1, "all": 0.35, "cool": { "closed": 1, "open": 1 } }
     }
   ],
   "training": {

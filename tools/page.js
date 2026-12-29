@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt,brews] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt,brews,combat,staffs] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -97,6 +97,16 @@ async function combat() {
   await p.evaluate(() => { const R = tinies.sim.mode.combat.way; R.charge = R.needs; }); await key(p, 'ShiftLeft'); await until(p, 'charged, Shift is the sharp eye', () => tinies.sim.mode.combat.way.alt && document.body.dataset.scope === 'on'); await p.waitForTimeout(600); await shot(p, 'combat-scope');
   await p.evaluate(() => { tinies.sim.mode.combat.way.alt.shots = 1; globalThis.was = f.hp; }); await key(p, 'KeyF'); await until(p, 'its last shot, and the look is back', () => f.hp < was && !tinies.sim.mode.combat.way.alt && !document.body.dataset.scope); await p.evaluate(() => tinies.game.goHome());
   await until(p, 'nothing of it is in the save', (b) => JSON.stringify([tinies.camp, localStorage.getItem('tinies.trip.v1')]) === b, before); await p.context().close();
+}
+
+/** The staffs that move and the staffs that cast, in the training ground. */
+async function staffs() {
+  const p = await open('?train&fresh&seed=1'); await p.waitForFunction(() => globalThis.tinies?.trainView?.open && tinies.view.foesReady(), null, { timeout: 60000 }); await p.evaluate(() => tinies.trainView.hide());
+  // Movement: a loop of lightning round somebody, and tags in the phase.
+  const out = async (staff) => { await p.evaluate((staff) => tinies.game.train({ staff, level: 1, time: 'day', immune: true, still: true, again: false, who: { dummy: 1 } }), staff); await p.waitForFunction((staff) => tinies.sim.mode?.kit.staff === staff && tinies.sim.player.onGround, staff); if (!(await p.evaluate(() => tinies.sim.mode.combat.on))) await key(p, 'KeyB'); await p.evaluate(() => { globalThis.f = tinies.sim.mode.field.foes[0]; f.pos = [33, 0, -2]; tinies.sim.player.pos = [30, 0, -5]; }); };
+  const run = (pts, end) => p.evaluate(([pts, end]) => { const { sim, input } = tinies, q = sim.player; let i = 0; (function go() { const M = sim.mode?.combat?.way; if (!M || (end === 'chain' ? !M.chain : !M.phase) || !pts[i]) return; const d = Math.hypot(pts[i][0] - q.pos[0], pts[i][1] - q.pos[2]); if (d < 1) i += 1; else input.state.yaw = Math.atan2(pts[i][0] - q.pos[0], pts[i][1] - q.pos[2]); requestAnimationFrame(go); })(); }, [pts, end]);
+  await out('rod'); await p.keyboard.down('KeyW'); await key(p, 'ShiftLeft'); await run([[30, 2], [36, 2], [36, -5], [28, -5]], 'chain'); await p.waitForFunction(() => tinies.sim.mode.combat.way.chain?.long > 8); await shot(p, 'combat-path'); await until(p, 'a closed loop strikes who is inside', () => !tinies.sim.mode.combat.way.chain && f.max - f.hp > 30); await p.keyboard.up('KeyW');
+  await out('veil'); await p.evaluate(() => { tinies.sim.mode.combat.way.charge = 100; }); await key(p, 'ShiftLeft'); await until(p, 'the phase begins, and it shows', () => tinies.sim.mode.combat.way.phase && document.body.dataset.phase === 'on'); await p.keyboard.down('KeyW'); await run([[33, -2], [35, 0], [33, -2], [31, -4]], 'phase'); await until(p, 'passing through somebody tags them', () => Number(document.querySelector('.phase-tag')?.textContent) >= 1); await shot(p, 'combat-phase'); await p.evaluate(() => { globalThis.was = f.hp; }); await p.keyboard.up('KeyW'); await key(p, 'ShiftLeft'); await until(p, 'and the tags go off at the end', () => f.hp < was && !document.body.dataset.phase);
 }
 
 async function builds() {
@@ -309,7 +319,7 @@ async function sounds() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, combat, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, staffs, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, combat, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);
