@@ -30,6 +30,7 @@ import { drawStatus } from './effects/statuses.js';
 import { createPortraits } from './portraits.js';
 import { createFieldView } from './modes/fieldView.js';
 import { createStaff } from './modes/staff.js';
+import { gustOf, hoodOf, turnCamera } from './modes/turnPose.js';
 import { createTripView } from './trip/tripView.js';
 import { wearForm, moveWears } from './creatures/forms.js';
 
@@ -411,6 +412,9 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     return far;
   }
 
+  /** The rules count in steps; the camera wants it even. */
+  const turn_ = { of: 0, t: 0, to: false }; let turnedBy = null;
+  function smoothTurn(T, dt) { if (!T) { turnedBy = null; return null; } if (turnedBy !== T) { turnedBy = T; turn_.t = T.t; } turn_.t += dt; if (Math.abs(turn_.t - T.t) > 0.05) turn_.t = T.t; turn_.to = T.to; turn_.of = T.of; return turn_; }
   let struck = 0; // seconds the player still flashes red
   function render(dt, { charge = null, throwing = null, fixed = null, ring = null, reach = 0 } = {}) {
     quality?.frame(dt);
@@ -426,11 +430,12 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : struck > 0 ? 0xc02a14 : 0x000000); struck = Math.max(0, struck - dt);
-    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash && p.dash.kind !== 'blow' ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, ...sackState(db, sim) });
+    const turning = smoothTurn(sim.mode?.combat?.turning, dt);
+    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash && p.dash.kind !== 'blow' ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, hood: hoodOf(turning, !!sim.mode?.combat?.on), gust: gustOf(turning), ...sackState(db, sim) });
     strides.sync(p, time, dt);
     const F = sim.mode?.field, item = F && !sim.mode.line ? sim.mode.item || sim.mode.def.item : null; // the line needs both hands free
     staff.hold(item);
-    if (item) staff.pose({ twirl: F.twirl, since: F.sinceAttack, kind: db.modes.item[item].kind, time, glide: p.gliding, ...sim.mode.combat?.way?.pose?.() });
+    if (item) staff.pose({ twirl: F.twirl, since: F.sinceAttack, kind: db.modes.item[item].kind, time, glide: p.gliding, ...(turning ? { turning, type: sim.mode.combat.type } : sim.mode.combat?.on ? sim.mode.combat.way?.pose?.() : null) });
 
     // The camera looks exactly along the aim, so the reticle is the aim. In the test modes the body looks that way too.
     const aim = sim.aimDirection();
@@ -456,8 +461,14 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     if (dist < 1.4 && !fixed) playerView.visible = false; // too close to see past
     const cx = focus[0] - aim[0] * dist, cz = focus[2] - aim[2] * dist; camera.position.set(cx, Math.max(0.3 + Math.max(0, high(cx, cz)), focus[1] - aim[1] * dist), cz);
     camera.lookAt(camera.position.x + aim[0], camera.position.y + aim[1], camera.position.z + aim[2]);
+    // Getting ready for a fight: once round the player, and home again (modes/turnPose.js).
+    const ride = turning && !fixed ? turnCamera(turning) : null;
+    if (ride) {
+      const y = p.yaw + Math.PI - ride.turn, mid = [stand[0], stand[1] + ride.look, stand[2]], up = (ride.height - ride.look) / ride.back, out = [Math.sin(y), up, Math.cos(y)], free = Math.min(ride.back, Math.max(1.3, clearFor(mid, out, ride.back) - 0.1)), at = [mid[0] + out[0] * free, mid[1] + up * free, mid[2] + out[2] * free];
+      at[1] = Math.max(at[1], high(at[0], at[2]) + 0.25); playerView.visible = p.state === 'active'; tmp.set(...mid); const ahead = camera.position.clone().add(new THREE.Vector3(...aim).multiplyScalar(ride.back + 1)); tmp.lerpVectors(ahead, tmp, ride.w); camera.position.lerp(new THREE.Vector3(...at), ride.w); camera.lookAt(tmp);
+    }
     // Through the drone: its own place, its own look, and a wider picture.
-    const drone = sim.mode?.drone?.flying ? sim.mode.drone : null; lens += (60 + strides.wide * 7 + Math.min(1, far_) * 3 - lens) * Math.min(1, dt * 8); const wide = drone ? 72 : fixed ? 60 : p.face == null ? 60 : eye_.fov ? (zoom_ += (eye_.fov - zoom_) * Math.min(1, dt * 14)) : (zoom_ = lens);
+    const drone = sim.mode?.drone?.flying ? sim.mode.drone : null; lens += (60 + strides.wide * 7 + Math.min(1, far_) * 3 - lens) * Math.min(1, dt * 8); const wide = drone ? 72 : fixed ? 60 : ride ? (zoom_ = ride.fov) : p.face == null ? 60 : eye_.fov ? (zoom_ += (eye_.fov - zoom_) * Math.min(1, dt * 14)) : (zoom_ = lens);
     if (Math.abs(camera.fov - wide) > 0.01) { camera.fov = wide; camera.updateProjectionMatrix(); }
     if (drone) {
       const cp = Math.cos(drone.pitch); boom.world = null;
@@ -490,7 +501,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     tmp.multiplyScalar(fixed ? 10 : 11).add(fixed ? camera.position : shared.focus.value); air.follow(camera, tmp.setY(Math.max(0, high(tmp.x, tmp.z))), time);
     syncAgents(time, dt);
     field?.sync(sim, time, dt); trip?.sync(sim, time, dt);
-    if (item) staff.draw(D, F.twirl ? F.orderOf(F.twirl.id)?.color || '#ffffff' : db.modes.item[item].color, dt, !!F.twirl || F.sinceAttack < 0.3);
+    if (item) staff.draw(D, F.twirl ? F.orderOf(F.twirl.id)?.color || '#ffffff' : db.modes.item[item].color, dt, !!F.twirl || !!turning || F.sinceAttack < 0.3);
     syncPlayerMarks(time, dt);
     syncWarnings(time);
     syncShots(time, dt);

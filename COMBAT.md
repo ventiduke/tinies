@@ -205,6 +205,9 @@ go on as before. For now it works only in the **training ground** (`src/core/tri
 | **Movement** (built) | Rod, Veil | Fighting is moving: always at a run, three dashes that go through them, a landing on a head that bounces off again, C rolls. Shift: a path of lightning to close, or the phase |
 | **Casting** (built) | Horn, Bell | Coloured mana floats about: draw it in with the staff, out of foes as well. Holding Shift opens the wheel of spells and nearly stops time, a short press casts the last one again. C rolls |
 
+- **Getting ready is a moment of its own** (`turn` in `data/combat.json`, `src/game/modes/turnPose.js`): 2.4 seconds in, 2.1 out. The camera goes once round the player, the left hand throws the hood
+  back (the robot on the wheel lifts its upper tyre), the staff shows what it is, and at the end a wave of air pushes the small foes back. Nobody can hurt the player on the way in, but on the way out they can.
+  The hood stays off for as long as combat mode is on. A new type gets its own few lines in `SHOW`.
 - **Two staffs of one type must not feel alike.** The oak is slow, throws them back, and its dive mends you and your friends. The sickle is quick and all about harm.
   The sling draws slowly and hits hard, and its Shift is a look through your own eyes with four shots that go through everybody. The torch shoots for as long as one holds,
   but only close by (`reach`) and wide on the move (`sway`, the ring round the reticle), and its Shift is a short stream of flame at everybody just ahead. The rod is about where one runs: whoever is inside the loop is struck, the more inside the harder.

@@ -150,7 +150,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     update({ turn = null, slot = 0, quiet = false } = {}) {
       const mode = sim.mode; el.hidden = !mode || quiet;
       if (mode !== shown) {
-        shown = mode; document.body.dataset.rules = mode ? mode.id : ''; document.body.dataset.training = mode?.arena ? 'on' : ''; document.body.dataset.combat = document.body.dataset.scope = document.body.dataset.sight = document.body.dataset.phase = document.body.dataset.wheel = ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
+        shown = mode; document.body.dataset.rules = mode ? mode.id : ''; document.body.dataset.training = mode?.arena ? 'on' : ''; document.body.dataset.combat = document.body.dataset.scope = document.body.dataset.sight = document.body.dataset.phase = document.body.dataset.wheel = document.body.dataset.turning = ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
         for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
         if (mode) { parts.update = LAYOUT[mode.id](); parts.tagged = parts.update.tagged; keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu'], ...(mode.id === 'trip' ? [['H', 'keys']] : [])].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
       }

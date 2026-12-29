@@ -1,6 +1,7 @@
 {
   "about": "Combat mode (B): what the player does with a staff in a fight, a different way for each type of staff. Rules in src/core/trip/combat/. `onTrips` is the one switch that lets it into real trips; until then it lives in the training ground. `power` is a share of what the staff strikes with (data/builds.json), times are seconds, distances metres.",
   "onTrips": false,
+  "turn": { "in": 2.4, "out": 2.1, "lands": 0.76, "radius": 4.5, "push": 7, "stun": 0.7 },
   "types": [
     {
       "id": "melee", "name": "Melee", "line": "Three blows in a row. The third is heavy, and how you do it is up to you.",

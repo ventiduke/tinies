@@ -187,7 +187,6 @@ export function tripWords(e, db, say) {
   else if (e.what === 'starGone') say('The star has gone out', 2);
   else if (e.what === 'chestHeard') say('Somebody heard that', 1.6);
   else if (e.what === 'trainingUp') say('Up again', 1.2);
-  else if (e.what === 'combat') say(e.on ? `Combat mode: ${db.combat.type[e.type].name.toLowerCase()}` : 'Out of combat mode', 1.6);
   else if (e.what === 'spellNot') say(`Not enough mana: ${e.less.join(' and ')} is missing`, 1.5);
   else if (e.what === 'altReady') say('Charged. Press Shift', 1.8);
   else if (e.what === 'altNot') say(e.why === 'cool' ? 'Not yet, it has to gather' : sim.mode?.combat?.type === 'movement' ? 'Not charged yet. Move through them' : 'Not charged yet. Hits charge it', 1.4);

@@ -69,9 +69,9 @@ export function createPlayerMotion({ kind, joints: j, how = {}, cape = null }) {
 
   return {
     act(name) { if (name in did) did[name] = 0; },
-    /** `s`: { time, dt, vel, up (metres off the ground), yaw, charge (0 to 1 or null), load (0 to 1), upset (0 to 1), hurt (seconds since), dash, glide, sneak } */
+    /** `s`: { time, dt, vel, up (metres off the ground), yaw, charge (0 to 1 or null), load (0 to 1), upset (0 to 1), hurt (seconds since), dash, glide, sneak, hood (0 on to 1 thrown back), gust (wind from ahead) } */
     pose(s) {
-      const dt = Math.min(0.05, s.dt), t = s.time, speed = Math.hypot(s.vel[0], s.vel[2]);
+      const dt = Math.min(0.05, s.dt), t = s.time, bare = s.hood || 0, speed = Math.hypot(s.vel[0], s.vel[2]);
       for (const k in did) did[k] += dt;
       pace += ((speed > 0.4 ? clamp(speed / 6) : 0) - pace) * Math.min(1, dt * 9);
       // Its speed as it sees it: +X to its left, +Z ahead.
@@ -113,7 +113,9 @@ export function createPlayerMotion({ kind, joints: j, how = {}, cape = null }) {
         const shut = 1 - blink(t, 4.1), squint = Math.max(hurt, low * 0.4, wind * 0.3);
         j.visor.rotation.x = Math.max(shut * 0.85, squint * 0.55) - air * 0.22 + Math.sin(t * 0.8) * 0.02; lenses[0].scale.y = 1 - shut * 0.25;
         // The hood is loose: it stays behind when the head turns, and the wind of driving pushes it back.
-        j.hood.rotation.set(-j.head.rotation.x * 0.5 - pace * 0.05 + swingX.at * 0.3 + Math.sin(t * 5.3) * 0.008 * pace, -j.head.rotation.y * 0.45, -j.head.rotation.z * 0.5 + swingZ.at * 0.2);
+        j.hood.rotation.set(-j.head.rotation.x * 0.5 - pace * 0.05 + swingX.at * 0.3 + Math.sin(t * 5.3) * 0.008 * pace - bare * 1.75, -j.head.rotation.y * 0.45, -j.head.rotation.z * 0.5 + swingZ.at * 0.2); j.hood.scale.set(1 - bare * 0.06, 1 - bare * 0.3, 1 - bare * 0.5);
+      } else if (j.hood) { // the hood of the one on the ball: thrown back it lies in folds on the bedroll
+        j.hood.rotation.set(-bare * 1.72 + swingX.at * 0.25 * bare, 0, 0); j.hood.scale.set(1 - bare * 0.08, 1 - bare * 0.3, 1 - bare * 0.52);
       }
       if (j.lid) {
         eyes.forEach((bone, i) => {
@@ -122,7 +124,7 @@ export function createPlayerMotion({ kind, joints: j, how = {}, cape = null }) {
           lenses[i].scale.y = hurt > 0.2 ? 0.25 : Math.max(0.06, blink(t + i * 0.09 + (i > 1 ? i * 0.8 : 0), 4.1));
         });
         // The upper tyre is the lid of it all: it jumps with a fright and flaps on landing.
-        j.lid.rotation.x = -hurt * 0.3 - air * 0.16 + Math.max(-0.14, Math.min(0.06, rod.v * 0.05)) + breath * 0.008 + low * 0.03; j.lid.rotation.z = swingZ.at * 0.12;
+        j.lid.rotation.x = -hurt * 0.3 - air * 0.16 + Math.max(-0.14, Math.min(0.06, rod.v * 0.05)) + breath * 0.008 + low * 0.03 - bare * 0.62; j.lid.rotation.z = swingZ.at * 0.12;
       }
 
       // The arms trail behind when it is fast, swing forward when it brakes, and go up in the air.
@@ -153,7 +155,7 @@ export function createPlayerMotion({ kind, joints: j, how = {}, cape = null }) {
       if (j.tank) j.tank.rotation.set(Math.max(-0.02, swingX.at * 0.3), 0, swingZ.at * 0.25 + s.upset * Math.sin(t * 27) * 0.012);
       if (j.tail) j.tail.rotation.set(Math.min(0.03, -swingX.at * 0.8 - pace * 0.02 + Math.sin(t * 1.9) * 0.012), 0, swingZ.at * 0.5 + Math.sin(t * 1.3) * 0.015);
       for (const [name, s_] of [['antL', 1], ['antR', -1]]) j[name]?.rotation.set(-swingX.at * (kind === 'wheel' ? 0.9 : 0.25) - pace * 0.05, 0, swingZ.at * (kind === 'wheel' ? 0.9 : 0.25) + s_ * Math.sin(t * 2.7) * 0.015);
-      if (cape) { j.tilt.updateMatrix(); j.hips.updateMatrix(); j.body.updateMatrix(); cape.pose(dt, t, [side, ahead], turned, [j.tilt, j.hips]); }
+      if (cape) { j.tilt.updateMatrix(); j.hips.updateMatrix(); j.body.updateMatrix(); cape.pose(dt, t, [side, ahead + (s.gust || 0)], turned, [j.tilt, j.hips]); }
     },
   };
 }

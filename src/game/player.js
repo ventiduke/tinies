@@ -19,6 +19,7 @@ const BODY = [0, 0.68, 0], body = K.joint('body', BODY, hips), head = K.joint('h
 const arms = [1, -1].map((s) => K.joint(s > 0 ? 'armL' : 'armR', [s * 0.265, 0.985, 0.005], body));
 const elbows = [1, -1].map((s, n) => K.joint(s > 0 ? 'elbowL' : 'elbowR', [s * 0.35, 0.845, 0.02], arms[n]));
 const eyes = [1, -1].map((s) => K.joint(s > 0 ? 'eyeL' : 'eyeR', [s * 0.112, 1.405, 0.21], head));
+const cowl = K.joint('hood', [0, 1.13, -0.13], head);
 const sack = K.joint('sack', [0, 1.05, -0.2], body), net = K.joint('net', [-0.395, 0.61, 0.08], arms[1]);
 const LUMPS = [[0.14, 1.0, -0.365], [-0.145, 0.95, -0.365], [0, 1.0, -0.365]], lumps = LUMPS.map((at, i) => K.joint(`lump${i}`, at, sack));
 
@@ -152,17 +153,17 @@ const smile = [-0.048, -0.024, 0, 0.024, 0.048].map((x) => v(x, 1.283 + x * x * 
     const a = -(i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(Math.abs(c) ** 2.7 + Math.abs(s) ** 2.7, 1 / 2.7), mid = (lo + hi) / 2, high = (hi - lo) / 2, y = mid + c * q * (high - k) + peak * Math.max(0, 1 - Math.abs(s) * 2.2) * (c > 0 ? 1 : zt > 0.15 ? -0.6 : 0), f = (y - lo) / (hi - lo);
     return v(s * q * (w - k) * (low + (1 - low) * Math.sin(Math.min(1, Math.max(0, f) * 2.4) * 1.57)), y, zb + (zt - zb) * f);
   });
-  const hood = sheet((u, w) => { const k = w * 5, r = Math.min(4, Math.floor(k)), f = k - r, i = Math.round(u * n); const a = hoop(R[r])[i], b = hoop(R[r + 1])[i]; return a.lerp(b, f); }, n, 5, head, { id: 64, inside: 0, vary: 0.2 });
-  const tip = v(0, 1.44, -0.42), last = hoop(R[5]); for (let i = 0; i < n; i++) K.facet([last[i], tip, last[i + 1]], shade(BLACK, (speck(65, i) - 0.5) * 0.18), head);
+  const hood = sheet((u, w) => { const k = w * 5, r = Math.min(4, Math.floor(k)), f = k - r, i = Math.round(u * n); const a = hoop(R[r])[i], b = hoop(R[r + 1])[i]; return a.lerp(b, f); }, n, 5, cowl, { id: 64, inside: 0, vary: 0.2 });
+  const tip = v(0, 1.44, -0.42), last = hoop(R[5]); for (let i = 0; i < n; i++) K.facet([last[i], tip, last[i + 1]], shade(BLACK, (speck(65, i) - 0.5) * 0.18), cowl);
   // The lining, and the thickness of the rim.
   const rim = hoop(R[0]), inner = [hoop(R[0], 0.016), hoop([0.2, 0.2, 0.26, 1.105, 1.655, 0.03]), hoop([0.05, 0.05, 0.28, 1.105, 1.655, 0.03]), hoop([-0.1, -0.08, 0.25, 1.13, 1.59, 0.02])], back = v(0, 1.42, -0.17);
   for (let i = 0; i < n; i++) {
-    K.facet([rim[i + 1], inner[0][i + 1], inner[0][i], rim[i]], shade(BLACK, 0.06), head);
-    K.facet([inner[3][i + 1], back, inner[3][i]], shade(DEEP, -0.55), head);
-    for (let r = 0; r < 3; r++) K.lit(0.12, () => K.facet([inner[r][i + 1], inner[r + 1][i + 1], inner[r + 1][i], inner[r][i]], shade(r ? DEEP : PINK, (speck(66, r, i) - 0.5) * 0.16 - r * 0.2), head));
+    K.facet([rim[i + 1], inner[0][i + 1], inner[0][i], rim[i]], shade(BLACK, 0.06), cowl);
+    K.facet([inner[3][i + 1], back, inner[3][i]], shade(DEEP, -0.55), cowl);
+    for (let r = 0; r < 3; r++) K.lit(0.12, () => K.facet([inner[r][i + 1], inner[r + 1][i + 1], inner[r + 1][i], inner[r][i]], shade(r ? DEEP : PINK, (speck(66, r, i) - 0.5) * 0.16 - r * 0.2), cowl));
   }
-  for (let i = 0; i < 36; i++) { const u = (i + 0.5) / 36; if (Math.abs(u - 0.5) > 0.06) dash(hood(u, 0.12), head, 0.017); }
-  sewn(hood, 0.9, 0.4, 0.052, 0.12, PURPLE, head, 67); sewn(hood, 0.13, 0.27, 0.04, 0.08, PINK, head, 68); sewn(hood, 0.75, 0.38, 0.035, 0.1, PINK, head, 69); sewn(hood, 0.1, 0.74, 0.055, 0.1, PURPLE, head, 70); sewn(hood, 0.84, 0.8, 0.05, 0.075, PINK, head, 71);
+  for (let i = 0; i < 36; i++) { const u = (i + 0.5) / 36; if (Math.abs(u - 0.5) > 0.06) dash(hood(u, 0.12), cowl, 0.017); }
+  sewn(hood, 0.9, 0.4, 0.052, 0.12, PURPLE, cowl, 67); sewn(hood, 0.13, 0.27, 0.04, 0.08, PINK, cowl, 68); sewn(hood, 0.75, 0.38, 0.035, 0.1, PINK, cowl, 69); sewn(hood, 0.1, 0.74, 0.055, 0.1, PURPLE, cowl, 70); sewn(hood, 0.84, 0.8, 0.05, 0.075, PINK, cowl, 71);
 }
 
 // ---- Arms: open struts, gold joints, a claw of a hand ---------------------------------------------------

@@ -13,18 +13,28 @@ export const KEYS = ['strike', 'alt', 'guard'];
 export function createCombat(sim, mode, F) {
   const B = sim.db.combat, p = sim.player, S = B.staff[mode.kit.staff] || null, T = S && B.type[S.type], held = {};
   const C = {
-    on: false, def: S, rule: T, can: !!S && !!MAKE[S.type] && (B.onTrips || !!mode.arena), way: null,
+    on: false, turning: null, def: S, rule: T, can: !!S && !!MAKE[S.type] && (B.onTrips || !!mode.arena), way: null,
     /** The keys of this staff, for the screen. */
     get keys() { return S?.keys || T?.keys || []; },
     get type() { return S?.type || null; },
     get eye() { return C.way?.eye || T.eye; },
     /** Does the body turn along with the look? */
-    get aims() { return C.on && !!C.way.aims; },
-    /** Into combat mode or out of it. */
-    toggle(on = !C.on) { if (!C.can || on === C.on || mode.drone.flying) return C.on; C.on = on; if (on) { p.sneak = false; for (const k of KEYS) held[k] = true; } C.way.leave(); F.say('combat', { on, type: S.type }); return C.on; },
+    get aims() { return C.turning ? C.on : C.on && !!C.way.aims; },
+    /** Into combat mode or out of it. It takes a moment (`turning`: { to, t, of }), unless `now`. */
+    toggle(on = !C.on, now = false) {
+      if (!C.can || on === C.on || mode.drone.flying || (C.turning && !now)) return C.on;
+      C.on = on; if (on) { p.sneak = false; for (const k of KEYS) held[k] = true; } C.way.leave(); C.turning = now ? null : { to: on, t: 0, of: on ? B.turn.in : B.turn.out }; if (C.turning) { p.dash = null; p.aiming = false; }
+      F.say('combat', { on, way: S.type, item: S.id, now }); return C.on;
+    },
+    /** While the player gets ready: nobody can hurt them, and near the end a wave of air pushes the small ones away. */
+    turn(dt) {
+      const T = C.turning, W = B.turn; T.t += dt; if (p.state !== 'active') { C.turning = null; return; } if (T.to) p.safe = Math.max(p.safe || 0, 0.1);
+      if (T.to && !T.landed && T.t >= W.lands * T.of) { T.landed = true; for (const f of F.foes) { const d = flat(f.pos, p.pos) - f.radius; if (!open(f) || d > W.radius) continue; if (f.def.big) continue; f.stun = Math.max(f.stun || 0, W.stun); if (f.def.heavy || f.def.still) continue; const l = flat(f.pos, p.pos) || 1; for (const i of [0, 2]) f.vel[i] += ((f.pos[i] - p.pos[i]) / l) * W.push; } F.say('turnLands', { pos: p.pos.slice(), radius: W.radius, way: S.type, item: S.id }); }
+      if (T.t >= T.of) { C.turning = null; F.say('turned', { on: T.to }); }
+    },
     /** One step, before the player moves. Takes what is pressed and gives back what is left of it for the walk. */
     step(dt, input) {
-      if (!C.on) return input;
+      if (C.turning) { C.turn(dt); for (const k of KEYS) held[k] = true; return { yaw: input.yaw, pitch: input.pitch }; } if (!C.on) return input;
       const now = {}, first = {}; for (const k of KEYS) { now[k] = !!input[k]; first[k] = now[k] && !held[k]; held[k] = now[k]; }
       return C.way.step(dt, input, now, first) || input;
     },

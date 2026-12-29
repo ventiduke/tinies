@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { matt } from '../scenery/kit.js';
 import { surface } from '../heights.js';
+import { turnPose } from './turnPose.js';
 import { BOW, bowShape, itemShape, REACH } from './shapes.js';
 
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k), bump = (k) => Math.sin(clamp(k) * Math.PI);
@@ -41,8 +42,8 @@ export function createStaff(traveller) {
       mesh(id).visible = true;
     },
     /** After the body has its pose: bend the arm to what is being done. `kind` is how the item is used. */
-    pose({ twirl, since, kind, time, glide = false, blow = null, guard = false, bow: bent = null, cast = null, draws = false }) {
-      if (!shown) return; if (!!bent !== !!bow) { mesh(shown, !!bow).visible = false; mesh(shown, !!bent).visible = true; } bow = bent;
+    pose({ twirl, since, kind, time, glide = false, blow = null, guard = false, bow: bent = null, cast = null, draws = false, turning = null, type = null }) {
+      if (!shown) return; const show = turning ? turnPose(turning, type, j) : null; if (turning) { bent = show.bow || null; blow = cast = null; guard = draws = false; twirl = null; since = 9; } if (!!bent !== !!bow) { mesh(shown, !!bow).visible = false; mesh(shown, !!bent).visible = true; } bow = bent;
       // The staff leans outwards a little and the hand holds it upright, whatever the arm does.
       const arm = j.armR.rotation, body = j.body.rotation;
       let up = -0.62, out = -0.16, turn = 0, tilt = 0.1, spin = 0, flat = 0;
@@ -50,6 +51,7 @@ export function createStaff(traveller) {
       let cross = 0;
       if (blow) ({ up = up, out = out, flat = flat, tilt = tilt, cross = cross } = BLOWS[blow.id]?.(blow.k, body, blow) || {});
       else if (bow) { up = -1.5; out = 0.1; tilt = 0; cross = -0.16; body.y += 0.55; const k = bow.pull; j.armL.rotation.set(-1.45 + 0.1 * k, 0, 0.75 - 0.35 * k); j.elbowL?.rotation.set(-0.5 - 1.25 * k, 0, 0); }
+      else if (show) ({ up = up, out = out, tilt = tilt, flat = flat, spin = spin, cross = cross } = show);
       else if (cast) { const go = ease(cast.k), h = clamp(cast.after / 0.25); up = -2.75 * go + 1.3 * h; tilt = 1.1 * h; body.x += -0.12 * go + 0.3 * h; j.armL.rotation.set(-1.9 * go + 0.8 * h, 0, 0.5); }
       else if (draws) { up = -1.42 + 0.05 * Math.sin(time * 9); out = 0.05; tilt = 0.95; body.y += 0.22; j.armL.rotation.set(-1.15, 0, -0.25 + 0.1 * Math.sin(time * 7)); }
       else if (guard) { up = -1.32; out = 0.42; tilt = 0.2; cross = 1.25; body.y += 0.25; j.body.position.y -= 0.03; j.armL.rotation.set(-1.3, 0, -0.35); j.elbowL?.rotation.set(-0.25, 0, 0); }

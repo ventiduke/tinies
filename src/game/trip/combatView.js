@@ -3,6 +3,7 @@
 
 import { high } from '../heights.js';
 import { TIP } from '../modes/staff.js';
+import { along, share } from '../modes/turnPose.js';
 
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k);
 const GUARD = '#a8ecff', GOLD = '#ffe08a';
@@ -39,6 +40,29 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
       if (i % 5 === 0) D.glow(...at(k, 0, 0), 0.35 + m * 1.5, k < 0.5 ? '#ffb050' : '#ff7a2a', 0.38 * (1 - k)); if (i % 6 === 0) D.sprite('ember', ...at(k, Math.sin(s * 3) * w * 1.5, Math.cos(s * 3) * w + k * 0.5), 0.06, 0.06, '#ffd27a', { fade: 1 - k * 0.6 });
     }
     D.streak('spark', at(0.42, 0, 0), at(0, 0, 0), 0.2, '#ffe9b0', 0.9); D.glow(...at(0, 0, 0), 0.5, '#ffe0a0', 0.8); const m = at(0.55, 0, 0); D.shine(...m, '#ff8a3a', 34);
+  }
+  // ---- Getting ready for a fight (modes/turnPose.js moves the body) -------------------------------------
+  const FOUR = ['#5ab4ff', '#7ce06a', '#fff4c8', '#a07aff'];
+  /** Light that is drawn in from the ground round the player, up along them, and at the end sinks back. */
+  function gathering(C, p, t) {
+    const T = C.turning, s = share(T), c = color(C.def.id), [x, y, z] = p.pos, tip = TIP.pos || [x, y + 1.8, z];
+    if (!T.to) { const k = along(s, [[0.3, 0], [0.4, 1], [0.85, 0]]), r = 0.4 + 2.4 * along(s, [[0.34, 0], [0.8, 1]]); if (k > 0) { floor.mark('ring', x, z, r, c, { strength: 0.8 * k }); for (let i = 0; i < 12; i++) { const a = i * 2.4 + t * 0.6; D.sprite('ember', x + Math.sin(a) * r, 0.1 + 0.5 * (1 - k) * ((i * 0.37) % 1), z + Math.cos(a) * r, 0.07, 0.07, c, { fade: k }); } D.glow(x, y + 0.3, z, 1.2, c, 0.25 * k); } return; }
+    const pull = along(s, [[0.04, 0], [0.2, 1], [0.7, 1], [0.76, 0]]), high = along(s, [[0.3, 0], [0.7, 1]]);
+    if (pull > 0) {
+      floor.mark('ring', x, z, 2.7 - 1.5 * along(s, [[0.05, 0], [0.74, 1]]), c, { strength: 0.75 * pull });
+      for (let i = 0; i < 34; i++) { const k = (t * 0.95 + i / 34) % 1, a = i * 2.399 + k * 4.2, r = 2.7 * (1 - k) ** 1.4 + 0.42, h = 0.08 + k * k * (0.9 + 1.3 * high), a2 = a - 0.22, tone = C.type === 'casting' ? FOUR[i % 4] : i % 3 ? c : '#ffffff'; D.streak('spark', [x + Math.sin(a2) * (r + 0.12), y + Math.max(0.05, h - 0.06), z + Math.cos(a2) * (r + 0.12)], [x + Math.sin(a) * r, y + h, z + Math.cos(a) * r], 0.05 + 0.03 * k, tone, pull * Math.min(1, k * 4) * 0.9); }
+      D.glow(tip[0], tip[1], tip[2], 0.35 + 0.75 * high, c, 0.35 + 0.4 * high); D.shine(x, y + 1.2, z, c, 16 * pull * (0.4 + high));
+    }
+    if (C.type === 'casting' && s > 0.4 && s < 0.77) FOUR.forEach((q, i) => { const k = along(s, [[0.4, 0], [0.74, 1]]), a = i * 1.571 + s * 26, r = 1.25 - 0.95 * k * k, o = [x + (tip[0] - x) * k + Math.sin(a) * r, y + 0.4 + (tip[1] - y - 0.3) * k, z + (tip[2] - z) * k + Math.cos(a) * r]; D.sprite('bubble', ...o, 0.17, 0.17, q); D.glow(...o, 0.42, q, 0.75); D.sprite('ember', ...o, 0.13, 0.13, q); });
+    if (C.type === 'movement' && s > 0.44 && s < 0.74) for (let i = 0; i < 3; i++) { const a = -s * 34 + i * 2.1, r = 1.25 + 0.15 * i; for (let n = 0; n < 7; n++) { const b = a + n * 0.13, d = b + 0.13, h = y + 0.45 + i * 0.4; D.streak('spark', [x + Math.sin(b) * r, h, z + Math.cos(b) * r], [x + Math.sin(d) * r, h, z + Math.cos(d) * r], 0.1 * (n / 7), c, n / 8); } }
+    if (C.type === 'ranged' && s > 0.72 && s < 0.98) { const k = (s - 0.755) / 0.2; if (k > 0) { const h = y + 1.6 + k * 26; D.streak('spark', [x, h - 6 * Math.min(1, k * 4), z], [x, h, z], 0.22, c, 1 - k); D.streak('spark', [x, h - 3 * Math.min(1, k * 4), z], [x, h, z], 0.09, '#ffffff', 1 - k); D.glow(x, h, z, 0.8, c, 0.8 * (1 - k)); } }
+    const eye = along(s, [[0.29, 0], [0.33, 1], [0.44, 0]]); if (eye > 0) { const f = p.face ?? p.yaw, e = [x + Math.sin(f) * 0.3 + Math.cos(f) * 0.1, y + 1.36, z + Math.cos(f) * 0.3 - Math.sin(f) * 0.1]; D.sprite('flash', ...e, 0.12 * eye, 0.12 * eye, '#ffffff', { fade: eye, turn: s * 9 }); }
+  }
+  /** The blow that ends it: a wave of air over the ground, and what belongs to the way of fighting. */
+  function landed(e) {
+    const c = color(e.item), g = [e.pos[0], 0, e.pos[2]]; for (const [r, life, q] of [[e.radius, 0.5, c], [e.radius * 0.72, 0.38, '#ffffff']]) bursts.hoop(g, r, q, life); bursts.dust(g, 16, 1.4); jolt(0.7);
+    if (e.way === 'melee') shows.play('groundslam', g, { size: 1.15 }); else if (e.way === 'ranged') { bursts.twinkle(at(e.pos, 2), c); sparks(at(e.pos, 1.7), 22, c, 5); }
+    else if (e.way === 'movement') { if (!shows.play('gust', g, { size: 1.2, yaw: 0 })) sparks(at(e.pos, 0.5), 18, c, 6); sparks(at(e.pos, 0.6), 20, c, 7); } else FOUR.forEach((q, i) => { bursts.hoop(g, 1.6 + i * 0.9, q, 0.35 + i * 0.08); sparks(at(TIP.pos || e.pos, 0.2), 9, q, 5); });
   }
   /** Arrows in the air, and the weak spots of whoever is near enough. Heights here are in the world. */
   function ranged(sim, R, t) {
@@ -114,15 +138,17 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
         if (M.blow?.def.through) { const s = p.vel, l = Math.hypot(s[0], s[2]) || 1; for (let i = 0; i < 4; i++) { const w = (i - 1.5) * 0.28; D.streak('spark', [x - (s[0] / l) * 1.8 + (s[2] / l) * w, y + 0.6 + (i % 2) * 0.4, z - (s[2] / l) * 1.8 - (s[0] / l) * w], [x + (s[2] / l) * w, y + 0.6 + (i % 2) * 0.4, z - (s[0] / l) * w], 0.12, color(C.def.id), 0.8); } }
         if (M.blow?.falls) D.streak('spark', [x, y + 2.6, z], [x, y + 0.6, z], 0.5, color(C.def.id), 0.5);
       }
-      const R = C?.on && C.type === 'ranged' ? C.way : null; if (R) ranged(sim, R, t);
-      if (C?.on && C.type === 'movement') moving(sim, C.way, t); if (C?.on && C.type === 'casting') casting(sim, C.way, t); now = t;
+      const R = C?.on && !C.turning && C.type === 'ranged' ? C.way : null; if (R) ranged(sim, R, t);
+      if (C?.turning) gathering(C, p, t); else if (C?.on && C.type === 'movement') moving(sim, C.way, t); if (C?.on && !C.turning && C.type === 'casting') casting(sim, C.way, t); now = t;
       rings = rings.filter((q) => (q.t += dt) < q.life); for (const q of rings) { const k = 1 - q.t / q.life; path(q.pts, t, k, q.round); if (q.round) for (let i = 0; i < q.pts.length; i += Math.max(1, Math.floor(q.pts.length / 9))) if ((i + Math.floor(t * 16)) % 2) D.streak('bolt', [q.pts[i][0], 0.4, q.pts[i][2]], [q.mid[0], 0.9, q.mid[2]], 0.4 * k + 0.08, '#e8fbff', k); }
       const A = mode.arena; if (A) for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, x = A.at[0] + Math.sin(a) * (A.radius + 0.4), z = A.at[1] + Math.cos(a) * (A.radius + 0.4), near = clamp(1 - Math.hypot(x - p.pos[0], z - p.pos[2]) / 9); if (i % 4 === 0) D.draw('chunk', x, 0.14, z, [0.34, 0.6, 0.34], '#b9b2a4', [0, a, 0]); if (near > 0) floor.mark('ring', x, z, 0.5, '#8fe8ff', { strength: 0.5 * near }); }
     },
     onEvent(e, sim) {
       if (e.type !== 'field') return; const p = e.pos, me = sim.player.pos;
       if (e.what === 'blowLands') LAND[e.id]?.(e);
-      else if (e.what === 'combat' && e.on) { bursts.hoop([me[0], 0, me[2]], 1.6, GOLD, 0.4); bursts.twinkle(at(me, 1), GOLD); }
+      else if (e.what === 'combat' && !e.now) bursts.hoop([me[0], 0, me[2]], e.on ? 2.6 : 1.4, color(e.item), 0.5);
+      else if (e.what === 'turnLands') landed(e);
+      else if (e.what === 'turned' && !e.on) bursts.dust([me[0], 0, me[2]], 3, 0.5);
       else if (e.what === 'guarded') { const q = [p[0] + Math.sin(e.yaw) * 0.9, p[1] + 0.9, p[2] + Math.cos(e.yaw) * 0.9]; flash = 0; sparks(q, e.perfect ? 26 : 9, e.perfect ? '#fff2b0' : GUARD, e.perfect ? 6 : 3.5); if (e.perfect) { shows.play('parry', [q[0], p[1], q[2]], { up: 0.9 }); bursts.hoop([p[0], 0, p[2]], 2.4, '#fff2b0', 0.35); bursts.strong(q); } jolt(e.perfect ? 0.45 : 0.18); }
       else if (e.what === 'guardBroken') { sparks(at(p, 0.9), 24, '#ff9a7a', 5); bursts.hoop([p[0], 0, p[2]], 1.8, '#ff9a7a', 0.4); jolt(0.6); }
       else if (e.what === 'arrowHit') { const c = SHOT[e.look]?.[1] || '#ffffff'; sparks(p, e.crit ? 16 : 5, e.crit ? '#ffe27a' : c, e.crit ? 5.5 : 3); if (e.crit) { bursts.strong(p); shows.play('hit', [p[0], 0, p[2]], { up: p[1] - 0.6, size: 1, tint: '#ffe27a' }); jolt(0.16); } }

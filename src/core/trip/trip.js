@@ -156,7 +156,7 @@ export function startTrip(sim, kit) {
     command: (id) => F.command(id),
     /** Go quietly, or stop doing so. */
     sneak: () => p.state === 'active' && p.onGround && !drone.flying && sneak.toggle(),
-    attack: () => !combat.on && abilities.attack(),
+    attack: () => !combat.on && !combat.turning && abilities.attack(),
     /** Into combat mode or out of it. */
     combat: () => combat.toggle(),
     gather() {
@@ -189,7 +189,7 @@ export function startTrip(sim, kit) {
     /** Throw one piece out of a place in the sack, to the spot under the reticle. */
     toss(index) {
       const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null;
-      if (!def || mode.throwCd > 0 || F.twirl || p.state !== 'active') return false;
+      if (!def || mode.throwCd > 0 || F.twirl || combat.turning || p.state !== 'active') return false;
       if (def.drink) { takeOne(mode.bag, index); mode.throwCd = T.throwing.every; brews.drink(db.recipes.brew[def.id]); return true; }
       const twice = abilities.toss(def); // the sling: { power, wider } if this one counts twice
       takeOne(mode.bag, index); mode.throwCd = T.throwing.every; sim.facePlayer(p.yaw);

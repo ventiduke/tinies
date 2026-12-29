@@ -68,7 +68,8 @@ export function createCues(sound, { db, sim, view }) {
       case 'altReady': sound.play('level', { gain: 0.6 }); return;
       case 'alt': if (!e.quiet) sound.play(e.on ? (e.item === 'torch' ? 'fireBurst' : 'ward') : 'stand', { gain: 0.8 }); return;
       case 'guardBroken': sound.play('snap'); sound.play('hitDull'); return;
-      case 'combat': sound.play(e.on ? 'ward' : 'stand', { gain: 0.8 }); return;
+      case 'combat': if (e.now) return; sound.play(e.on ? 'ready' : 'calm'); return;
+      case 'turnLands': sound.play('readyLands'); sound.play(STAFF[e.item], { gain: 1.2, rate: 0.8 }); return;
       case 'trainingUp': sound.play('mend'); return;
       case 'steps': sound.play('stomp', { pos: e.pos, near: 10, gap: 0.12, gain: 0.7, rate: e.size > 1.8 ? 0.8 : 1.15 }); return;
       case 'bolt': sound.play('strikeRod', { gap: 0.1 }); return;

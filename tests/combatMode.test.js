@@ -5,6 +5,7 @@ import { loadDb } from './helpers.js';
 import { createSim } from '../src/core/sim.js';
 import * as C from '../src/core/trip/camp.js';
 import { trainingSet } from '../src/core/trip/training.js';
+import { hoodOf, turnCamera } from '../src/game/modes/turnPose.js';
 
 const db = loadDb(), STEP = 1 / 60, R = db.combat.training;
 let land = null;
@@ -16,7 +17,7 @@ function ground(set = {}, more = {}) {
     tap(key, input = {}, wait = 0.05) { this.run(STEP, { ...input, [key]: true }); this.run(wait, input); },
     foe(kind = 'dummy', ahead = 1.8, side = 0) { const f = F.addFoe(kind, [p.pos[0] + side, 0, p.pos[2] + ahead], { training: true }); f.yaw = Math.PI; return f; },
     said: (what) => events.filter((e) => e.what === what) };
-  p.yaw = p.face = 0; if (more.on !== false) { mode.combat.toggle(true); w.run(0.1); } return w;
+  p.yaw = p.face = 0; if (more.on !== false) { mode.combat.toggle(true, true); w.run(0.1); } return w;
 }
 
 test('the settings of the training ground are always whole and allowed', () => {
@@ -29,6 +30,21 @@ test('every staff and every foe can be tried there, with a friend and without', 
   for (const s of db.builds.staffs) { const w = ground({ staff: s.id, friend: s.id === 'oak', who: { shard: 2 }, immune: true }, { on: false }); w.run(1); assert.equal(w.mode.state, 'play'); assert.equal(w.F.units.length > 0, s.id === 'oak'); for (const o of w.F.orders) w.mode.act.command(o.id); w.run(1.5); }
   const w = ground({ immune: true, who: Object.fromEntries(R.foes.map((f) => [f.id, 1])) }, { on: false }); assert.ok(w.F.foes.length >= R.foes.length); w.run(6); assert.equal(w.p.rt.hp, w.p.rt.maxHp); assert.equal(w.mode.arena.falls, 0);
   for (const f of w.F.foes) assert.ok(Math.hypot(f.pos[0] - R.at[0], f.pos[2] - R.at[1]) <= R.radius + 0.5, f.kind);
+});
+
+test('getting ready for a fight takes a moment: nobody can hurt the player, who stands still, and it ends with a wave of air', () => {
+  const W = db.combat.turn; for (const s of db.builds.staffs) {
+    const w = ground({ staff: s.id, still: true }, { on: false }), f = w.foe('shard', 1.6), far = w.foe('shard', 9), at = w.p.pos.slice(); f.stun = far.stun = 0; w.C.toggle(); assert.ok(w.C.on && w.C.turning.to); w.C.toggle(); assert.ok(w.C.on, 'no way back before it is done');
+    w.run(W.in * 0.5, { forward: 1, jump: true, strike: true }); assert.ok(Math.hypot(w.p.pos[0] - at[0], w.p.pos[2] - at[2]) < 0.1 && w.p.onGround); w.sim.hurtPlayer(50); assert.equal(w.p.rt.hp, w.p.rt.maxHp); assert.equal(w.said('turnLands').length, 0);
+    const before = Math.hypot(f.pos[0] - w.p.pos[0], f.pos[2] - w.p.pos[2]); w.run(W.in * 0.5 + 0.1); assert.equal(w.said('turnLands').length, 1); assert.equal(w.said('turned').length, 1); assert.ok(!w.C.turning && w.C.on); assert.ok(Math.hypot(f.pos[0] - w.p.pos[0], f.pos[2] - w.p.pos[2]) > before + 0.4, s.id); assert.equal(far.stun, 0);
+    w.C.toggle(); assert.ok(!w.C.on && !w.C.turning.to); w.run(0.5, { forward: 1 }); w.sim.hurtPlayer(20); assert.ok(w.p.rt.hp < w.p.rt.maxHp, 'calming down protects nobody'); w.run(W.out); assert.equal(w.C.turning, null); const z = w.p.pos[2]; w.run(0.6, { forward: 1 }); assert.ok(w.p.pos[2] > z + 0.5, 'and off again');
+  }
+  const w = ground({}, { on: false }); w.C.toggle(true); w.p.safe = 0; w.sim.hurtPlayer(9999); w.run(0.2); assert.equal(w.C.turning, null, 'who falls is not getting ready any more');
+});
+
+test('the camera goes once round while the player gets ready, and comes back to where it was; the hood is off as long as it lasts', () => {
+  for (const [to, of] of [[true, 2.4], [false, 2.1]]) { let was = null; for (let t = 0; t <= of + 1e-9; t += 1 / 60) { const T = { to, of, t }, c = turnCamera(T); assert.ok(Object.values(c).every(Number.isFinite)); assert.ok(c.back > 1.3 && c.height > 0.4 && c.fov > 35 && c.fov < 80); if (was) assert.ok(Math.abs(c.turn - was.turn) < 0.3 && Math.abs(c.back - was.back) < 0.2, 'no jump'); was = c; } assert.ok(Math.abs(Math.abs(was.turn) - Math.PI * 2) < 0.05 && was.w < 0.01); assert.equal(turnCamera({ to, of, t: 0 }).w, 0); }
+  const hood = (to, s) => hoodOf({ to, t: s, of: 1 }, to); assert.equal(hood(true, 0), 0); assert.equal(hood(true, 1), 1); assert.equal(hood(false, 0), 1); assert.equal(hood(false, 1), 0); assert.equal(hoodOf(null, true), 1); assert.equal(hoodOf(null, false), 0);
 });
 
 test('who falls there gets up again if that is set, and otherwise the round is over', () => {
