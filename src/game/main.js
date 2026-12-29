@@ -178,7 +178,7 @@ async function boot() {
   function train(set) {
     freePlay = true; slot = 0; aimed = false; const again = sim.mode?.arena && sim.mode.combat.on;
     trainLand = C.beginTraining(db, camp, sim, set, trainLand).world; input.state.yaw = sim.player.yaw; input.state.pitch = sim.eye.pitch;
-    campView.hide(); campView.hideWelcome(); modesView.hide(); setMode('run'); if (again) sim.mode.combat.toggle(true);
+    campView.hide(); campView.hideWelcome(); modesView.hide(); setMode('run'); if (again) sim.mode.combat.toggle(true, true);
   }
   function trainMenu(after = null) { view.loadFoes(); trainView.show({ on: !!sim.mode?.arena, after }); input.releaseLock(); }
   let slot = 0; // what is chosen in the sack, or the card in stop and go

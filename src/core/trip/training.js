@@ -34,7 +34,7 @@ export function createTraining(sim, mode, F) {
     fell(f) { A.felled += 1; void f; },
     /** The player is down: on their feet again in a moment, if that is how it was set. */
     up() {
-      A.falls += 1; if (!set.respawn) return false;
+      A.falls += 1; mode.combat.turning = null; if (!set.respawn) return false;
       p.state = 'active'; p.rt.dead = false; p.rt.hp = p.rt.maxHp; p.rt.stun = 0; p.dash = null; p.vel = [0, 0, 0]; p.safe = R.safe; for (const id in F.on) delete F.on[id]; mode.combat.way?.leave();
       const at = [0, 1, 2, 3].map((i) => [R.at[0] + Math.sin(i * 1.571) * (R.radius - 3), 0, R.at[1] + Math.cos(i * 1.571) * (R.radius - 3)]).sort((a, b) => near(b) - near(a))[0]; p.pos = at; F.say('trainingUp', { pos: at.slice() }); return true;
     },
