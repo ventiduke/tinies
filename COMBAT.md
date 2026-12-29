@@ -197,11 +197,11 @@ The steps above fit this: abilities that unlock by level would become cards.
 **There are four staffs now, one for each type, with two paths each** (the designer, 2026-12-29: staffs of one type felt alike, so they are one staff with upgrade paths). Oak and Sickle, Sling and Torch, Rod and Veil,
 Horn and Bell below are the paths. Level 1 has no path: there Shift does nothing with the bow and wind staff, and spells have no song. `TRIP.md` has the table, B206 the reasons.
 
-Combat mode has to be earned with the plain way to fight, and it runs out (B209, `src/core/trip/combat/spirit.js`). The caster floats and throws caught mana with a short click (B210).
+Combat mode has to be earned with the plain way to fight, and it runs out (B209, `src/core/trip/combat/spirit.js`). On trips the bar begins empty: it is usually full after about a minute, and used twice before going home (B212). The caster floats and throws caught mana with a short click (B210).
 
 From the designer (2026-12-29): the commands are good, but the attack is only clicking. So **B** switches combat mode on, and the staff decides what it is. Rules in
 `src/core/trip/combat/`, numbers in `data/combat.json`, drawing in `src/game/trip/combatView.js`, on screen `src/ui/combatHud.js`. Friends, orders and the sack
-go on as before. For now it works only in the **training ground** (`src/core/trip/training.js`, `src/ui/trainView.js`); `onTrips` lets it out.
+go on as before. It works on trips and in the **training ground** (`src/core/trip/training.js`, `src/ui/trainView.js`); `onTrips` is the switch for trips.
 
 | Type | Staffs | In short |
 |---|---|---|

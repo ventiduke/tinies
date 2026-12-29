@@ -1,6 +1,6 @@
 {
-  "about": "Combat mode (B): what the player does with a staff in a fight, a different way for each type of staff. Rules in src/core/trip/combat/. `onTrips` is the one switch that lets it into real trips; until then it lives in the training ground. `power` is a share of what the staff strikes with (data/builds.json), times are seconds, distances metres.",
-  "onTrips": false,
+  "about": "Combat mode (B): what the player does with a staff in a fight, a different way for each type of staff. Rules in src/core/trip/combat/. `onTrips` is the one switch that lets it into real trips, not only the training ground. `power` is a share of what the staff strikes with (data/builds.json), times are seconds, distances metres.",
+  "onTrips": true,
   "turn": { "in": 2.4, "out": 2.1, "spent": 0.9, "lands": 0.76, "radius": 4.5, "push": 7, "stun": 0.7 },
   "spirit": {
     "about": "Combat mode is earned. `need`: seconds of steady striking the plain way until it is full, `pace`: how many of them can be earned in one second. A friend's harm counts `friend` as much, throws and reactions `other`, using an ability is worth `ability` seconds, mending somebody all the way `heal`. `seconds`: how long combat mode lasts, about two uses of what Shift does. `extend`: seconds that come back for each thing done well, less and less, `most`: never more than this much of `seconds`. `keep`: what is left counts this much for whoever leaves early. `training`: how full it is when a round there begins.",
@@ -13,7 +13,7 @@
       "id": "melee", "name": "Melee", "line": "Three blows in a row. The third is heavy, and how you do it is up to you.",
       "keys": [["Click", "blow, blow, heavy blow"], ["Space, then click", "the heavy one falls from above"], ["Shift, then click", "the heavy one runs through them"], ["C", "guard. At the last moment it stuns"]],
       "eye": { "height": 2.05, "side": 0.85, "back": 4.4, "pitch": -0.2, "near": 2.2, "far": 17, "lowest": -1.1, "highest": 0.45, "run": 0.7, "air": 4 },
-      "buffer": 0.28, "keep": 0.85, "swinging": 0.35, "turn": 1.15, "reachOut": 1.1, "hover": 1.2,
+      "bears": 0.5, "buffer": 0.28, "keep": 0.85, "swinging": 0.35, "turn": 1.15, "reachOut": 1.1, "hover": 1.2,
       "guard": { "arc": 1.35, "most": 50, "regen": 16, "after": 0.9, "perfect": 0.2, "stun": 1.7, "shake": 70, "open": 1.8, "back": 18, "walk": 0.4, "broken": 1.7, "daze": 0.5 }
     },
     {

@@ -197,6 +197,12 @@ What each path does out there:
 
 **Keys:** 1 To me, 2 Get it, 3 Your turn, 4 and 5 the staff. `node tools/pairs.js` plays every creature with every staff.
 
+## Combat mode
+
+Press **B** once the bar is full, and the staff fights in a way of its own for about 25 seconds (`COMBAT.md`, section 13). The bar begins empty on every trip. It fills
+with harm, healing and what the staff and the friend can do, so it is usually ready after about a minute, and twice on a trip. It stays full for as long as you like: save
+it for a nest, the hunters or a big foe. The sack, the friend and its orders go on as before.
+
 ## Going quietly
 
 C sneaks (`sneak` in `data/trip.json`, rules in `src/core/trip/sneak.js`). Foes notice you much later, later still from behind and in tall grass. The lines on the ground show how far each one sees. Friends do as you do.

@@ -47,8 +47,8 @@ export function createCombat(sim, mode, F) {
       const now = {}, first = {}; for (const k of KEYS) { now[k] = !!input[k]; first[k] = now[k] && !held[k]; held[k] = now[k]; }
       return C.way.step(dt, input, now, first) || input;
     },
-    /** Somebody hits the player: what gets through. */
-    harm: (amount, foe, from) => (C.on && C.way.harm ? C.way.harm(amount, foe, from) : amount),
+    /** Somebody hits the player: what gets through. Who fights in the middle of them bears more (`bears` in the data). */
+    harm: (amount, foe, from) => { if (!C.on) return amount; return (C.way.harm ? C.way.harm(amount, foe, from) : amount) * (T.bears ?? 1); },
   };
   if (C.can) C.way = MAKE[S.type](sim, mode, F, C); C.spirit = createSpirit(sim, mode, F, C);
   return C;

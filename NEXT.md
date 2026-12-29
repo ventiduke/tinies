@@ -44,7 +44,7 @@ combat mode of its own, tried out in a place made for testing.
    **Getting ready (done)** (B199): the hood comes off, the staff does its thing, the camera goes once round.
    Now the designer tries all of it. What to look at: is it fun, is one type clearly the best, does the wheel come fast enough.
    **After the first play (done):** four staffs with two paths each (B206), combat mode is earned and runs out (B209), the caster floats and throws (B210), the slow bow shows how far it is drawn (B211).
-   When the designer says it is fun, it goes to trips: one switch in the data.
+   **On trips (done)** (B212): the designer asked for it. `onTrips` in `data/combat.json` is the switch. What to look at: is it saved up for the hard fights, and does it end too soon.
 
 ## 12. A reason to explore (2026-12-28)
 

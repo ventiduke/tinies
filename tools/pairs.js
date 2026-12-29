@@ -14,7 +14,7 @@ const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))), 
 const creatures = opt.creature?.split(',') || db.trip.friends.map((f) => f.id), staffs = opt.staff?.split(',') || db.trip.staffs.map((s) => s.id);
 
 if (opt.one) { // one pair, for the program that asks for all of them
-  const [species, staff] = opt.one.split('+'), tally = {}, l = Array.from({ length: games }, (_, i) => skirmish(db, { who: st.raid, team: [species], staff, staffLevel: Number(opt.staffLevel || 2), way: opt.way || null, level: Number(opt.level || 3), seed: i + 1, tough: st.tough, bite: st.bite, style: opt.style || 'careful', most: 80, tally }));
+  const [species, staff] = opt.one.split('+'), tally = {}, l = Array.from({ length: games }, (_, i) => skirmish(db, { who: st.raid, team: [species], staff, staffLevel: Number(opt.staffLevel || 2), way: opt.way || null, level: Number(opt.level || 3), seed: i + 1, tough: st.tough, bite: st.bite, combat: Number(opt.combat || 0), style: opt.style || 'careful', most: 80, tally }));
   const mean = (f) => l.reduce((n, x) => n + f(x), 0) / l.length; console.log(JSON.stringify({ species, staff, won: l.filter((x) => x.won).length, health: mean((x) => x.health), seconds: mean((x) => x.seconds), you: tally.you || 0, friend: tally.friend || 0, mix: tally.mix || 0 }));
 } else {
   const jobs = creatures.flatMap((c) => staffs.map((s) => [c, s])), out = {}, rest = process.argv.slice(2), began = Date.now(), run = (one) => new Promise((done) => { const q = spawn(process.execPath, [fileURLToPath(import.meta.url), ...rest, `one=${one}`], { stdio: ['ignore', 'pipe', 'inherit'] }); let t = ''; q.stdout.on('data', (d) => { t += d; }); q.on('close', () => done(t.trim() ? JSON.parse(t) : null)); });

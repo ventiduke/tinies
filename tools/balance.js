@@ -1,7 +1,7 @@
 // The balance check: the usual scripted trips, several at the same time, judged against what the
 // game is meant to be. Run it after any change to the numbers or the rules of a trip.
 //
-//   node tools/balance.js [games=4] [workers=...]
+//   node tools/balance.js [games=4] [workers=...] [combat=1] [staff=...]
 //
 // "?" is a question for whoever changed something, not a failure: these are few games, so a line can
 // move by a trip or two on its own. Compare with the same command on main before you conclude anything.
@@ -28,7 +28,7 @@ const run = (args) => new Promise((done, fail) => { const p = spawn(process.exec
 const jobs = PLANS.flatMap((plan) => Array.from({ length: games }, (_, g) => ({ plan, g }))), began = Date.now();
 await Promise.all(Array.from({ length: workers }, async () => {
   while (jobs.length) { // one game for each process, so that slow plans do not wait for each other
-    const { plan, g } = jobs.shift(), text = await run([...plan.args.split(' '), 'trips=3', 'games=1', `from=${g}`]); plan.sum ||= { home: 0, all: 0, nests: 0, health: 0, level: 0, reactions: 0, hearts: 0, lines: 0 };
+    const { plan, g } = jobs.shift(), text = await run([...plan.args.split(' '), 'trips=3', 'games=1', `from=${g}`, ...['combat', 'staff', 'built'].filter((k) => arg[k]).map((k) => `${k}=${arg[k]}`)]); plan.sum ||= { home: 0, all: 0, nests: 0, health: 0, level: 0, reactions: 0, hearts: 0, lines: 0 };
     for (const line of text.trim().split('\n')) { const s = plan.sum, of = (k) => Number(line.match(new RegExp(`${k} ([\\d.]+)`))?.[1] || 0), [, home, all] = line.match(/home (\d+)\/(\d+)/); s.home += +home; s.all += +all; s.lines += 1; for (const k of ['nests', 'health', 'level', 'reactions', 'hearts']) s[k] += of(k); }
   }
 }));

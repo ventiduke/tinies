@@ -3,6 +3,7 @@
 import { free } from '../src/core/trip/bag.js';
 import { floorOf } from '../src/core/trip/mountain.js';
 import { evade } from './dodge.js';
+import { fighter } from './fighter.js';
 import { lead } from './orders.js';
 
 const STEP = 1 / 60, d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -21,8 +22,9 @@ function fartherOut(sim, mode, reach, m) {
 }
 
 /** What the player presses this step. `m` remembers. */
-export function press(sim, mode, { style, nests, reach = 'near' }, m) {
+export function press(sim, mode, { style, nests, reach = 'near', combat = 0 }, m) {
   const F = mode.field, p = sim.player, db = sim.db, T = db.trip, now = sim.time;
+  if (combat) { const own = fighter(sim, mode, m.fight ||= {}); if (own) { if (style === 'lead') lead(sim, mode, m, { slow: 0.35 }); return own; } }
   if (style === 'lead') { const out = evade(sim, F, { slow: 0.35 }); if (out) return out; }
   const near = nearest(F.foes.filter((f) => !f.asleep && !f.under), p.pos), d = near ? d2(near.pos, p.pos) - near.radius : 99;
   // Farther out, only the nests out there count: the ones broken on the way are extra.
