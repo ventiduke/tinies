@@ -4,7 +4,7 @@
 // Numbers are in data/trip.json, "walk" and "staffs". The test modes keep the plain walk of sim.js.
 //
 // On the player (`p`): `dash` { t, total, dir, speed, kind } while one is under way, `safe` seconds in which nothing
-// hits, `dodgeCd`, `gift` { id, left, wait, used } the staff's move, `gliding`, `sliding`.
+// hits, `drift` { grip, fall, jump } for whoever floats (combat mode, casting), `dodgeCd`, `gift` { id, left, wait, used } the staff's move, `gliding`, `sliding`.
 
 import { goingAt, heldBySlope } from './ground.js';
 import { floorUnder, keepOut, inside } from '../solids.js';
@@ -51,7 +51,7 @@ export function stepWalk(sim, p, dt, input, { slow = 1, slides = false } = {}) {
   if (p.sneak && ((input.sprint && ml > 0) || p.dash || !p.onGround)) p.sneak = false; // nobody runs quietly
   const top = (input.sprint && !p.aiming ? P.sprintSpeed : P.walkSpeed) * (p.boon?.speed ?? 1) * (p.swift ?? 1) * slow * (p.aiming ? p.pace ?? W.aiming : p.sneak ? db.trip.sneak.speed : 1), along = land && ml ? goingAt(land, C.climb, p.pos[0], p.pos[2], mx, mz) : 1;
   let speed = Math.hypot(p.vel[0], p.vel[2]), head = speed > 0.05 ? Math.atan2(p.vel[0], p.vel[2]) : want ?? p.face;
-  const grip = slides ? W.oiled : 1;
+  const grip = slides ? W.oiled : p.drift ? p.drift.grip : 1;
   if (p.dash) {
     const d = p.dash, k = (d.t += dt) / d.total;
     if (k >= 1 || !able) { p.dash = null; const after = Math.min(speed, top * Math.max(ml, 0.35)); p.vel[0] = Math.sin(d.dir) * after; p.vel[2] = Math.cos(d.dir) * after; } else { const v = d.speed * (1.35 - 0.7 * k); p.vel[0] = Math.sin(d.dir) * v; p.vel[2] = Math.cos(d.dir) * v; if (d.level) p.vel[1] = Math.max(p.vel[1], 0); }
@@ -74,11 +74,12 @@ export function stepWalk(sim, p, dt, input, { slow = 1, slides = false } = {}) {
   }
 
   // ---- Up and down -----------------------------------------------------------------------------------
-  if (p.early > 0 && p.late > 0 && able && !p.sliding && !(p.dash && p.dash.kind !== 'dodge')) { p.vel[1] = P.jumpSpeed * (p.boon?.jump ?? 1); p.onGround = false; p.early = p.late = 0; p.rising = true; if (p.dash) { p.dash = null; const s = P.sprintSpeed, l = Math.hypot(p.vel[0], p.vel[2]); if (l > s) { p.vel[0] *= s / l; p.vel[2] *= s / l; } } say('jump'); }
+  if (p.early > 0 && p.late > 0 && able && !p.sliding && !(p.dash && p.dash.kind !== 'dodge')) { p.vel[1] = P.jumpSpeed * (p.boon?.jump ?? 1) * (p.drift?.jump ?? 1); p.onGround = false; p.early = p.late = 0; p.rising = true; if (p.dash) { p.dash = null; const s = P.sprintSpeed, l = Math.hypot(p.vel[0], p.vel[2]); if (l > s) { p.vel[0] *= s / l; p.vel[2] *= s / l; } } say('jump'); }
   p.gliding = !!(G?.fall && p.giftGlide && !p.onGround && input.jumpHeld !== false && (input.jump || input.gift));
   if (p.onGround) p.giftGlide = false;
   const falling = p.vel[1] <= 0, pull = P.gravity * (falling ? W.jump.fall : p.rising && !input.jump ? W.jump.cut : 1);
   if (p.gliding && falling) p.vel[1] += (-G.fall - p.vel[1]) * Math.min(1, 7 * dt); else if (!p.dash?.level) p.vel[1] -= pull * dt;
+  if (p.drift && falling && input.jump) p.vel[1] = Math.max(p.vel[1], -p.drift.fall); // held, it hangs in the air
 
   // ---- The land: too steep to climb, or to stand on ----------------------------------------------------
   p.sliding = false;

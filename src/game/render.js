@@ -424,6 +424,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   /** The rules count in steps; the camera wants it even. */
   const turn_ = { of: 0, t: 0, to: false }; let turnedBy = null;
   function smoothTurn(T, dt) { if (!T) { turnedBy = null; return null; } if (turnedBy !== T) { turnedBy = T; turn_.t = T.t; } turn_.t += dt; if (Math.abs(turn_.t - T.t) > 0.05) turn_.t = T.t; turn_.to = T.to; turn_.of = T.of; return turn_; }
+  let floating = 0; // how far the player hangs over the ground (combat mode, casting)
   let struck = 0; // seconds the player still flashes red
   function render(dt, { charge = null, throwing = null, fixed = null, ring = null, reach = 0 } = {}) {
     quality?.frame(dt);
@@ -435,12 +436,12 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     const time = sim.time;
     const p = sim.player;
     playerView.visible = p.state === 'active';
-    const me_ = afloat(p.pos[0], p.pos[2], 0.75) + p.pos[1]; playerView.position.set(p.pos[0], me_, p.pos[2]);
+    floating += ((p.drift?.up || 0) - floating) * Math.min(1, dt * 4); const me_ = afloat(p.pos[0], p.pos[2], 0.75) + p.pos[1] + (floating > 0.01 ? floating * (1 + 0.12 * Math.sin(time * 2.1)) : 0); playerView.position.set(p.pos[0], me_, p.pos[2]);
     const body = p.face ?? p.yaw; playerView.rotation.y = body;
     traveller.mat.color.set(p.rt.frozenLock > 0 ? 0x9fe6ff : 0xffffff);
     traveller.mat.emissive.set(p.rt.frozenLock > 0 ? 0x2a6a80 : p.rt.stun > 0 && Math.sin(time * 40) > 0 ? 0x666666 : struck > 0 ? 0xc02a14 : 0x000000); struck = Math.max(0, struck - dt);
     const turning = smoothTurn(sim.mode?.combat?.turning, dt);
-    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? 0 : p.pos[1], yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash && p.dash.kind !== 'blow' ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, hood: hoodOf(turning, !!sim.mode?.combat?.on), gust: gustOf(turning), ...sackState(db, sim) });
+    traveller.pose({ time, dt, vel: p.vel, up: p.onGround ? floating * 0.4 : p.pos[1] + floating * 0.4, yaw: body, charge, hurt: p.rt.sinceDamage, dash: p.dash && p.dash.kind !== 'blow' ? { k: Math.min(1, p.dash.t / p.dash.total), back: !!p.dash.keep } : null, glide: !!p.gliding, sneak: !!p.sneak, hood: hoodOf(turning, !!sim.mode?.combat?.on), gust: gustOf(turning), ...sackState(db, sim) });
     strides.sync(p, time, dt);
     const F = sim.mode?.field, item = F && !sim.mode.line ? sim.mode.item || sim.mode.def.item : null; // the line needs both hands free
     staff.hold(item);

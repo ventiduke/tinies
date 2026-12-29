@@ -65,6 +65,11 @@ export function createCues(sound, { db, sim, view }) {
       case 'arrowHit': if (e.crit) sound.play('hitGood', { pos: at, near: 20, gap: 0.04, rate: 1.15 }); return;
       case 'arrowStop': sound.play('hitDull', { pos: at, gain: 0.5, gap: 0.08 }); return;
       case 'arrowBurst': sound.play('fireBurst', { pos: at, near: 14, gap: 0.12, gain: 0.7 }); return;
+      case 'drawnFull': sound.play('onCrystal', { gain: 0.8, rate: 1.5, gap: 0.2 }); return;
+      case 'spiritFull': sound.play('level', { gain: 0.8, rate: 0.85 }); return;
+      case 'spiritLow': sound.play('no', { gain: 0.6, rate: 0.8 }); return;
+      case 'combatNot': case 'hurlNot': sound.play('no', { gain: 0.6, gap: 0.3 }); return;
+      case 'hurled': sound.play('throw', { gap: 0.04, gain: 0.7, rate: { blue: 1.2, green: 1, white: 1.4, black: 0.75 }[e.color] }); return;
       case 'altReady': sound.play('level', { gain: 0.6 }); return;
       case 'alt': if (!e.quiet) sound.play(e.on ? (e.item === 'torch' ? 'fireBurst' : 'ward') : 'stand', { gain: 0.8 }); return;
       case 'guardBroken': sound.play('snap'); sound.play('hitDull'); return;

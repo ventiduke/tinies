@@ -10,7 +10,7 @@ const add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], le
 export function createRanged(sim, mode, F, C) {
   const p = sim.player, S = C.def, T = C.rule, X = S.alt, B = sim.db.combat, base = sim.db.builds.staff[S.id].strike, A = () => mode.abilities;
   const land = (x, z) => (sim.ground ? sim.ground.heightAt(x, z) : 0);
-  const R = { aims: true, draw: 0, cd: 0, charge: 0, needs: X.needs, alt: null, arrows: [], since: 9, sight: null, sway: 0, spray: false };
+  const R = { aims: true, draw: 0, full: false, cd: 0, charge: 0, needs: X.needs, alt: null, arrows: [], since: 9, sight: null, sway: 0, spray: false };
 
   /** How far somebody is off the ground right now. */
   const lift = (f) => (f.hop || 0) + (B.spots[f.kind]?.lift || 0) + (f.aloft ? (f.def.big ? T.aloft[1] : T.aloft[0]) : 0);
@@ -45,6 +45,7 @@ export function createRanged(sim, mode, F, C) {
   }
 
   function strike(a, f, crit, share = 1) {
+    if (crit) C.spirit.gain('crit', a.power / S.bow.power > 1 ? 1 : a.power);
     const it = A().staff.strike, status = it.stone ? A().last?.status || null : it.status || null, from = [a.from[0], 0, a.from[2]], hit = { from, status, gain: a.gain ?? (it.gain || 0) * Math.min(1, a.power * share), smash: !!it.stone && !status, knock: (it.knock || 0) * a.power * share, harvest: it.harvest || 1, who: it.name, crit };
     let much = it.damage * A().mine() * a.power * share; if (crit) much *= T.crit / Math.max(0.2, F.openTo(f)); // a weak spot has no armour
     F.hurtFoe(f, much, hit); F.onStruck?.(f, it, hit);
@@ -87,13 +88,17 @@ export function createRanged(sim, mode, F, C) {
   Object.defineProperties(R, {
     /** What the screen shows of Shift: how full, whether it can be used, whether it goes on. */
     meter: { get: () => (!C.path ? null : { k: R.alt ? (X.shots ? R.alt.shots / X.shots : R.alt.left / X.seconds) : R.charge / R.needs, runs: !!R.alt, ready: !R.alt && R.charge >= R.needs, name: R.alt && X.shots ? `${X.name}, ${R.alt.shots} left` : X.name }) },
-    eye: { get: () => (R.alt && X.eye) || T.eye },
+    /** Drawing the slow bow, the look comes closer. */
+    eye: { get: () => (R.alt && X.eye) || (R.draw && S.bow.draw ? { ...T.eye, fov: T.eye.fov - T.closer * Math.min(1, R.draw / S.bow.draw) } : T.eye) },
+    /** How far the slow bow is drawn, or null: for the screen. */
+    drawn: { get: () => (S.bow.draw && !R.alt ? Math.min(1, R.draw / S.bow.draw) : null) },
     /** How far the bow is drawn, 0 to 1. */
     /** How far off a shot may go, as an angle: the ring round the reticle. 0 for a bow that does not mind. */
     spread: { get: () => (S.bow.sway && !R.alt ? S.bow.wide * (R.wide || 0) + S.bow.sway.wide * R.sway : 0) },
     pull: { get: () => (R.alt?.shots < Infinity ? 1 : S.bow.draw ? Math.min(1, R.draw / S.bow.draw) : R.since < 1 ? 0.65 : 0.3) },
   });
   return Object.assign(R, {
+    busy: () => !!R.alt,
     leave() { if (R.alt) setAlt(false); R.draw = 0; R.sway = 0; R.spray = false; p.pace = null; p.aiming = false; },
     step(dt, input, now, first) {
       fly(dt); R.since += dt; R.cd = Math.max(0, R.cd - dt); if (p.state !== 'active') { R.leave(); return input; }
@@ -105,15 +110,15 @@ export function createRanged(sim, mode, F, C) {
       if (R.alt && X.range) { if (R.spray && R.cd <= 0) { burn(); R.cd = X.every; } } else if (R.alt && able) { // what Shift did
         if (R.cd <= 0 && (X.shots ? first.strike : now.strike)) { for (let i = 0; i < (X.at_once || 1); i++) loose(X, X.power, i ? X.wide : X.wide * 0.3 || 0); R.cd = X.every; R.alt.shots -= 1; F.say('loose', { item: S.id, power: X.power, alt: true, pos: p.pos.slice() }); }
       } else if (D.draw) { // slow and strong: hold to draw, let go
-        if (now.strike && able && R.cd <= 0) { if (!R.draw) F.say('drawn', { item: S.id }); R.draw += dt * F.quick / pace; } else if (R.draw > 0) {
-          const k = Math.min(1, R.draw / D.draw); if (able) { const power = D.least + (D.power - D.least) * k * k; loose({ ...D, speed: D.speed * (0.55 + 0.45 * k), drop: D.drop * (2 - k) }, power); F.say('loose', { item: S.id, power, full: k >= 1, pos: p.pos.slice() }); }
+        if (now.strike && able && R.cd <= 0) { if (!R.draw) F.say('drawn', { item: S.id }); R.draw += dt * F.quick / pace; if (!R.full && R.draw >= D.draw) { R.full = true; F.say('drawnFull', { item: S.id, pos: p.pos.slice() }); } } else if (R.draw > 0) {
+          const k = Math.min(1, R.draw / D.draw); if (able) { const power = D.least + (D.power - D.least) * k * k; loose({ ...D, speed: D.speed * (0.55 + 0.45 * k), drop: D.drop * (2 - k), look: k >= 1 ? 'full' : null }, power); F.say('loose', { item: S.id, power, full: k >= 1, pos: p.pos.slice() }); }
           R.draw = 0; R.cd = D.every * pace;
         }
       } else if (now.strike && able && R.cd <= 0) { R.wide = Math.min(1, (R.wide || 0) + 0.12); loose({ ...D, speed: D.speed * (it.range / base.range) ** 0.5 }, D.power, R.spread); R.cd = (D.every * pace) / F.quick; F.say('loose', { item: S.id, power: D.power, pos: p.pos.slice() }); }
-      if (!now.strike) R.wide = Math.max(0, (R.wide || 0) - dt * 2);
+      if (!R.draw) R.full = false; if (!now.strike) R.wide = Math.max(0, (R.wide || 0) - dt * 2);
       R.sight = R.alt && X.range ? R.look(X.range + T.eye.back) : R.look(D.reach ? D.reach + T.eye.back : T.far); p.pace = R.alt && X.pace ? X.pace : R.alt?.shots < Infinity ? T.pace.alt : D.draw && R.draw > 0 ? T.pace.draw : T.pace.free;
       return { ...input, sprint: false, dodge: now.guard };
     },
-    pose: () => (R.alt && X.range ? { draws: true } : { bow: { pull: R.pull, since: R.since, first: !!(R.alt && X.eye) } }),
+    pose: () => (R.alt && X.range ? { draws: true } : { bow: { pull: R.pull, since: R.since, charges: R.drawn > 0, full: R.full, first: !!(R.alt && X.eye) } }),
   });
 }

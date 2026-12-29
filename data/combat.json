@@ -1,7 +1,13 @@
 {
   "about": "Combat mode (B): what the player does with a staff in a fight, a different way for each type of staff. Rules in src/core/trip/combat/. `onTrips` is the one switch that lets it into real trips; until then it lives in the training ground. `power` is a share of what the staff strikes with (data/builds.json), times are seconds, distances metres.",
   "onTrips": false,
-  "turn": { "in": 2.4, "out": 2.1, "lands": 0.76, "radius": 4.5, "push": 7, "stun": 0.7 },
+  "turn": { "in": 2.4, "out": 2.1, "spent": 0.9, "lands": 0.76, "radius": 4.5, "push": 7, "stun": 0.7 },
+  "spirit": {
+    "about": "Combat mode is earned. `need`: seconds of steady striking the plain way until it is full, `pace`: how many of them can be earned in one second. A friend's harm counts `friend` as much, throws and reactions `other`, using an ability is worth `ability` seconds, mending somebody all the way `heal`. `seconds`: how long combat mode lasts, about two uses of what Shift does. `extend`: seconds that come back for each thing done well, less and less, `most`: never more than this much of `seconds`. `keep`: what is left counts this much for whoever leaves early. `training`: how full it is when a round there begins.",
+    "need": 36, "pace": 1.5, "friend": 0.25, "other": 0.5, "ability": 2.5, "heal": 9, "most": 0.7, "warn": 5, "keep": 0.5, "training": 0.5,
+    "seconds": { "melee": 22, "ranged": 22, "movement": 24, "casting": 26 },
+    "extend": { "small": 0.8, "large": 3, "heavy": 0.4, "perfect": 2, "crit": 0.5, "stomp": 0.6, "loop": 0.8, "tags": 1, "spell": 0.9 }
+  },
   "types": [
     {
       "id": "melee", "name": "Melee", "line": "Three blows in a row. The third is heavy, and how you do it is up to you.",
@@ -14,7 +20,7 @@
       "id": "ranged", "name": "Ranged", "line": "The staff is a bow. Aim for the spot that glows: it counts for much more, and hits charge what Shift does.",
       "keys": [["Hold click", "draw and shoot"], ["Glowing spot", "hits twice as hard"], ["Shift", "when charged"], ["C", "roll"]],
       "eye": { "height": 1.85, "side": 1.05, "back": 3.3, "pitch": -0.08, "near": 2.2, "far": 60, "lowest": -1.1, "highest": 0.95, "run": 0.2, "air": 7, "fov": 56 },
-      "far": 60, "hand": 1.2, "thick": 0.1, "spot": 0.19, "crit": 2.2, "splash": 0.6, "gain": { "hit": 1, "crit": 3 }, "aloft": [0.5, 3.4], "pace": { "free": 1.15, "draw": 0.7, "alt": 0.4 }
+      "far": 60, "hand": 1.2, "thick": 0.1, "closer": 9, "spot": 0.19, "crit": 2.2, "splash": 0.6, "gain": { "hit": 1, "crit": 3 }, "aloft": [0.5, 3.4], "pace": { "free": 1.15, "draw": 0.7, "alt": 0.4 }
     },
     {
       "id": "movement", "name": "Movement", "line": "The way you move is the attack. Dash through them, jump on their heads, never stand still.",
@@ -24,12 +30,14 @@
       "roll": { "power": 0.4, "stun": 0.8, "knock": 5 }, "stomp": { "power": 1.3, "stun": 0.9, "up": 8.6, "radius": 1.4 }
     },
     {
-      "id": "casting", "name": "Casting", "line": "Coloured mana floats in the air. Draw it in with the staff, then choose a spell from the wheel.",
-      "keys": [["Hold click", "draw in mana"], ["Hold Shift", "the wheel of spells"], ["Shift", "the same spell again"], ["C", "roll"]],
-      "eye": { "height": 2.1, "side": 0.55, "back": 4.7, "pitch": -0.2, "near": 2, "far": 14, "lowest": -1.1, "highest": 0.5, "run": 0.4, "air": 2 },
-      "base": 15, "rest": 0.25, "cast": 0.22, "open": 0.16, "slow": 0.15, "again": 0.7, "spill": 3, "pace": { "draw": 0.82 },
-      "motes": { "around": 20, "every": 0.28, "from": 3, "to": 11, "seconds": [12, 20] },
-      "draw": { "range": 10, "arc": 0.7, "speed": 11, "touch": 1.7, "take": 0.75 },
+      "id": "casting", "name": "Casting", "line": "You float. Draw coloured mana out of the air and it circles you: throw it, or make a spell of it.",
+      "keys": [["Hold click", "draw in mana"], ["Click", "throw what you caught"], ["Hold Shift", "the wheel of spells"], ["Shift", "the same spell again"], ["Hold Space", "hang in the air"]],
+      "eye": { "height": 2.45, "side": 0.4, "back": 7, "pitch": -0.24, "near": 2, "far": 17, "lowest": -1.2, "highest": 0.5, "run": 0.5, "air": 1.5, "fov": 64 },
+      "float": { "up": 0.75, "grip": 0.3, "fall": 1.1, "jump": 1.2 },
+      "hurl": { "tap": 0.22, "every": 0.13, "range": 17, "wide": 0.2, "speed": 24, "power": 0.8, "of": { "blue": { "status": "wet", "gain": 0.5, "color": "#2f9dff" }, "green": { "status": "toxic", "gain": 0.5, "mends": 2, "power": 0.6, "color": "#5fd02a" }, "white": { "power": 1.3, "color": "#ffe9a8" }, "black": { "knock": 5, "stun": 0.5, "color": "#a24dff" } } },
+      "base": 15, "rest": 0.25, "cast": 0.22, "open": 0.16, "slow": 0.15, "again": 0.7, "spill": 3, "pace": { "free": 1.15, "draw": 1 },
+      "motes": { "around": 26, "first": 14, "every": 0.15, "from": 3, "to": 11, "seconds": [12, 20] },
+      "draw": { "range": 12, "arc": 0.8, "speed": 15, "touch": 1.7, "take": 0.75 },
       "leech": { "range": 8, "arc": 0.16, "every": 0.25, "power": 0.2, "sips": 2 }
     }
   ],
@@ -121,6 +129,6 @@
       { "id": "wolf", "count": 3, "most": 9 }, { "id": "ooze", "count": 1, "most": 6 }, { "id": "flitter", "count": 3, "most": 12 }, { "id": "spinner", "count": 1, "most": 5 }, { "id": "burrower", "count": 1, "most": 4 }, { "id": "mimic", "count": 1, "most": 4 }, { "id": "watcher", "count": 1, "most": 4 },
       { "id": "giant", "count": 1, "most": 1 }, { "id": "wyvern", "count": 1, "most": 1 }, { "id": "guardian", "count": 1, "most": 1 }
     ],
-    "usual": { "staff": "oak", "time": "day", "level": 2, "way": null, "spells": null, "friend": false, "immune": false, "respawn": true, "again": true, "still": false, "who": { "dummy": 2, "shard": 5, "wolf": 1 } }
+    "usual": { "staff": "oak", "time": "day", "level": 2, "way": null, "spells": null, "friend": false, "immune": false, "respawn": true, "again": true, "still": false, "free": false, "who": { "dummy": 2, "shard": 5, "wolf": 1 } }
   }
 }

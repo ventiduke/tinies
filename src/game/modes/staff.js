@@ -23,6 +23,8 @@ const BLOWS = {
 
 /** Where the tip of the staff in hand was last drawn, for what comes out of it. Its height counts from the ground. */
 export const TIP = { pos: null };
+/** Where the head of the arrow is while the staff is a bow, the same way. */
+export const HEAD = { pos: null };
 
 /** `own`: it is the player's, so what comes out of its tip starts there. */
 export function createStaff(traveller, own = true) {
@@ -43,7 +45,7 @@ export function createStaff(traveller, own = true) {
       mesh(id).visible = true;
     },
     /** After the body has its pose: bend the arm to what is being done. `kind` is how the item is used. */
-    pose({ twirl, since, kind, time, glide = false, blow = null, guard = false, bow: bent = null, cast = null, draws = false, turning = null, type = null }) {
+    pose({ twirl, since, kind, time, glide = false, blow = null, guard = false, bow: bent = null, cast = null, draws = false, hurls = null, turning = null, type = null }) {
       if (!shown) return; const show = turning ? turnPose(turning, type, j) : null; if (turning) { bent = show.bow || null; blow = cast = null; guard = draws = false; twirl = null; since = 9; } if (!!bent !== !!bow) { mesh(shown, !!bow).visible = false; mesh(shown, !!bent).visible = true; } bow = bent;
       // The staff leans outwards a little and the hand holds it upright, whatever the arm does.
       const arm = j.armR.rotation, body = j.body.rotation;
@@ -51,8 +53,9 @@ export function createStaff(traveller, own = true) {
       const swing = kind === 'sweep' ? 0.3 : 0.26, w = since < swing ? since / swing : null;
       let cross = 0;
       if (blow) ({ up = up, out = out, flat = flat, tilt = tilt, cross = cross } = BLOWS[blow.id]?.(blow.k, body, blow) || {});
-      else if (bow) { up = -1.5; out = 0.1; tilt = 0; cross = -0.16; body.y += 0.55; const k = bow.pull; j.armL.rotation.set(-1.45 + 0.1 * k, 0, 0.75 - 0.35 * k); j.elbowL?.rotation.set(-0.5 - 1.25 * k, 0, 0); }
+      else if (bow) { up = -1.5; out = 0.1; tilt = 0; cross = -0.16; body.y += 0.55; const k = bow.pull; if (bow.charges) { body.x -= 0.1 * k; j.body.position.y -= 0.06 * k; if (bow.full) { up += 0.02 * Math.sin(time * 47); out += 0.02 * Math.sin(time * 39); } }  j.armL.rotation.set(-1.45 + 0.1 * k, 0, 0.75 - 0.35 * k); j.elbowL?.rotation.set(-0.5 - 1.25 * k, 0, 0); }
       else if (show) ({ up = up, out = out, tilt = tilt, flat = flat, spin = spin, cross = cross } = show);
+      else if (hurls != null) { const go = ease(clamp(hurls * 1.6)); up = -2.5 + 1.5 * go; out = -0.2 + 0.3 * go; tilt = 1.3 * go; body.y += 0.5 - 0.9 * go; body.x += 0.16 * go; j.armL.rotation.set(-0.9, 0, 0.7); }
       else if (cast) { const go = ease(cast.k), h = clamp(cast.after / 0.25); up = -2.75 * go + 1.3 * h; tilt = 1.1 * h; body.x += -0.12 * go + 0.3 * h; j.armL.rotation.set(-1.9 * go + 0.8 * h, 0, 0.5); }
       else if (draws) { up = -1.42 + 0.05 * Math.sin(time * 9); out = 0.05; tilt = 0.95; body.y += 0.22; j.armL.rotation.set(-1.15, 0, -0.25 + 0.1 * Math.sin(time * 7)); }
       else if (guard) { up = -1.32; out = 0.42; tilt = 0.2; cross = 1.25; body.y += 0.25; j.body.position.y -= 0.03; j.armL.rotation.set(-1.3, 0, -0.35); j.elbowL?.rotation.set(-0.25, 0, 0); }
@@ -81,7 +84,7 @@ export function createStaff(traveller, own = true) {
       grip.updateWorldMatrix(true, false);
       if (bow) { // a string of light, and what lies on it
         const at = (v, y, z) => { v.set(0, y, z).applyMatrix4(grip.matrixWorld); return [v.x, v.y - surface(v.x, v.z), v.z]; }, k = bow.since < 0.09 ? 0 : bow.pull, top = at(a_, BOW.reach * 0.97, -BOW.bend), low = at(b_, -BOW.reach * 0.97, -BOW.bend), nock = at(c_, 0, -BOW.bend - 0.36 * k);
-        for (const end of [top, low]) D.streak('spark', nock, end, 0.03, '#ffffff', 0.75); if (k > 0.12 || bow.pull > 0.12) { const head = at(a_, 0, 0.3 - 0.3 * k); D.streak('spark', nock, head, 0.05 + 0.03 * k, color, 0.4 + 0.6 * k); D.glow(...head, 0.14 + 0.16 * k * k, color, 0.3 + 0.5 * k); if (k >= 1) D.sprite('flash', ...head, 0.16, 0.16, '#ffffff'); }
+        for (const end of [top, low]) D.streak('spark', nock, end, 0.03, '#ffffff', 0.75); if (k > 0.12 || bow.pull > 0.12) { const head = at(a_, 0, 0.3 - 0.3 * k); if (own) HEAD.pos = head; D.streak('spark', nock, head, 0.05 + 0.03 * k, color, 0.4 + 0.6 * k); D.glow(...head, 0.14 + 0.16 * k * k, color, 0.3 + 0.5 * k); if (k >= 1) D.sprite('flash', ...head, 0.16, 0.16, '#ffffff'); }
         trail.length = 0; return;
       }
       tip.set(0, REACH[shown] || 1, 0).applyMatrix4(grip.matrixWorld);
