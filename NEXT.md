@@ -16,6 +16,12 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
+## 14. Three robots and their colours (2026-12-28)
+
+From the designer: two more robots to play, after pictures of their own, and highlight colours to choose from for all of them. **Done:** on tracks and on a wheel, made in
+Blender (`ASSETS.md`, "Another robot for the player"), nine colours in two places, chosen at the cottage or in the pause. Looks only. B194 to B197.
+**Open:** the designer looks at them out there. Are they easy to find at night in every colour? Should a robot also play differently one day? *Not planned*
+
 ## 13. Recipes, and a fight that is more than clicking (2026-12-29)
 
 From the designer: what we collect should mix into something stronger, and be found as recipes. Then the player's own attack: four types of staff, each with a
@@ -26,7 +32,7 @@ combat mode of its own, tried out in a place made for testing.
    each staff needs its own page and something only a big foe has. `TRIP.md`, "Recipes". B178 to B181.
 2. **The training ground (done).** Different foes, every staff at every level, "nothing hurts you" on or off, up again at once after a fall. From the gate, the Test area, or
    https://ventiduke.github.io/tinies/?train. Leaves the save alone. B182 to B184.
-3. **Combat mode, one type after the other,** first in that zone only: **Melee (done)** (oak, sickle; B185 and B186), **Ranged (done)** (sling, torch; B187, B188 and B194), **Movement (done)** (rod, veil; B189 and B190), **Casting (done)** (horn, bell; B191 to B193).
+3. **Combat mode, one type after the other,** first in that zone only: **Melee (done)** (oak, sickle; B185 and B186), **Ranged (done)** (sling, torch; B187, B188 and B198), **Movement (done)** (rod, veil; B189 and B190), **Casting (done)** (horn, bell; B191 to B193).
    Now the designer tries all of it. What to look at: is it fun, is one type clearly the best, does the wheel come fast enough.
    When the designer says it is fun, it goes to trips: one switch in the data.
 

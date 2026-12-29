@@ -12,7 +12,8 @@ import { loadModels, flap } from './models.js';
 import { placeholderBody } from './creatureBody.js';
 import { withCoded } from './creatures/index.js';
 import { createMotion } from './creatures/motion.js';
-import { createPlayer } from './player.js';
+import { createPlayer, loadRobots } from './players/index.js';
+import { readLook } from './players/look.js';
 import { FUNDS, FUND_NAMES, FUND_COLORS, dominant } from '../core/vec.js';
 
 const params = new URLSearchParams(location.search);
@@ -38,13 +39,14 @@ function triangles(object) {
   return n;
 }
 
-/** The player's movements side by side: ?player&view=back. */
+/** The player's movements side by side: ?player&view=back&robot=wheel,orange,white. With &one=still only that one, close by. */
 const MOVES = { still: {}, walk: { vel: [0, 0, 5] }, sideways: { vel: [5, 0, 0] }, jump: { up: 0.9, vel: [0, 0, 5] }, aim: { charge: 1 }, throw: { act: 'throw' }, attack: { act: 'attack' }, scoop: { act: 'bend' }, net: { act: 'net' }, hurt: { hurt: 0.05 } };
 function showPlayer() {
-  const around = { front: 0.5, side: 1.57, back: 3.6 }[params.get('view')] ?? 0.5;
-  Object.entries(MOVES).forEach(([, move], i) => {
-    const one = createPlayer();
-    one.view.position.set((i % 5) * 1.9 - 3.8, 0, i < 5 ? 0 : 2.4); one.view.rotation.y = around; scene.add(one.view);
+  const around = { front: 0.5, side: 1.57, back: 3.6, ahead: 0, behind: 3.14, left: -0.6 }[params.get('view')] ?? 0.5;
+  const only = params.get('one'), look = readLook();
+  Object.entries(MOVES).filter(([name]) => !only || name === only).forEach(([, move], i) => {
+    const one = createPlayer(look);
+    if (!only) one.view.position.set((i % 5) * 1.9 - 3.8, 0, i < 5 ? 0 : 2.4); one.view.rotation.y = around; scene.add(one.view);
     const beat = held ?? null;
     poses.push(() => {
       const base = { yaw: 0, vel: [0, 0, 0], up: 0, charge: null, load: i / 9, upset: i === 0 ? 1 : 0, hurt: 9, ...move };
@@ -59,7 +61,7 @@ function showPlayer() {
 
 /** Several creatures on a plain floor, each about a metre long, for comparing their style. */
 async function studio(ids) {
-  const [db, files] = await Promise.all([loadDb(), loadModels()]), models = withCoded(files);
+  const [db, files] = await Promise.all([loadDb(), loadModels(), loadRobots()]), models = withCoded(files);
   document.querySelector('aside').hidden = true;
   scene.clear();
   scene.background = new THREE.Color(0xd9dde0);
@@ -87,6 +89,7 @@ async function studio(ids) {
   const reach = ids.length ? Math.max(2.9, ids.length * 1.45) : 9.5;
   controls.target.set(0, 0.36, 0);
   camera.position.set(0, 0.36 + reach * 0.34, reach);
+  if (!ids.length && params.has('one')) { controls.target.set(0, 0.84, 0); camera.position.set(0, 0.84 + 1.45, 3.7); }
   controls.update();
   globalThis.__viewer = { ready: true, lines: ids, warnings: models.problems };
 }

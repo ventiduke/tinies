@@ -8,7 +8,7 @@
 //   node tools/shots.js OUTDIR cost                       draw calls and triangles only: the same
 //                                                         on every computer, also without a graphics card
 //
-// Groups: home, day, night, fight, effects, player, creatures, forms (each friend, plain and with
+// Groups: home, day, night, fight, effects, player, robots, creatures, forms (each friend, plain and with
 // both of its evolutions), drone (its screen, with the words on it),
 // land (what is built around the yard).
 // It needs `playwright-core` and a Chrome or Edge: see browser.js. Without a graphics card the pictures
@@ -63,6 +63,8 @@ for (const time of ['day', 'night']) {
   add('effects', `${time}-reactions`, `&time=${time}`, { reactions: REACTIONS });
 }
 for (const [view, cam] of Object.entries({ front: [0.9, 1.5, 3], side: [3.1, 1.3, 0.2], back: [-0.9, 1.6, -3] })) add('player', view, '', { ...at(0, 5, 0, 16), around: cam });
+// The three robots at home, by day and at night, from ahead and behind: only=robots
+for (const [place, q, where] of [['home', '', at(0, 5, 0, 16)], ['day', '&time=day', at(0, -42, 0, -30)], ['night', '&time=night', at(0, -42, 0, -30)]]) for (const body of ['ball', 'tracks', 'wheel']) for (const [view, cam] of Object.entries({ ahead: [-1.3, 1.5, 2.9], behind: [-0.9, 1.7, -3.1] })) add('robots', `${place}-${body}-${view}`, `${q}&robot=${body}`, { ...where, around: cam });
 for (const light of ['home', 'day', 'night']) for (const id of SPECIES) add('creatures', `${light}-${id}`, light === 'home' ? '' : `&time=${light}`, { portrait: id });
 
 // Each kind as it is found, its two pures, one in between, and one from floors 2, 4 and the peak.

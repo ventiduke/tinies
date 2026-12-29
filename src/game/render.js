@@ -15,7 +15,8 @@ import { createThings, createMaterials } from './wild/things.js';
 import { createAtmosphere } from './scenery/atmosphere.js';
 import { shared } from './scenery/kit.js';
 import { high, afloat, followLand } from './heights.js';
-import { createPlayer, sackState } from './player.js';
+import { createTraveller, sackState } from './players/index.js';
+import { readLook } from './players/look.js';
 import { placeholderBody } from './creatureBody.js';
 import { flap } from './models.js';
 import { createMotion, follow } from './creatures/motion.js';
@@ -147,7 +148,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   }
 
   // ---- Player -----------------------------------------------------------------------------
-  const traveller = createPlayer(), playerView = traveller.view, staff = createStaff(traveller);
+  const traveller = createTraveller(readLook()), playerView = traveller.view, staff = createStaff(traveller);
   scene.add(playerView);
   const field = db.modes ? createFieldView(scene, db, { D, floor, bursts, materials, elsewhere: { has: (f) => !!trip?.foes.has(f) }, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
   const trip = db.trip ? createTripView(scene, db, { D, floor, bursts, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
@@ -393,7 +394,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   const NEAR = { height: 2.8, side: 1.3, back: 7.2 }; // high enough to see the ground a fight stands on. The test modes have their own (data/modes.json)
   let camDist = NEAR.back;
   // The free camera of trips and home swings around the player, follows a little softly, and comes over the shoulder for a throw.
-  const strides = createStrides(playerView, db, { D, floor, bursts, shows: trip?.shows || { play: () => false } });
+  const strides = createStrides(playerView, db, { D, floor, bursts, shows: trip?.shows || { play: () => false }, traveller });
   let far_ = 0, lens = 60, zoom_ = 60; // how much further back the camera is while running, and how wide it looks
   const boom = { height: NEAR.height, side: 0, back: NEAR.back, at: [0, 0, 0], world: null };
   const thin = (s) => !s.half && s.r < 0.75, thick = (s) => !thin(s); // a trunk may pass between the camera and the player: it turns see-through there
@@ -526,7 +527,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     /** For our own pictures: { hour: a name of HOURS, front: 0 clear to 1 storm }, or null to let time go by. */
     set sky(to) { held = to; skyIn = 0; shownSky = null; },
     foesReady: () => !trip || trip.foes.ready, loadFoes: () => trip?.foes.load(renderer, camera),
-    pictures, staff,
+    pictures, staff, traveller,
     /** The hour and the weather of a trip, or null: { hour, wind, rain, storm, gale, dust, lightning, ... }. */
     get weather() { return sky; },
     get animals() { return wild.animals.living; },
