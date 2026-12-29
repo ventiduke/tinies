@@ -42,6 +42,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/core/trip/treasures.js`, `data/treasures.json`, `src/game/trip/huntView.js`, `treasureShapes.js` | **What to look for**: 23 treasures with lasting effects, where they hide, chests, falling stars, what a trip is for, more to win the later it is (rules, numbers, drawing). The shelf at home: `src/game/yard/shelf.js` |
 | `src/core/trip/combat/`, `data/combat.json`, `src/game/trip/combatView.js`, `src/ui/combatHud.js` | **Combat mode** (B): a way to fight for each type of staff, one file each (rules, numbers, drawing). `COMBAT.md`, section 13 |
 | `src/core/trip/training.js`, `src/ui/trainView.js` | **The training ground** (`?train`): any staff against any foe. It is a trip that keeps nothing |
+| `src/core/party/`, `src/net/`, `data/party.json`, `src/ui/partyView.js`, `src/game/trip/matesView.js` | **Playing together**: up to four in one wild. The shared world, each player's side of it, how they reach each other, the panel, how the others are drawn. `PARTY.md`. `node tools/party.js` plays it with scripted players. If the messages change, raise `version` in the data |
 | `src/core/trip/brews.js`, `data/recipes.json`, `src/ui/brewView.js` | **Recipes**: three finds make a drink or a big throw. Pages, mixing (Y), the research station at home, the last step of each staff |
 | `src/core/trip/sneak.js`, `src/game/creatures/guests.js` | Going quietly, sleeping nests and what can be taken from them (rules). Friends whose bodies come from the creature library: the bee and the fox |
 | `src/core/trip/mountain.js`, `data/mountain.json` | Evolution (one switch: `evolution` in `data/trip.json`): the 84 evolutions of each kind on seven floors, what a find can teach, what each is worth, which ability it changes (`twist` in `data/trip.json`). `camp.js` keeps what is known and the pack, `friends.js` deals the cards on a trip, `src/ui/mountainView.js` shows all of it |
@@ -93,7 +94,7 @@ Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before makin
   (`renderOrder` -8.4 to -7.8), so creatures always stand in front of them.
 - Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
   post-processing passes, so check before copying an example.
-- `?trip=day` or `?trip=night` skips home. `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `?train` the training ground, `&time=night` by night. `?robot=wheel,orange,white` shows another robot in other colours.
+- `?trip=day` or `?trip=night` skips home. `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `?train` the training ground, `&time=night` by night. `?robot=wheel,orange,white` shows another robot in other colours. `?party=tabs` in two tabs makes parties without the net, `&join=CODE` enters one.
 - On trips the light changes all the time (`hours.js`, `air.hour`). For pictures hold it: `tinies.view.sky = { hour: 'sunset', front: 0.9 }` (0 clear, 1 storm), `null` lets it go again.
 - `globalThis.tinies` and `globalThis.__game` are there for checks and the console.
 

@@ -229,14 +229,17 @@ export function tryOut(db, camp, ids) {
 }
 
 // ---- Out and home again -----------------------------------------------------------------------------------
-export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
+/** `shared`: what this trip is when several go together: { link, seed, from, gates, away }. In somebody else's land (`away`) the own map and gates stay at home. */
+export function beginTrip(db, camp, sim, { time = 'day', shared = null } = {}) {
   camp.party = camp.party.filter((id) => canGo(animalOf(camp, id))).slice(0, leads(db, camp));
   if (!camp.party.length) camp.party = [camp.animals.find(canGo).id];
   const things = {};
   for (const [id, n] of Object.entries(camp.packed)) { const k = Math.min(n, camp.stores[id] || 0); if (k > 0) { things[id] = k; pay(camp, { [id]: k }); } }
   camp.packed = {};
-  return startTrip(sim, { treasures: camp.along.slice(0, takes(db, camp)), found: camp.treasures, recipes: [...camp.recipes], lead: leadOf(db, camp, landOf(db, camp)), seed: camp.wild.seed, gates: camp.wild.gates, starts: camp.wild.starts, from: camp.wild.from, seen: camp.wild.seen, pins: camp.wild.pins, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), form: null, love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, level: staffLevel(camp), way: staffWay(db, camp), slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), pack: !db.trip.evolution ? [] : camp.pack.filter((x) => camp.party.some((id) => x.startsWith(`${animalOf(camp, id).species}/`))), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp) });
+  return startTrip(sim, { treasures: camp.along.slice(0, takes(db, camp)), found: camp.treasures, recipes: [...camp.recipes], lead: leadOf(db, camp, landOf(db, camp)), seed: camp.wild.seed, gates: camp.wild.gates, starts: camp.wild.starts, from: camp.wild.from, seen: camp.wild.seen, pins: camp.wild.pins, time, party: camp.party.map((id) => ({ ...animalOf(camp, id), form: null, love: H.loveFor(db, camp, animalOf(camp, id).species) })), staff: camp.staff, level: staffLevel(camp), way: staffWay(db, camp), slots: sackSlots(db, camp), things, hearth: camp.hearth, known: camp.animals.map((a) => a.species), pack: !db.trip.evolution ? [] : camp.pack.filter((x) => camp.party.some((id) => x.startsWith(`${animalOf(camp, id).species}/`))), first: !camp.trips, marks: H.marksFor(db, camp), rest: H.restFor(db, camp), ...(shared && { link: shared.link, away: shared.away, seed: shared.seed, from: shared.from, ...(shared.away && { gates: shared.gates, starts: shared.from ? [shared.from] : [], seen: [], pins: [], lead: null, marks: 0, first: false }) }) });
 }
+/** What the shared world is made from: the land of whoever invites, without anybody in it. */
+export const sharedKit = (db, camp, time) => ({ seed: camp.wild.seed, gates: [...camp.wild.gates], starts: [...camp.wild.starts], from: camp.wild.from || null, time, hearth: camp.hearth, known: camp.animals.map((a) => a.species) });
 
 /** A trip to the training ground (training.js): any staff at any level, nothing of it is kept. `set` is what trainingSet() gives, `land` a world made before, to save time. */
 export function beginTraining(db, camp, sim, set, land = null) {
@@ -254,9 +257,9 @@ export function endTrip(db, camp, sim) {
     if (got > a.best) { const before = a.best; a.best = got; if (db.trip.evolution && formsOf(db, a.species).some((f) => f.level > before && f.level <= got)) summary.news.push(a.id); }
   }
   camp.party = camp.party.filter((id) => canGo(animalOf(camp, id))); if (!camp.party.length) camp.party = [camp.animals.find(canGo).id];
-  for (const key of r.woke || []) if (!camp.wild.gates.includes(key)) camp.wild.gates.push(key);
+  if (!mode.kit.away) for (const key of r.woke || []) if (!camp.wild.gates.includes(key)) camp.wild.gates.push(key);
   for (const id of r.beaten || []) camp.wild.beaten = { ...camp.wild.beaten, [id]: (camp.wild.beaten?.[id] || 0) + 1 };
-  if (mode.map) { camp.wild.seen = [...mode.map.seen]; camp.wild.pins = mode.map.pins; } // what was seen stays known, after a fall too
+  if (mode.map && !mode.kit.away) { camp.wild.seen = [...mode.map.seen]; camp.wild.pins = mode.map.pins; } // what was seen stays known, after a fall too
   summary.pages = (r.pages || []).filter((id) => learnRecipe(camp, id)); // a page stays known, after a fall too
   const own = bringHome(db, camp, r, safe, store); summary.treasures = own.treasures; summary.lead = own.lead;
   const bag = safe ? r.bag : r.kept; if (bag) { // after a fall it is only what the tin safe kept

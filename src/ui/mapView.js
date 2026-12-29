@@ -109,6 +109,7 @@ export function createMapView(get) {
     { const l = get.lead?.(); if (l?.at && !l.done) s += spot(l.at, k * 1.15, sign(l.icon, '#ffcf5a', '#4a2f12')); }
     if (picked) s += spot(picked.at, k, '<circle class="chosen" r="19" fill="none" stroke="#14282e" stroke-width="5"/><circle class="chosen" r="19" fill="none" stroke="#fff" stroke-width="2.400"/>');
     for (const p of pinsNow()) s += spot(p.at, k * 1.1, pinShape(pinDef(p.kind)), 'pin');
+    for (const q of m?.party?.mates.values() || []) if (q.active) s += spot([q.pos[0], q.pos[2]], k, `<circle r="11" fill="${q.color}" stroke="#14282e" stroke-width="3"/><text y="-17" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" stroke="#14282e" stroke-width="4" paint-order="stroke">${q.name.replace(/[<>&"]/g, '')}</text>`, 'mate');
     if (me) s += spot(me, k, `<circle r="20" fill="#fff" opacity=".28"/><g transform="rotate(${n1(180 - (get.player().yaw * 180) / Math.PI)})"><path d="M0 -15 10 11 0 5 -10 11z" fill="#fff" stroke="#14282e" stroke-width="3" stroke-linejoin="round"/></g>`, 'me');
     svg.innerHTML = s;
   }
@@ -159,7 +160,7 @@ export function createMapView(get) {
     fresh() { eye = null; picked = null; },
     panel(onClose, more = null) {
       const svg = document.createElementNS(NS, 'svg'), canvas = h('canvas', 'map-land'), scale = h('div', 'map-scale', h('i'), h('span')), zoomer = h('div', 'map-zoom'), paper = h('div', 'paper', canvas, svg, h('div', 'map-rose', h('b', '', 'N'), h('i')), scale, zoomer), cells = cellsNow(), touch = !!document.body.dataset.touch;
-      const s = sheet('Map', `${get.trip() ? 'The world waits. ' : ''}${touch ? 'Drag to move, two fingers to come closer.' : 'Drag to move, wheel to come closer, double-click for a pin.'}`, onClose, 'wide map-sheet'); live = { cells }; eye ||= start(cells); let waits = 0;
+      const s = sheet('Map', `${get.trip() && !get.trip().party ? 'The world waits. ' : ''}${touch ? 'Drag to move, two fingers to come closer.' : 'Drag to move, wheel to come closer, double-click for a pin.'}`, onClose, 'wide map-sheet'); live = { cells }; eye ||= start(cells); let waits = 0;
       svg.setAttribute('preserveAspectRatio', 'xMidYMid meet'); svg.setAttribute('class', 'map'); svg.setAttribute('aria-label', 'Map of the wild');
       const perMetre = () => Math.min((paper.clientWidth || 720) / eye.w, (paper.clientHeight || 533) / (eye.w / RATIO));
       function draw() {

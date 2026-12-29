@@ -24,6 +24,8 @@ One line for everything that was not made in code. Fill it in when the asset arr
 | `assets/nature/land.glb` | Blender script, no outside art: 12 mountains and skylines | Ours | `art/blender/nature/land.py`, `NATURE.md` | 2026-12-23 |
 | `assets/nature/sky.glb` | Blender script, no outside art: 10 moons and clouds | Ours | `art/blender/nature/sky.py`, `NATURE.md` | 2026-12-23 |
 
+Code by others: `vendor/three*.js` (three.js 0.188, MIT) and `vendor/peerjs.min.js` (PeerJS 1.5.5 from npm, unchanged, MIT, `vendor/PEERJS-LICENSE`), 2026-12-29.
+
 ## Pictures used as guides
 
 Not loaded by the game. Made with the Gemini API (`gemini-nano-banana-2.1`, paid tier) on 2026-12-22.

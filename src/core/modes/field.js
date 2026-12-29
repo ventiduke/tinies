@@ -94,7 +94,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (knock && !f.def.heavy && from) { const l = d2(f.pos, from) || 1; f.vel[0] += ((f.pos[0] - from[0]) / l) * knock; f.vel[2] += ((f.pos[2] - from[2]) / l) * knock; f.stun = Math.max(f.stun, 0.35); }
     if (f.hp <= 0) {
       f.dead = true; F.felled += 1;
-      say('felled', { pos: mid(f), foe: f.kind, size: f.size });
+      say('felled', { pos: mid(f), foe: f.kind, size: f.size, id: f.id, who: who || (quiet && f.status.burning?.who) || null });
       for (let i = 0; i < (F.dropsOf ? F.dropsOf(f) : f.def.drops) * harvest; i++) F.addMorsel(f.pos);
       if (f.def.splits) for (let i = 0; i < f.def.splits.count; i++) { const a = f.yaw + (i / f.def.splits.count) * TAU + 1.5; F.addFoe(f.def.splits.into, [f.pos[0] + Math.sin(a) * 0.9, 0, f.pos[2] + Math.cos(a) * 0.9], { hunt: true, fresh: 0.5, scale: f.max / f.def.hp, damage: M.foe[f.def.splits.into].damage * (f.damage / f.def.damage), square: f.square, vel: [Math.sin(a) * 6, 0, Math.cos(a) * 6] }); }
       F.onFelled?.(f, who || (quiet && f.status.burning?.who) || null); // whoever set it on fire felled it
@@ -165,8 +165,8 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     for (const z of sim.zones) {
       z.ttl -= dt; if (z.ttl <= 0 || (z.hitTimer -= dt) > 0) continue;
       z.hitTimer = patches.every;
-      if (!z.foe) for (const f of F.foes) if (!f.dead && d2(f.pos, z.pos) - f.radius <= z.radius) { const hurt = patches.damage[z.statusId] || 0; if (hurt) F.hurtFoe(f, f.def.big ? hurt * M.big.cloud : hurt, { quiet: true, cloud: z.statusId }); F.touch(f, z.statusId, patches.gain, false, z.pos, z.who); }
-      if (z.all) F.hurtOwn(z.pos, z.radius, { status: z.statusId });
+      if (!z.foe && !F.mirror) for (const f of F.foes) if (!f.dead && d2(f.pos, z.pos) - f.radius <= z.radius) { const hurt = patches.damage[z.statusId] || 0; if (hurt) F.hurtFoe(f, f.def.big ? hurt * M.big.cloud : hurt, { quiet: true, cloud: z.statusId }); F.touch(f, z.statusId, patches.gain, false, z.pos, z.who); }
+      if (z.all && !F.company) F.hurtOwn(z.pos, z.radius, { status: z.statusId });
     }
     sim.zones = sim.zones.filter((z) => z.ttl > 0);
   }
@@ -178,7 +178,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   /** Our own, and the player, in the reach of something. `me` is true for the player. */
   F.caught = (pos, radius, status = null) => { const p = sim.player; return { units: F.units.filter((u) => !u.dead && !u.air && !F.safeFrom(u, status) && d2(u.pos, pos) - u.radius <= radius), me: p.state === 'active' && p.pos[1] < 1.2 && d2(p.pos, pos) - p.radius <= radius }; };
   F.hurtOwn = (pos, radius, { status = null, damage = 0, knock = 0, who = null } = {}) => {
-    if (!own) return; const { units, me } = F.caught(pos, radius, status);
+    if (!own) return; if (F.company) { F.onOwn?.(pos, radius, { status, damage, knock, who }); return; } const { units, me } = F.caught(pos, radius, status);
     for (const u of units) { if (damage) F.hurtUnit(u, damage * own.share, pos, knock * 0.6, status || who || 'throw'); if (status && !u.dead) touchOwn(u.on ||= {}, status, u); }
     if (me) { if (damage) hurtMe(damage * own.you, pos, status || who || 'throw'); if (knock) sim.knockPlayer(pos, knock * 0.5); if (status) touchOwn(F.on, status, null); }
   };
@@ -441,15 +441,18 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
 
   // ---- Foes ---------------------------------------------------------------------------------
 
-  const everyone = () => { const p = sim.player; return p.state === 'active' ? [...F.units.filter((u) => !u.dead && !u.air), ...F.baits, { player: true, pos: p.pos, radius: p.radius, size: 1.7 }] : F.units.filter((u) => !u.dead && !u.air); };
+  // With several players (core/party/) the shared world has nobody of its own: `F.company` names everybody, `F.onMate` tells whose it is, and
+  // `F.stand(f)` puts the stand-in where the player is whom this foe has to do with. `F.mirror` is the other side: foes that are played elsewhere.
+  const everyone = () => { if (F.company) return F.company(); const p = sim.player; return p.state === 'active' ? [...F.units.filter((u) => !u.dead && !u.air), ...F.baits, { player: true, pos: p.pos, radius: p.radius, size: 1.7 }] : F.units.filter((u) => !u.dead && !u.air); };
   function harm(o, amount, from, fling = 0, why = null, toss = false) {
+    if (o.mate && F.onMate) { F.onMate(o, amount, from, fling, why, toss); return; }
     if (o.bait) { o.left -= 0.4; return; }
     if (F.onHarm && !((amount = F.onHarm(o, amount, F.striker, from)) > 0)) return;
     if (o.player) { hurtMe(amount, from, why); if (fling) sim.knockPlayer(from, fling * 0.7); } else { F.hurtUnit(o, amount, from, fling, why, false, toss); }
   }
 
   const Moves = createFoeMoves(sim, F, { harm, everyone, push: (f, x, z, dt) => slide(f, x, z, dt), keepOut });
-  F.shake = Moves.shake;
+  F.shake = Moves.shake; F.missed = Moves.missed; F.harm = harm;
   function wakeUp(f) { if (!f.asleep) return; f.asleep = false; if (f.def.big && !f.sized) { const [many, level] = F.team?.() || [1, 1], k = M.big.team[Math.min(M.big.team.length, Math.max(1, many)) - 1] * (1 + M.big.grown.each * Math.max(0, level - M.big.grown.from)) * (own ? M.big.sturdy : 1); f.sized = true; f.max *= k; f.hp *= k; if (own) f.poiseMax = f.def.poise * M.big.steadier; } /* more friends, a longer fight */ f.hunt = !f.def.big; f.pause = 0.5; say('woke', { id: f.id, foe: f.kind, pos: mid(f), big: !!f.def.big, name: f.def.name }); }
   F.wake = wakeUp;
 
@@ -483,7 +486,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   }
 
   function stepFoe(f, dt, folk) {
-    if (f.far) return; // a long way off on a trip (trip/wilds.js): it waits
+    F.stand?.(f); if (f.far) return; // a long way off on a trip (trip/wilds.js): it waits
     f.hurt = Math.max(0, f.hurt - dt); f.lunge = Math.max(0, f.lunge - dt); f.rest = Math.max(0, f.rest - dt); f.held = Math.max(0, f.held - dt); f.solid = Math.max(0, (f.solid || 0) - dt);
     let burn = 0;
     for (const id in f.status) { const s = f.status[id]; s.t -= dt; if (id === 'burning') burn += T.burnPerSecond * s.k; if (id === 'toxic') burn += T.toxicPerSecond * s.k; if (s.t <= 0 && (s.k -= dt * 0.8) <= 0) delete f.status[id]; }
@@ -506,7 +509,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if ((f.think -= dt) <= 0) {
       f.think = 0.3; let best = null, bd = f.weary > 0 ? T.chase.close : f.hunt ? (own && !f.raider && !f.def.big ? f.def.sees * T.chase.sees : 60) : f.def.sees;
       for (const o of folk) { if (F.notice && !F.notice(f, o)) continue; if ((f.def.leash && d2(o.pos, f.home) > f.def.leash) || F.safe?.(o.pos)) continue; if (f.taunt?.left > 0 && f.taunt.by !== o && !f.taunt.by.dead && !f.weary) continue; const d = d2(o.pos, f.pos) + (o.player ? (f.after ? -4 : own ? -0.5 : 1.5) : f.def.strays && d2(o.pos, sim.player.pos) > 4.5 ? -5 : 0) - (o.lure || 0); if (d < bd) { bd = d; best = o; } }
-      if (f.def.big && !!best !== !!f.engaged) { f.engaged = !!best; say(best ? 'bigFight' : 'bigLeft', { id: f.id, name: f.def.name, pos: f.pos.slice() }); } f.target = best; if (best && !(f.weary > 0)) f.hunt = !f.def.leash && (f.hunt || bd < f.def.sees * 0.7);
+      if (f.def.big && !!best !== !!f.engaged) { f.engaged = !!best; say(best ? 'bigFight' : 'bigLeft', { id: f.id, name: f.def.name, pos: f.pos.slice() }); } f.target = best; F.stand?.(f); if (best && !(f.weary > 0)) f.hunt = !f.def.leash && (f.hunt || bd < f.def.sees * 0.7);
     }
     const o = f.target && !f.target.dead ? f.target : null;
     const slow = (f.held > 0 ? 0 : f.riled > 0 ? T.riled.speed : 1) * (1 - T.chillSlow * (f.status.frozen ? f.status.frozen.k : 0)) * (matchups && f.status.wet ? 1 - matchups.wetSlow * f.status.wet.k : 1) * (f.drag?.left > 0 ? 1 - f.drag.k : 1);
@@ -560,7 +563,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   /** A place foes are kept out of: small ones altogether, heavy ones are slowed, big ones step over it. */
   F.addWard = (pos, radius, seconds, look, more = {}) => { const w = { pos: [pos[0], 0, pos[2]], radius, left: seconds, total: seconds, look, ...more }; F.wards.push(w); return w; };
   function stepWards(dt) {
-    for (const w of F.wards) { w.left -= dt; for (const f of F.foes) {
+    for (const w of F.wards) { w.left -= dt; if (!F.mirror) for (const f of F.foes) {
       if (f.dead || f.def.big || f.def.still || f.under || f.aloft) continue; const dx = f.pos[0] - w.pos[0], dz = f.pos[2] - w.pos[2], d = Math.hypot(dx, dz) || 0.01, into = w.radius + f.radius - d; if (into <= 0) continue;
       const out = Math.min(into, (f.def.heavy ? 2.6 : 9) * dt), in_ = (f.vel[0] * dx + f.vel[2] * dz) / d; f.pos[0] += (dx / d) * out; f.pos[2] += (dz / d) * out; if (in_ < 0) { f.vel[0] -= (dx / d) * in_; f.vel[2] -= (dz / d) * in_; }
       if (!f.def.heavy && into > 0.4 && f.act?.phase === 'windup') { f.act = null; f.pause = 0.6; }
@@ -580,7 +583,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
         const dz = b.pos[2] - a.pos[2]; if (dz > min || dz < -min) continue;
         const d = Math.hypot(dx, dz); if (d >= min) continue;
         const nx = d > 1e-5 ? dx / d : Math.sin(i), nz = d > 1e-5 ? dz / d : Math.cos(i), push = (min - d) * T.separation * (own && wide && d > a.radius + b.radius ? Math.min(1, dt * 7) : 0.5);
-        const wa = a.def.still ? 0 : a.def.heavy ? 0.1 : 1, wb = b.def.still ? 0 : b.def.heavy ? 0.1 : 1, w = wa + wb || 1;
+        const fixed = (o) => o.def.still || (F.mirror && o.side === 'foe'), wa = fixed(a) ? 0 : a.def.heavy ? 0.1 : 1, wb = fixed(b) ? 0 : b.def.heavy ? 0.1 : 1, w = wa + wb || 1;
         a.pos[0] -= nx * push * (wa / w); a.pos[2] -= nz * push * (wa / w); b.pos[0] += nx * push * (wb / w); b.pos[2] += nz * push * (wb / w);
       }
     }
@@ -600,7 +603,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
       const c = mid(s.target), dx = c[0] - s.pos[0], dy = c[1] - s.pos[1], dz = c[2] - s.pos[2], d = Math.hypot(dx, dy, dz), step = s.speed * dt;
       s.dir = [dx / (d || 1), dy / (d || 1), dz / (d || 1)];
       if (d > step + s.target.radius) { for (let i = 0; i < 3; i++) s.pos[i] += s.dir[i] * step; continue; }
-      s.dead = true;
+      s.dead = true; if (s.show) continue; // somebody else's: only to be seen
       const f = s.target; F.hurtFoe(f, s.hit.damage, { from: s.pos, status: s.status, gain: s.hit.gain, who: s.unit?.who });
       if (s.hit.splash) for (const b of F.foes) if (b !== f && !b.dead && d2(f.pos, b.pos) <= s.hit.splash + b.radius) F.hurtFoe(b, s.hit.damage * 0.5, { from: s.pos, status: s.status, gain: s.hit.gain * 0.5, who: s.unit?.who });
       if (s.unit) F.onStrike?.(s.unit, f);
@@ -631,10 +634,10 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (F.mark && F.mark.dead) F.release();
     const due = F.later; F.later = []; for (const l of due) { l.t -= dt; if (l.t <= 0) l.run(); else F.later.push(l); }
     if (units) F.units.forEach((u, i) => { if (!u.dead) stepUnit(u, i, dt); });
-    const folk = everyone(); if (own) rile(dt);
-    for (const f of F.foes.slice()) if (!f.dead) { F.striker = f; if (f.taunt) f.taunt.left -= dt; if (f.drag) f.drag.left -= dt; stepFoe(f, dt, folk); } F.striker = null; if (F.wards.length) stepWards(dt);
-    if (own) for (const f of F.foes) if (f.leaves && !f.hunt && d2(f.pos, sim.player.pos) > T.chase.gone) f.dead = true; // out of sight, and gone
-    stepShots(dt); stepMorsels(dt); if (patches) stepPatches(dt); stepOwn(dt);
+    const folk = everyone(); if (own && !F.mirror) rile(dt);
+    if (F.mirror) F.mirror(dt); else for (const f of F.foes.slice()) if (!f.dead) { F.striker = f; if (f.taunt) f.taunt.left -= dt; if (f.drag) f.drag.left -= dt; stepFoe(f, dt, folk); } F.striker = null; if (F.wards.length) stepWards(dt);
+    if (own && !F.mirror) for (const f of F.foes) if (f.leaves && !f.hunt && (F.stand?.(f), true) && d2(f.pos, sim.player.pos) > T.chase.gone) f.dead = true; // out of sight, and gone
+    stepShots(dt); if (F.company) { for (const m of F.morsels) m.left -= dt; F.morsels = F.morsels.filter((m) => m.left > 0); } else stepMorsels(dt); if (patches) stepPatches(dt); stepOwn(dt);
     if (F.baits.length) { for (const b of F.baits) b.left -= dt; F.baits = F.baits.filter((b) => b.left > 0); }
     F.units = F.units.filter((u) => !u.dead); F.foes = F.foes.filter((f) => !f.dead);
     separate(dt);

@@ -100,12 +100,14 @@ export function createHunt(sim, mode, world, luck, make) {
   hunt.take = treasure;
   function spill(c) {
     const H = c.holds, star = c.kind === 'star', n = (H.hearts || 0) + (star ? 0 : hunt.more()), list = [...Array.from({ length: n }, () => 'heartstone'), ...(H.finds || [])];
-    c.open = true; c.at = sim.time; hunt.opening = null; if (star) { hunt.caught += 1; hunt.star = null; hunt.next = wait(St.every); } else hunt.opened += 1;
+    c.open = true; c.at = sim.time; mode.kit.link?.act('open', c.kind === 'star' ? 'star' : c.id); hunt.opening = null; if (star) { hunt.caught += 1; hunt.star = null; hunt.next = wait(St.every); } else hunt.opened += 1;
     F.say(star ? 'starTaken' : 'chestOpen', { pos: c.pos.slice(), hearts: n, treasure: !!H.treasure }); treasure(H.treasure, c.pos);
     if (!star) mode.brews?.found(c.pos, !!H.treasure); // a page of a recipe
     list.forEach((id, i) => { const a = c.yaw + ((i + 0.5) / list.length - 0.5) * 3.6, d = 1.5 + (i % 2) * 0.6; make.find(id, [c.pos[0] + Math.sin(a) * d, 0, c.pos[2] + Math.cos(a) * d], 1); });
     score(star ? 'stars' : 'chests');
   }
+  /** Somebody else got to the star first (several players). */
+  hunt.gone = () => { hunt.star = null; hunt.next = wait(St.every); };
   /** What a big foe leaves the first time one of its kind is beaten. */
   hunt.beaten = (f) => { const t = X.treasures.find((q) => q.from === f.kind); if (t) treasure(t.id, f.pos); if (lead?.foe === f.kind) score('lair'); };
 
@@ -131,7 +133,7 @@ export function createHunt(sim, mode, world, luck, make) {
   hunt.saved = () => { if (again < 1) return false; again -= 1; const max = p.rt.maxHp; p.state = 'active'; p.rt.dead = false; p.rt.hp = max * 0.5; p.rt.stun = 0; p.safe = 2.5; for (const id in F.on) delete F.on[id]; for (const f of F.foes) if (!f.dead && !f.def.still && !f.def.big && d2(f.pos, p.pos) < 7) { f.stun = Math.max(f.stun || 0, 2.2); f.act = null; } F.say('again', { pos: p.pos.slice() }); return true; };
   hunt.step = (dt) => {
     const c = hunt.opening; if (c) { if (d2(c.pos, p.pos) > C.stray || c.open) { hunt.opening = null; c.t = 0; } else { const was = c.t; c.t += dt / secondsOf(c); if (was < 0.35 && c.t >= 0.35 && noise(c.pos)) F.say('chestHeard', { pos: c.pos.slice() }); if (c.t >= 1) spill(c); } }
-    stars(dt); if (lead?.kind === 'gloom' && mode.stage >= X.stages.length - 1) score('gloom');
+    if (!mode.kit.link) stars(dt); if (lead?.kind === 'gloom' && mode.stage >= X.stages.length - 1) score('gloom');
     calm = p.rt.hp < hp - 0.01 ? 0 : calm + dt; if (mode.boon.mend && calm > 6 && p.rt.hp < p.rt.maxHp) p.rt.hp = Math.min(p.rt.maxHp, p.rt.hp + mode.boon.mend * dt); hp = p.rt.hp;
   };
   /** The unfound treasure the ice needle points at, or null. */

@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt,brews,combat,staffs,robots] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt,brews,combat,staffs,robots,party] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -331,6 +331,23 @@ async function saves() {
   const q = await open('', ['tinies.trip.v1', JSON.stringify({ version: 1, camp, journal })]); await until(q, 'a save with a stock of creatures becomes one of each', () => tinies.camp.animals.length === 2 && Object.values(tinies.camp.animals[1].known).some((k) => k.pure) && tinies.camp.pack.length === 3 && tinies.camp.party[0] === 2 && tinies.camp.hearth === 2); await q.context().close();
 }
 
+/** Two tabs of one browser, in a party: both go out, see each other and the same foes, and come home. */
+async function party() {
+  const a = await open('?seed=2&party=tabs&robot=ball,pink,purple'), b = await a.context().newPage(); b.setDefaultTimeout(LONG); b.on('pageerror', (e) => bad.push(e.stack || e.message)); b.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) bad.push(m.text()); });
+  await a.evaluate(() => tinies.campView.show('party')); await a.fill('[data-field=name]', 'Hanna Jo'); await a.keyboard.press('KeyJ'); say('typing a name opens nothing else', await a.evaluate(() => tinies.campView.kind === 'party' && !tinies.journalView.open)); await shot(a, 'party-off'); await a.click('[data-partyopen]');
+  await until(a, 'a party opens and has a code', () => tinies.net.state === 'on' && /^[A-Z]{5}$/.test(tinies.net.code)); const code = await a.evaluate(() => tinies.net.code);
+  await b.goto(`${base}?seed=5&party=tabs&robot=ball,teal,yellow&join=${code}`, { timeout: LONG }); await b.waitForFunction(() => globalThis.__game?.ready);
+  await until(a, 'a link brings the other in', () => tinies.net.members.length === 2); await until(b, 'who sees who is there', () => tinies.net.state === 'on' && document.querySelectorAll('.tile.mate:not(.none)').length === 2); await frames(a, 6); await shot(a, 'party-on');
+  await b.click('[data-togate]'); await until(b, 'the gate says with whom', () => /Hanna Jo/.test(document.querySelector('.party-note')?.textContent)); await shot(b, 'party-gate'); await b.click('#go-day');
+  for (const [p, who] of [[a, 'whoever invited'], [b, 'whoever came']]) await until(p, `${who} is out, and sees the other and what lives here`, () => tinies.sim.mode?.party?.mates.size === 1 && [...tinies.sim.mode.party.mates.values()][0].active && tinies.sim.mode.field.foes.length > 5 && tinies.sim.mode.field.finds.length > 5);
+  for (const p of [a, b]) await p.evaluate(() => { tinies.game.godMode = true; });
+  await b.evaluate(() => { tinies.sim.player.pos = [3, 0, -44]; }); await until(a, 'they are where they went, with their friends', () => { const m = [...tinies.sim.mode.party.mates.values()][0]; return Math.hypot(m.pos[0] - 3, m.pos[2] + 44) < 1 && m.units.size > 0; }); await until(a, 'with a name over them', () => /Hanna Jo/.test(document.querySelector('.mate-tag')?.textContent)); await frames(a, 5); await shot(a, 'party-out');
+  const id = await b.evaluate(() => { const F = tinies.sim.mode.field, f = F.foes.find((o) => o.kind !== 'nest' && !o.def.big); F.hurtFoe(f, 9999, { who: F.staffName }); return f.id; }); await until(a, 'a foe one of them fells is gone for the other', (id) => !tinies.sim.mode.field.foes.some((f) => f.id === id), id);
+  const t = await a.evaluate(() => { tinies.campView.show('pause'); return tinies.sim.mode.time; }); await until(a, 'a menu does not stop the wild', (t) => tinies.sim.mode.time > t + 0.3, t); await a.evaluate(() => tinies.campView.hide());
+  await a.evaluate(() => { tinies.sim.mode.bag.items.push({ kind: 'thing', id: 'heartstone', n: 1 }); tinies.sim.mode.finish(true); }); await until(a, 'one goes home', () => tinies.mode === 'home' && tinies.campView.kind === 'result'); await until(b, 'the other stays out alone', () => tinies.sim.mode?.state === 'play' && tinies.sim.mode.party.mates.size === 0);
+  await a.evaluate(() => tinies.campView.show('party')); await a.click('[data-partygo]'); await until(a, 'and can go back to them', () => tinies.sim.mode?.party?.mates.size === 1); await a.close(); await until(b, 'if the party breaks off, the other comes home safe', () => tinies.mode === 'home' && tinies.campView.kind === 'result' && /broke off/.test(document.querySelector('.sheet').textContent)); await b.context().close();
+}
+
 /** The page to listen on: something plays, before and now, and a mark is kept. */
 async function sounds() {
   const context = await browser.newContext(), p = await context.newPage(); p.setDefaultTimeout(LONG); p.on('pageerror', (e) => bad.push(e.stack || e.message)); await p.goto(`${new URL('sounds.html', base)}`); await until(p, 'the listening page shows every sound', () => document.querySelectorAll('.row[id]').length > 150);
@@ -339,7 +356,7 @@ async function sounds() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, staffs, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, combat, land, robots }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, staffs, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, combat, land, robots, party }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

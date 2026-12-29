@@ -31,6 +31,7 @@ import { createPortraits } from './portraits.js';
 import { createFieldView } from './modes/fieldView.js';
 import { createStaff } from './modes/staff.js';
 import { gustOf, hoodOf, turnCamera } from './modes/turnPose.js';
+import { createMatesView } from './trip/matesView.js';
 import { createTripView } from './trip/tripView.js';
 import { wearForm, moveWears } from './creatures/forms.js';
 
@@ -153,6 +154,8 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   scene.add(playerView);
   const field = db.modes ? createFieldView(scene, db, { D, floor, bursts, materials, elsewhere: { has: (f) => !!trip?.foes.has(f) }, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
   const trip = db.trip ? createTripView(scene, db, { D, floor, bursts, jolt: (k) => { jolt = Math.max(jolt, k); } }) : null;
+
+  const mates = trip ? createMatesView(scene, db, { D, floor, bursts, afloat }) : null; // the others of a party
 
   // ---- Agents -----------------------------------------------------------------------------
   const views = new Map();
@@ -327,8 +330,14 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
   // ---- Effects ----------------------------------------------------------------------------
   const colorOf = (id) => { const a = sim.byId(id); return a?.card?.dominant ? FUND_COLORS[a.card.dominant] : '#f0dfb8'; };
   const onBack = () => { const p = sim.player; return [p.pos[0] - Math.sin(p.face ?? p.yaw) * 0.6, p.pos[1] + 0.9, p.pos[2] - Math.cos(p.face ?? p.yaw) * 0.6]; };
+  /** Something one of the others did: drawn as if they were the player here, and without shaking the picture. */
+  function theirs(e) {
+    const m = sim.mode?.party?.mates.get(e.mate); if (e.type !== 'field' || !m) return; const was = jolt, there = Object.create(sim, { player: { value: Object.create(sim.player, { pos: { value: m.pos }, vel: { value: m.vel }, yaw: { value: m.yaw }, face: { value: m.yaw } }) } });
+    field?.onEvent(e, there); trip?.onEvent(e, there); jolt = was;
+  }
   /** Turn sim events into visual effects. */
   function onEvent(e) {
+    if (e.guest) { theirs(e); return; }
     field?.onEvent(e, sim); trip?.onEvent(e, sim); if (e.type === 'field' && e.what === 'meHurt') { struck = e.slow ? 0.07 : 0.16; if (!e.slow) jolt = Math.max(jolt, 0.3 + e.share * 2.2); }
     const act = { throw: 'throw', playerAttack: 'attack', scoop: 'bend', gather: 'bend', net: 'net' }[e.type] || (e.type === 'yard' && { pickedUp: 'bend', letOut: 'throw', pet: 'bend' }[e.kind]);
     if (act) traveller.act(act);
@@ -500,7 +509,7 @@ export function createRenderer(canvas, db, sim, models = null, { steady = false 
     camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > 1e-6) tmp.normalize();
     tmp.multiplyScalar(fixed ? 10 : 11).add(fixed ? camera.position : shared.focus.value); air.follow(camera, tmp.setY(Math.max(0, high(tmp.x, tmp.z))), time);
     syncAgents(time, dt);
-    field?.sync(sim, time, dt); trip?.sync(sim, time, dt);
+    field?.sync(sim, time, dt); trip?.sync(sim, time, dt); mates?.sync(sim, time, dt);
     if (item) staff.draw(D, F.twirl ? F.orderOf(F.twirl.id)?.color || '#ffffff' : db.modes.item[item].color, dt, !!F.twirl || !!turning || F.sinceAttack < 0.3);
     syncPlayerMarks(time, dt);
     syncWarnings(time);

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "most": 4,
+  "pulse": 2,
+  "lost": 14,
+  "silent": 4,
+  "broker": {},
+  "rate": 15,
+  "reach": 110,
+  "hears": 80,
+  "smooth": 12,
+  "jump": 6,
+  "together": 60,
+  "beside": 1.7,
+  "leader": 6,
+  "code": { "letters": "ABCDEFGHJKLMNPQRSTUVWXYZ", "long": 5 },
+  "colors": ["#ffb03a", "#4fd2ff", "#ff7ad0", "#8ff0b8"]
+}

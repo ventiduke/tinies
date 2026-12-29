@@ -25,7 +25,7 @@ export function createBrewView({ db, pictures, camp, changed, render, sheet, sto
 
   /** Out in the wild: mix from the sack. */
   function mix() {
-    const mode = trip(), B = mode.brews, have = contents(mode.bag).things, s = sheet('Mix', 'Three finds make one thing. The world waits while you choose.', 'wide fit mixing', { mark: 'flask' });
+    const mode = trip(), B = mode.brews, have = contents(mode.bag).things, s = sheet('Mix', `Three finds make one thing. ${mode.party ? 'The others do not wait, so be quick.' : 'The world waits while you choose.'}`, 'wide fit mixing', { mark: 'flask' });
     if (!B.calm()) s.body.append(h('p', 'hint warn', NO.hunted));
     s.body.append(scroller('mix', 'bench-list', lists((id) => B.known.has(id), (b) => { const no = B.whyNot(b.id), go = button('Mix it', () => { if (mode.act.mix(b.id)) { tell(`${b.name} is in the sack. Choose it with the wheel, then ${b.kind === 'drink' ? 'Q to drink' : 'Q to throw'}.`); render(); } }, no ? '' : 'can', { mix: b.id }); go.disabled = !!no; if (no) go.title = NO[no]; return card(b, have, go, have[b.id]); })), h('p', 'hint', 'Chests in ruins and the hoards of big foes hold pages with new recipes. A page you found stays known, even if you fall.'));
     return s.el;

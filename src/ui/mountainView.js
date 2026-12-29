@@ -153,7 +153,7 @@ export function createMountainView(o) {
   function take(i) { const g = next(), m = o.trip(); if (!g || i >= g.hand.length) return; m.act.choose(g, i); if (next()) o.render(); else o.close(); }
   function choose() {
     const g = next(); if (!g) return null;
-    const now = g.def.form, s = o.sheet(`${g.def.name}, level ${g.level}`, 'Take one card. The world waits. Esc to choose later, with T.', 'medium', { mark: 'card' }); s.body.classList.add('evo-choose'); s.el.dataset.panel = 'choose';
+    const now = g.def.form, s = o.sheet(`${g.def.name}, level ${g.level}`, `Take one card. ${o.trip()?.party ? 'The world goes on meanwhile.' : 'The world waits.'} Esc to choose later, with T.`, 'medium', { mark: 'card' }); s.body.classList.add('evo-choose'); s.el.dataset.panel = 'choose';
     s.body.append(...g.hand.map((id, i) => {
       const e = id && M.evolution(db, id), again = id && id === now, b = h('button', `evo-pick ${again ? 'again' : ''}`, o.face(g.species, id || now), h('kbd', '', String(i + 1)), h('b', 'called', e ? e.name : 'Stay as it is'), ...(e ? [again ? h('span', 'tag w4', 'The same again') : tag(e), again ? h('p', '', `${Math.round((W.pack.again - 1) * 100)}% more health and strength.`) : bars(e), again ? null : tricks(e, g.best)] : [h('p', '', 'A plain card. Nothing changes.')]));
       b.type = 'button'; b.dataset.take = i; b.addEventListener('click', () => take(i)); return b;

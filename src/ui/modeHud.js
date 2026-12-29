@@ -174,7 +174,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     },
     /** Words for the things that happen. */
     onEvent(e) {
-      if (e.type !== 'field') return;
+      if (e.type !== 'field' || e.guest) return; // the others have words of their own
       if (e.what === 'tagged') { parts.tagged?.(e); return; }
       // Numbers on a trip: gold where a friend does well, grey where it hardly gets through, red where it is one of ours.
       // Yours are large and white, on the right. A friend's are smaller, in its own colour, with a paw, on the left.
