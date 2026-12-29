@@ -17,7 +17,7 @@ export function createCombatHud({ db, sim, setClass, setVar, when, point }) {
   mode_.dataset.key = 'KeyB'; box.lastChild.dataset.key = 'KeyN';
   /** A ring round the weak spot of whoever is near enough, so that it can be seen by day as well. */
   function spots(mode, R) {
-    const me = sim.player.pos, eye = R.eye, far = eye.back === 0 ? 75 : 32, zoom = innerHeight / 2 / Math.tan(((eye.fov || 60) * Math.PI) / 360);
+    const me = sim.player.pos, eye = R.eye, bow = mode.combat.def.bow, far = eye.back === 0 ? 75 : bow.reach ? (R.alt ? mode.combat.def.alt.range : bow.reach) + 1.5 : 32, zoom = innerHeight / 2 / Math.tan(((eye.fov || 60) * Math.PI) / 360);
     for (const f of mode.field.foes) {
       const d = Math.hypot(f.pos[0] - me[0], f.pos[2] - me[2]); if (f.dead || f.under || f.turned || f.far || d > far || (f.asleep && f.def.hides)) continue; const s = R.spotOf(f, true);
       if (s.back && ((f.pos[0] - me[0]) * Math.sin(f.yaw) + (f.pos[2] - me[2]) * Math.cos(f.yaw)) / (d || 1) < 0.25) continue;
@@ -35,6 +35,9 @@ export function createCombatHud({ db, sim, setClass, setVar, when, point }) {
     setClass(spells, 'open', !!M.wheel); if (!M.wheel) return; const pick = M.spells[M.wheel.pick]; when(spells.firstChild, `${pick?.id}${have}`, () => (pick ? [h('b', '', pick.name), h('span', '', pick.line), h('em', '', M.lacks(pick).length ? 'Not enough mana' : 'Let go to cast')] : [h('b', '', 'Choose a spell'), h('span', '', 'Move the mouse, or press its number')]));
     [...spells.children].slice(1).forEach((e, i) => { setClass(e, 'on', i === M.wheel.pick); setClass(e, 'cannot', M.lacks(M.spells[i]).length > 0); });
   }
+  /** The ring round the reticle: as wide as a shot may go off. */
+  const ring = document.getElementById('reticle'); let wide = '';
+  function aim(C) { const s = C.on && C.way.spread, now = s ? `${Math.max(9, (2 * Math.tan(s) * innerHeight) / 2 / Math.tan(((C.eye.fov || 60) * Math.PI) / 360)).toFixed(0)}px` : ''; if (now !== wide && ring) { wide = now; ring.style.setProperty('--spread', now || '0px'); setClass(ring, 'spreads', !!now); } }
   return { el, box, spells, update(mode) {
     const C = mode.combat, A = mode.arena, on = C.on, scope = on && C.eye.back === 0 ? 'on' : ''; if (document.body.dataset.scope !== scope) document.body.dataset.scope = scope; const spot = on && C.way.sight?.crit ? 'spot' : on && C.way.sight?.f ? 'foe' : ''; if (document.body.dataset.sight !== spot) document.body.dataset.sight = spot; setClass(el, 'on', on); setClass(box, 'on', !!A); const mark = on ? 'on' : ''; if (document.body.dataset.combat !== mark) document.body.dataset.combat = mark;
     if (on) {
@@ -44,7 +47,7 @@ export function createCombatHud({ db, sim, setClass, setVar, when, point }) {
       setClass(fill, 'off', !m); if (m) { setVar(fill, '--k', clamp(m.k).toFixed(3)); setClass(fill, 'ready', m.ready); setClass(fill, 'runs', m.runs); setText(fill.lastChild, m.name); }
       setClass(guard, 'off', !g); if (g) { setVar(guard, '--k', (g.left / C.rule.guard.most).toFixed(3)); setClass(guard, 'broken', g.broken > 0); setClass(guard, 'up', g.up); }
     }
-    if (on && C.type === 'ranged') spots(mode, C.way); if (on && C.way.phase) tags(mode, C.way); const magic = on && C.type === 'casting'; setClass(pots, 'off', !magic); setClass(next, 'off', !magic); if (magic) casts(C.way); else setClass(spells, 'open', false); const slow = magic && C.way.wheel ? 'on' : ''; if (document.body.dataset.wheel !== slow) document.body.dataset.wheel = slow; const veil = on && C.way.phase ? 'on' : ''; if (document.body.dataset.phase !== veil) document.body.dataset.phase = veil;
+    aim(C); if (on && C.type === 'ranged') spots(mode, C.way); if (on && C.way.phase) tags(mode, C.way); const magic = on && C.type === 'casting'; setClass(pots, 'off', !magic); setClass(next, 'off', !magic); if (magic) casts(C.way); else setClass(spells, 'open', false); const slow = magic && C.way.wheel ? 'on' : ''; if (document.body.dataset.wheel !== slow) document.body.dataset.wheel = slow; const veil = on && C.way.phase ? 'on' : ''; if (document.body.dataset.phase !== veil) document.body.dataset.phase = veil;
     if (A) {
       setText(rate, String(Math.round(A.rate))); setText(felled, String(A.felled)); setText(falls, String(A.falls)); const s = A.set;
       when(flags, `${s.immune}${s.still}`, () => [s.immune ? h('span', '', icon('shield'), 'Nothing hurts you') : null, s.still ? h('span', '', icon('stun'), 'They stand still') : null]);

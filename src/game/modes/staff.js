@@ -20,6 +20,9 @@ const BLOWS = {
   cuts(k, b) { const s = Math.sin(k * Math.PI * 5.2) * (1 - back(k, 0.85)); b.y += s * 0.6; b.x += 0.14; return { up: -1.4 + 0.25 * Math.cos(k * 21), out: -0.1 - s, flat: 1.25, tilt: 0.2 }; },
 };
 
+/** Where the tip of the staff in hand was last drawn, for what comes out of it. Its height counts from the ground. */
+export const TIP = { pos: null };
+
 export function createStaff(traveller) {
   const mat = matt({ rim: true }), grip = new THREE.Group(), meshes = {}, { joints: j } = traveller;
   grip.position.set(-0.13, -0.36, 0.075); // the right hand, seen from the shoulder
@@ -80,7 +83,7 @@ export function createStaff(traveller) {
       }
       tip.set(0, REACH[shown] || 1, 0).applyMatrix4(grip.matrixWorld);
       tip.y -= surface(tip.x, tip.z); // effects count from the ground
-      trail.unshift({ x: tip.x, y: tip.y, z: tip.z, age: 0 });
+      TIP.pos = [tip.x, tip.y, tip.z]; trail.unshift({ x: tip.x, y: tip.y, z: tip.z, age: 0 });
       for (const q of trail) q.age += dt;
       while (trail.length > 1 && trail[trail.length - 1].age > 0.2) trail.pop();
       if (!busy) return;

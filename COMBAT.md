@@ -207,7 +207,7 @@ go on as before. For now it works only in the **training ground** (`src/core/tri
 
 - **Two staffs of one type must not feel alike.** The oak is slow, throws them back, and its dive mends you and your friends. The sickle is quick and all about harm.
   The sling draws slowly and hits hard, and its Shift is a look through your own eyes with four shots that go through everybody. The torch shoots for as long as one holds,
-  and its Shift makes each shot three that burst. The rod is about where one runs: whoever is inside the loop is struck, the more inside the harder.
+  but only close by (`reach`) and wide on the move (`sway`, the ring round the reticle), and its Shift is a short stream of flame at everybody just ahead. The rod is about where one runs: whoever is inside the loop is struck, the more inside the harder.
   The veil is about whom one runs through: the meter fills by moving into them, then nothing touches the player and every pass is a tag.
   The horn wants another spell each time (a song that grows), the bell counts to three and rings the third one twice.
 - **Spells** are in `spells`, what each staff can learn in its `book`, how many come along in `slots` and how much of each colour it holds in `hold`, both by the level of the staff.
