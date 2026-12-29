@@ -359,6 +359,8 @@ async function boot() {
   const follow = createFollow(db.trip.eye.follow), between = createBetween(sim);
   let last = performance.now(), acc = 0, wasUp = false;
   function frame(now) {
+    requestAnimationFrame(frame); // first of all: an error further down then costs one picture, and does not stop the game
+    between.back(); // for the same reason: nobody stays where they were only drawn
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first frame can carry a time from before `last`
     last = now;
 
@@ -470,7 +472,6 @@ async function boot() {
     between.back();
     journalView.tick(dt);
     if (debug.open) { lab.tick(dt); world.tick(); }
-    requestAnimationFrame(frame);
   }
   // What an automated check needs to know about the game.
   globalThis.__game = {

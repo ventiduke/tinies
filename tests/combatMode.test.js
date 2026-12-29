@@ -1,7 +1,9 @@
 // Combat mode and the training ground (src/core/trip/combat/, training.js): each type of staff fights in its own way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadDb } from './helpers.js';
+import { readFileSync } from 'node:fs';
+import { ROOT, loadDb } from './helpers.js';
+import { tripWords } from '../src/ui/tripHud.js';
 import { createSim } from '../src/core/sim.js';
 import * as C from '../src/core/trip/camp.js';
 import { trainingSet } from '../src/core/trip/training.js';
@@ -204,4 +206,23 @@ test('casting: every third spell of the bell rings twice, and costs once', () =>
 test('casting: only spells of its own book come along, and not more than fit', () => {
   const s = trainingSet(db, { staff: 'bell', level: 1, spells: ['wave', 'beam', 'beam', 'stars', 'nope'] }); assert.deepEqual(s.spells, ['beam', 'stars']); assert.equal(trainingSet(db, { staff: 'horn', level: 2 }).spells.length, 5); assert.equal(trainingSet(db, { staff: 'oak', spells: ['beam'] }).spells, null);
   for (const q of db.combat.staffs.filter((x) => x.book)) for (const id of q.book) { const S = db.combat.spell[id]; assert.ok(S, id); assert.ok(Math.max(...Object.values(S.cost)) <= q.hold[0], id); }
+});
+
+test('words: Shift before it is charged says so, with every staff', () => {
+  let told = 0; for (const { id: staff } of db.combat.staffs) {
+    const w = ground({ staff }), said = []; w.tap('alt'); w.tap('alt', {}, 0.3); if (w.C.type === 'movement' && w.C.def.alt.id === 'chain') { w.C.way.cool = 1; w.C.way.chain = null; w.tap('alt'); }
+    for (const e of w.said('altNot')) { told += 1; tripWords(e, db, (text) => said.push(text), w.sim); } assert.equal(said.length, w.said('altNot').length); for (const t of said) assert.match(t, /^Not /);
+    if (staff === 'veil') assert.equal(said[0], 'Not charged yet. Move through them'); if (staff === 'sling' || staff === 'torch') assert.equal(said[0], 'Not charged yet. Hits charge it');
+  } assert.ok(told >= 4);
+});
+
+test('words: everything that can be said on a trip can be said', () => {
+  // An event with something under every name, so that each line really runs.
+  const text = 'x', any = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => text : k === Symbol.iterator ? [][Symbol.iterator] : typeof k === 'symbol' ? undefined : ['toString', 'toLowerCase', 'join', 'slice', 'charAt'].includes(k) ? () => text : any), apply: () => any });
+  const source = readFileSync(`${ROOT}src/ui/tripHud.js`, 'utf8'), words = source.slice(source.indexOf('export function tripWords')), names = new Set([...words.matchAll(/e\.what === '(\w+)'/g)].map((m) => m[1])); assert.ok(names.size > 30);
+  for (const what of names) for (const full of [true, false]) { const e = new Proxy({ what }, { get: (o, k) => (k in o ? o[k] : full ? any : k === 'less' ? [] : undefined) }); try { tripWords(e, full ? any : db, () => {}, { mode: null }); } catch (err) { assert.notEqual(err.name, 'ReferenceError', `${what}: ${err.message}`); if (full) throw err; } }
+});
+
+test('getting ready: a key pressed the moment it is over counts, one held all along does not', () => {
+  for (const early of [false, true]) { const w = ground({ staff: 'rod' }, { on: false }); w.C.toggle(true); for (let i = 0; i < 600 && w.C.turning; i++) w.run(STEP, { alt: early }); assert.ok(!w.C.turning && w.C.on); w.run(STEP, { alt: true }); assert.equal(!!w.C.way.chain, !early); }
 });
