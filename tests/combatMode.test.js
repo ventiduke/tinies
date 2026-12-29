@@ -13,7 +13,7 @@ const db = loadDb(), STEP = 1 / 60, R = db.combat.training;
 let land = null;
 /** The training ground with these settings, and hands to play it with. */
 function ground(set = {}, more = {}) {
-  const camp = C.createCamp(db, 3), sim = createSim(db, { seed: 3 }), mode = C.beginTraining(db, camp, sim, trainingSet(db, { who: {}, again: false, ...set }), land); land = mode.world;
+  const camp = C.createCamp(db, 3), sim = createSim(db, { seed: 3 }), mode = C.beginTraining(db, camp, sim, trainingSet(db, { who: {}, again: false, level: 2, ...set }), land); land = mode.world;
   const F = mode.field, p = sim.player, events = [], w = { camp, sim, mode, F, p, events, C: mode.combat,
     run(s, input = {}) { for (let t = 0; t < s - 1e-6; t += STEP) { sim.step(STEP, { yaw: p.yaw, pitch: p.pitch, ...(typeof input === 'function' ? input(t) : input) }); events.push(...sim.drainEvents().filter((e) => e.type === 'field')); } },
     tap(key, input = {}, wait = 0.05) { this.run(STEP, { ...input, [key]: true }); this.run(wait, input); },
@@ -62,6 +62,12 @@ test('foes stand still if told to, and come again once all are gone', () => {
 test('combat mode stays out of real trips until the switch is set, and home keeps nothing of the training', () => {
   const camp = C.createCamp(db, 3), sim = createSim(db, { seed: 3 }), before = JSON.stringify(camp), m = C.beginTrip(db, C.createCamp(db, 3), sim, {}); assert.equal(m.combat.can, db.combat.onTrips); assert.equal(m.combat.toggle(true), db.combat.onTrips);
   C.beginTraining(db, camp, sim, trainingSet(db, { friend: true, who: { shard: 3 } }), land); for (let i = 0; i < 200; i++) sim.step(STEP, {}); assert.equal(JSON.stringify(camp), before);
+});
+
+test('at level 1 a staff has no path yet: Shift does nothing where it belongs to the path, and the second path begins at level 2', () => {
+  for (const [id, type] of [['sling', 'ranged'], ['rod', 'movement']]) { const w = ground({ staff: id, level: 1 }); assert.equal(w.C.type, type); w.foe('dummy', 2.5); w.tap('alt'); w.tap('strike', {}, 0.5); assert.ok(!w.C.way.alt && !w.C.way.chain); assert.equal(w.C.way.meter, null); assert.equal(w.said('altNot')[0].why, 'path'); assert.ok(!w.C.keys.some(([k]) => k === 'Shift')); assert.ok(ground({ staff: id }).C.keys.some(([k]) => k === 'Shift')); }
+  assert.equal(trainingSet(db, { staff: 'veil', level: 1 }).level, 2); assert.equal(trainingSet(db, { staff: 'rod', level: 1 }).level, 1);
+  const w = ground({ staff: 'horn', level: 1, spells: ['wave', 'frost'] }); for (const id of ['wave', 'frost']) { full(w); cast(w, id, 0.6); } assert.equal(w.C.way.song, 0, 'no song without the path');
 });
 
 // ---- Melee -------------------------------------------------------------------------------------------

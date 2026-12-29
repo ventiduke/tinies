@@ -168,3 +168,7 @@ body[data-mode=home] #hand { transform: translateX(-50%) scale(.82); transform-o
 /* The speaker (ui/soundView.js) */
 #sound-toggle { position: fixed; top: 6px; right: 74px; z-index: 6; width: 30px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: rgba(13,30,35,.42); color: #e9e2d0; font-size: 15px; cursor: pointer; opacity: .75; } #sound-toggle:hover, #sound-toggle:focus-visible { opacity: 1; }
 body[data-touch] #sound-toggle { right: 12px; top: 8px; width: 40px; height: 36px; font-size: 19px; }
+/* Another robot, other colours: a button at home, so that nobody has to look for it */
+#robot-toggle { position: fixed; top: 6px; right: 114px; z-index: 6; display: none; align-items: center; gap: 7px; height: 30px; padding: 0 9px; border: 0; border-radius: 8px; font: 600 13.5px/1 var(--display); color: #f1ead8; background: rgba(13, 30, 35, .72); box-shadow: 0 0 0 1.5px rgba(255, 207, 106, .55); cursor: pointer; } #robot-toggle:hover, #robot-toggle:focus-visible { background: #22424b; } #robot-toggle .icon { font-size: 18px; color: #ffcf6a; } #robot-toggle kbd { margin: 0; }
+body[data-mode=home]:not(:has(.over:not([hidden]))) #robot-toggle { display: inline-flex; } body[data-hud=off] #robot-toggle { display: none !important; }
+body[data-touch] #robot-toggle { top: 8px; right: 62px; height: 36px; font-size: 15px; } body[data-touch] #robot-toggle kbd { display: none; }

@@ -382,3 +382,9 @@ em.gift { flex-wrap: wrap; } em.gift > span { display: inline-flex; align-items:
 .party-foot .hint { flex: 1; margin: 0; } .party-wait { display: grid; justify-items: center; gap: 12px; padding: 46px 0; } .party-wait .icon { font-size: 46px; color: var(--amber); } .party-wait p { margin: 0; }
 .party-note { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 11px; font-weight: 600; background: #17292f; } .party-note > .icon { font-size: 24px; color: var(--amber); } .party-note > span { flex: 1; }
 @media (max-height: 640px) { .tile.robot.mate .portrait { height: 120px; } .party-ways p { min-height: 0; } .party-ways section { padding: 13px 16px; } }
+/* A staff goes one of two paths */
+.staff-picks + .paths, .staff-picks .paths { grid-column: 1 / -1; } .way-pick:disabled { cursor: default; opacity: .72; } .path-name { font-style: normal; font-weight: 700; color: var(--amber); } .pick-row.on .path-name { color: #a05a00; }
+.path-head { display: flex; align-items: center; gap: 8px; } .path-head .portrait { width: 40px; height: 40px; border-radius: 8px; } .path-head i { margin-left: auto; padding: 2px 7px; border-radius: 6px; font: 600 11px/1.1 var(--display); color: #b9cdd0; background: #2b4148; }
+.paths.full { align-items: stretch; } .paths.full .way-pick { align-content: start; gap: 6px; padding: 8px 10px 10px; } .path-does { display: grid; gap: 4px; } .path-does > span { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #cfe0df; } .path-does .icon { flex: none; font-size: 16px; color: #ffcf6a; }
+.path-does i { margin-left: auto; font: 600 11px/1.1 var(--display); opacity: .7; } .path-does kbd { margin: 0 0 0 auto; } .way-pick.on .path-does > span { color: #37494c; } .way-pick.on .path-does .icon { color: #a86a00; }
+.staff-card.staff { align-items: start; } .staff-card.staff > .portrait { height: 116px; }

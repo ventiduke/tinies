@@ -2,7 +2,7 @@
   "start": ["wildHoney"],
   "pages": { "chest": 0.55, "calm": 16 },
   "rare": { "giant": "giantMoss", "wyvern": "wyvernScale", "guardian": "oldCog", "leaves": 2, "far": 2, "chest": 0.3 },
-  "staffs": { "oak": "giantMoss", "sling": "giantMoss", "sickle": "giantMoss", "torch": "wyvernScale", "horn": "wyvernScale", "veil": "wyvernScale", "rod": "oldCog", "bell": "oldCog" },
+  "staffs": { "melee": "giantMoss", "ranged": "giantMoss", "casting": "wyvernScale", "movement": "oldCog" },
   "brews": [
     { "id": "wildHoney", "kind": "drink", "name": "Wild honey", "from": 0, "needs": { "bitterroot": 2, "glowResin": 1 }, "does": "Your friend hits a third harder, and its special thing is ready much sooner", "color": "#ffc23a", "seconds": 25, "friend": 1.35, "special": 3, "mends": 0.35 },
     { "id": "emberTea", "kind": "drink", "name": "Ember tea", "from": 0, "needs": { "ash": 1, "bitterroot": 1, "marshWater": 1 }, "does": "Heals you, and you leave a trail of fire behind you", "color": "#ff8a3a", "seconds": 12, "heals": 30, "trail": { "status": "burning", "radius": 1.15, "seconds": 4, "every": 1.5 } },

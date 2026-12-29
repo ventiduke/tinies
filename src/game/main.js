@@ -29,7 +29,8 @@ import { createFollow } from './follow.js';
 import { createTouch } from './touch.js';
 import { giftOf } from '../core/trip/walk.js';
 import { createBetween } from './between.js';
-import { baseCard } from '../ui/parts.js';
+import { baseCard, button, h } from '../ui/parts.js';
+import { icon } from '../ui/icons.js';
 import { createTestArea } from '../ui/testArea.js';
 import { createSound } from './sound/engine.js';
 import { createCues } from './sound/cues.js';
@@ -169,8 +170,10 @@ async function boot() {
   };
 
   const sound = createSound(), speaker = createSoundButton(document.body, sound);
+  { const b = button([icon('robot'), 'Your robot', h('kbd', '', 'P')], () => { b.blur(); showRobot(); }); b.id = 'robot-toggle'; b.title = 'Change how you look: three robots, and their colours'; document.body.append(b); }
   const journalView = createJournalView(document.body, { db, pictures: view.pictures, journal, getOwned: () => [...new Set(camp.animals.map((a) => a.species))].map((id) => baseCard(db, id)) });
   const campView = createCampView(document.body, {
+    onClose: () => { if (backToTraining) { backToTraining = false; trainMenu(); } },
     db, pictures: view.pictures, getCamp: () => camp, getJournal: () => journal, party: net, onChange: campChanged, onGo: (time) => (net.state === 'on' ? net.start(time) : goOut(time)), onTrain: () => { campView.hide(); trainMenu(); },
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
@@ -194,7 +197,10 @@ async function boot() {
 
   const modesView = createModesView(document.body, { db, pictures: view.pictures, onStart: playTest, onHome: () => game.goHome() });
   const modeHud = createModeHud(document.getElementById('hud'), document.getElementById('tags'), { db, sim, hud, view, picture: modesView.picture });
-  const trainView = createTrainView(document.body, { db, pictures: view.pictures, picture: modesView.picture, ready: () => view.foesReady(), onStart: train, onHome: () => game.goHome() });
+  const trainView = createTrainView(document.body, { db, pictures: view.pictures, picture: modesView.picture, ready: () => view.foesReady(), onStart: train, onHome: () => game.goHome(), onRobot: () => showRobot(true) });
+  let backToTraining = false;
+  /** P, or the button at home: another robot, other colours. From the menu of the training ground it leads back there. */
+  function showRobot(training = false) { backToTraining = training; if (training) trainView.hide(); campView.show('robot'); input.releaseLock(); }
   let trainLand = null; // the land of the training ground, kept from one round to the next
   /** The training ground: a trip that keeps nothing. */
   function train(set) {
@@ -380,6 +386,7 @@ async function boot() {
     if (fighting && out && pressed.has('KeyY') && !sim.mode.drone.flying) { campView.show('mix'); input.releaseLock(); }
     if (fighting && out && !sim.mode.arena && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
     if (fighting && out && !sim.mode.arena && pressed.has('KeyG')) pinAhead();
+    if (pressed.has('KeyP') && ((atHome && !sim.yard?.carry) || (fighting && out && !sim.mode.drone.flying))) showRobot();
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
     if (testing && out && sim.mode.arena) { if (sim.mode.state !== 'play' && sim.mode.after > 1.3 && !trainView.open) trainMenu(`You fell after ${Math.round(sim.mode.time)} seconds. Change something, or start again.`); }
     else if (testing && out && sim.mode.state !== 'play' && sim.mode.after > (sim.mode.state === 'home' ? 0.5 : 1.3)) { if (sim.mode.state === 'home') goHome(tripOver()); else { net.back(); fall(); } }

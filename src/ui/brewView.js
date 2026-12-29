@@ -46,5 +46,5 @@ export function createBrewView({ db, pictures, camp, changed, render, sheet, sto
       h('div', 'side', h('h4', '', 'Try something'), h('div', 'try', pot, go), picks, foot));
     return s.el;
   }
-  return { mix, research, forget: () => { tried = []; }, page: (id) => { const b = R.brew[id]; if (!b) return h('span', 'page-found', h('span', 'portrait stuff', icon('page')), h('b', '', db.modes.item[id.split('/')[1]].name), h('span', '', 'How to make its last step, at the workbench')); return h('span', 'page-found', materialPicture(pictures, id), h('b', '', b.name), h('span', '', b.does)); }, close };
+  return { mix, research, forget: () => { tried = []; }, page: (id) => { const b = R.brew[id]; if (!b) return h('span', 'page-found', h('span', 'portrait stuff', icon('page')), h('b', '', db.builds.kind[id.split('/')[1]].name), h('span', '', 'How to make its last step, at the workbench')); return h('span', 'page-found', materialPicture(pictures, id), h('b', '', b.name), h('span', '', b.does)); }, close };
 }

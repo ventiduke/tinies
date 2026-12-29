@@ -9,7 +9,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 /** The finds a recipe can be made of: whatever grows or lies about out there. */
 export const PARTS = ['ash', 'marshWater', 'stoneDust', 'glowResin', 'bitterroot', 'shadeMoss'];
 
-/** How the page for the last step of a staff is called among the recipes. */
+/** How the page for the last step of a staff (one of the four kinds) is called among the recipes. */
 export const staffKey = (id) => `staff/${id}`;
 const same = (a, b) => PARTS.every((id) => (a[id] || 0) === (b[id] || 0));
 export const countOf = (ids) => ids.reduce((out, id) => { out[id] = (out[id] || 0) + 1; return out; }, {});
@@ -32,12 +32,12 @@ export function createBrews(sim, mode, ids = []) {
   /** A page of a recipe that is not known yet and lies this far out, or null if there is none left. */
   B.pageFor = (tier) => { const list = R.brews.filter((b) => b.from <= tier && !known.has(b.id)); return list.length ? sim.rng.pick(list) : null; };
   /** What a staff needs for its last step stands on a page of its own. The one of the staff in the player's hands comes first. */
-  const staffPage = () => { const list = Object.keys(R.staffs).filter((id) => !known.has(staffKey(id))); if (!list.length) return null; const id = list.includes(mode.kit.staff) ? mode.kit.staff : sim.rng.pick(list), it = db.modes.item[id]; return { id: staffKey(id), name: `The last step of the ${it.name.toLowerCase()}`, does: '', staff: id }; };
+  const mine = db.builds.staff[mode.kit.staff]?.kind, staffPage = () => { const list = Object.keys(R.staffs).filter((id) => !known.has(staffKey(id))); if (!list.length) return null; const id = list.includes(mine) ? mine : sim.rng.pick(list), it = db.builds.kind[id]; return { id: staffKey(id), name: `The last step of the ${it.name.toLowerCase()}`, does: '', staff: id }; };
   B.learn = (b, pos) => { if (!b || known.has(b.id)) return false; known.add(b.id); B.pages.push(b.id); say('page', { id: b.id, name: b.name, does: b.does, staff: b.staff || null, pos: pos.slice() }); return true; };
   /** A chest was opened, or a big foe beaten. `sure`: there is a page in it. The first one of all always has one. */
   B.found = (pos, sure = false, big = false) => { const tier = db.lands.tiers.indexOf(mode.tierHere()), first = known.size <= R.start.length; 
     if (tier >= R.rare.far && !sure && sim.rng.chance(R.rare.chest)) mode.leave(sim.rng.pick(db.materialList.filter((m) => m.rare)).id, pos, 1);
-    if (!sure && !first && !sim.rng.chance(R.pages.chest)) return false; if (sure && !first && (tier > 0 || big) && !known.has(staffKey(mode.kit.staff))) return B.learn(staffPage(), pos);
+    if (!sure && !first && !sim.rng.chance(R.pages.chest)) return false; if (sure && !first && (tier > 0 || big) && !known.has(staffKey(mine))) return B.learn(staffPage(), pos);
     return B.learn(B.pageFor(tier + (sure ? 1 : 0)) || (sure ? staffPage() : null), pos);
   };
   /** A big foe is beaten: what only it has, and a page. */

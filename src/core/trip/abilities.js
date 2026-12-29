@@ -21,6 +21,11 @@ const COUNTS = new Set(['jumps', 'most', 'count', 'food']);
 export const learnedAt = (db, level) => db.builds.learn.filter((l) => l <= level).length;
 /** How many friends a staff can lead at a level. */
 export const leadsAt = (db, staff, level) => { const n = db.builds.staff[staff].friends; return n[Math.min(n.length, Math.max(1, level)) - 1]; };
+/** The four staffs. Each is one kind with two paths; the first path is also what it is before it takes one, at level 1. */
+export const kindOf = (db, staff) => db.builds.kind[db.builds.staff[staff].kind];
+export const baseOf = (db, staff) => kindOf(db, staff).paths[0].id;
+/** What a staff is called: its kind, and from level 2 on its path. */
+export const staffName = (db, staff, level = 1) => { const S = db.builds.staff[staff]; return level > 1 ? `${kindOf(db, staff).name}, ${S.path.name.toLowerCase()}` : kindOf(db, staff).name; };
 /** The way a staff has gone: only at the highest level, the first one if nothing was picked. */
 export const wayOf = (db, staff, level, way = null) => { const S = db.builds.staff[staff]; return S.ways && level > S.costs.length ? S.ways.find((w) => w.id === way) || S.ways[0] : null; };
 /** A staff with its level and its way worked in: what it strikes with, and the abilities it has. */

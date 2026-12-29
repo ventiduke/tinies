@@ -1,5 +1,5 @@
 {
-  "about": "One creature, one staff (COMBAT.md): what each creature can do and when it learns it, its special thing ('Your turn'), and what each staff strikes with and can do at each level. Played by src/core/trip/abilities.js: `kind` says which rule, the rest are its numbers. Health, speed and food are in trip.json.",
+  "about": "One creature, one staff (COMBAT.md): what each creature can do and when it learns it, its special thing ('Your turn'), and what each staff strikes with and can do at each level. There are four staffs (`kinds`), one for each way to fight; from level 2 on each can go two paths, and `staffs` holds what each path does. The first path is also what the staff is at level 1. Played by src/core/trip/abilities.js: `kind` says which rule, the rest are its numbers. Health, speed and food are in trip.json.",
   "learn": [1, 3, 5],
   "roles": [
     { "id": "damage", "name": "Fighter", "icon": "chargedAttack" },
@@ -100,6 +100,16 @@
       "special": { "kind": "snatch", "icon": "sack", "name": "Snatch", "line": "Takes food off a foe and leaves it dazed. With nobody there, it digs", "cooldown": 13, "far": 12, "damage": 2.4, "stun": 2.2, "food": 3, "dig": { "takes": 0.9, "food": 3, "luck": 0.35 } }
     }
   ],
+  "kinds": [
+    { "id": "melee", "name": "Battle staff", "line": "Close and strong. Three blows, and the third is a heavy one", "needs": null, "costs": [{ "heartstone": 3, "stoneDust": 3 }, { "heartstone": 7, "stoneDust": 4, "shadeMoss": 3, "bitterroot": 3 }],
+      "paths": [{ "id": "oak", "name": "Heavy", "line": "Slow blows that throw them back. Leads more friends" }, { "id": "sickle", "name": "Quick", "line": "Fast cuts, all about harm. Twice the food" }] },
+    { "id": "casting", "name": "Spell staff", "line": "Draws coloured mana out of the air and makes spells of it", "needs": null, "costs": [{ "heartstone": 2, "marshWater": 4 }, { "heartstone": 5, "marshWater": 5, "shadeMoss": 3 }],
+      "paths": [{ "id": "horn", "name": "Tide", "line": "Water that mends. Another spell each time makes them stronger" }, { "id": "bell", "name": "Echo", "line": "Light and shadow. Every third spell rings twice" }] },
+    { "id": "movement", "name": "Wind staff", "line": "The way you move is the attack. Right through them, and on", "needs": { "heartstone": 1, "glowResin": 2, "stoneDust": 1 }, "costs": [{ "heartstone": 2, "glowResin": 4 }, { "heartstone": 5, "glowResin": 5, "stoneDust": 3 }],
+      "paths": [{ "id": "rod", "name": "Lightning", "line": "Leaves a path of lightning. Close it round them" }, { "id": "veil", "name": "Shadow", "line": "Slips through them untouched, and marks whom it passes" }] },
+    { "id": "ranged", "name": "Bow staff", "line": "From afar. The spot that glows counts for much more", "needs": { "heartstone": 1, "stoneDust": 2, "bitterroot": 1 }, "costs": [{ "heartstone": 2, "stoneDust": 4 }, { "heartstone": 5, "stoneDust": 4, "bitterroot": 4 }],
+      "paths": [{ "id": "sling", "name": "Long shot", "line": "Slow, strong shots from far away. Makes more of what you throw" }, { "id": "torch", "name": "Fire", "line": "Quick fire from close by, and a stream of flame" }] }
+  ],
   "staffs": [
     {
       "id": "oak", "friends": [1, 2, 3], "line": "Holds a place, and is the only one that leads more friends",
@@ -108,8 +118,7 @@
         { "id": "stand", "level": 1, "icon": "shield", "kind": "stand", "name": "Stand here", "line": "Nobody gets close to this spot for a while", "color": "#e8b45a", "cooldown": 15, "radius": 3.8, "seconds": 5 },
         { "level": 2, "icon": "paw", "name": "Lead two", "line": "A second friend can come along. They share the food" },
         { "level": 3, "icon": "paw", "name": "Lead three", "line": "And a third" }
-      ],
-      "costs": [{ "heartstone": 3, "stoneDust": 3 }, { "heartstone": 7, "stoneDust": 4, "shadeMoss": 3, "bitterroot": 3 }]
+      ]
     },
     {
       "id": "horn", "friends": [1], "line": "Mends you both, and soaks everybody else",
@@ -121,8 +130,7 @@
       "ways": [
         { "id": "deep", "name": "Deep water", "line": "The splash is wider and mends more", "strike": { "radius": 3.2, "heal": 14 } },
         { "id": "tide", "name": "Spring tide", "line": "The big wave comes back much sooner", "abilities": { "bigWave": { "cooldown": 10 } } }
-      ],
-      "costs": [{ "heartstone": 2, "marshWater": 4 }, { "heartstone": 5, "marshWater": 5, "shadeMoss": 3 }]
+      ]
     },
     {
       "id": "rod", "friends": [1], "line": "One foe at a time, from far away",
@@ -134,8 +142,7 @@
       "ways": [
         { "id": "fork", "name": "Forked", "line": "Every bolt jumps on to two more", "strike": { "jumps": 2, "reach": 5 } },
         { "id": "lance", "name": "Lance", "line": "One bolt that hits much harder, and takes longer", "strike": { "damage": 46, "every": 1.35 } }
-      ],
-      "costs": [{ "heartstone": 2, "glowResin": 4 }, { "heartstone": 5, "glowResin": 5, "stoneDust": 3 }]
+      ]
     },
     {
       "id": "sickle", "friends": [1], "line": "Quick, close, and it hands on whatever is on them",
@@ -147,8 +154,7 @@
       "ways": [
         { "id": "wide", "name": "Wide blade", "line": "Reaches farther, and passes on more", "strike": { "range": 3, "arc": 1.4, "passes": 0.65 } },
         { "id": "keen", "name": "Keen edge", "line": "From behind is ready again when it fells somebody", "abilities": { "behind": { "again": true, "damage": 20 } } }
-      ],
-      "costs": [{ "heartstone": 2, "bitterroot": 3, "stoneDust": 1 }, { "heartstone": 5, "bitterroot": 4, "shadeMoss": 3 }]
+      ]
     },
     {
       "id": "torch", "friends": [1], "line": "Fire, close and hot",
@@ -160,8 +166,7 @@
       "ways": [
         { "id": "long", "name": "Long flame", "line": "The flame reaches much farther", "strike": { "range": 6.2 } },
         { "id": "embers", "name": "Embers", "line": "The line of fire is longer and stays twice as long", "abilities": { "fireLine": { "count": 7, "seconds": 10 } } }
-      ],
-      "costs": [{ "heartstone": 2, "ash": 4 }, { "heartstone": 5, "ash": 5, "glowResin": 3 }]
+      ]
     },
     {
       "id": "sling", "friends": [1], "line": "For those who throw a lot",
@@ -173,8 +178,7 @@
       "ways": [
         { "id": "big", "name": "Big stone", "line": "Slower, but it hits everybody around", "strike": { "damage": 30, "every": 1.2, "radius": 2.1, "knock": 5 } },
         { "id": "pockets", "name": "Deep pockets", "line": "Both abilities come back much sooner", "abilities": { "double": { "cooldown": 8 }, "bait": { "cooldown": 9 } } }
-      ],
-      "costs": [{ "heartstone": 2, "stoneDust": 4 }, { "heartstone": 5, "stoneDust": 4, "bitterroot": 4 }]
+      ]
     },
     {
       "id": "bell", "friends": [1], "line": "Makes more of your friend",
@@ -186,8 +190,7 @@
       "ways": [
         { "id": "deep", "name": "Deep tone", "line": "The ring goes farther and pushes harder", "strike": { "range": 6.2, "knock": 6 } },
         { "id": "answer", "name": "Answer", "line": "Every ring that hits brings Your turn back sooner", "strike": { "hurry": 0.6 } }
-      ],
-      "costs": [{ "heartstone": 2, "glowResin": 2, "shadeMoss": 2 }, { "heartstone": 5, "shadeMoss": 5, "stoneDust": 3 }]
+      ]
     },
     {
       "id": "veil", "friends": [1], "line": "For those who do not want to be seen",
@@ -199,8 +202,7 @@
       "ways": [
         { "id": "shade", "name": "Long shade", "line": "You stay hidden much longer, and the first stab is terrible", "strike": { "first": 3 }, "abilities": { "hide": { "seconds": 16 } } },
         { "id": "fog", "name": "Thick smoke", "line": "The smoke is wider, and they stand in it longer", "abilities": { "smoke": { "radius": 10.5, "stun": 2.6, "seconds": 5 } } }
-      ],
-      "costs": [{ "heartstone": 2, "shadeMoss": 3, "bitterroot": 1 }, { "heartstone": 5, "shadeMoss": 4, "bitterroot": 4 }]
+      ]
     }
   ]
 }

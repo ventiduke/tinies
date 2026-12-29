@@ -27,7 +27,7 @@ From the designer: several people in one shared wild, the same mode, a party tha
 ## 14. Three robots and their colours (2026-12-28)
 
 From the designer: two more robots to play, after pictures of their own, and highlight colours to choose from for all of them. **Done:** on tracks and on a wheel, made in
-Blender (`ASSETS.md`, "Another robot for the player"), nine colours in two places, chosen at the cottage or in the pause. Looks only. B194 to B197.
+Blender (`ASSETS.md`, "Another robot for the player"), nine colours in two places, chosen with P, with the button at home, at the gate, in the training ground, at the cottage or in the pause. Looks only. B194 to B197.
 **Open:** the designer looks at them out there. Are they easy to find at night in every colour? Should a robot also play differently one day? *Not planned*
 
 ## 13. Recipes, and a fight that is more than clicking (2026-12-29)

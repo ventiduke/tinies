@@ -41,14 +41,14 @@
   },
 
   "staffs": [
-    { "id": "oak", "line": "Leads the most friends", "needs": null, "move": { "id": "rush", "name": "Rush", "line": "A long dash, also in the air", "times": 2, "every": 3.5, "seconds": 0.34, "way": 7, "safe": 0.2 } },
-    { "id": "horn", "line": "Soaks foes and mends friends", "needs": null, "move": { "id": "spout", "name": "Water jump", "line": "A second jump, high up", "times": 1, "every": 0.5, "oncePerJump": true, "up": 9 } },
-    { "id": "rod", "line": "The strongest attack from afar", "needs": { "heartstone": 1, "glowResin": 2, "stoneDust": 1 }, "move": { "id": "blink", "name": "Blink", "line": "Gone, and there again, through anything", "times": 1, "every": 4.5, "way": 8, "least": 1.5, "rise": 3.5, "safe": 0.18 } },
-    { "id": "sickle", "line": "Twice the food, so friends level faster", "needs": { "heartstone": 1, "stoneDust": 3 }, "move": { "id": "glide", "name": "Leaf glide", "line": "Hold it in the air, and sail", "times": 1, "every": 0.5, "oncePerJump": true, "up": 6.4, "fall": 1.45, "speed": 8.6 } },
-    { "id": "torch", "line": "Fire, close and hot", "needs": { "heartstone": 1, "ash": 3 }, "move": { "id": "rush", "name": "Flare", "line": "One long dash, also in the air", "times": 1, "every": 3, "seconds": 0.42, "way": 9, "safe": 0.3 } },
-    { "id": "sling", "line": "For those who throw a lot", "needs": { "heartstone": 1, "stoneDust": 2, "bitterroot": 1 }, "move": { "id": "spout", "name": "Catapult", "line": "A second jump, higher than any other", "times": 1, "every": 0.5, "oncePerJump": true, "up": 11 } },
-    { "id": "bell", "line": "Makes more of your friend", "needs": { "heartstone": 2, "shadeMoss": 2 }, "move": { "id": "glide", "name": "Drift", "line": "Hold it in the air, and sink slowly", "times": 1, "every": 0.5, "oncePerJump": true, "up": 7.2, "fall": 1, "speed": 7.4 } },
-    { "id": "veil", "line": "For those who do not want to be seen", "needs": { "heartstone": 2, "shadeMoss": 1, "bitterroot": 2 }, "move": { "id": "blink", "name": "Slip away", "line": "Gone, and there again. Twice", "times": 2, "every": 5, "way": 6, "least": 1.5, "rise": 2.5, "safe": 0.2 } }
+    { "id": "oak", "line": "Leads the most friends", "move": { "id": "rush", "name": "Rush", "line": "A long dash, also in the air", "times": 2, "every": 3.5, "seconds": 0.34, "way": 7, "safe": 0.2 } },
+    { "id": "horn", "line": "Soaks foes and mends friends", "move": { "id": "spout", "name": "Water jump", "line": "A second jump, high up", "times": 1, "every": 0.5, "oncePerJump": true, "up": 9 } },
+    { "id": "rod", "line": "The strongest attack from afar", "move": { "id": "blink", "name": "Blink", "line": "Gone, and there again, through anything", "times": 1, "every": 4.5, "way": 8, "least": 1.5, "rise": 3.5, "safe": 0.18 } },
+    { "id": "sickle", "line": "Twice the food, so friends level faster", "move": { "id": "glide", "name": "Leaf glide", "line": "Hold it in the air, and sail", "times": 1, "every": 0.5, "oncePerJump": true, "up": 6.4, "fall": 1.45, "speed": 8.6 } },
+    { "id": "torch", "line": "Fire, close and hot", "move": { "id": "rush", "name": "Flare", "line": "One long dash, also in the air", "times": 1, "every": 3, "seconds": 0.42, "way": 9, "safe": 0.3 } },
+    { "id": "sling", "line": "For those who throw a lot", "move": { "id": "spout", "name": "Catapult", "line": "A second jump, higher than any other", "times": 1, "every": 0.5, "oncePerJump": true, "up": 11 } },
+    { "id": "bell", "line": "Makes more of your friend", "move": { "id": "glide", "name": "Drift", "line": "Hold it in the air, and sink slowly", "times": 1, "every": 0.5, "oncePerJump": true, "up": 7.2, "fall": 1, "speed": 7.4 } },
+    { "id": "veil", "line": "For those who do not want to be seen", "move": { "id": "blink", "name": "Slip away", "line": "Gone, and there again. Twice", "times": 2, "every": 5, "way": 6, "least": 1.5, "rise": 2.5, "safe": 0.2 } }
   ],
 
   "sack": { "slots": 8, "stack": 3, "creature": 2, "more": 2, "upgrades": [ { "stoneDust": 2, "marshWater": 2 }, { "heartstone": 2, "ash": 3, "shadeMoss": 2 } ] },

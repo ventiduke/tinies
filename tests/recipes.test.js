@@ -79,9 +79,9 @@ test('an older save knows what everybody knows', () => {
 test('the last step of a staff needs its page, and something only a big foe has', () => {
   const camp = C.createCamp(db), all = db.builds.staff.horn.costs; camp.stores = Object.fromEntries([...PARTS, 'heartstone', 'wyvernScale'].map((id) => [id, 40]));
   for (let i = 0; i < all.length - 1; i++) assert.ok(C.strengthen(db, camp, 'horn')); assert.ok(C.pageMissing(db, camp, 'horn')); assert.equal(C.strengthenCost(db, camp, 'horn').wyvernScale, 1); assert.equal(C.strengthen(db, camp, 'horn'), false);
-  camp.recipes.push(staffKey('horn')); assert.ok(C.strengthen(db, camp, 'horn')); assert.equal(camp.stores.wyvernScale, 39); assert.equal(C.strengthenCost(db, camp, 'horn'), null);
+  camp.recipes.push(staffKey('casting')); assert.ok(C.strengthen(db, camp, 'horn')); assert.equal(camp.stores.wyvernScale, 39); assert.equal(C.strengthenCost(db, camp, 'horn'), null);
 });
 
 test('a big foe leaves what only it has, and the page of the staff in hand', () => {
-  const { mode, B, F, foe } = out(), f = foe('giant', 6, 0); B.known.delete(staffKey(mode.kit.staff)); B.beaten(f); assert.ok(F.finds.some((q) => q.id === 'giantMoss')); assert.deepEqual(B.pages, [staffKey(mode.kit.staff)]);
+  const { mode, B, F, foe } = out(), f = foe('giant', 6, 0); const mine = staffKey(db.builds.staff[mode.kit.staff].kind); B.known.delete(mine); B.beaten(f); assert.ok(F.finds.some((q) => q.id === 'giantMoss')); assert.deepEqual(B.pages, [mine]);
 });
