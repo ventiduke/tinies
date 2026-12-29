@@ -23,7 +23,7 @@ const BLOWS = {
 export function createStaff(traveller) {
   const mat = matt({ rim: true }), grip = new THREE.Group(), meshes = {}, { joints: j } = traveller;
   grip.position.set(-0.13, -0.36, 0.075); // the right hand, seen from the shoulder
-  j.armR.add(grip); grip.visible = false;
+  grip.visible = false; traveller.hang(() => j.armR.add(grip), () => grip.removeFromParent()); // the player can change its body
   const tip = new THREE.Vector3(), trail = [];
   let shown = null, bow = null; const a_ = new THREE.Vector3(), b_ = new THREE.Vector3(), c_ = new THREE.Vector3();
   const mesh = (id, bent) => { const key = bent ? `${id} bow` : id; if (!meshes[key]) { const m = meshes[key] = new THREE.Mesh(bent ? bowShape(id) : itemShape(id), mat); m.castShadow = true; m.renderOrder = 1; grip.add(m); } return meshes[key]; };

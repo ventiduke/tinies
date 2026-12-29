@@ -9,6 +9,8 @@ import { createRenderer } from './render.js';
 import { loadModels } from './models.js';
 import { withCoded } from './creatures/index.js';
 import { loadGuests } from './creatures/guests.js';
+import { loadRobots, needs } from './players/index.js';
+import { readLook, keepLook } from './players/look.js';
 import { readTestView, fixedCamera } from './testView.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
@@ -57,7 +59,7 @@ function loadSave(db) {
 const newCamp = (db) => C.createCamp(db, Number(new URLSearchParams(location.search).get('seed')) || 1 + Math.floor(Math.random() * 2 ** 31));
 
 async function boot() {
-  const [db, models, guests] = await Promise.all([loadDb(), loadModels(), loadGuests()]);
+  const [db, models, guests] = await Promise.all([loadDb(), loadModels(), loadGuests(), needs(readLook().body) ? loadRobots() : null]);
   loadSavedTuning(db); // tuning changes made in the debug panel carry over between sessions
   const params = new URLSearchParams(location.search);
   const test = readTestView(params);
@@ -151,6 +153,7 @@ async function boot() {
     onBuilt: (at, size) => sim.emit({ type: 'yard', kind: 'built', pos: [at[0], 0, at[1]], size }),
     onCarry: (kind) => { if (carry(db, sim, kind)) campView.hide(); },
     getTrip: () => (sim.mode?.id === 'trip' ? sim.mode : null), getPlayer: () => sim.player, onPins: setPins,
+    robot: { get look() { return view.traveller.look; }, wear(look) { keepLook(look); return view.traveller.wear(look); }, load: loadRobots, ready: (id) => !needs(id) },
     look: (to) => { if (to) input.keep(to); return { speed: input.state.speed, invert: input.state.invert }; }, sound, onSound: () => speaker.update(), onJournal: () => journalView.toggle(true), onGiveUp: () => game.goHome(),
     onReset: () => {
       camp = newCamp(db);

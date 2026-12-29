@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt,brews] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt,brews,robots] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -71,6 +71,20 @@ async function home() {
   for (const kind of ['stables', 'bench', 'hearth', 'cottage']) { await p.evaluate((k) => tinies.campView.show(k), kind); await until(p, `menu: ${kind}`, (k) => tinies.campView.kind === k && document.body.innerText.length > 40, kind); await shot(p, `menu-${kind}`); }
   await p.evaluate(() => tinies.campView.show('stables', 4)); say('one that had its trip cannot go again', await p.isDisabled('[data-take="4"]'));
   await p.click('[data-room]'); await until(p, 'a stall for it', () => !tinies.camp.animals[3].guest); await p.click('[data-train="4"]'); await until(p, 'training', () => tinies.camp.animals[3].start === 2);
+  await p.context().close();
+}
+
+/** Another robot, other colours: at once, with the staff still in its hand, and kept for the next time. Then each of them out on a trip. */
+async function robots() {
+  const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.campView.hideWelcome(); tinies.campView.show('cottage'); }); await p.click('[data-torobot]'); await until(p, 'the pictures of all three robots', () => tinies.campView.kind === 'robot' && document.querySelectorAll('.tile.robot img').length === 3); await shot(p, 'robots');
+  await p.click('[data-robot=wheel]'); await until(p, 'it changes at once', () => tinies.view.traveller.kind === 'wheel' && document.querySelector('[data-robot=wheel]').classList.contains('chosen')); await p.click('[data-main=orange]'); await p.click('[data-second=white]'); await shot(p, 'robots-orange');
+  say('what was chosen is kept', await p.evaluate(() => { const k = JSON.parse(localStorage['tinies.look']); return k.body === 'wheel' && k.main === 'orange' && k.second === 'white'; })); await key(p, 'Escape'); await until(p, 'and Esc leads back to the cottage', () => tinies.campView.kind === 'cottage');
+  await p.goto(`${base}?trip=day&seed=4`); await p.waitForFunction(() => globalThis.__game?.ready); say('it is still there the next time', await p.evaluate(() => tinies.view.traveller.kind === 'wheel' && tinies.view.traveller.look.main === 'orange')); await key(p, 'KeyM'); await p.click('[data-torobot]'); await until(p, 'also from the pause', () => tinies.campView.kind === 'robot');
+  for (const kind of ['tracks', 'ball', 'wheel']) {
+    await p.evaluate(() => { if (!tinies.campView.open) tinies.campView.show('robot'); }); await p.click(`[data-robot=${kind}]`); await until(p, `on a trip: ${kind}, with a staff in its hand`, (k) => { const { kind, joints } = tinies.view.traveller; return kind === k && joints.armR.children.some((c) => c.isGroup && c.visible && c.children.some((m) => m.visible)); }, kind);
+    await p.evaluate(() => { tinies.campView.hide(); tinies.game.godMode = true; tinies.sim.mode.field.foes.length = 0; tinies.sim.mode.raidIn = 1e9; }); await p.keyboard.down('KeyW'); await until(p, `${kind} drives`, () => Math.hypot(tinies.sim.player.vel[0], tinies.sim.player.vel[2]) > 4); await key(p, 'Space'); await frames(p, 8); await shot(p, `robot-${kind}`); await p.keyboard.up('KeyW');
+    say(`${kind} holds together`, await p.evaluate(() => Object.values(tinies.view.traveller.joints).every((b) => b.matrixWorld.elements.every(Number.isFinite)))); await frames(p, 6);
+  }
   await p.context().close();
 }
 
@@ -309,7 +323,7 @@ async function sounds() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, combat, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, combat, land, robots }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

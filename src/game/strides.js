@@ -13,10 +13,12 @@ function leafShape() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
 
-export function createStrides(playerView, db, { D, floor, bursts, shows }) {
+export function createStrides(playerView, db, { D, floor, bursts, shows, traveller = null }) {
   const leaf = new THREE.Mesh(leafShape(), matt({ rim: true })); leaf.material.side = THREE.DoubleSide; leaf.castShadow = true; leaf.position.set(0, 2.02, 0); leaf.visible = false; playerView.add(leaf);
   let open = 0, wide = 0, gone = 0; const ghosts = [];
   const air = (a, b, color, n = 7, up = 0.75) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1; for (let i = 0; i < n; i++) { const s = (i / (n - 1) - 0.5) * 0.9, y = 0.25 + ((i * 5) % n) / n * 1.1 * up; bursts.fly('spark', { x: a[0] - (dz / l) * s, y: a[1] + y, z: a[2] + (dx / l) * s, vx: (dx / l) * 13, vz: (dz / l) * 13, from: 0.03, to: 0.008, life: 0.26, wait: i * 0.012, drag: 3, tail: 0.12, color, fade: 0.8 }); } };
+  /** The canister of the robot on tracks: it jumps with a burst of air from its back. */
+  const burst = (at, p) => { const y = p.face ?? p.yaw, x = at[0] - Math.sin(y) * 0.34, z = at[2] - Math.cos(y) * 0.34; bursts.spray(9, 'wisp', [x, at[1] + 0.42, z], 0.9, -1.6, () => ({ from: 0.07, to: 0.34, life: 0.42, drag: 3, color: '#eef6ff', fade: 0.6 }), 0.05); bursts.spray(8, 'spark', [x, at[1] + 0.4, z], 0.8, -5, () => ({ from: 0.02, to: 0.006, life: 0.22, drag: 2, tail: 0.05, color: '#ffffff' }), 0.04); };
   return {
     /** How much wider the view is and how much further back the camera stands, 0 to 1, for a rush or a blink. */
     get wide() { return wide; },
@@ -30,7 +32,7 @@ export function createStrides(playerView, db, { D, floor, bursts, shows }) {
     },
     onEvent(e, p) {
       const at = e.pos;
-      if (e.what === 'jump') bursts.dust(at, 4, 0.5);
+      if (e.what === 'jump') { bursts.dust(at, 4, 0.5); if (traveller?.kind === 'tracks') burst(at, p); }
       else if (e.what === 'land') { if (e.hard > 0.25) { bursts.dust(at, 6 + Math.round(8 * e.hard), 0.7 + 0.5 * e.hard); bursts.hoop([at[0], 0, at[2]], 0.7 + e.hard, '#f0e2c4', 0.25); } }
       else if (e.what === 'dodge') { const y = e.yaw; bursts.dust(at, 5, 0.6); air([at[0], at[1], at[2]], [at[0] + Math.sin(y), 0, at[2] + Math.cos(y)], '#dff4ff'); }
       else if (e.what === 'gift') {

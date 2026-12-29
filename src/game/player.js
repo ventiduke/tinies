@@ -1,12 +1,10 @@
-// The player: a small robot in a patched black cape that balances on one ball, after
-// art/reference/robot.jpg. Modelled and animated in code. Metres, standing on the floor, facing +Z,
-// about 1.7 m tall. The cape is in cape.js.
+// The first of the player's robots: small, in a patched black cape, balancing on one ball, after
+// art/reference/robot.jpg. Modelled in code. Metres, standing on the floor, facing +Z, about 1.7 m tall. The cape is
+// in cape.js. players/ has the rest: the other two robots, how all of them move, and their colours.
 
 import * as THREE from 'three';
-import { createKit, matt, shade as mix, speck } from './scenery/kit.js';
-import { blink } from './creatures/motion.js';
+import { createKit, shade as mix, speck } from './scenery/kit.js';
 import { sewCape, createCape } from './cape.js';
-import { totalWeight, capacity } from '../core/sack.js';
 
 const BLACK = '#535062', PACK = '#625e70', IRON = '#3b3947', PINK = '#f5418f', DEEP = '#d32c74', PURPLE = '#8248d8', GOLD = '#cf9845', STEEL = '#85838a', LEAD = '#5d5b63', PLATE = '#f3e4c6', DARK = '#131219', THREAD = '#77757f';
 const BALL = 0.152;
@@ -215,100 +213,6 @@ K.skinRows([web(1, 0), web(0.8, 0.2), web(0.3, 0.42), [v(-0.395, 0.26, 1.33)]], 
 }
 sewCape(K, root, { out: BLACK, lining: PINK, stitch: PINK, thread: THREAD, patches: [[1.35, 2.3, 0.42, 0.42, PURPLE], [4.55, 2.75, 0.36, 0.38, PINK], [3.3, 3.0, 0.3, 0.3, PURPLE]] });
 
-const clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => k * k * (3 - 2 * k);
-const X_AXIS = v(1, 0, 0), UP = v(0, 1, 0);
-
-/** Shadows are looked up 6 cm above the ground (`normalBias` in atmosphere.js), so the shadow of a small ball starts
- *  beside it and the robot seems to float. Lowering what casts it by as much puts it back. */
-function grounded() {
-  const mat = new THREE.MeshDepthMaterial();
-  mat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', 'transformed.y -= 0.06;\n#include <project_vertex>'); };
-  return mat;
-}
-
-export function createPlayer() {
-  const mat = matt({ rim: true, flatShading: true }), { mesh, joints: j } = K.body(K.geometry(), mat), view = new THREE.Group();
-  mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = grounded();
-  view.add(mesh);
-  const cape = createCape(j, j.body, v(...BODY));
-  const did = { throw: 9, attack: 9, bend: 9, net: 9, land: 9 }; // seconds since each was last done
-  let dive = 0, hang = 0, low = 0, pace = 0, air = 0, wasUp = false, load = 0, yaw = null;
-  // Springs: the lean over the ball (ahead and to the side), the rod, and the sack.
-  const spring = () => ({ at: 0, v: 0 }), leanX = spring(), leanZ = spring(), rod = spring(), swingX = spring(), swingZ = spring(), before = { x: 0, z: 0 }, q = new THREE.Quaternion(), axis = v(0, 0, 0);
-  const pull = (s, to, stiff, damp, dt, most) => { s.v += ((to - s.at) * stiff - s.v * damp) * dt; s.at = Math.max(-most, Math.min(most, s.at + s.v * dt)); return s.at; };
-
-  return {
-    view, mat, joints: j,
-    act(name) { if (name in did) did[name] = 0; },
-    /** `s`: { time, dt, vel, up (metres off the ground), yaw, charge (0 to 1 or null), load (0 to 1), upset (0 to 1), hurt (seconds since) } */
-    pose(s) {
-      const dt = Math.min(0.05, s.dt), t = s.time, speed = Math.hypot(s.vel[0], s.vel[2]);
-      for (const k in did) did[k] += dt;
-      pace += ((speed > 0.4 ? clamp(speed / 6) : 0) - pace) * Math.min(1, dt * 9);
-      // Its speed as it sees it: +X to its left, +Z ahead.
-      const side = s.vel[0] * Math.cos(s.yaw) - s.vel[2] * Math.sin(s.yaw), ahead = s.vel[0] * Math.sin(s.yaw) + s.vel[2] * Math.cos(s.yaw);
-      const turned = yaw == null ? 0 : Math.atan2(Math.sin(s.yaw - yaw), Math.cos(s.yaw - yaw)); yaw = s.yaw;
-      const up = s.up > 0.08; if (wasUp && !up) did.land = 0;
-      wasUp = up; air += ((up ? 1 : 0) - air) * Math.min(1, dt * 14);
-      const calm = (1 - pace) * (1 - air), hurt = Math.max(0, 1 - s.hurt / 0.3), dip = did.bend < 0.42 ? Math.sin((did.bend / 0.42) * Math.PI) : 0;
-
-      // It keeps its balance: it leans towards where it wants to go, too far at first, and back to brake.
-      const pushZ = ahead - before.z, pushX = side - before.x; before.z = ahead; before.x = side;
-      leanX.v += pushZ * 0.42; leanZ.v -= pushX * 0.42;
-      const steps = Math.max(1, Math.ceil(dt / 0.017)), h = dt / steps;
-      for (let i = 0; i < steps; i++) { pull(leanX, (ahead / 6) * 0.15 * (1 - air * 0.6), 75, 9, h, 0.42); pull(leanZ, (-side / 6) * 0.14 * (1 - air * 0.6), 75, 9, h, 0.36); pull(rod, air * 0.05, 230, 13, h, 0.09); }
-      if (did.land < dt * 1.5) rod.v = -1.9;
-      const swayX = (Math.sin(t * 1.35) * 0.022 + Math.sin(t * 2.9) * 0.008) * calm, swayZ = Math.sin(t * 0.95 + 1) * 0.024 * calm;
-      // A dodge: down low over the ball and up again. Under the leaf the body hangs from both hands.
-      const duck = s.dash ? Math.sin(Math.min(1, s.dash.k * 1.15) * Math.PI) * (s.dash.back ? -1 : 1) : 0; dive += (duck - dive) * Math.min(1, dt * 26); hang += ((s.glide ? 1 : 0) - hang) * Math.min(1, dt * 10); low += ((s.sneak ? 1 : 0) - low) * Math.min(1, dt * 9); // low: going quietly, close over the ball
-      j.tilt.rotation.set(leanX.at + swayX - hurt * 0.16 + dive * 0.62 - hang * 0.18 + low * 0.3, 0, leanZ.at + swayZ);
-
-      // The ball rolls with the ground. At full speed it would turn so fast that it seems to stand still, so it is held back.
-      const roll = Math.hypot(ahead, side) / BALL, turn = 17 * Math.tanh(roll / 17) * dt * (1 - air * 0.5);
-      if (turn > 1e-5) { axis.set(ahead, 0, -side).normalize(); j.ball.quaternion.premultiply(q.setFromAxisAngle(axis, turn)); }
-      if (turned) j.ball.quaternion.premultiply(q.setFromAxisAngle(UP, -turned));
-      if (calm > 0.01 && dt) { j.ball.quaternion.premultiply(q.setFromAxisAngle(X_AXIS, Math.cos(t * 1.35) * 0.09 * calm * dt)); }
-      j.ball.position.y = BALL - Math.max(0, rod.at) * 0.5;
-
-      const breath = Math.sin(t * 2.2);
-      const wind = s.charge != null ? 0.35 + 0.65 * s.charge : 0, fling = did.throw < 0.4 ? 1 - ease(clamp(did.throw / 0.4)) : 0, flick = did.attack < 0.22 ? 1 - did.attack / 0.22 : 0;
-      const sweep = did.net < 0.36 ? ease(did.net / 0.36) : null, hum = Math.sin(t * 23) * 0.0016 * pace * (1 - air);
-      j.hips.position.y = j.hips.userData.rest.y + rod.at + breath * 0.004 * calm + hum - dip * 0.07 - Math.abs(dive) * 0.09 - low * 0.1; // down on the spring to pick something up
-      j.body.position.y = j.body.userData.rest.y;
-      j.body.rotation.set(dip * 0.6 + fling * 0.3 - wind * 0.1 - hurt * 0.1 - leanX.at * 0.35, -wind * 0.45 + fling * 0.5 + leanZ.at * -0.5 + (sweep != null ? 0.7 - sweep * 1.4 : 0) + Math.sin(t * 0.7) * 0.03 * calm, -leanZ.at * 0.45 - swayZ * 0.8);
-      const glance = Math.sin(t * 0.5) * Math.sin(t * 0.21 + 1);
-      j.head.rotation.set(-leanX.at * 0.5 - dip * 0.35 - low * 0.26 + breath * 0.012 - fling * 0.12, glance * 0.4 * calm - j.body.rotation.y * 0.6, -leanZ.at * 0.4 + Math.sin(t * 0.33) * 0.05 * calm);
-      j.eyeL.scale.y = j.eyeR.scale.y = hurt > 0.2 ? 0.25 : Math.max(0.06, blink(t, 4.1));
-
-      // The arms trail behind when it is fast, swing forward when it brakes, and go up in the air.
-      const trail = Math.max(-0.5, Math.min(0.75, (ahead / 6) * 0.42 - leanX.v * 0.05)), loose = Math.sin(t * 1.6) * 0.035 * calm, throwing = Math.max(wind, fling);
-      j.armL.rotation.set(trail - air * 0.8 - dip * 0.7 + loose, 0, 0.1 + pace * 0.1 + air * 0.8 + wind * 0.25);
-      j.elbowL.rotation.set(-0.12 - pace * 0.35 - air * 0.4 + dip * 0.2 - wind * 0.3, 0, 0);
-      j.armR.rotation.set((trail - air * 0.8) * (1 - throwing) - dip * 0.7 - loose - wind * (1 - fling) * 2.75 - fling * 1.5 * (1 - did.throw * 1.5) - flick * 1.5, 0, -0.1 - pace * 0.1 - air * 0.8 * (1 - throwing) - wind * 0.15);
-      j.elbowR.rotation.set((-0.12 - pace * 0.35 - air * 0.4) * (1 - throwing) - wind * (1 - fling) * 0.5, 0, 0);
-      if (hang > 0.01) { j.armL.rotation.x += (-2.85 - j.armL.rotation.x) * hang; j.armL.rotation.z += (0.16 - j.armL.rotation.z) * hang; j.elbowL.rotation.x *= 1 - hang; }
-      j.net.scale.setScalar(sweep != null ? 1 : 0.0001);
-      if (sweep != null) { j.armR.rotation.set(-1.0, 0, -0.15); j.armL.rotation.set(-1.0, 0, 0.1); j.elbowR.rotation.x = 0; }
-
-      // The sack hangs from the shoulders on a loose spring: speeding up, turning and landing all swing it.
-      load += (s.load - load) * Math.min(1, dt * 5);
-      swingX.v += pushZ * 0.24 - (did.land < dt * 1.5 ? 2 : 0); swingZ.v += pushX * 0.22;
-      for (let i = 0; i < steps; i++) { pull(swingX, 0, 90, 8, h, 0.4); pull(swingZ, 0, 90, 8, h, 0.4); }
-      const size = 0.92 + load * 0.22, shiver = s.upset * Math.sin(t * 31) * 0.03;
-      j.sack.scale.set(size * (1 + shiver), size * (1 - shiver), size * (1 + shiver));
-      j.sack.rotation.set(Math.max(-0.1, swingX.at), 0, swingZ.at + s.upset * Math.sin(t * 9) * 0.05);
-      for (let i = 0; i < 3; i++) { // something inside pushes now and then, more when it is upset
-        const beat = Math.max(0, Math.sin(t * (1.1 + s.upset * 5) + i * 2.1)) ** (8 - s.upset * 5), out = s.load > 0 ? beat * (0.35 + s.upset * 0.75) : 0;
-        const lump = j[`lump${i}`]; lump.scale.setScalar(0.55 + out * 0.75); lump.position.z = lump.userData.rest.z - out * 0.06;
-      }
-      j.tilt.updateMatrix(); j.hips.updateMatrix(); j.body.updateMatrix();
-      cape.pose(dt, t, [side, ahead], turned, [j.tilt, j.hips]);
-    },
-  };
-}
-
-/** How full the sack is, and how upset what is in it, both 0 to 1. */
-export function sackState(db, sim) {
-  const items = sim.sack.items, worst = items.reduce((k, it) => Math.max(k, it.agitation || 0), 0);
-  return { load: clamp(totalWeight(sim.sack) / capacity(db, sim.sack)), upset: clamp(worst) };
-}
+/** What players/index.js needs: the shape, a body with joints from it, and what moves the cape. */
+let shape = null;
+export const ballRobot = () => ({ shape: (shape ||= K.geometry()), body: (geometry, material) => K.body(geometry, material), cape: (joints) => createCape(joints, joints.body, v(...BODY)) });
