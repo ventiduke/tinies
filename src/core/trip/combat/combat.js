@@ -34,7 +34,7 @@ export function createCombat(sim, mode, F) {
     },
     /** One step, before the player moves. Takes what is pressed and gives back what is left of it for the walk. */
     step(dt, input) {
-      if (C.turning) { C.turn(dt); for (const k of KEYS) held[k] = true; return { yaw: input.yaw, pitch: input.pitch }; } if (!C.on) return input;
+      if (C.turning) { C.turn(dt); for (const k of KEYS) held[k] = !!input[k]; return { yaw: input.yaw, pitch: input.pitch }; } if (!C.on) return input;
       const now = {}, first = {}; for (const k of KEYS) { now[k] = !!input[k]; first[k] = now[k] && !held[k]; held[k] = now[k]; }
       return C.way.step(dt, input, now, first) || input;
     },

@@ -181,7 +181,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
 }
 
 /** Words for the things that happen on a trip. */
-export function tripWords(e, db, say) {
+export function tripWords(e, db, say, sim) {
   if (e.what === 'stage') say(e.line ? `${e.name}. ${e.line}` : e.name, 4);
   else if (e.what === 'mateJoined') say(`${e.name} is with you`, 2.4);
   else if (e.what === 'mateLeft') say(`${e.name} is not out here any more`, 2.8);

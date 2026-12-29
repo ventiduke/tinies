@@ -185,7 +185,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (e.what === 'hurt') { if (near(e.pos)) hud.number(`o${e.id}`, e.pos, e.damage, { color: '#ff8a72', mark: db.effects[e.why]?.kind === 'status' || db.effects[e.why]?.kind === 'control' ? e.why : null }); return; }
       if (e.what === 'gaveUp') { if (near(e.pos)) hud.word(e.pos, '?', '#cfe0e6'); return; }
       const say = (text, s = 1.8) => hud.toast(text, s);
-      if (sim.mode?.id === 'trip' && (tripWords(e, db, say) || e.what === 'found')) return;
+      if (sim.mode?.id === 'trip' && (tripWords(e, db, say, sim) || e.what === 'found')) return;
       if (e.what === 'newKind') say(`Two things fit together. The sack makes a new kind: ${M.kind[e.kind].name}`, 3.6);
       else if (e.what === 'found') { if (!e.fits) say(sim.mode?.id === 'swarm' ? `${db.materials[e.id].name}. Into the bag, it might fit with something` : `${db.materials[e.id].name}: a feast`, 2); }
       else if (e.what === 'raid') say('Shards are coming', 1.6);
