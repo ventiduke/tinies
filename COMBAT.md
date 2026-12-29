@@ -203,12 +203,15 @@ go on as before. For now it works only in the **training ground** (`src/core/tri
 | **Melee** (built) | Oak, Sickle | Three blows in a row, the third is heavy. Standing: all around. Out of a jump: from above. With Shift: right through them. C guards; at the last moment it stuns, and the next blow is the heavy one |
 | **Ranged** (built) | Sling, Torch | Over the shoulder. The staff bends into a bow. Every foe has a weak spot, ringed in gold, that counts more than double and charges what Shift does. C rolls |
 | **Movement** (built) | Rod, Veil | Fighting is moving: always at a run, three dashes that go through them, a landing on a head that bounces off again, C rolls. Shift: a path of lightning to close, or the phase |
-| **Casting** | Horn, Bell | Gather coloured mana from the air, choose a spell from a wheel |
+| **Casting** (built) | Horn, Bell | Coloured mana floats about: draw it in with the staff, out of foes as well. Holding Shift opens the wheel of spells and nearly stops time, a short press casts the last one again. C rolls |
 
 - **Two staffs of one type must not feel alike.** The oak is slow, throws them back, and its dive mends you and your friends. The sickle is quick and all about harm.
   The sling draws slowly and hits hard, and its Shift is a look through your own eyes with four shots that go through everybody. The torch shoots for as long as one holds,
   and its Shift makes each shot three that burst. The rod is about where one runs: whoever is inside the loop is struck, the more inside the harder.
   The veil is about whom one runs through: the meter fills by moving into them, then nothing touches the player and every pass is a tag.
+  The horn wants another spell each time (a song that grows), the bell counts to three and rings the third one twice.
+- **Spells** are in `spells`, what each staff can learn in its `book`, how many come along in `slots` and how much of each colour it holds in `hold`, both by the level of the staff.
+  Which ones come along is picked before going out: so far in the menu of the training ground. `moods` says which colour is in which foe.
 - **Weak spots** are in `spots` (`data/combat.json`) for each kind of foe, measured on the drawn body. A brute, a spider and the old guardian have theirs on the back.
 - **A new type** is one file next to `melee.js` that gives `step` (what happens, and what the walk still gets of the keys), `leave`, and `harm` if it can stop a blow;
   then a line in `MAKE` (`combat.js`), its numbers, and what it looks like.

@@ -21,8 +21,31 @@
       "eye": { "height": 2.35, "side": 0.35, "back": 6.2, "pitch": -0.3, "near": 2.2, "far": 17, "lowest": -1.2, "highest": 0.45, "run": 1, "air": 4, "fov": 66 },
       "swift": 1.12, "dash": { "count": 3, "every": 0.95, "seconds": 0.17, "way": 4.6, "reach": 0.5, "power": 0.75, "stun": 0.5, "knock": 0 },
       "roll": { "power": 0.4, "stun": 0.8, "knock": 5 }, "stomp": { "power": 1.3, "stun": 0.9, "up": 8.6, "radius": 1.4 }
+    },
+    {
+      "id": "casting", "name": "Casting", "line": "Coloured mana floats in the air. Draw it in with the staff, then choose a spell from the wheel.",
+      "keys": [["Hold click", "draw in mana"], ["Hold Shift", "the wheel of spells"], ["Shift", "the same spell again"], ["C", "roll"]],
+      "eye": { "height": 2.1, "side": 0.55, "back": 4.7, "pitch": -0.2, "near": 2, "far": 14, "lowest": -1.1, "highest": 0.5, "run": 0.4, "air": 2 },
+      "base": 15, "rest": 0.25, "cast": 0.22, "open": 0.16, "slow": 0.15, "again": 0.7, "spill": 3, "pace": { "draw": 0.82 },
+      "motes": { "around": 20, "every": 0.28, "from": 3, "to": 11, "seconds": [12, 20] },
+      "draw": { "range": 10, "arc": 0.7, "speed": 11, "touch": 1.7, "take": 0.75 },
+      "leech": { "range": 8, "arc": 0.16, "every": 0.25, "power": 0.2, "sips": 2 }
     }
   ],
+  "spells": [
+    { "id": "lights", "name": "Five lights", "line": "They find their way to whoever is ahead", "color": "#fff0b0", "cost": { "white": 2 }, "kind": "lights", "count": 5, "power": 0.6, "range": 13, "speed": 15 },
+    { "id": "frost", "name": "Frost ring", "line": "Ice breaks out all around you and holds them", "color": "#9fe8ff", "cost": { "blue": 3 }, "kind": "nova", "radius": 4.6, "power": 1.1, "status": "frozen", "gain": 0.9, "stun": 1.6 },
+    { "id": "wave", "name": "Wave", "line": "Rolls over everybody ahead and carries them off", "color": "#4fb4f2", "cost": { "blue": 2, "green": 1 }, "kind": "lane", "range": 10, "wide": 1.9, "speed": 11, "power": 1.5, "status": "wet", "gain": 1, "knock": 11 },
+    { "id": "roots", "name": "Thorns", "line": "Break out of the ground there and hold on", "color": "#8fcf4a", "cost": { "green": 3 }, "kind": "place", "range": 14, "wait": 0.25, "radius": 2.8, "power": 1.4, "stun": 2.8 },
+    { "id": "mend", "name": "Mending", "line": "You and your friends get better at once", "color": "#9cf0b0", "cost": { "green": 2, "white": 1 }, "kind": "mend", "radius": 14, "you": 0.35, "friends": 0.5 },
+    { "id": "ward", "name": "Ward", "line": "Takes the next blows for you", "color": "#bfe4ff", "cost": { "white": 2, "blue": 1 }, "kind": "ward", "seconds": 9, "soak": 0.5 },
+    { "id": "beam", "name": "Sunbeam", "line": "A pillar of light. Slow, small and terrible", "color": "#ffe27a", "cost": { "white": 4 }, "kind": "place", "range": 16, "wait": 0.6, "radius": 1.9, "power": 5 },
+    { "id": "dread", "name": "Dread", "line": "Throws back everybody around you", "color": "#c79aff", "cost": { "black": 2 }, "kind": "nova", "radius": 5, "power": 0.6, "knock": 13, "stun": 1.1 },
+    { "id": "hole", "name": "Dark star", "line": "Pulls them together, then bursts", "color": "#a07aff", "cost": { "black": 3, "blue": 1 }, "kind": "hole", "range": 13, "radius": 6, "seconds": 1.7, "pull": 7, "burst": 2.6, "power": 2.8 },
+    { "id": "blight", "name": "Blight", "line": "A green cloud that stays and poisons", "color": "#a8e05a", "cost": { "black": 2, "green": 1 }, "kind": "cloud", "range": 12, "radius": 3, "seconds": 7, "power": 0.5, "status": "toxic", "gain": 1 },
+    { "id": "stars", "name": "Falling stars", "line": "One of every colour. The sky comes down", "color": "#ffd0f0", "cost": { "blue": 2, "green": 2, "white": 2, "black": 2 }, "kind": "rain", "range": 15, "radius": 5, "seconds": 2.6, "count": 14, "each": 1.7, "sure": 0.6, "power": 1.9, "stun": 0.4 }
+  ],
+  "moods": { "shard": "black", "spitter": "green", "howler": "black", "brute": "black", "wolf": "blue", "ooze": "green", "oozelet": "green", "flitter": "black", "spinner": "blue", "burrower": "green", "mimic": "white", "watcher": "white", "dummy": "white", "giant": "white", "wyvern": "black", "guardian": "green" },
   "spots": {
     "any": { "up": 0.8, "out": 0.4, "r": 0.16 },
     "dummy": { "up": 0.88, "out": 0.1, "r": 0.13 }, "shard": { "up": 0.6, "out": 0, "r": 0.3 }, "spitter": { "up": 0.85, "out": 0.2, "r": 0.17 }, "howler": { "up": 0.85, "out": 0.3, "r": 0.15 }, "brute": { "up": 0.68, "out": -0.75, "r": 0.17 },
@@ -59,7 +82,7 @@
       "id": "sling", "type": "ranged", "line": "Draw it all the way, then let go. Shift looks through your own eyes: four shots that go through everybody.",
       "keys": [["Hold click", "draw, let go to shoot"], ["Glowing spot", "hits twice as hard"], ["Shift", "sharp eye, once charged"], ["C", "roll"]],
       "bow": { "draw": 0.6, "every": 0.22, "least": 0.35, "power": 1.5, "speed": 46, "drop": 7 },
-      "alt": { "id": "sniper", "name": "Sharp eye", "needs": 9, "seconds": 14, "shots": 4, "every": 0.55, "power": 3, "speed": 170, "drop": 0, "pierce": 9, "look": "sniper", "eye": { "height": 1.5, "side": 0, "back": 0, "pitch": 0, "near": 2, "far": 80, "lowest": -1.1, "highest": 0.95, "run": 0, "air": 16, "fov": 26, "fine": 0.4 } }
+      "alt": { "id": "sniper", "name": "Sharp eye", "needs": 9, "seconds": 14, "shots": 4, "every": 0.55, "power": 2.4, "speed": 170, "drop": 0, "pierce": 9, "look": "sniper", "eye": { "height": 1.5, "side": 0, "back": 0, "pitch": 0, "near": 2, "far": 80, "lowest": -1.1, "highest": 0.95, "run": 0, "air": 16, "fov": 26, "fine": 0.4 } }
     },
     {
       "id": "torch", "type": "ranged", "line": "Quick arrows of fire for as long as you hold. Shift makes every shot three, and they burst.",
@@ -71,13 +94,23 @@
       "id": "rod", "type": "movement", "line": "Shift leaves a path of lightning behind you. Run a loop, close it, and everybody inside is struck.",
       "keys": [["Click", "dash through them"], ["Space", "land on somebody"], ["Shift", "start a path, then close the loop"], ["C", "roll"]],
       "power": 0.8,
-      "alt": { "id": "chain", "name": "Lightning path", "seconds": 6, "gap": 0.45, "least": 7, "longest": 80, "close": 0.8, "edge": 0.5, "power": 3.2, "more": 0.25, "stun": 1.4, "snap": 0.9, "touch": 0.18, "every": 0.4, "cool": { "closed": 4.5, "open": 3 } }
+      "alt": { "id": "chain", "name": "Lightning path", "seconds": 6, "gap": 0.45, "least": 7, "longest": 80, "close": 0.8, "edge": 0.5, "power": 4, "more": 0.25, "stun": 1.4, "snap": 0.9, "touch": 0.18, "every": 0.4, "cool": { "closed": 4.5, "open": 3 } }
     },
     {
       "id": "veil", "type": "movement", "line": "Moving into them fills the meter. Then Shift: nothing touches you, every pass tags them, and at the end all tags go off.",
       "keys": [["Click", "dash through them"], ["Space", "land on somebody"], ["Shift", "phase, once charged"], ["C", "roll"]],
       "power": 1.1,
-      "alt": { "id": "phase", "name": "Phase", "needs": 100, "dash": 11, "roll": 9, "stomp": 17, "seconds": 6, "swift": 1.2, "most": 9, "own": 1.1, "all": 0.35, "cool": { "closed": 1, "open": 1 } }
+      "alt": { "id": "phase", "name": "Phase", "needs": 100, "dash": 11, "roll": 9, "stomp": 17, "seconds": 6, "swift": 1.2, "most": 9, "own": 1.5, "all": 0.4, "cool": { "closed": 1, "open": 1 } }
+    },
+    {
+      "id": "horn", "type": "casting", "line": "Every other spell makes the song stronger. Never cast the same one twice in a row.",
+      "likes": ["blue", "green"], "slots": [4, 5, 6], "hold": [4, 5, 7], "song": { "seconds": 5, "more": 0.3, "most": 3 },
+      "book": ["wave", "mend", "lights", "frost", "roots", "ward", "stars"]
+    },
+    {
+      "id": "bell", "type": "casting", "line": "Every third spell rings twice. Make it a good one.",
+      "likes": ["black", "white"], "slots": [4, 5, 6], "hold": [4, 5, 7], "toll": { "wait": 0.7 },
+      "book": ["dread", "lights", "hole", "blight", "beam", "ward", "stars"]
     }
   ],
   "training": {
@@ -87,6 +120,6 @@
       { "id": "wolf", "count": 3, "most": 9 }, { "id": "ooze", "count": 1, "most": 6 }, { "id": "flitter", "count": 3, "most": 12 }, { "id": "spinner", "count": 1, "most": 5 }, { "id": "burrower", "count": 1, "most": 4 }, { "id": "mimic", "count": 1, "most": 4 }, { "id": "watcher", "count": 1, "most": 4 },
       { "id": "giant", "count": 1, "most": 1 }, { "id": "wyvern", "count": 1, "most": 1 }, { "id": "guardian", "count": 1, "most": 1 }
     ],
-    "usual": { "staff": "oak", "time": "day", "level": 1, "way": null, "friend": false, "immune": false, "respawn": true, "again": true, "still": false, "who": { "dummy": 2, "shard": 5, "wolf": 1 } }
+    "usual": { "staff": "oak", "time": "day", "level": 1, "way": null, "spells": null, "friend": false, "immune": false, "respawn": true, "again": true, "still": false, "who": { "dummy": 2, "shard": 5, "wolf": 1 } }
   }
 }

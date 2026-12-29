@@ -241,7 +241,7 @@ export function beginTrip(db, camp, sim, { time = 'day' } = {}) {
 /** A trip to the training ground (training.js): any staff at any level, nothing of it is kept. `set` is what trainingSet() gives, `land` a world made before, to save time. */
 export function beginTraining(db, camp, sim, set, land = null) {
   const start = db.combat.training.friend, a = set.friend && (animalOf(camp, camp.party[0]) || camp.animals[0]);
-  return startTrip(sim, { arena: set, land, seed: camp.wild.seed, time: set.time, party: a ? [{ ...a, form: null, start, love: {} }] : [], staff: set.staff, level: set.level, way: set.way, slots: db.trip.sack.slots, things: {}, hearth: 1, known: db.trip.friends.map((f) => f.id), pack: [], gates: [], starts: [], seen: [], pins: [], treasures: [], found: [], recipes: [] });
+  return startTrip(sim, { arena: set, land, seed: camp.wild.seed, time: set.time, party: a ? [{ ...a, form: null, start, love: {} }] : [], staff: set.staff, level: set.level, way: set.way, spells: set.spells, slots: db.trip.sack.slots, things: {}, hearth: 1, known: db.trip.friends.map((f) => f.id), pack: [], gates: [], starts: [], seen: [], pins: [], treasures: [], found: [], recipes: [] });
 }
 
 /** What a trip changes at home. Home safe, the sack goes into the stores and new kinds are unlocked. After a fall it is gone. */

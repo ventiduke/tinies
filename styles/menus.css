@@ -364,3 +364,4 @@ em.gift { flex-wrap: wrap; } em.gift > span { display: inline-flex; align-items:
 .tr-count { display: flex; align-items: center; gap: 6px; } .tr-count i { min-width: 20px; text-align: center; font-style: normal; font-weight: 700; } .tr-count .btn { padding: 1px 9px 3px; font-size: 16px; }
 .tr-about p { margin: 0 0 7px; } .tr-about .keys { display: grid; gap: 5px; font-size: 13.5px; } .tr-sets .icon { font-size: 23px; } .tr-onoff { margin-left: auto; font-style: normal; font-weight: 700; } .tr-go { margin-top: 5px; flex-wrap: wrap; }
 @media (max-width: 1000px) { .sheet.training .sheet-body.three { grid-template-columns: 1fr; } }
+.tr-spells { display: grid; gap: 7px; } .tr-spells .pick-row > .icon { font-size: 25px; justify-self: center; } .tr-spells .spell-cost { padding: 3px 5px; border-radius: 9px; background: #12282e; } .tr-spells .pick-row:disabled { opacity: .55; }

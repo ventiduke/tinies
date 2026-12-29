@@ -7,7 +7,7 @@ const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) 
 const GUARD = '#a8ecff', GOLD = '#ffe08a';
 
 export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
-  const arcs = [], R = (a, b) => a + rand() * (b - a); let flash = 9;
+  let now = 0; const arcs = [], R = (a, b) => a + rand() * (b - a); let flash = 9;
   const at = (p, up) => [p[0], p[1] + up, p[2]], color = (id) => db.modes.item[id]?.color || '#ffffff';
   /** A bright band that sweeps round the player: from which angle to which, how high, how wide. */
   const arc = (more) => arcs.push({ t: 0, life: 0.2, from: -1.2, to: 1.2, r: 2.4, up: 0.85, dip: 0, wide: 0.2, wait: 0, color: '#ffffff', ...more });
@@ -47,6 +47,36 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
       for (const [f, n] of M.tags) if (!f.dead) for (let i = 0; i < n; i++) { const a = t * 4 + (i / n) * TAU, r = f.radius + 0.35, q = [f.pos[0] + Math.sin(a) * r, f.size * 0.6 + 0.15 * Math.sin(t * 5 + i), f.pos[2] + Math.cos(a) * r]; D.glow(...q, 0.42, VIOLET, 0.8); D.sprite('flash', ...q, 0.13, 0.13, '#ffffff'); } }
     else if (p.dash?.kind === 'blow' && v > 1) for (let i = 0; i < 5; i++) { const w = (i - 2) * 0.24; D.streak('spark', [x - (p.vel[0] / v) * 2.4 + (p.vel[2] / v) * w, y + 0.45 + (i % 3) * 0.35, z - (p.vel[2] / v) * 2.4 - (p.vel[0] / v) * w], [x + (p.vel[2] / v) * w, y + 0.45 + (i % 3) * 0.35, z - (p.vel[0] / v) * w], 0.14, i % 2 ? '#ffffff' : c, 0.7); }
   }
+  const MANA = { blue: ['#2f9dff', '#1f8cff'], green: ['#5fd02a', '#3fae1c'], white: ['#ffe9a8', '#fff6dc'], black: ['#a24dff', '#2a1140'] };
+  let casts = [];
+  function casting(sim, M, t) {
+    const p = sim.player, F = sim.mode.field, [x, y, z] = p.pos, hand = [x + Math.sin(p.yaw) * 1.1, y + 1.55, z + Math.cos(p.yaw) * 1.1];
+    for (const m of M.motes) {
+      const [c, core] = MANA[m.color], k = Math.min(1, m.age * 2, m.left), bob = m.drawn ? 0 : 0.14 * Math.sin(t * 1.8 + m.seed), q = [m.pos[0], m.pos[1] + bob, m.pos[2]]; D.glow(...q, 0.8 * k, c, 0.7); D.sprite('bubble', ...q, 0.42 * k, 0.42 * k, c, { fade: 1 }); if (m.color === 'black') D.draw('chunk', ...q, [0.15 * k, 0.2 * k, 0.15 * k], core, [0.3, t * 1.6 + m.seed, 0]); else { D.sprite('flash', ...q, 0.3 * k, 0.3 * k, core); D.sprite('flash', ...q, 0.15 * k, 0.15 * k, '#ffffff'); }
+      for (let i = 0; i < 2; i++) { const a = t * 3 + i * Math.PI + m.seed; D.sprite('flash', q[0] + Math.sin(a) * 0.24 * k, q[1] + 0.08 * Math.cos(a * 1.3), q[2] + Math.cos(a) * 0.24 * k, 0.07, 0.07, c); }
+      if (m.drawn) { const v = Math.hypot(m.vel[0], m.vel[2]) || 1; D.streak('spark', [q[0] - (m.vel[0] / v) * 0.9, q[1], q[2] - (m.vel[2] / v) * 0.9], q, 0.16, c, 0.8); }
+    }
+    if (M.drawing) { for (let i = 0; i < 6; i++) { const k = 1 - ((t * 1.7 + i / 6) % 1), a = i * 2.4 + t * 2, w = 1.3 * k, d = 0.6 + 4 * k, side = Math.sin(a) * w, q = [hand[0] + Math.sin(p.yaw) * d + Math.cos(p.yaw) * side, hand[1] + Math.cos(a) * w * 0.5, hand[2] + Math.cos(p.yaw) * d - Math.sin(p.yaw) * side]; D.streak('spark', q, [hand[0] + (q[0] - hand[0]) * 0.8, hand[1] + (q[1] - hand[1]) * 0.8, hand[2] + (q[2] - hand[2]) * 0.8], 0.05, '#ffffff', 0.5 * (1 - k)); } D.glow(...hand, 0.5, '#ffffff', 0.4); }
+    if (M.from) { const f = M.from, c = MANA[db.combat.moods[f.kind] || 'white'][0], to = [f.pos[0], f.size * 0.6, f.pos[2]]; for (let i = 0; i < 9; i++) { const s = (k) => { const b = Math.sin(k * Math.PI), w = 0.3 * b * Math.sin(k * 14 - t * 16); return [to[0] + (hand[0] - to[0]) * k + Math.cos(p.yaw) * w, to[1] + (hand[1] - to[1]) * k + b * 0.35, to[2] + (hand[2] - to[2]) * k - Math.sin(p.yaw) * w]; }; D.streak('spark', s(i / 9), s((i + 1) / 9), 0.15, c, 0.85); } D.glow(...to, f.radius + 0.5, c, 0.4); }
+    if (M.cast) { const c = M.cast.s.color, k = clamp(M.cast.t / db.combat.type.casting.cast), h = [x + Math.sin(p.yaw) * 0.3, y + 2.3, z + Math.cos(p.yaw) * 0.3]; D.glow(...h, 0.5 + k, c, 0.8); D.sprite('flash', ...h, 0.35 * k, 0.35 * k, '#ffffff'); floor.mark('ring', x, z, 1.5 - 0.5 * k, c, { strength: k }); }
+    for (let i = 0; i < M.song; i++) { const a = t * 2.2 + (i / M.song) * TAU; D.sprite('flash', x + Math.sin(a) * 0.95, y + 1.1 + 0.12 * Math.sin(t * 4 + i), z + Math.cos(a) * 0.95, 0.15, 0.15, '#bff0ff'); D.glow(x + Math.sin(a) * 0.95, y + 1.1, z + Math.cos(a) * 0.95, 0.4, '#7fd8ff', 0.6); }
+    if (M.ward) { const k = M.ward.soak / M.ward.most, end = M.ward.left < 1.5 && Math.sin(t * 20) > 0; for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + t * 0.6, b = a + TAU / 10; for (const [r, h] of [[1.05, 0.9], [0.8, 1.6], [0.8, 0.25]]) D.streak('spark', [x + Math.sin(a) * r, y + h, z + Math.cos(a) * r], [x + Math.sin(b) * r, y + h, z + Math.cos(b) * r], 0.09, end ? '#ffffff' : '#bfe4ff', 0.25 + 0.5 * k); } D.glow(x, y + 0.95, z, 1.7, '#8fd0ff', 0.2 + 0.15 * k); }
+    for (const l of M.lights) { const v = Math.hypot(...l.vel) || 1, c = l.s.color; D.streak('spark', l.pos.map((q, i) => q - (l.vel[i] / v) * 1.1), l.pos, 0.22, c, 0.8); D.glow(...l.pos, 0.5, c, 0.9); D.sprite('flash', ...l.pos, 0.2, 0.2, '#ffffff'); }
+    for (const w of M.works) { const a = w.at, k = 1 - w.left / w.s.seconds; if (w.kind === 'hole') { const r = 0.5 + 0.5 * k; D.draw('chunk', a[0], 1.1, a[2], [r * 0.7, r * 0.7, r * 0.7], '#0c0614', [t * 3, t * 2, 0]); D.glow(a[0], 1.1, a[2], 1.6 + r, '#8a4dff', 0.8); for (let i = 0; i < 16; i++) { const u = (t * 1.3 + i * 0.137) % 1, s = 1 - u, b = i * 2.4 + u * 4, q = (g, e) => [a[0] + Math.sin(b + e) * w.s.radius * g * 0.8, 1.1 * (1 - g) + 0.3 * g + 0.2, a[2] + Math.cos(b + e) * w.s.radius * g * 0.8]; D.streak('spark', q(Math.min(1, s + 0.12), -0.25), q(s, 0), 0.13, i % 3 ? '#a06aff' : '#e8d8ff', 0.9 * Math.min(1, u * 4)); } floor.mark('ring', a[0], a[2], w.s.radius * (1 - 0.6 * k), '#a07aff', { strength: 0.7 }); } else floor.mark('ring', a[0], a[2], w.s.radius, w.s.color, { strength: 0.8 }); }
+    casts = casts.filter((c) => t < c.until); for (const c of casts) floor.mark('ring', c.at[0], c.at[2], c.r, c.color, { strength: 0.9 });
+  }
+  /** What each spell looks like as it goes off. */
+  const SPELL = {
+    frost(e) { if (!shows.play('iceshards', e.pos, { size: e.radius / 2.5 })) bursts.hoop(e.pos, e.radius, '#c8f2ff', 0.4); bursts.hoop([e.pos[0], 0, e.pos[2]], e.radius, '#c8f2ff', 0.35); jolt(0.4); },
+    wave(e) { const a = [e.pos[0], 0, e.pos[2]]; if (!shows.play('wave', a, { yaw: e.yaw, reach: e.range, size: 1.1, to: [a[0] + Math.sin(e.yaw) * e.range, 0, a[2] + Math.cos(e.yaw) * e.range].map((v, i) => (i === 1 ? high(a[0] + Math.sin(e.yaw) * e.range, a[2] + Math.cos(e.yaw) * e.range) : v)) })) bursts.spray(20, 'drop', at(a, 1), 7, 3, () => ({ from: 0.12, to: 0.05, life: 0.7, pull: 9 })); jolt(0.3); },
+    roots(e) { for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.4, r = e.radius * (i ? 0.6 : 0); shows.play('vinelash', [e.at[0] + Math.sin(a) * r, 0, e.at[2] + Math.cos(a) * r], { yaw: a * 2.1, size: 1 }); } bursts.dust(e.at, 16, 1.6); bursts.hoop(e.at, e.radius, '#a8e05a', 0.45); jolt(0.3); },
+    mend(e, sim) { shows.play('heal', e.pos, { size: 1.4 }); for (const u of sim.mode.field.units) if (!u.dead) shows.play('heal', [u.pos[0], 0, u.pos[2]], { size: 0.8 }); bursts.hoop([e.pos[0], 0, e.pos[2]], 4, '#9cf0b0', 0.6); },
+    ward(e) { bursts.hoop([e.pos[0], 0, e.pos[2]], 1.6, '#bfe4ff', 0.4); bursts.twinkle(at(e.pos, 1), '#ffffff'); },
+    beam(e) { shows.play('sunbeam', e.at, { size: e.radius / 1.6, tint: '#ffe27a' }); jolt(0.45); },
+    dread(e) { shows.play('dread', e.pos, { size: e.radius / 2.6 }); bursts.hoop([e.pos[0], 0, e.pos[2]], e.radius, '#c79aff', 0.35); jolt(0.4); },
+    lights(e) { bursts.twinkle(at(e.pos, 1.8), '#fff0b0'); }, hole(e) { bursts.hoop(e.at, e.radius, '#a07aff', 0.5); }, blight(e) { shows.play('toxiccloud', e.at, { size: e.radius / 2 }); },
+    stars(e) { shows.play('starfall', e.at, { size: e.radius / 2 }); bursts.hoop(e.at, e.radius, '#ffd0f0', 0.6); },
+  };
   const nearest = (F, id) => F.foes.find((f) => f.id === id);
 
   return {
@@ -70,7 +100,7 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
         if (M.blow?.falls) D.streak('spark', [x, y + 2.6, z], [x, y + 0.6, z], 0.5, color(C.def.id), 0.5);
       }
       const R = C?.on && C.type === 'ranged' ? C.way : null; if (R) ranged(sim, R, t);
-      if (C?.on && C.type === 'movement') moving(sim, C.way, t);
+      if (C?.on && C.type === 'movement') moving(sim, C.way, t); if (C?.on && C.type === 'casting') casting(sim, C.way, t); now = t;
       rings = rings.filter((q) => (q.t += dt) < q.life); for (const q of rings) { const k = 1 - q.t / q.life; path(q.pts, t, k, q.round); if (q.round) for (let i = 0; i < q.pts.length; i += Math.max(1, Math.floor(q.pts.length / 9))) if ((i + Math.floor(t * 16)) % 2) D.streak('bolt', [q.pts[i][0], 0.4, q.pts[i][2]], [q.mid[0], 0.9, q.mid[2]], 0.4 * k + 0.08, '#e8fbff', k); }
       const A = mode.arena; if (A) for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, x = A.at[0] + Math.sin(a) * (A.radius + 0.4), z = A.at[1] + Math.cos(a) * (A.radius + 0.4), near = clamp(1 - Math.hypot(x - p.pos[0], z - p.pos[2]) / 9); if (i % 4 === 0) D.draw('chunk', x, 0.14, z, [0.34, 0.6, 0.34], '#b9b2a4', [0, a, 0]); if (near > 0) floor.mark('ring', x, z, 0.5, '#8fe8ff', { strength: 0.5 * near }); }
     },
@@ -85,6 +115,14 @@ export function createCombatView(db, { D, floor, bursts, jolt, shows, rand }) {
       else if (e.what === 'arrowBurst') { if (!shows.play('explosion', [p[0], 0, p[2]], { size: (e.radius / 2.8) * 0.9, up: Math.max(0, p[1] - 0.4) })) bursts.spray(8, 'blast', p, 2, 1, () => ({ from: 0.2, to: 0.6, life: 0.4 })); jolt(0.12); }
       else if (e.what === 'altReady') { bursts.hoop([me[0], 0, me[2]], 1.5, '#ffffff', 0.35); bursts.twinkle(at(me, 1.2), '#ffe27a'); }
       else if (e.what === 'alt' && e.on && e.id === 'storm') { bursts.hoop([me[0], 0, me[2]], 2.2, '#ff8a2e', 0.4); shows.play('firering', [me[0], 0, me[2]], { size: 0.5 }); }
+      else if (e.what === 'mana') { const [c] = MANA[e.color]; sparks(p, 4, c, 2.2); D.glow(...p, 0.9, c, 0.9); }
+      else if (e.what === 'spell') { SPELL[e.id]?.(e, sim); const s = db.combat.spell[e.id]; if (e.wait) casts.push({ at: e.at, r: e.radius, color: s.color, until: now + e.wait }); bursts.hoop([me[0], 0, me[2]], 1.2, s.color, 0.25); }
+      else if (e.what === 'spellEnds') { shows.play('shadowbolt', [e.at[0], 0, e.at[2]], { size: 1.2 }); shows.play('explosion', [e.at[0], 0, e.at[2]], { size: e.radius / 2.8, tint: '#a06aff' }); bursts.hoop(e.at, e.radius, '#c79aff', 0.4); jolt(0.7); }
+      else if (e.what === 'starLands') { D.streak('spark', [e.at[0] - 1.2, 6, e.at[2] - 0.6], [e.at[0], 0.2, e.at[2]], 0.4, '#ffe8fa', 1); shows.play('hit', e.at, { size: 1.3, tint: '#ffd0f0' }); bursts.hoop(e.at, e.radius, '#ffd0f0', 0.3); sparks(at(e.at, 0.4), 9, '#fff2c0', 5); jolt(0.14); }
+      else if (e.what === 'lightLands') { sparks(p, 8, '#fff0b0', 4); if (e.hit) shows.play('hit', [p[0], 0, p[2]], { up: p[1] - 0.45, tint: '#fff0b0' }); }
+      else if (e.what === 'toll') { bursts.hoop([me[0], 0, me[2]], 3, GOLD, 0.6); bursts.hoop([me[0], 0, me[2]], 1.8, '#ffffff', 0.4); jolt(0.25); }
+      else if (e.what === 'warded') sparks(at(p, 1), 9, '#bfe4ff', 3.5);
+      else if (e.what === 'wardEnds') { sparks(at(p, 1), 14, '#bfe4ff', 3); bursts.hoop([p[0], 0, p[2]], 1.4, '#bfe4ff', 0.3); }
       else if (e.what === 'dashed') { shows.play('dash', [p[0], p[1], p[2]], { yaw: e.yaw, tint: color(e.item) }); bursts.dust([p[0], p[1], p[2]], 6, 0.7); }
       else if (e.what === 'ranInto') { sparks(p, e.how === 'dash' ? 12 : 7, color(e.item), 4.5); shows.play('hit', [p[0], 0, p[2]], { up: p[1] - 0.45, tint: color(e.item) }); jolt(0.16); }
       else if (e.what === 'stomp') { if (!shows.play('groundslam', [p[0], 0, p[2]], { size: 0.55 })) bursts.dust(p, 12, 1.2); bursts.hoop([p[0], p[1], p[2]], e.radius, color(e.item), 0.3); bursts.strong(p); jolt(0.35); }

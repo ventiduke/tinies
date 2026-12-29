@@ -18,6 +18,7 @@ export function createInput(canvas, { isUiOpen }) {
     gifts: false,       // V is the staff's own move here, and Shift dodges
     stick: null,        // a thumb on the screen: { x, y, run }, right and ahead are 1
     speed: 1, invert: false,
+    spells: null,       // the same on the wheel of spells (combat mode), while it is open
     ring: null, ringDone: null, // how far the mouse has moved in it, and the same once it is let go
   };
   try { const l = JSON.parse(localStorage.getItem(LOOK)); if (l) { state.speed = Math.max(0.3, Math.min(3, Number(l.speed) || 1)); state.invert = !!l.invert; } } catch { /* as it comes */ }
@@ -65,6 +66,7 @@ export function createInput(canvas, { isUiOpen }) {
   });
   document.addEventListener('mousemove', (e) => {
     if (!state.locked) return;
+    if (state.spells) { const q = state.spells; q.x += e.movementX; q.y += e.movementY; const l = Math.hypot(q.x, q.y); if (l > 90) { q.x *= 90 / l; q.y *= 90 / l; } return; }
     if (state.ring) { state.ring.x += e.movementX; state.ring.y += e.movementY; const l = Math.hypot(state.ring.x, state.ring.y); if (l > 90) { state.ring.x *= 90 / l; state.ring.y *= 90 / l; } return; }
     if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // now and then a browser sends one wild jump
     look(e.movementX, e.movementY);

@@ -138,3 +138,43 @@ test('movement: moving into foes charges the veil, and in the phase tags add up'
 test('movement: nothing touches the player in the phase', () => {
   const w = ground({ staff: 'veil', who: {} }); for (let i = 0; i < 4; i++) w.foe('shard', 1 + i * 0.5); w.C.way.charge = 100; w.tap('alt'); w.run(4); assert.equal(w.p.rt.hp, w.p.rt.maxHp);
 });
+
+// ---- Casting ----------------------------------------------------------------------------------------
+const full = (w) => { for (const c in w.C.way.mana) w.C.way.mana[c] = w.C.way.hold; }, cast = (w, id, wait = 1) => { const M = w.C.way; M.last = M.spells.findIndex((s) => s.id === id); assert.ok(M.last >= 0, id); w.tap('alt', {}, wait); };
+
+test('casting: mana floats about, and the main button draws in what is ahead', () => {
+  const w = ground({ staff: 'horn' }), M = w.C.way; w.run(6); assert.ok(M.motes.length > 5); const none = Object.values(M.mana).reduce((a, b) => a + b, 0); w.run(4, { strike: true }); const some = Object.values(M.mana).reduce((a, b) => a + b, 0); assert.ok(some > none, `${none} ${some}`); full(w); w.run(5, { strike: true }); for (const c in M.mana) assert.equal(M.mana[c], M.hold, 'never more than it holds');
+});
+
+test('casting: it can be drawn out of a foe, and who falls lets go of some', () => {
+  const w = ground({ staff: 'bell', still: true }), f = w.foe('wolf', 4); f.hp = f.max = 500; w.run(3, { strike: true }); assert.ok(f.hp < f.max); assert.ok(w.C.way.mana.blue > 0 || w.C.way.motes.some((m) => m.color === 'blue')); const n = w.C.way.motes.length; w.F.hurtFoe(f, 9999, { from: w.p.pos }); assert.ok(w.C.way.motes.length >= n + 3);
+});
+
+test('casting: holding Shift opens the wheel, letting go casts the picked one, and it costs what it says', () => {
+  const w = ground({ staff: 'horn' }), M = w.C.way, i = 3; full(w); w.run(0.4, { alt: true, pick: { x: Math.sin((i / M.spells.length) * 6.283) * 60, y: -Math.cos((i / M.spells.length) * 6.283) * 60 } }); assert.ok(M.wheel && M.slow < 0.5); assert.equal(M.wheel.pick, i); w.run(0.5); assert.ok(!M.wheel); assert.equal(w.said('spell')[0].id, M.spells[i].id); for (const c in M.spells[i].cost) assert.equal(M.mana[c], M.hold - M.spells[i].cost[c]);
+  for (const c in M.mana) M.mana[c] = 0; w.tap('alt', {}, 0.5); assert.equal(w.said('spell').length, 1); assert.equal(w.said('spellNot').length, 1);
+});
+
+test('casting: every spell of every book does what it is for', () => {
+  for (const s of db.combat.staffs.filter((q) => q.book)) for (const id of s.book) {
+    const w = ground({ staff: s.id, level: 3, still: true, spells: [id] }), f = w.foe('wolf', 3); f.hp = f.max = 5000; full(w); const S = db.combat.spell[id]; w.p.rt.hp = w.p.rt.maxHp * 0.4; const hp = w.p.rt.hp; cast(w, id, 4); assert.equal(w.said('spell')[0]?.id, id);
+    if (S.kind === 'mend') assert.ok(w.p.rt.hp > hp + 1); else if (S.kind === 'ward') { assert.ok(w.C.way.ward); assert.equal(w.C.harm(5), 0); } else assert.ok(f.hp < f.max, `${s.id} ${id}`);
+  }
+});
+
+test('casting: the dark star pulls them together', () => {
+  const w = ground({ staff: 'bell', still: true, spells: ['hole'] }), a = w.foe('dummy', 7, -2.5), b = w.foe('wolf', 7, 2.5), mid = w.foe('dummy', 7); for (const f of [a, b, mid]) f.hp = f.max = 5000; full(w); const gap = () => Math.hypot(b.pos[0] - mid.pos[0], b.pos[2] - mid.pos[2]), was = gap(); cast(w, 'hole', 1.6); assert.ok(gap() < was * 0.6, `${was} ${gap()}`);
+});
+
+test('casting: another spell each time makes the horn stronger, the same one again does not', () => {
+  const w = ground({ staff: 'horn', spells: ['wave', 'frost', 'roots', 'lights'] }), M = w.C.way; for (const [id, song] of [['wave', 0], ['frost', 1], ['roots', 2], ['roots', 0]]) { full(w); cast(w, id, 0.6); assert.equal(M.song, song, id); }
+});
+
+test('casting: every third spell of the bell rings twice, and costs once', () => {
+  const w = ground({ staff: 'bell' }), n = () => w.said('spell').length; for (const [id, all] of [['dread', 1], ['dread', 2], ['dread', 4]]) { full(w); cast(w, id, 1.5); assert.equal(n(), all); } assert.ok(w.said('spell')[3].again); assert.equal(w.C.way.mana.black, w.C.way.hold - 2);
+});
+
+test('casting: only spells of its own book come along, and not more than fit', () => {
+  const s = trainingSet(db, { staff: 'bell', level: 1, spells: ['wave', 'beam', 'beam', 'stars', 'nope'] }); assert.deepEqual(s.spells, ['beam', 'stars']); assert.equal(trainingSet(db, { staff: 'horn', level: 2 }).spells.length, 5); assert.equal(trainingSet(db, { staff: 'oak', spells: ['beam'] }).spells, null);
+  for (const q of db.combat.staffs.filter((x) => x.book)) for (const id of q.book) { const S = db.combat.spell[id]; assert.ok(S, id); assert.ok(Math.max(...Object.values(S.cost)) <= q.hold[0], id); }
+});
