@@ -48,7 +48,7 @@ export function createAbilities(sim, F, friends, kit) {
   /** How hard a friend's special things hit: several small ones count for more than one. */
   const might = (g) => { const l = friends.bodies(g); return l.length ? l[0].damage * Math.sqrt(l.length) : 0; };
   const heal = (n, why = null) => { if (p.state !== 'active' || p.rt.hp >= p.rt.maxHp || n <= 0) return false; const was = p.rt.hp; p.rt.hp = Math.min(p.rt.maxHp, was + n); say('mended', { pos: [p.pos[0], 1, p.pos[2]], me: true, much: p.rt.hp - was, why }); return true; };
-  A.mend = heal;
+  A.mend = heal; A.mine = mine;
   const show = (id, pos, more = {}) => say('ability', { id, pos: [pos[0], 0, pos[2]], ...more });
   const jump = (from, to, status, color = null) => say('jump', { from: spot(from), to: spot(to), color: color || db.effects[status]?.color || '#f4ead0' });
 
@@ -143,7 +143,7 @@ export function createAbilities(sim, F, friends, kit) {
   };
 
   F.staffName = staff.strike.name; // 'Get it' is for the friends
-  F.orders = [...B.orders.map((o) => (o.id === 'special' ? { ...o, cooldown: Math.max(...friends.groups.map((g) => own.get(g).def.special.cooldown)), ...(friends.groups.length === 1 ? { icon: own.get(friends.groups[0]).def.special.icon, does: own.get(friends.groups[0]).def.special } : {}), able: () => ours().length > 0, run: special } : o)),
+  F.orders = [...B.orders.map((o) => (o.id === 'special' ? { ...o, cooldown: Math.max(1, ...friends.groups.map((g) => own.get(g).def.special.cooldown)), ...(friends.groups.length === 1 ? { icon: own.get(friends.groups[0]).def.special.icon, does: own.get(friends.groups[0]).def.special } : {}), able: () => ours().length > 0, run: special } : o)),
     ...staff.abilities.filter((a) => a.kind).map((a, i) => ({ id: a.id, key: B.keys[i], name: a.name, icon: a.icon, color: a.color, cooldown: a.cooldown, staff: true, run: () => STAFF[a.kind](a) }))].map((o) => (o.cooldown ? { ...o, cooldown: o.cooldown * boon.cool } : o));
 
   // ---- What goes on by itself ----------------------------------------------------------------------------------------

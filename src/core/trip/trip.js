@@ -16,6 +16,8 @@ import { createWilds } from './wilds.js';
 import { createMap } from './map.js';
 import { boonOf, createHunt } from './treasures.js';
 import { createBrews } from './brews.js';
+import { createCombat } from './combat/combat.js';
+import { createTraining } from './training.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0], 0, at[1]];
 
@@ -31,11 +33,12 @@ export function startTrip(sim, kit) {
   sim.agents.length = 0; sim.zones.length = 0; sim.projectiles.length = 0;
   sim.yard = null; sim.lantern = null; sim.eye = T.eye; sim.focus = null;
   sim.resetPlayer();
-  const world = createWorld(db, kit.seed ?? 1), luck = sim.rng.getState(); sim.ground = world; sim.solids = world.solids(ringStones(T));
+  const world = kit.land || createWorld(db, kit.seed ?? 1), luck = sim.rng.getState(); sim.ground = world; sim.solids = world.solids(ringStones(T));
   sim.wild = { time: kit.time, timers: {}, nodes: [], husks: [], graves: [], sightTimer: 0, leftGate: false, ended: null };
   const p = sim.player, perks = T.hearth.filter((l) => l.level <= kit.hearth), perk = (key, otherwise) => perks.reduce((v, l) => l[key] ?? v, otherwise);
   const from = kit.from && (kit.starts || kit.gates || []).includes(kit.from) ? world.cell(...kit.from.split(',').map(Number)).at : null;
   p.pos = from ? [from[0], 0, from[1] + L.gates.start] : flat(T.place.start); p.yaw = T.place.yaw; p.pitch = sim.eye.pitch;
+  if (kit.arena) p.pos = flat(db.combat.training.start);
   const boon = boonOf(db, kit.treasures); p.boon = boon; // what the treasures do that came along
   p.rt.maxHp += perk('health', 0) + boon.health; p.rt.hp = p.rt.maxHp;
 
@@ -59,15 +62,15 @@ export function startTrip(sim, kit) {
   }
   function guard(kind, pos, tough, tier, square, more = {}) { return F.addFoe(kind, pos, { scale: tough * tier.tough * (1 + T.danger.wake * mode.stage), damage: db.modes.foe[kind].damage * tier.bite, square, ...more }); } // the later it is, the tougher is whoever you come across
   // Around the first gate there is little: a nest, two sorts of finds, a few berries. Until the player has a second friend, that nest holds one.
-  const O = T.opening, alone = (kit.known?.length || 0) < 2; for (const id of O.nests) { const s = T.sites.find((q) => q.id === id); addSite({ ...s, [kit.time]: alone ? O.first : s[kit.time] }, s.at, sim.rng, 'middle'); }
+  const O = T.opening, alone = (kit.known?.length || 0) < 2; if (!kit.arena) for (const id of O.nests) { const s = T.sites.find((q) => q.id === id); addSite({ ...s, [kit.time]: alone ? O.first : s[kit.time] }, s.at, sim.rng, 'middle'); }
   let finds = 0;
   const find = (id, pos, n = T.findCount) => { keepOut(sim.solids, pos, 0.8); F.finds.push({ id, n, pos, taken: false, seed: finds++ }); };
   const food = (pos) => { keepOut(sim.solids, pos, 0.5); F.addMorsel(pos, { left: Infinity }); };
-  O.at.forEach((at, i) => find(O.finds[i % O.finds.length], flat(at)));
-  for (const at of O.food) food(flat(at)); for (const at of O.berries) find('berries', flat(at), 1);
+  if (!kit.arena) O.at.forEach((at, i) => find(O.finds[i % O.finds.length], flat(at)));
+  if (!kit.arena) for (const at of O.food) food(flat(at)); if (!kit.arena) for (const at of O.berries) find('berries', flat(at), 1);
   const hunt = mode.hunt = createHunt(sim, mode, world, luck, { find, siege: (...x) => siege(...x) }); // treasures, chests, stars and what the trip is for
   mode.getUp = hunt.saved;
-  const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, chest: hunt.chest, treasure: hunt.at, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); wilds.look();
+  const wilds = mode.wilds = createWilds(sim, mode, world, luck, { find, food, chest: hunt.chest, treasure: hunt.at, guard: (kind, pos, tough, tier, square) => guard(kind, pos, tough, tier, square), site: (s, c, rng, tier) => addSite(s, c.at, rng, c.key, tier) }); if (!kit.arena) wilds.look();
   const map = mode.map = createMap(db, world, kit.seen, kit.pins); map.look(p.pos); let glance = 0; { const near = world.lairsNear(...world.first.at)[0]; if (near && !near.middle) map.seen.add(near.key); } // everybody has heard of the first lair
 
   F.dropsOf = (f) => (f.fresh !== undefined && f.nest ? (sim.rng.chance(T.levels.brood) ? f.def.drops : 0) : f.def.drops); // what a nest keeps hatching is no meal
@@ -89,15 +92,18 @@ export function startTrip(sim, kit) {
   const brews = mode.brews = createBrews(sim, mode, kit.recipes || db.recipes.start); // recipes: pages, mixing, drinks and big things to throw
   mode.leave = (id, pos, n) => find(id, [pos[0] + sim.rng.range(-1.2, 1.2), 0, pos[2] + sim.rng.range(-1.2, 1.2)], n);
   { const favour = F.favour, harm = F.onHarm; F.favour = (f, how) => favour(f, how) * brews.power(how.who); F.onHarm = (o, n, foe, from) => (o.player && n > 0 && !(p.safe > 0) && brews.bounces() ? 0 : harm(o, n, foe, from)); }
+  const arena = mode.arena = kit.arena ? createTraining(sim, mode, F) : null; if (arena) mode.getUp = arena.up; // the training ground: a trip without danger, finds or a way home
+  const combat = mode.combat = createCombat(sim, mode, F);
+  { const harm = F.onHarm; F.onHarm = (o, n, foe, from) => { if (o.player) { if (arena?.set.immune) return 0; if (!((n = combat.harm(n, foe, from)) > 0)) return 0; } return harm(o, n, foe, from); }; }
   F.team = () => [friends.groups.length, Math.max(1, ...friends.groups.map((g) => g.level))]; // how many friends, and how grown the best of them is
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
-    if (!sim.journal) return;
+    if (!sim.journal || kit.arena) return;
     const res = witnessReaction(db, sim.journal, r.id, on, by);
     if (res.changed) sim.emit({ type: 'journal', kind: 'reaction', id: r.id, tier: res.tier });
   };
   F.onFelled = (f, who) => {
-    abilities.felled(f, who);
+    abilities.felled(f, who); if (arena) { arena.fell(f); return; }
     if (f.def.big) { // its hoard is worth the fight
       mode.beaten.push(f.kind); mode.raidIn = Math.max(mode.raidIn, 20); F.say('bigFelled', { id: f.id, foe: f.kind, name: f.def.name, pos: f.pos.slice() }); hunt.beaten(f); brews.beaten(f);
       for (let i = 0; i < f.hearts; i++) { const a = (i / f.hearts) * 6.283; find('heartstone', [f.pos[0] + Math.sin(a) * 2.6, 0, f.pos[2] + Math.cos(a) * 2.6], 1); }
@@ -141,7 +147,7 @@ export function startTrip(sim, kit) {
   };
   mode.act = {
     /** Aim a throw: the camera comes over the shoulder and the body turns along. */
-    aim(on) { p.aiming = on; sim.eye = on ? T.aimEye : T.eye; },
+    aim(on) { p.aiming = on || combat.aims; sim.eye = on ? T.aimEye : combat.on ? combat.eye : T.eye; },
     /** Keep one foe in view, or stop doing so: the big one if there is one, or else whoever is closest to the middle of the look. */
     focus() { sim.focus = sim.focus ? null : bigNear() || F.lookFor(T.focus.cone, T.focus.reach); return sim.focus; },
     canFocus: () => !!sim.focus || !!bigNear() || !!F.sight,
@@ -150,7 +156,9 @@ export function startTrip(sim, kit) {
     command: (id) => F.command(id),
     /** Go quietly, or stop doing so. */
     sneak: () => p.state === 'active' && p.onGround && !drone.flying && sneak.toggle(),
-    attack: () => abilities.attack(),
+    attack: () => !combat.on && abilities.attack(),
+    /** Into combat mode or out of it. */
+    combat: () => combat.toggle(),
     gather() {
       const near = mode.near(); if (!near) return null;
       if (near.creature) {
@@ -285,8 +293,10 @@ export function startTrip(sim, kit) {
   mode.step = (dt, input) => {
     if (mode.state !== 'play') { mode.after += dt; sim.stepPlayer(dt, {}); return; }
     mode.time += dt; mode.throwCd = Math.max(0, mode.throwCd - dt);
-    sim.stepPlayer(dt, drone.flying ? {} : input);
+    if (drone.flying && combat.on) combat.toggle(false);
+    sim.stepPlayer(dt, drone.flying ? {} : combat.step(dt, input));
     if (p.state !== 'active') { end('fell'); return; }
+    if (arena) { if (sim.focus && (sim.focus.dead || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null; arena.step(dt); F.step(dt); friends.step(dt); abilities.step(dt); brews.step(dt); if (F.order.id === 'attack' && !F.mark && !F.spot) F.release(); sim.agents = [...friends.show()]; return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
     wilds.step(dt); lookOut(); newPlace(); deeper(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); brews.step(dt); hunt.step(dt); drone.step(dt, input);
@@ -302,6 +312,7 @@ export function startTrip(sim, kit) {
     sim.agents = sim.agents.filter((a) => out.has(a)); for (const c of out) if (!sim.agents.includes(c)) sim.agents.push(c);
     wayHome(dt);
   };
+  if (arena) arena.fresh();
   sim.emit({ type: 'run', time: kit.time });
   return mode;
 }

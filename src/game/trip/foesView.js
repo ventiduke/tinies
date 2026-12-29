@@ -72,6 +72,8 @@ export function createFoesView(scene, db, { D, floor, bursts, jolt, shows }) {
       try { const { loadBeasts } = await import('../beasts/library.js'), made = await loadBeasts(['monsters', 'machines']); if (renderer.extensions.has('KHR_parallel_shader_compile')) { const all = kinds.map((def) => body(made, def)), box = new THREE.Group(); box.add(...all.map((b) => b.made.group)); await renderer.compileAsync(box, camera, scene); all.forEach((b, i) => give(kinds[i].id, b)); } lib = made; } catch (e) { console.warn('The bodies of the foes did not load. Plain shapes stand in.', e); }
     },
     get ready() { return !!lib; },
+    /** A body of its own for a picture, or null as long as none are loaded. */
+    face: (kind) => lib && (() => body(lib, db.modes.foe[kind]).made.group),
     clear() { for (const [f, b] of bodies) give(f.kind, b); bodies.clear(); },
     sync(sim, t, dt) {
       const F = sim.mode?.id === 'trip' ? sim.mode.field : null; if (!F) { if (bodies.size) this.clear(); return; }

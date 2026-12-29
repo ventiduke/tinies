@@ -24,8 +24,9 @@ combat mode of its own, tried out in a place made for testing.
 1. **Recipes (done).** Two kinds only: **drinks**, for 10 to 30 seconds, and **big things to throw**. Eleven of them. Pages lie in chests and with the big foes, and stay
    known after a fall. Mix with Y when nobody is after you, or at the research station at home, where any three finds can be tried together. The last step of
    each staff needs its own page and something only a big foe has. `TRIP.md`, "Recipes". B178 to B181.
-2. **The combat testing zone.** Different foes, every staff, "nothing hurts me" on or off, up again at once after a fall. Leaves the save alone.
-3. **Combat mode, one type after the other,** first in that zone only: **Melee** (oak, sickle), **Ranged** (sling, torch), **Movement** (rod, veil), **Casting** (horn, bell).
+2. **The training ground (done).** Different foes, every staff at every level, "nothing hurts you" on or off, up again at once after a fall. From the gate, the Test area, or
+   https://ventiduke.github.io/tinies/?train. Leaves the save alone. B182 to B184.
+3. **Combat mode, one type after the other,** first in that zone only: **Melee (done)** (oak, sickle; B185 and B186), **Ranged** (sling, torch), **Movement** (rod, veil), **Casting** (horn, bell).
    When the designer says it is fun, it goes to trips: one switch in the data.
 
 ## 12. A reason to explore (2026-12-28)

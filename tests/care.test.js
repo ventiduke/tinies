@@ -17,7 +17,7 @@ const toss = (w, id, at) => { w.mode.bag.items.length = 0; w.mode.bag.items.push
 
 test('every friend is good against somebody and bad against somebody, and every foe has both', () => {
   const kinds = Object.keys(T.matchups.foes), types = T.friends.map((f) => { const k = db.modes.kind[f.like]; return f.status ?? k.status ?? ((f.smash ?? k.smash) ? 'smash' : null); });
-  assert.deepEqual(kinds.sort(), db.modes.foes.map((f) => f.id).sort());
+  assert.deepEqual(kinds.sort(), db.modes.foes.filter((f) => !f.mends).map((f) => f.id).sort());
   for (const t of types) { assert.ok(kinds.some((k) => T.matchups.foes[k].weak.includes(t)), `${t} is good for something`); assert.ok(kinds.some((k) => T.matchups.foes[k].tough.includes(t)), `${t} is not good for everything`); }
   for (const k of kinds) { const m = T.matchups.foes[k]; assert.ok(m.weak.length && m.tough.length); assert.ok(!m.weak.some((t) => m.tough.includes(t))); }
 });

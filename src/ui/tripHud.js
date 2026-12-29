@@ -9,6 +9,7 @@ import { energyOf } from '../game/trip/energy.js';
 import { icon, badge } from './icons.js';
 import { h, setText, materialPicture, baseCard, drawEnergy } from './parts.js';
 import { createCompass } from './compass.js';
+import { createCombatHud } from './combatHud.js';
 
 const an = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 const tapped = (key, e) => { e.dataset.key = key; return e; };
@@ -57,7 +58,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   const quiet = tapped('KeyC', h('div', 'order quiet-order', h('span', 'order-icon', icon('eye'), h('i')), h('b', '', 'Sneak'), h('kbd', '', 'C'))); cmd.row.append(quiet);
   const mixer = tapped('KeyY', h('div', 'order quiet-order', h('span', 'order-icon', icon('flask'), h('i')), h('b', '', 'Mix'), h('kbd', '', 'Y'))); cmd.row.append(mixer); // lit when there is something to mix
   const drunk = h('div', 'drunk', icon('flask'), h('b'), h('i'));
-  low.querySelector('.sack-side').prepend(drunk);
+  low.querySelector('.sack-side').prepend(drunk); const fight = createCombatHud({ db, sim, setClass, setVar, when }); low.append(fight.el); side.append(fight.box);
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
   const gem = (id) => { const url = view.pictures.treasure(id), box = h('span', 'portrait gem'); box.style.setProperty('--dom', db.treasures.treasure[id].color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
@@ -97,7 +98,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   }
 
   return Object.assign((mode, { turn, slot }) => {
-    const F = mode.field, p = sim.player.pos;
+    const F = mode.field, p = sim.player.pos; fight.update(mode);
     // Friends: level, how full the next one is, how many there are, and how they are doing.
     when(who, mode.friends.groups.map((g) => `${g.animal} ${g.def.form} ${g.cards}`).join(), () => mode.friends.groups.map((g) => h('div', 'trip-friend', h('div', 'ring', face(g.species, g.def.form)), h('b', 'level'), h('span', 'many'), h('div', 'hp', h('i')), h('div', 'energy'), h('div', 'cards', mode.abilities.of(g).abilities.map(() => h('i'))), h('div', 'change', h('kbd', '', 'T'), 'Change'), h('div', 'doing'))));
     mode.friends.groups.forEach((g, i) => {
@@ -185,6 +186,9 @@ export function tripWords(e, db, say) {
   else if (e.what === 'starDown') say('It came down close by. They saw it as well', 3.2);
   else if (e.what === 'starGone') say('The star has gone out', 2);
   else if (e.what === 'chestHeard') say('Somebody heard that', 1.6);
+  else if (e.what === 'trainingUp') say('Up again', 1.2);
+  else if (e.what === 'combat') say(e.on ? `Combat mode: ${db.combat.type[e.type].name.toLowerCase()}` : 'Out of combat mode', 1.6);
+  else if (e.what === 'guardBroken') say('Your guard is broken', 1.4);
   else if (e.what === 'again') say('The spare core lights up. You get up again', 3);
   else if (['opening', 'chestOpen', 'starTaken'].includes(e.what)) return true;
   else if (e.what === 'lookout') say(e.nests ? `You see far from here. ${e.nests} ${e.nests > 1 ? 'nests' : 'nest'} in sight` : 'You see far from here', 3);

@@ -75,6 +75,23 @@ async function home() {
 }
 
 /** One creature, one staff: a staff gets better and takes a way, and out there both do what they learned. */
+/** The training ground and combat mode: the menu, the blows, the guard, a fall, and that none of it touches the save. */
+async function combat() {
+  const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.campView.hideWelcome(); tinies.campView.show('gate'); }); const save = () => p.evaluate(() => JSON.stringify([tinies.camp, localStorage.getItem('tinies.trip.v1')])), before = await save();
+  await p.click('[data-train]'); await until(p, 'the gate leads to the training ground', () => tinies.trainView.open && document.querySelectorAll('[data-trainstaff]').length === 8 && document.querySelectorAll('.tr-foe').length === tinies.db.combat.training.foes.length);
+  await until(p, 'every foe has a picture', () => tinies.view.foesReady() && document.querySelectorAll('.tr-foe img').length === tinies.db.combat.training.foes.length); await shot(p, 'combat-menu');
+  await p.click('[data-nobody]'); await p.click('[data-more=dummy]'); await p.click('[data-trainstart]'); await until(p, 'it starts with who was chosen', () => tinies.sim.mode?.arena && tinies.sim.mode.field.foes.map((f) => f.kind).join() === 'dummy' && tinies.sim.player.onGround);
+  await p.evaluate(() => { const { sim } = tinies, q = sim.player, d = sim.mode.field.foes[0]; globalThis.said = []; const say = sim.emit; sim.emit = (e) => { if (e.type === 'field') said.push(e); return say(e); }; q.pos = [30, 0, -2]; q.yaw = tinies.input.state.yaw = 0; d.pos = [30, 0, -0.4]; });
+  await key(p, 'KeyB'); await until(p, 'B is combat mode', () => tinies.sim.mode.combat.on && document.querySelector('.cm.on') && document.body.dataset.combat === 'on');
+  const blow = (n) => p.waitForFunction((n) => said.filter((e) => e.what === 'blow').length === n && !tinies.sim.mode.combat.way.blow, n); for (const n of [1, 2, 3]) { await key(p, 'KeyF'); await p.evaluate(() => { tinies.sim.mode.combat.way.left = 5; }); await blow(n); await p.evaluate(() => { const M = tinies.sim.mode.combat.way; if (M.count) M.left = 5; }); }
+  await until(p, 'three blows, and the third is the heavy one', () => said.filter((e) => e.what === 'blow').map((e) => e.id).join() === 'left,right,spin' && said.filter((e) => e.what === 'blowLands' && e.hits).length === 3); await shot(p, 'combat-blows');
+  await p.keyboard.down('KeyC'); await until(p, 'C guards', () => tinies.sim.mode.combat.way.guard.up && !tinies.sim.player.sneak); await shot(p, 'combat-guard'); await p.keyboard.up('KeyC'); await until(p, 'and lets go', () => !tinies.sim.mode.combat.way.guard.up);
+  await p.evaluate(() => tinies.sim.hurtPlayer(9999)); await until(p, 'a fall, and up again', () => tinies.sim.mode.arena.falls === 1 && tinies.sim.player.state === 'active' && tinies.sim.player.rt.hp === tinies.sim.player.rt.maxHp);
+  await key(p, 'KeyN'); await until(p, 'N opens the menu, and the fight waits', () => tinies.trainView.open); await p.click('[data-trainstaff=sickle]'); await p.click('[data-trainlevel="3"]'); await p.click('[data-trainset=immune]'); await p.click('[data-trainstart]'); await until(p, 'another staff, still in combat mode', () => tinies.sim.mode.kit.staff === 'sickle' && tinies.sim.mode.combat.on && tinies.sim.mode.arena.set.immune);
+  await key(p, 'KeyN'); await until(p, 'the menu again', () => tinies.trainView.open); await p.click('[data-trainhome]'); await until(p, 'and home', () => tinies.mode === 'home' && !tinies.sim.mode);
+  await until(p, 'nothing of it is in the save', (b) => JSON.stringify([tinies.camp, localStorage.getItem('tinies.trip.v1')]) === b, before); await p.context().close();
+}
+
 async function builds() {
   { const p = await open('?fresh&seed=1'); await p.evaluate(() => { tinies.campView.hideWelcome(); tinies.game.unlockAll(); }); await until(p, '"have everything" gives every kind and every staff at its best', () => { const { camp, db } = tinies; return db.trip.friends.every((f) => camp.animals.some((a) => a.species === f.id && a.best === 5 && !a.guest)) && db.trip.staffs.every((s) => camp.staffs[s.id] === 3); }); await p.evaluate(() => tinies.campView.show('gate')); await shot(p, 'builds-everything'); await p.context().close(); }
   const p = await open('?fresh&seed=1'); await p.evaluate(() => { const { game, camp, campView } = tinies; for (let i = 0; i < 4; i++) game.giveMaterials(); campView.hideWelcome(); camp.animals[0].start = 3; campView.show('stables', 1); });
@@ -285,7 +302,7 @@ async function sounds() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, combat, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

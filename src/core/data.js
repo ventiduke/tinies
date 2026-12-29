@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'city', 'mountain', 'builds', 'treasures', 'recipes'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'city', 'mountain', 'builds', 'treasures', 'recipes', 'combat'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -37,6 +37,7 @@ export function createDb(raw) {
     db.recipes = { ...raw.recipes, brew: byId(raw.recipes.brews) };
     for (const b of raw.recipes.brews) { db.materials[b.id] = { id: b.id, name: b.name, like: null, brew: true }; if (db.trip) db.trip.throwOf[b.id] = { gain: 0, damage: 0, radius: 0, seconds: 0, status: null, ...b, drink: b.kind === 'drink', big: b.kind === 'throw' }; }
   }
+  if (raw.combat) db.combat = { ...raw.combat, type: byId(raw.combat.types), staff: byId(raw.combat.staffs) };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
   db.reactions = raw.effects.filter((e) => e.kind === 'reaction');
