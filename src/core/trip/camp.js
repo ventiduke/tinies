@@ -6,7 +6,9 @@
 //            `form` is the evolution it shows at home (or null), `start` its level when a trip begins.
 //            `guest: true` has no stall yet: it lives in the holding pen and can go on one trip (then `spent`).
 //   stables: how many stalls were added. One stall, one kind.
-//   staffs:  { id: its level }. `ways` holds the way a staff of the highest level was given (data/builds.json).
+//   staffs:  { path: level }. A staff is one of four kinds with two paths (data/builds.json, `kinds`). At level 1 only its first path is
+//            there, from level 2 on both, always at the same level. `staff` is the path in the hand, `paths` { kind: path } what was picked
+//            for each, `ways` { path: way } what a path of the highest level was given.
 //   pack:    the evolutions for the next trips, 'kind/1320', up to three of the same
 //   learn:   { rolls: how many finds were shown so far, which decides the next result, fresh: came something home since the last look }
 //   party:   the ids that come along, as many as the staff can lead
@@ -19,7 +21,7 @@ import { createWorld, mix } from './world.js';
 import * as M from './mountain.js';
 import { createRng } from '../rng.js';
 import * as H from './homeland.js';
-import { leadsAt, wayOf } from './abilities.js';
+import { baseOf, kindOf, leadsAt, wayOf } from './abilities.js';
 import { PARTS, brewOf, countOf, hintOf, staffKey } from './brews.js';
 import { boonOf, bringHome, leadOf, leadsFor, takes } from './treasures.js';
 
@@ -27,7 +29,7 @@ export const CAMP_VERSION = 1;
 
 /** `seed` is the wild's: the land stays the same for a save (world.js). */
 export function createCamp(db, seed = 1) {
-  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, ways: {}, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], pack: [], learn: { rolls: 0, fresh: false }, treasures: [], along: [], lead: null, recipes: [...(db.recipes?.start || [])], wild: { seed, gates: [], starts: [], from: null, land: db.lands?.version, seen: [], pins: [] } };
+  const S = db.trip.start, camp = { version: CAMP_VERSION, animals: [], party: [], staff: S.staff, staffs: { ...S.staffs }, paths: {}, ways: {}, sack: 0, stables: 0, stores: { ...S.stores }, packed: {}, hearth: 1, trips: 0, falls: 0, nextId: 1, seen: [], lands: [], buildings: [], pack: [], learn: { rolls: 0, fresh: false }, treasures: [], along: [], lead: null, recipes: [...(db.recipes?.start || [])], wild: { seed, gates: [], starts: [], from: null, land: db.lands?.version, seen: [], pins: [] } };
   for (const species of S.friends) unlock(db, camp, species);
   camp.party = [camp.animals[0].id];
   return camp;
@@ -61,14 +63,20 @@ export const staffLevel = (camp, staff = camp.staff) => camp.staffs[staff] || 0;
 /** How many friends come along with a staff. */
 export const leads = (db, camp, staff = camp.staff) => leadsAt(db, staff, staffLevel(camp, staff));
 /** What it takes to make a staff better, or null if it is as good as it gets. */
-export const strengthenCost = (db, camp, staff) => { const now = staffLevel(camp, staff); const all = db.builds.staff[staff].costs, c = now && all[now - 1]; return !c ? null : now === all.length ? { ...c, [db.recipes.staffs[staff]]: 1 } : c; };
+export const strengthenCost = (db, camp, staff) => { const now = staffLevel(camp, staff); const all = db.builds.staff[staff].costs, c = now && all[now - 1]; return !c ? null : now === all.length ? { ...c, [db.recipes.staffs[kindOf(db, staff).id]]: 1 } : c; };
 /** The last step of a staff has a page of its own. Is it still missing? */
-export const pageMissing = (db, camp, staff) => staffLevel(camp, staff) === db.builds.staff[staff].costs.length && !camp.recipes.includes(staffKey(staff));
+export const pageMissing = (db, camp, staff) => staffLevel(camp, staff) === db.builds.staff[staff].costs.length && !camp.recipes.includes(staffKey(kindOf(db, staff).id));
 /** The way a staff goes at its highest level. It can be changed at the workbench, for nothing. */
 export const staffWay = (db, camp, staff = camp.staff) => wayOf(db, staff, staffLevel(camp, staff), camp.ways?.[staff])?.id || null;
 export function chooseWay(db, camp, staff, way) { if (!staffWay(db, camp, staff) || !db.builds.staff[staff].ways.some((w) => w.id === way)) return false; camp.ways = { ...camp.ways, [staff]: way }; return true; }
-export function strengthen(db, camp, staff) { if (pageMissing(db, camp, staff) || !pay(camp, strengthenCost(db, camp, staff))) return false; camp.staffs[staff] += 1; return true; }
-export function makeStaff(db, camp, staff) { const s = db.trip.staffOf[staff]; if (camp.staffs[staff] || !pay(camp, s.needs)) return false; camp.staffs[staff] = 1; return true; }
+/** One step better: the whole staff, so both of its paths. */
+export function strengthen(db, camp, staff) { if (pageMissing(db, camp, staff) || !pay(camp, strengthenCost(db, camp, staff))) return false; const to = staffLevel(camp, staff) + 1; for (const w of kindOf(db, staff).paths) camp.staffs[w.id] = to; return true; }
+/** Make a new staff: it starts as its first path. */
+export function makeStaff(db, camp, staff) { const K = kindOf(db, staff); if (K.paths.some((w) => camp.staffs[w.id]) || !pay(camp, K.needs)) return false; camp.staffs[K.paths[0].id] = 1; return true; }
+/** The path a kind of staff goes right now. */
+export function pathOf(db, camp, kind) { const l = db.builds.kind[kind].paths.map((w) => w.id), id = l.includes(camp.staff) ? camp.staff : camp.paths?.[kind]; return l.includes(id) && camp.staffs[id] ? id : l.find((x) => camp.staffs[x]) || l[0]; }
+/** Go the other path, from level 2 on. It can be changed at the workbench, for nothing. */
+export function choosePath(db, camp, staff) { const K = kindOf(db, staff), held = K.paths.some((w) => w.id === camp.staff); if (!camp.staffs[staff]) return false; camp.paths = { ...camp.paths, [K.id]: staff }; return held ? takeStaff(db, camp, staff) : true; }
 export function takeStaff(db, camp, staff) { if (!camp.staffs[staff]) return false; camp.staff = staff; camp.party = camp.party.slice(0, leads(db, camp)); return true; }
 
 /** Bring one along, or leave it home. With every place taken, the newest makes room. Returns 'in' or 'out'. */
@@ -188,7 +196,7 @@ export const canShowNow = (db, camp) => !!db.trip.evolution && camp.learn.fresh 
 /** Which places at home have something the player can do right now. Shown there, so nothing is missed. */
 export function ideas(db, camp) {
   const T = db.trip, out = { bench: [], stones: [], hearth: [], stables: [], land: [], gate: [] };
-  for (const s of T.staffs) if (!camp.staffs[s.id] ? has(camp, s.needs) : !pageMissing(db, camp, s.id) && has(camp, strengthenCost(db, camp, s.id))) out.bench.push(s.id);
+  for (const K of db.builds.kinds) { const id = pathOf(db, camp, K.id); if (!camp.staffs[id] ? has(camp, K.needs) : !pageMissing(db, camp, id) && has(camp, strengthenCost(db, camp, id))) out.bench.push(id); }
   if (has(camp, sackCost(db, camp))) out.bench.push('sack');
   if (has(camp, roomCost(db, camp))) out.stables.push('room');
   for (const a of camp.animals) if (!a.guest && has(camp, trainCost(db, camp, a.id))) out.stables.push(a.id);
@@ -294,7 +302,7 @@ export function leaveTrip(sim) {
 // ---- Saving ------------------------------------------------------------------------------------------------
 export const saveCamp = (camp, journal) => JSON.stringify({ version: CAMP_VERSION, camp, journal });
 export function loadCamp(text, db = null) {
-  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null, land: db?.lands.version }; d.camp.wild.starts ??= [...d.camp.wild.gates]; /* before starts were built, one could begin at every gate that was awake */ d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.treasures ??= []; d.camp.along ??= []; d.camp.lead ??= null; d.camp.recipes ??= [...(db?.recipes?.start || [])]; if (db?.recipes) d.camp.recipes = d.camp.recipes.filter((id) => db.recipes.brew[id] || db.recipes.staffs[id.split('/')[1]]); if (db?.treasures) for (const k of ['treasures', 'along']) d.camp[k] = d.camp[k].filter((id) => db.treasures.treasure[id]); d.camp.wild.pins ??= d.camp.wild.flag ? [{ kind: 'go', at: d.camp.wild.flag }] : []; delete d.camp.wild.flag; if (db) { toLibrary(db, d.camp); toHills(db, d.camp); toPartners(db, d.camp); } return { camp: d.camp, journal: d.journal }; } catch { return null; }
+  try { const d = JSON.parse(text); if (!(d && d.version === CAMP_VERSION && d.camp?.animals?.length && d.journal)) return null; if (db) oneOfEach(db, d.camp); H.mendHomeland(db, d.camp); d.camp.wild ??= { seed: mix(d.camp.trips, d.camp.nextId, d.camp.falls), gates: [], from: null, land: db?.lands.version }; d.camp.wild.starts ??= [...d.camp.wild.gates]; /* before starts were built, one could begin at every gate that was awake */ d.camp.wild.seen ??= [...d.camp.wild.gates]; d.camp.treasures ??= []; d.camp.along ??= []; d.camp.lead ??= null; d.camp.recipes ??= [...(db?.recipes?.start || [])]; if (db?.builds) d.camp.recipes = [...new Set(d.camp.recipes.map((id) => { const s = id.startsWith('staff/') && db.builds.staff[id.slice(6)]; return s ? staffKey(s.kind) : id; }))]; /* pages were for each of eight staffs once */ if (db?.recipes) d.camp.recipes = d.camp.recipes.filter((id) => db.recipes.brew[id] || db.recipes.staffs[id.split('/')[1]]); if (db?.treasures) for (const k of ['treasures', 'along']) d.camp[k] = d.camp[k].filter((id) => db.treasures.treasure[id]); d.camp.wild.pins ??= d.camp.wild.flag ? [{ kind: 'go', at: d.camp.wild.flag }] : []; delete d.camp.wild.flag; if (db) { toLibrary(db, d.camp); toHills(db, d.camp); toPartners(db, d.camp); } return { camp: d.camp, journal: d.journal }; } catch { return null; }
 }
 /** Saves from before the land changed: a gate that was woken counts for the closest one of the new land, and training beyond what there is now is paid back. */
 function toHills(db, camp) {
@@ -305,8 +313,16 @@ function toHills(db, camp) {
 }
 /** Saves from before one creature and one staff: how many a staff led is its level now, and only as many come along as it leads. What was discovered and packed stays, for later. */
 function toPartners(db, camp) {
-  camp.ways ??= {}; for (const id in camp.staffs) if (db.builds.staff[id]) camp.staffs[id] = Math.min(camp.staffs[id], db.builds.staff[id].costs.length + 1);
-  camp.party = camp.party.slice(0, leads(db, camp));
+  camp.ways ??= {}; camp.paths ??= {}; for (const id in camp.staffs) if (db.builds.staff[id]) camp.staffs[id] = Math.min(camp.staffs[id], db.builds.staff[id].costs.length + 1);
+  toKinds(db, camp); camp.party = camp.party.slice(0, leads(db, camp));
+}
+/** Saves from when there were eight staffs: two of a kind are one now, at the better of both levels. Whoever had made the second one has both paths. */
+function toKinds(db, camp) {
+  for (const K of db.builds.kinds) {
+    const [a, b] = K.paths.map((w) => camp.staffs[w.id] || 0), to = Math.max(a, b ? Math.max(2, b) : 0);
+    if (to) for (const [i, w] of K.paths.entries()) if (!i || to > 1) camp.staffs[w.id] = to;
+  }
+  if (!camp.staffs[camp.staff]) camp.staff = Object.keys(camp.staffs).find((id) => camp.staffs[id]) || db.trip.start.staff;
 }
 /** Saves from before the mountain: forms that were bought are pures in the library, and those that were worn come along in the pack. */
 function toLibrary(db, camp) {

@@ -187,10 +187,24 @@ test('at home: the oak leads one more with every level, forms need a level and w
   const back = C.loadCamp(C.saveCamp(camp, createJournal())); assert.deepEqual(back.camp, camp); assert.equal(C.loadCamp('nonsense'), null);
 });
 
+test('four staffs, one for each way to fight: from level 2 on both paths are open, and changing is free', () => {
+  assert.equal(db.builds.kinds.length, 4); assert.deepEqual(db.builds.kinds.flatMap((k) => k.paths.map((w) => w.id)).sort(), db.builds.staffs.map((s) => s.id).sort());
+  const camp = C.createCamp(db); camp.stores = Object.fromEntries(Object.keys(db.materials).map((id) => [id, 50])); assert.equal(C.choosePath(db, camp, 'sickle'), false, 'not at level 1'); assert.equal(C.pathOf(db, camp, 'melee'), 'oak');
+  assert.ok(C.strengthen(db, camp, 'oak')); const left = JSON.stringify(camp.stores); assert.equal(C.staffLevel(camp, 'sickle'), 2); assert.ok(C.choosePath(db, camp, 'sickle')); assert.equal(camp.staff, 'sickle'); assert.equal(C.pathOf(db, camp, 'melee'), 'sickle'); assert.equal(JSON.stringify(camp.stores), left);
+  assert.ok(C.takeStaff(db, camp, 'horn')); assert.equal(C.pathOf(db, camp, 'melee'), 'sickle', 'it is remembered'); assert.ok(C.choosePath(db, camp, 'oak')); assert.equal(camp.staff, 'horn', 'and changed without taking it up');
+  assert.equal(C.makeStaff(db, camp, 'torch'), true); assert.deepEqual([camp.staffs.sling, camp.staffs.torch], [1, undefined], 'a new staff begins with its first path'); assert.equal(C.makeStaff(db, camp, 'sling'), false);
+});
+
+test('a save with eight staffs loses nothing: two of a kind are one at the better level, and a page counts for both', () => {
+  const load = (staffs, staff, recipes = []) => { const camp = C.createCamp(db); camp.staffs = staffs; camp.staff = staff; camp.recipes = recipes; delete camp.paths; return C.loadCamp(C.saveCamp(camp, createJournal()), db).camp; };
+  const a = load({ oak: 1, horn: 1, sickle: 3, veil: 1 }, 'veil', ['staff/sickle', 'staff/oak', 'staff/bell']); assert.deepEqual(a.staffs, { oak: 3, horn: 1, sickle: 3, rod: 2, veil: 2 }); assert.equal(a.staff, 'veil'); assert.deepEqual(a.recipes, ['staff/melee', 'staff/casting']);
+  assert.deepEqual(load({ oak: 2, horn: 1 }, 'oak').staffs, { oak: 2, sickle: 2, horn: 1 }); assert.deepEqual(C.loadCamp(C.saveCamp(a, createJournal()), db).camp, a, 'and only once');
+});
+
 test('only one staff leads more than one friend, and everything costs something that can be found', () => {
   assert.deepEqual(db.builds.staffs.filter((s) => Math.max(...s.friends) > 1).map((s) => [s.id, s.friends]), [['oak', [1, 2, 3]]]);
   const found = new Set(['heartstone', ...db.world.materials.map((m) => m.material)]);
-  for (const c of [...T.forms.map((f) => f.needs), ...T.staffs.map((s) => s.needs), ...db.builds.staffs.flatMap((s) => s.costs), ...T.sack.upgrades, ...T.stables.upgrades, ...T.training.map((c) => ({ heartstone: c.heartstone })), ...T.friends.map((f) => ({ [f.treat]: 1 })), ...T.hearth.map((l) => l.needs)]) for (const id of Object.keys(c || {})) assert.ok(found.has(id), id);
+  for (const c of [...T.forms.map((f) => f.needs), ...db.builds.kinds.flatMap((k) => [k.needs, ...k.costs]), ...T.sack.upgrades, ...T.stables.upgrades, ...T.training.map((c) => ({ heartstone: c.heartstone })), ...T.friends.map((f) => ({ [f.treat]: 1 })), ...T.hearth.map((l) => l.needs)]) for (const id of Object.keys(c || {})) assert.ok(found.has(id), id);
   const held = new Set([...['emberMite'], ...T.sites.flatMap((s) => [...(s.day || []), ...(s.night || [])])]);
   for (const f of T.friends) assert.ok(held.has(f.id), `${f.id} can be found`);
 });

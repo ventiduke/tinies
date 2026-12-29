@@ -71,7 +71,7 @@ export function createCasting(sim, mode, F, C) {
   function begin(i) {
     const s = list[i]; if (!s) return false; M.last = i; const less = lacks(s); if (less.length) { F.say('spellNot', { id: s.id, less }); return false; }
     for (const c in s.cost) M.mana[c] -= s.cost[c]; M.cast = { s, t: 0, done: false }; M.cd = T.rest; F.sinceAttack = 0; mode.sneak?.reveal();
-    if (S.song) { M.song = M.since < S.song.seconds && M.before !== s.id ? Math.min(S.song.most, M.song + 1) : 0; } M.before = s.id; M.since = 0; M.count += 1; return true;
+    if (S.song && C.path) { M.song = M.since < S.song.seconds && M.before !== s.id ? Math.min(S.song.most, M.song + 1) : 0; } M.before = s.id; M.since = 0; M.count += 1; return true;
   }
   function go(s, again = false) { const to = aim(s.range || 8), yaw = to.f ? Math.atan2(to.at[0] - p.pos[0], to.at[2] - p.pos[2]) : p.yaw; F.say('spell', { id: s.id, kind: s.kind, pos: p.pos.slice(), at: to.at.slice(), yaw, radius: s.radius || 0, range: s.range || 0, seconds: s.seconds || 0, wait: s.wait || 0, item: S.id, again, song: M.song }); DO[s.kind](s, again ? T.again : 1, to.at, to.f); }
 
@@ -88,7 +88,7 @@ export function createCasting(sim, mode, F, C) {
     }
     M.lights = M.lights.filter((l) => !l.done);
   }
-  Object.defineProperties(M, { pips: { get: () => (S.song ? { n: M.since < S.song.seconds ? M.song : 0, of: S.song.most } : { n: M.count % 3, of: 3, next: M.count % 3 }) }, slow: { get: () => (M.wheel ? T.slow : 1) } });
+  Object.defineProperties(M, { pips: { get: () => (!C.path ? null : S.song ? { n: M.since < S.song.seconds ? M.song : 0, of: S.song.most } : { n: M.count % 3, of: 3, next: M.count % 3 }) }, slow: { get: () => (M.wheel ? T.slow : 1) } });
   return Object.assign(M, {
     lacks,
     /** Pick a spell on the open wheel by its number. */
@@ -100,7 +100,7 @@ export function createCasting(sim, mode, F, C) {
       // Shift: a short press casts, holding it opens the wheel.
       if (now.alt && (first.alt || M.held > 0)) { M.held += dt; if (M.held > T.open && !M.wheel) { M.wheel = { pick: -1 }; F.say('wheel', { on: true }); } if (M.wheel && input.pick) { const { x, y } = input.pick; if (Math.hypot(x, y) > 24) { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; M.wheel.pick = Math.round((a / (Math.PI * 2)) * list.length) % list.length; } } }
       else if (M.held > 0) { const i = M.wheel ? M.wheel.pick : M.last; M.held = 0; if (M.wheel) { M.wheel = null; F.say('wheel', { on: false }); } if (i >= 0 && able && M.cd <= 0 && !M.cast) begin(i); }
-      if (M.cast) { M.cast.t += dt; if (!M.cast.done && M.cast.t >= T.cast) { const s = M.cast.s; M.cast.done = true; go(s); if (S.toll && M.count % 3 === 0) { F.say('toll', { pos: p.pos.slice() }); F.after(S.toll.wait, () => { if (C.on && p.state === 'active') go(s, true); }); } } if (M.cast.t > T.cast + 0.25) M.cast = null; }
+      if (M.cast) { M.cast.t += dt; if (!M.cast.done && M.cast.t >= T.cast) { const s = M.cast.s; M.cast.done = true; go(s); if (S.toll && C.path && M.count % 3 === 0) { F.say('toll', { pos: p.pos.slice() }); F.after(S.toll.wait, () => { if (C.on && p.state === 'active') go(s, true); }); } } if (M.cast.t > T.cast + 0.25) M.cast = null; }
       M.drawing = now.strike && able && !M.wheel && !M.cast; stepMotes(dt); stepWorks(dt); if (M.ward && ((M.ward.left -= dt) <= 0 || M.ward.soak <= 0)) { F.say('wardEnds', { pos: p.pos.slice() }); M.ward = null; }
       p.swift = M.drawing ? T.pace.draw : 1; return { ...input, sprint: false, dodge: now.guard };
     },

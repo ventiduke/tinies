@@ -19,7 +19,7 @@ export function createMovement(sim, mode, F, C) {
     const it = A().staff.strike, hit = { from: p.pos, status: it.status || null, gain: (it.gain || 0) * Math.min(1, power), knock: 0, harvest: it.harvest || 1, who: it.name, ...more };
     F.hurtFoe(f, it.damage * A().mine() * power, hit); F.onStruck?.(f, it, hit); if (more.stun && !f.dead && !f.def.big) f.stun = Math.max(f.stun, more.stun);
   }
-  const fill = (n) => { if (X.id !== 'phase' || M.phase) return; const was = M.charge; M.charge = Math.min(X.needs, was + n); if (was < X.needs && M.charge >= X.needs) F.say('altReady', { pos: p.pos.slice(), item: S.id }); };
+  const fill = (n) => { if (X.id !== 'phase' || M.phase || !C.path) return; const was = M.charge; M.charge = Math.min(X.needs, was + n); if (was < X.needs && M.charge >= X.needs) F.say('altReady', { pos: p.pos.slice(), item: S.id }); };
   const touching = (f, room) => open(f) && !f.far && flat(f.pos, p.pos) < f.radius + room;
 
   /** Running, rolling or falling into somebody. */
@@ -84,14 +84,14 @@ export function createMovement(sim, mode, F, C) {
 
   Object.defineProperties(M, {
     pips: { get: () => ({ n: M.dashes, of: D.count }) },
-    meter: { get: () => (X.id === 'chain' ? { k: M.chain ? M.chain.left / X.seconds : 1 - M.cool / X.cool.closed, runs: !!M.chain, ready: !M.chain && M.cool <= 0, name: X.name } : { k: M.phase ? M.phase.left / X.seconds : M.charge / X.needs, runs: !!M.phase, ready: !M.phase && M.charge >= X.needs, name: M.phase ? `${X.name}, ${M.phase.total} tags` : X.name }) },
+    meter: { get: () => (!C.path ? null : X.id === 'chain' ? { k: M.chain ? M.chain.left / X.seconds : 1 - M.cool / X.cool.closed, runs: !!M.chain, ready: !M.chain && M.cool <= 0, name: X.name } : { k: M.phase ? M.phase.left / X.seconds : M.charge / X.needs, runs: !!M.phase, ready: !M.phase && M.charge >= X.needs, name: M.phase ? `${X.name}, ${M.phase.total} tags` : X.name }) },
   });
   return Object.assign(M, {
     leave() { if (M.phase) phase.end(false); if (M.chain) { M.chain = null; M.cool = X.cool.open; } M.wish = 0; M.kind = null; p.swift = null; p.through = false; },
     step(dt, input, now, first) {
       if (p.state !== 'active') { M.leave(); return input; }
       if (M.dashes < D.count && (M.wait -= dt) <= 0) { M.dashes += 1; M.wait = D.every; } M.wish = first.strike ? 0.2 : Math.max(0, M.wish - dt); const able = !(p.rt.stun > 0);
-      if (first.alt && able) { if (!running()) alt.start(); else if (X.id === 'chain') chain.end('snapped'); else phase.end(); }
+      if (first.alt && able) { if (!C.path) F.say('altNot', { why: 'path' }); else if (!running()) alt.start(); else if (X.id === 'chain') chain.end('snapped'); else phase.end(); }
       meet(); alt.step(dt); if (M.wish > 0 && M.dashes > 0 && able && !(p.dash?.kind === 'blow')) dash(input);
       p.swift = M.phase ? T.swift * X.swift : T.swift; p.through = !!M.phase || p.dash?.kind === 'blow' || p.dash?.kind === 'dodge';
       return { ...input, sprint: true, dodge: now.guard };

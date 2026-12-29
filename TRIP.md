@@ -143,7 +143,7 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 
 ## Friends
 
-- **One creature and one staff** is the usual way to go. Only the oak leads more: a second friend at level 2, a third at level 3. They share the food, so everybody grows more slowly.
+- **One creature and one staff** is the usual way to go. Only the battle staff on its heavy path (the oak) leads more: a second friend at level 2, a third at level 3. They share the food, so everybody grows more slowly.
 - **What it can do** comes by itself at level 1, 3 and 5. See "One creature, one staff" below.
 - **Every creature has its own path.** It grows *or* splits, by itself, at each level. You never choose in a fight.
 - **The level is the health.** One that grows shrinks a level when it is beaten down. One that splits loses a body. Nothing comes back by itself, so running away mends nothing: only food does, or a staff or friend that heals.
@@ -170,7 +170,19 @@ small ones slow it down, a wolf or a brute holds it until it is gone. You do not
 | Hum Bee | Caller | Two small bees, and they come back | A hive that sends out more | A foe stung often fights for you a while | A whole swarm for one foe |
 | Fleet Fox | Finder | Shows finds, the drone flies longer | One more of what you pick up | Brings something from a nest that sleeps | Takes something off a foe |
 
-| Staff | Strike | Level 1 | Level 2 | Level 3: one of two |
+**Four staffs, one for each way to fight** (`kinds` in `data/builds.json`). Each has two paths, open from level 2 on; at level 1 it is its first path. Changing the path is free, at the workbench or at the gate.
+Level 3 splits each path once more. A step makes the whole staff better, so both paths. A save keeps `staffs` by path (both of a kind at the same level); saves with eight staffs are turned into this (`toKinds` in `camp.js`).
+
+| Staff | First path | Second path |
+|---|---|---|
+| Battle staff (melee) | Heavy: the oak | Quick: the sickle |
+| Bow staff (ranged) | Long shot: the sling | Fire: the torch |
+| Wind staff (movement) | Lightning: the rod | Shadow: the veil |
+| Spell staff (casting) | Tide: the horn | Echo: the bell |
+
+What each path does out there:
+
+| Path | Strike | At once | Level 2 | Level 3: one of two |
 |---|---|---|---|---|
 | Oak | Wide and heavy | Stand here | A second friend | A third friend, no choice |
 | Tide horn | A splash that mends | Big wave | Wash | Wider, or the wave comes back sooner |

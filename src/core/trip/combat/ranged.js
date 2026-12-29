@@ -48,7 +48,7 @@ export function createRanged(sim, mode, F, C) {
     const it = A().staff.strike, status = it.stone ? A().last?.status || null : it.status || null, from = [a.from[0], 0, a.from[2]], hit = { from, status, gain: a.gain ?? (it.gain || 0) * Math.min(1, a.power * share), smash: !!it.stone && !status, knock: (it.knock || 0) * a.power * share, harvest: it.harvest || 1, who: it.name, crit };
     let much = it.damage * A().mine() * a.power * share; if (crit) much *= T.crit / Math.max(0.2, F.openTo(f)); // a weak spot has no armour
     F.hurtFoe(f, much, hit); F.onStruck?.(f, it, hit);
-    if (!R.alt) { const was = R.charge; R.charge = Math.min(R.needs, was + (crit ? T.gain.crit : T.gain.hit) * share); if (was < R.needs && R.charge >= R.needs) F.say('altReady', { pos: p.pos.slice(), item: S.id }); }
+    if (!R.alt && C.path) { const was = R.charge; R.charge = Math.min(R.needs, was + (crit ? T.gain.crit : T.gain.hit) * share); if (was < R.needs && R.charge >= R.needs) F.say('altReady', { pos: p.pos.slice(), item: S.id }); }
   }
   const above = (q) => [q[0], Math.max(0, q[1] - land(q[0], q[2])), q[2]];
   function burst(a, at, but = null) { const r = a.boom, q = above(at); F.say('arrowBurst', { pos: q, radius: r, look: a.look }); for (const f of F.foes.slice()) if (open(f) && f !== but && flat(f.pos, at) - f.radius < r && Math.abs(q[1] - lift(f) - f.size / 2) < r + f.size) strike(a, f, false, T.splash); }
@@ -86,7 +86,7 @@ export function createRanged(sim, mode, F, C) {
 
   Object.defineProperties(R, {
     /** What the screen shows of Shift: how full, whether it can be used, whether it goes on. */
-    meter: { get: () => ({ k: R.alt ? (X.shots ? R.alt.shots / X.shots : R.alt.left / X.seconds) : R.charge / R.needs, runs: !!R.alt, ready: !R.alt && R.charge >= R.needs, name: R.alt && X.shots ? `${X.name}, ${R.alt.shots} left` : X.name }) },
+    meter: { get: () => (!C.path ? null : { k: R.alt ? (X.shots ? R.alt.shots / X.shots : R.alt.left / X.seconds) : R.charge / R.needs, runs: !!R.alt, ready: !R.alt && R.charge >= R.needs, name: R.alt && X.shots ? `${X.name}, ${R.alt.shots} left` : X.name }) },
     eye: { get: () => (R.alt && X.eye) || T.eye },
     /** How far the bow is drawn, 0 to 1. */
     /** How far off a shot may go, as an angle: the ring round the reticle. 0 for a bow that does not mind. */
@@ -98,7 +98,7 @@ export function createRanged(sim, mode, F, C) {
     step(dt, input, now, first) {
       fly(dt); R.since += dt; R.cd = Math.max(0, R.cd - dt); if (p.state !== 'active') { R.leave(); return input; }
       p.aiming = true; const D = S.bow, it = A().staff.strike, pace = it.every / base.every, able = !(p.rt.stun > 0) && !(p.dash?.kind === 'dodge');
-      if (first.alt) { if (R.alt) setAlt(false); else if (R.charge >= R.needs) setAlt(true); else F.say('altNot', { left: R.needs - R.charge }); }
+      if (first.alt) { if (!C.path) F.say('altNot', { why: 'path' }); else if (R.alt) setAlt(false); else if (R.charge >= R.needs) setAlt(true); else F.say('altNot', { left: R.needs - R.charge }); }
       const W = D.sway; if (W) { const to = p.onGround ? Math.min(1, Math.hypot(p.vel[0], p.vel[2]) / 3.5) : 1; R.sway += (to - R.sway) * Math.min(1, dt * (to > R.sway ? W.grow : W.calm)); }
       R.spray = !!R.alt && !!X.range && now.strike && able;
       if (R.alt && ((!X.range || R.spray ? (R.alt.left -= dt) : 1) <= 0 || R.alt.shots <= 0)) setAlt(false);

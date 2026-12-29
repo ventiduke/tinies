@@ -38,6 +38,10 @@ export function createDb(raw) {
     db.recipes = { ...raw.recipes, brew: byId(raw.recipes.brews) };
     for (const b of raw.recipes.brews) { db.materials[b.id] = { id: b.id, name: b.name, like: null, brew: true }; if (db.trip) db.trip.throwOf[b.id] = { gain: 0, damage: 0, radius: 0, seconds: 0, status: null, ...b, drink: b.kind === 'drink', big: b.kind === 'throw' }; }
   }
+  if (db.builds) { // a staff is one of four kinds; its two paths are what `staffs` holds, with what the kind costs
+    db.builds.kind = byId(raw.builds.kinds);
+    for (const K of raw.builds.kinds) for (const w of K.paths) if (db.builds.staff[w.id]) Object.assign(db.builds.staff[w.id], { kind: K.id, costs: K.costs, path: w });
+  }
   if (raw.combat) db.combat = { ...raw.combat, type: byId(raw.combat.types), staff: byId(raw.combat.staffs), spell: byId(raw.combat.spells || []) };
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
@@ -111,13 +115,14 @@ export function validate(db) {
     for (const m of M.list) for (const wave of m.waves || []) for (const id of Array.isArray(wave) ? wave : Object.keys(wave)) if (!(Array.isArray(wave) ? db.species[id] : M.foe[id])) problems.push(`modes: ${m.id} has an unknown foe ${id}`);
   }
   if (db.trip) {
-    const T = db.trip, costs = [...T.forms.map((f) => f.needs), ...T.staffs.map((s) => s.needs), ...(db.builds?.staffs.flatMap((s) => s.costs) || []), ...T.sack.upgrades, ...T.hearth.map((l) => l.needs)];
+    const T = db.trip, costs = [...T.forms.map((f) => f.needs), ...(db.builds?.kinds.flatMap((k) => [k.needs, ...k.costs]) || []), ...T.sack.upgrades, ...T.hearth.map((l) => l.needs)];
     for (const c of costs) for (const id of Object.keys(c || {})) if (!db.materials[id]) problems.push(`trip: a cost needs unknown ${id}`);
     for (const f of T.friends) if (!db.species[f.id] || !db.modes.kind[f.like]) problems.push(`trip: friend ${f.id} is not known`);
     for (const f of T.forms) if (!T.friend[f.of]) problems.push(`trip: form ${f.id} belongs to nobody`);
     for (const t of T.throws) if (!db.materials[t.id] || (t.status && !db.effects[t.status])) problems.push(`trip: throw ${t.id} is not known`);
     for (const s of T.staffs) if (!db.modes.item[s.id]) problems.push(`trip: staff ${s.id} has no attack`);
     if (db.builds) for (const [list, all, key] of [[T.friends, db.builds.creature, 'creature'], [T.staffs, db.builds.staff, 'staff']]) for (const x of list) if (!all[x.id]) problems.push(`builds: nothing is known about the ${key} ${x.id}`);
+    if (db.builds) for (const s of T.staffs) if (db.builds.kinds.filter((k) => k.paths.some((w) => w.id === s.id)).length !== 1 || (db.combat?.staff[s.id] && db.combat.staff[s.id].type !== db.builds.staff[s.id].kind)) problems.push(`builds: ${s.id} must be a path of one kind of staff, the one it fights like`);
     for (const r of T.reactions) if (!db.effects[r.id]) problems.push(`trip: unknown reaction ${r.id}`);
     for (const id of [...T.opening.lands, ...T.opening.nests]) if (!db.terrains[id]) problems.push(`trip: the first gate has an unknown land ${id}`); if (T.opening.nests.some((id) => !T.opening.lands.includes(id) || !T.sites.some((s) => s.id === id))) problems.push('trip: a nest at the first gate stands on no land');
     for (const id of T.opening.first) if (!T.friend[id]) problems.push(`trip: the first nest holds unknown ${id}`); for (const id of T.opening.finds) if (!db.materials[id]) problems.push(`trip: unknown find ${id} at the first gate`);
@@ -152,7 +157,7 @@ export function validate(db) {
       if (!['drink', 'throw'].includes(b.kind)) problems.push(`recipes: ${b.id} is neither a drink nor something to throw`);
       if (b.status && !db.effects[b.status]) problems.push(`recipes: ${b.id} has an unknown status`);
     }
-    for (const [id, needs] of Object.entries(db.recipes.staffs)) if (!db.trip?.staffOf[id] || !db.materials[needs]?.rare) problems.push(`recipes: the last step of the ${id} is not known`);
+    for (const [id, needs] of Object.entries(db.recipes.staffs)) if (!db.builds?.kind[id] || !db.materials[needs]?.rare) problems.push(`recipes: the last step of the ${id} is not known`);
     for (const id of db.recipes.start) if (!db.recipes.brew[id]) problems.push(`recipes: unknown start ${id}`);
   }
   if (db.buildings) {

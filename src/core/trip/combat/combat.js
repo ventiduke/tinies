@@ -10,12 +10,17 @@ import { createCasting } from './casting.js';
 const MAKE = { melee: createMelee, ranged: createRanged, movement: createMovement, casting: createCasting };
 export const KEYS = ['strike', 'alt', 'guard'];
 
+/** What the keys do: with a staff that has no path yet, Shift does nothing where it belongs to the path. */
+export const keysOf = (S, T, level) => { const all = S?.keys || T?.keys || []; return level > 1 || !S?.alt ? all : all.filter(([k]) => k !== 'Shift'); };
+
 export function createCombat(sim, mode, F) {
   const B = sim.db.combat, p = sim.player, S = B.staff[mode.kit.staff] || null, T = S && B.type[S.type], held = {};
   const C = {
     on: false, turning: null, def: S, rule: T, can: !!S && !!MAKE[S.type] && (B.onTrips || !!mode.arena), way: null,
     /** The keys of this staff, for the screen. */
-    get keys() { return S?.keys || T?.keys || []; },
+    get keys() { return keysOf(S, T, mode.kit.level || 1); },
+    /** Has the staff gone a path? It gives Shift what it does, and spells their song. */
+    get path() { return (mode.kit.level || 1) > 1; },
     get type() { return S?.type || null; },
     get eye() { return C.way?.eye || T.eye; },
     /** Does the body turn along with the look? */

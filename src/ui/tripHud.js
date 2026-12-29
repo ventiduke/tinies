@@ -195,7 +195,7 @@ export function tripWords(e, db, say, sim) {
   else if (e.what === 'trainingUp') say('Up again', 1.2);
   else if (e.what === 'spellNot') say(`Not enough mana: ${e.less.join(' and ')} is missing`, 1.5);
   else if (e.what === 'altReady') say('Charged. Press Shift', 1.8);
-  else if (e.what === 'altNot') say(e.why === 'cool' ? 'Not yet, it has to gather' : sim.mode?.combat?.type === 'movement' ? 'Not charged yet. Move through them' : 'Not charged yet. Hits charge it', 1.4);
+  else if (e.what === 'altNot') say(e.why === 'path' ? 'Nothing yet. A path at level 2 gives Shift something to do' : e.why === 'cool' ? 'Not yet, it has to gather' : sim.mode?.combat?.type === 'movement' ? 'Not charged yet. Move through them' : 'Not charged yet. Hits charge it', 1.4);
   else if (e.what === 'guardBroken') say('Your guard is broken', 1.4);
   else if (e.what === 'again') say('The spare core lights up. You get up again', 3);
   else if (['opening', 'chestOpen', 'starTaken'].includes(e.what)) return true;
@@ -211,7 +211,7 @@ export function tripWords(e, db, say, sim) {
   else if (e.what === 'nobody') say('Nobody close enough', 1);
   else if (e.what === 'choose') say(`${e.name} can change. Press T`, 3);
   else if (e.what === 'evolved') say(e.same ? `${e.name}, stronger than before` : e.twist ? `${e.name}. ${e.twist.name}: ${e.twist.text.charAt(0).toLowerCase()}${e.twist.text.slice(1)}` : e.name, e.twist ? 4 : 2.2);
-  else if (e.what === 'page') say(e.staff ? `A page: the last step of the ${db.modes.item[e.staff].name.toLowerCase()}. The workbench can make it` : `A page: how to make ${e.name.toLowerCase()}. Press Y to mix`, 3.6);
+  else if (e.what === 'page') say(e.staff ? `A page: the last step of the ${db.builds.kind[e.staff].name.toLowerCase()}. The workbench can make it` : `A page: how to make ${e.name.toLowerCase()}. Press Y to mix`, 3.6);
   else if (e.what === 'mixed') say(e.name, 1.6);
   else if (e.what === 'wornOff') say(`The ${e.name.toLowerCase()} has worn off`, 1.6);
   else if (e.what === 'bounced') say(e.left ? `It bounces off. ${e.left} more` : 'It bounces off. That was the last', 1.4);

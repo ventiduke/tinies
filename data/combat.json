@@ -121,6 +121,6 @@
       { "id": "wolf", "count": 3, "most": 9 }, { "id": "ooze", "count": 1, "most": 6 }, { "id": "flitter", "count": 3, "most": 12 }, { "id": "spinner", "count": 1, "most": 5 }, { "id": "burrower", "count": 1, "most": 4 }, { "id": "mimic", "count": 1, "most": 4 }, { "id": "watcher", "count": 1, "most": 4 },
       { "id": "giant", "count": 1, "most": 1 }, { "id": "wyvern", "count": 1, "most": 1 }, { "id": "guardian", "count": 1, "most": 1 }
     ],
-    "usual": { "staff": "oak", "time": "day", "level": 1, "way": null, "spells": null, "friend": false, "immune": false, "respawn": true, "again": true, "still": false, "who": { "dummy": 2, "shard": 5, "wolf": 1 } }
+    "usual": { "staff": "oak", "time": "day", "level": 2, "way": null, "spells": null, "friend": false, "immune": false, "respawn": true, "again": true, "still": false, "who": { "dummy": 2, "shard": 5, "wolf": 1 } }
   }
 }
