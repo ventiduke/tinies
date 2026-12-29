@@ -150,7 +150,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
     update({ turn = null, slot = 0, quiet = false } = {}) {
       const mode = sim.mode; el.hidden = !mode || quiet;
       if (mode !== shown) {
-        shown = mode; document.body.dataset.rules = mode ? mode.id : ''; document.body.dataset.training = mode?.arena ? 'on' : ''; document.body.dataset.combat = ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
+        shown = mode; document.body.dataset.rules = mode ? mode.id : ''; document.body.dataset.training = mode?.arena ? 'on' : ''; document.body.dataset.combat = document.body.dataset.scope = document.body.dataset.sight = ''; delete document.body.dataset.phase; delete document.body.dataset.drone;
         for (const box of [side, low, mid, ring, marks]) box.replaceChildren(); ring.classList.remove('open'); points.clear(); parts = {};
         if (mode) { parts.update = LAYOUT[mode.id](); parts.tagged = parts.update.tagged; keys.replaceChildren(...[...KEYS[mode.id], ['M', mode.id === 'trip' ? 'pause' : 'menu'], ...(mode.id === 'trip' ? [['H', 'keys']] : [])].map(([k, what]) => h('div', '', h('kbd', '', k), what))); }
       }
@@ -178,7 +178,7 @@ export function createModeHud(root, tags, { db, sim, hud, view, picture }) {
       if (e.what === 'tagged') { parts.tagged?.(e); return; }
       // Numbers on a trip: gold where a friend does well, grey where it hardly gets through, red where it is one of ours.
       // Yours are large and white, on the right. A friend's are smaller, in its own colour, with a paw, on the left.
-      if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) { const mine = e.by === 'you'; hud.number(`${e.id}${e.by || ''}`, e.pos, e.damage, { color: mine ? (e.glance ? '#c3cbd0' : '#ffffff') : e.by ? friendColor(e.who) : '#ffb04a', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : e.by === 'friend' ? 'paw' : null, look: mine ? 'mine' : 'theirs', aside: mine ? 36 : e.by ? -36 : 0 }); } return; }
+      if (e.what === 'hit') { if (sim.mode?.id === 'trip' && e.damage > 0.5 && near(e.pos)) { const mine = e.by === 'you'; hud.number(`${e.id}${e.by || ''}`, e.pos, e.damage, { big: !!e.crit, color: mine ? (e.crit ? '#ffd84a' : e.glance ? '#c3cbd0' : '#ffffff') : e.by ? friendColor(e.who) : '#ffb04a', mark: e.match > 0 ? 'better' : e.match < 0 ? 'worse' : e.by === 'friend' ? 'paw' : null, look: mine ? 'mine' : 'theirs', aside: mine ? 36 : e.by ? -36 : 0 }); } return; }
       if (e.what === 'meHurt') { hud.hurt(e); if (sim.mode?.id === 'trip') hud.number('me', [sim.player.pos[0], 1.5, sim.player.pos[2]], e.damage, { color: '#ff4a34', mark: 'heal', look: 'ouch', aside: 0 }); return; }
       if (e.what === 'mended' && e.why) { hud.number('mend', [sim.player.pos[0], 1.5, sim.player.pos[2]], e.much, { color: '#9cf0c0', mark: 'heal', look: 'mine', aside: 0, plus: '+' }); return; }
       if (e.what === 'meMissed') { if (sim.mode?.id === 'trip') hud.word([sim.player.pos[0], 1.4, sim.player.pos[2]], 'Missed you', '#bfeaff'); return; }

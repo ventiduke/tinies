@@ -39,6 +39,13 @@ export function createCues(sound, { db, sim, view }) {
       case 'blow': sound.play(STAFF[e.item] || 'strikeOak', { gap: 0.05, rate: e.heavy ? 0.78 : 1 + e.n * 0.06, gain: e.heavy ? 1.35 : 1 }); return;
       case 'blowLands': if (e.id === 'slam') sound.play('slam', { near: 14, gain: 0.8 }); else if (e.heavy && e.hits) sound.play(e.id === 'cuts' ? 'strikeSickle' : 'hitDull', { gap: 0.05 }); return;
       case 'guarded': sound.play(e.perfect ? 'onMetal' : 'onWood', { gap: 0.05, gain: e.perfect ? 1.2 : 1 }); if (e.perfect) sound.play('hitGood', { after: 0.04 }); return;
+      case 'drawn': sound.play('creak', { gain: 0.5, rate: 1.6, gap: 0.2 }); return;
+      case 'loose': sound.play(e.alt && e.item === 'sling' ? 'snap' : 'throw', { gap: 0.05, gain: e.alt ? 1.1 : 0.55 + 0.35 * e.power, rate: e.item === 'torch' ? 1.4 : 1.15 }); if (e.item === 'torch') sound.play('strikeTorch', { gap: 0.2, gain: 0.6, rate: 1.3 }); return;
+      case 'arrowHit': if (e.crit) sound.play('hitGood', { pos: at, near: 20, gap: 0.04, rate: 1.15 }); return;
+      case 'arrowStop': sound.play('hitDull', { pos: at, gain: 0.5, gap: 0.08 }); return;
+      case 'arrowBurst': sound.play('fireBurst', { pos: at, near: 14, gap: 0.12, gain: 0.7 }); return;
+      case 'altReady': sound.play('level', { gain: 0.6 }); return;
+      case 'alt': sound.play(e.on ? (e.item === 'torch' ? 'fireBurst' : 'ward') : 'stand', { gain: 0.8 }); return;
       case 'guardBroken': sound.play('snap'); sound.play('hitDull'); return;
       case 'combat': sound.play(e.on ? 'ward' : 'stand', { gain: 0.8 }); return;
       case 'trainingUp': sound.play('mend'); return;

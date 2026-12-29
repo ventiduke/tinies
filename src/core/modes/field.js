@@ -81,7 +81,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
   /** What gets through to a foe. Those that guard themselves (`guard`) are open while they rest after a blow or stumble.
    *  To a big foe: Its hide turns most of it while it is on its guard. Open, after a blow, or down, it is another matter. */
   F.openTo = (f) => (!f.def.big ? (!f.def.guard ? 1 : f.stun > 0 || f.held > 0 || f.act?.phase === 'rest' ? T.open : f.def.guard) : f.down > 0 ? M.big.down : f.act?.phase === 'rest' ? M.big.open : M.big.hide);
-  F.hurtFoe = (f, amount, { from = null, status = null, gain = 0, smash = false, knock = 0, quiet = false, harvest = 1, who = null, cloud = null, mine = false } = {}) => {
+  F.hurtFoe = (f, amount, { from = null, status = null, gain = 0, smash = false, knock = 0, quiet = false, harvest = 1, who = null, cloud = null, mine = false, crit = false } = {}) => {
     if (!live(f) || f.under || f.turned) return; if (f.asleep) wakeUp(f);
     const match = quiet && !cloud ? 0 : F.matchOf(f.kind, cloud || status || (smash ? 'smash' : null)), through = F.openTo(f); if (match) amount *= match > 0 ? matchups.strong : matchups.weak;
     const force = amount * (own || !f.status.frozen ? 1 : 1.1) * (F.mark === f && who !== F.staffName ? F.orderOf('attack').power : 1) * (F.favour ? F.favour(f, { status, who, quiet }) : 1), dealt = force * through; // pointed out: everyone aims for its weak spot
@@ -90,7 +90,7 @@ export function createField(sim, { reactions = sim.db.modes.reactions, patches =
     if (f.def.poise && !quiet) Moves.shake(f, force * (smash ? 1.7 : status ? 1 : 0.8) + (knock || 0) * 2);
     if (f.act?.phase === 'windup' && f.act.def.breaks && (f.act.taken = (f.act.taken || 0) + dealt) >= f.act.def.breaks) { say('broken', { pos: mid(f), id: f.id }); f.act = null; f.aloft = false; f.stun = 1.4; }
     if (f.move && f.def.move.breaks && (f.move.taken += dealt) >= f.def.move.breaks && f.move.phase === 'windup') { say('broken', { pos: mid(f), id: f.id }); f.move = null; f.moveCd = f.def.move.cooldown; f.stun = 1.6; }
-    if (!quiet) say('hit', { pos: mid(f), damage: dealt, status, foe: f.kind, id: f.id, match, glance: through < 0.7, by, who, size: f.size });
+    if (!quiet) say('hit', { pos: mid(f), damage: dealt, status, foe: f.kind, id: f.id, match, glance: through < 0.7 && !crit, by, who, size: f.size, crit });
     if (knock && !f.def.heavy && from) { const l = d2(f.pos, from) || 1; f.vel[0] += ((f.pos[0] - from[0]) / l) * knock; f.vel[2] += ((f.pos[2] - from[2]) / l) * knock; f.stun = Math.max(f.stun, 0.35); }
     if (f.hp <= 0) {
       f.dead = true; F.felled += 1;
