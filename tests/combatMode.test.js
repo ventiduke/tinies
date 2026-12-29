@@ -107,3 +107,74 @@ test('ranged: charged, Shift is the sharp eye of the sling: a few shots through 
 test('ranged: the torch shoots as long as it is held, sets on fire, and its storm bursts', () => {
   const w = ground({ staff: 'torch' }), f = w.foe('dummy', 8), g = w.foe('dummy', 8, 1.6); w.run(0.1); lookAt(w, [f.pos[0], w.C.way.spotOf(f).at[1] - 0.7, f.pos[2]]); w.run(2, { strike: true }); assert.ok(w.said('loose').length > 6); assert.ok(f.hp < f.max && f.status.burning); const side = g.hp; w.C.way.charge = w.C.way.needs; w.tap('alt'); w.run(1.5, { strike: true }); assert.ok(w.said('arrowBurst').length > 2); assert.ok(g.hp < side, 'whoever stands next to it as well');
 });
+
+// ---- Movement ---------------------------------------------------------------------------------------
+test('movement: a dash goes through somebody and hurts, three in a row and then it waits', () => {
+  const w = ground({ staff: 'rod' }), f = w.foe('dummy', 2.5), z = f.pos[2]; w.tap('strike', {}, 0.18); assert.ok(w.p.pos[2] > z, 'through'); assert.ok(f.hp < f.max); assert.equal(w.said('ranInto').length, 1); w.tap('strike', {}, 0.18); w.tap('strike', {}, 0.18); w.tap('strike', {}, 0.02); assert.equal(w.said('dashed').length, 3); w.run(1.2); w.tap('strike'); assert.equal(w.said('dashed').length, 4);
+});
+
+test('movement: landing on a head hurts, stuns and bounces up again', () => {
+  const w = ground({ staff: 'veil', still: true }), f = w.foe('wolf', 0); f.hp = f.max = 900; w.p.pos[1] = 3; w.p.onGround = false; w.p.vel = [0, -2, 0]; let up = 0; w.run(0.9, () => { up = Math.max(up, w.p.vel[1]); return {}; }); assert.ok(w.said('stomp').length >= 1); assert.ok(up > 5 && f.hp < f.max);
+});
+
+/** Walk along points at a run. */
+function along(w, pts) { for (const [x, z] of pts) for (let i = 0; i < 400; i++) { const dx = x - w.p.pos[0], dz = z - w.p.pos[2], d = Math.hypot(dx, dz); if (d < 0.6) break; w.p.yaw = Math.atan2(dx, dz); w.run(STEP, { forward: 1 }); } }
+
+test('movement: the path of the rod strikes who is inside once it is closed, and nobody outside', () => {
+  const w = ground({ staff: 'rod' }), [x, z] = [w.p.pos[0], w.p.pos[2]], inn = w.foe('dummy', 3, 3), out = w.foe('dummy', 3, -5); w.tap('alt'); assert.ok(w.C.way.chain); along(w, [[x, z + 6], [x + 6, z + 6], [x + 6, z], [x - 1, z]]); w.run(0.2);
+  const c = w.said('circuit'); assert.equal(c.length, 1); assert.equal(c[0].how, 'closed'); assert.equal(c[0].hits, 1); assert.ok(inn.hp < inn.max && inn.stun > 0); assert.equal(out.hp, out.max); assert.ok(w.C.way.cool > 0); w.tap('alt'); assert.ok(!w.C.way.chain, 'it has to rest');
+});
+
+test('movement: a path that is never closed fades, and hurts nobody at the end', () => {
+  const w = ground({ staff: 'rod' }), f = w.foe('dummy', 4, 4); w.tap('alt'); w.run(7, { forward: 0 }); assert.equal(w.said('circuit')[0].how, 'over'); assert.equal(f.hp, f.max);
+});
+
+test('movement: moving into foes charges the veil, and in the phase tags add up', () => {
+  const w = ground({ staff: 'veil', still: true }), a = w.foe('dummy', 3), b = w.foe('dummy', 3, 5); w.tap('alt'); assert.ok(!w.C.way.phase); w.tap('strike', {}, 0.3); assert.ok(w.C.way.charge > 0); w.C.way.charge = 100; w.tap('alt'); assert.ok(w.C.way.phase);
+  const hp = [a.hp, b.hp], pass = (f, n) => { for (let i = 0; i < n; i++) { const s = i % 2 ? -1 : 1; w.p.pos = [f.pos[0], 0, f.pos[2] - 1.6 * s]; w.p.vel = [0, 0, 0]; w.run(0.02); w.p.yaw = s > 0 ? 0 : Math.PI; w.run(0.4, { forward: 1 }); } }; pass(a, 3); pass(b, 1); assert.equal(w.C.way.tags.get(a), 3); assert.equal(w.C.way.tags.get(b), 1);
+  w.sim.hurtPlayer(20); const me = w.p.rt.hp; w.F.striker = null; w.tap('alt'); w.run(1); assert.ok(!w.C.way.phase && me); const lost = [hp[0] - a.hp, hp[1] - b.hp]; assert.ok(lost[1] > 0 && lost[0] > lost[1] * 1.5, lost.join()); assert.equal(w.said('tagBurst')[0].total, 4);
+});
+
+test('movement: nothing touches the player in the phase', () => {
+  const w = ground({ staff: 'veil', who: {} }); for (let i = 0; i < 4; i++) w.foe('shard', 1 + i * 0.5); w.C.way.charge = 100; w.tap('alt'); w.run(4); assert.equal(w.p.rt.hp, w.p.rt.maxHp);
+});
+
+// ---- Casting ----------------------------------------------------------------------------------------
+const full = (w) => { for (const c in w.C.way.mana) w.C.way.mana[c] = w.C.way.hold; }, cast = (w, id, wait = 1) => { const M = w.C.way; M.last = M.spells.findIndex((s) => s.id === id); assert.ok(M.last >= 0, id); w.tap('alt', {}, wait); };
+
+test('casting: mana floats about, and the main button draws in what is ahead', () => {
+  const w = ground({ staff: 'horn' }), M = w.C.way; w.run(6); assert.ok(M.motes.length > 5); const none = Object.values(M.mana).reduce((a, b) => a + b, 0); w.run(4, { strike: true }); const some = Object.values(M.mana).reduce((a, b) => a + b, 0); assert.ok(some > none, `${none} ${some}`); full(w); w.run(5, { strike: true }); for (const c in M.mana) assert.equal(M.mana[c], M.hold, 'never more than it holds');
+});
+
+test('casting: it can be drawn out of a foe, and who falls lets go of some', () => {
+  const w = ground({ staff: 'bell', still: true }), f = w.foe('wolf', 4); f.hp = f.max = 500; w.run(3, { strike: true }); assert.ok(f.hp < f.max); assert.ok(w.C.way.mana.blue > 0 || w.C.way.motes.some((m) => m.color === 'blue')); const n = w.C.way.motes.length; w.F.hurtFoe(f, 9999, { from: w.p.pos }); assert.ok(w.C.way.motes.length >= n + 3);
+});
+
+test('casting: holding Shift opens the wheel, letting go casts the picked one, and it costs what it says', () => {
+  const w = ground({ staff: 'horn' }), M = w.C.way, i = 3; full(w); w.run(0.4, { alt: true, pick: { x: Math.sin((i / M.spells.length) * 6.283) * 60, y: -Math.cos((i / M.spells.length) * 6.283) * 60 } }); assert.ok(M.wheel && M.slow < 0.5); assert.equal(M.wheel.pick, i); w.run(0.5); assert.ok(!M.wheel); assert.equal(w.said('spell')[0].id, M.spells[i].id); for (const c in M.spells[i].cost) assert.equal(M.mana[c], M.hold - M.spells[i].cost[c]);
+  for (const c in M.mana) M.mana[c] = 0; w.tap('alt', {}, 0.5); assert.equal(w.said('spell').length, 1); assert.equal(w.said('spellNot').length, 1);
+});
+
+test('casting: every spell of every book does what it is for', () => {
+  for (const s of db.combat.staffs.filter((q) => q.book)) for (const id of s.book) {
+    const w = ground({ staff: s.id, level: 3, still: true, spells: [id] }), f = w.foe('wolf', 3); f.hp = f.max = 5000; full(w); const S = db.combat.spell[id]; w.p.rt.hp = w.p.rt.maxHp * 0.4; const hp = w.p.rt.hp; cast(w, id, 4); assert.equal(w.said('spell')[0]?.id, id);
+    if (S.kind === 'mend') assert.ok(w.p.rt.hp > hp + 1); else if (S.kind === 'ward') { assert.ok(w.C.way.ward); assert.equal(w.C.harm(5), 0); } else assert.ok(f.hp < f.max, `${s.id} ${id}`);
+  }
+});
+
+test('casting: the dark star pulls them together', () => {
+  const w = ground({ staff: 'bell', still: true, spells: ['hole'] }), a = w.foe('dummy', 7, -2.5), b = w.foe('wolf', 7, 2.5), mid = w.foe('dummy', 7); for (const f of [a, b, mid]) f.hp = f.max = 5000; full(w); const gap = () => Math.hypot(b.pos[0] - mid.pos[0], b.pos[2] - mid.pos[2]), was = gap(); cast(w, 'hole', 1.6); assert.ok(gap() < was * 0.6, `${was} ${gap()}`);
+});
+
+test('casting: another spell each time makes the horn stronger, the same one again does not', () => {
+  const w = ground({ staff: 'horn', spells: ['wave', 'frost', 'roots', 'lights'] }), M = w.C.way; for (const [id, song] of [['wave', 0], ['frost', 1], ['roots', 2], ['roots', 0]]) { full(w); cast(w, id, 0.6); assert.equal(M.song, song, id); }
+});
+
+test('casting: every third spell of the bell rings twice, and costs once', () => {
+  const w = ground({ staff: 'bell' }), n = () => w.said('spell').length; for (const [id, all] of [['dread', 1], ['dread', 2], ['dread', 4]]) { full(w); cast(w, id, 1.5); assert.equal(n(), all); } assert.ok(w.said('spell')[3].again); assert.equal(w.C.way.mana.black, w.C.way.hold - 2);
+});
+
+test('casting: only spells of its own book come along, and not more than fit', () => {
+  const s = trainingSet(db, { staff: 'bell', level: 1, spells: ['wave', 'beam', 'beam', 'stars', 'nope'] }); assert.deepEqual(s.spells, ['beam', 'stars']); assert.equal(trainingSet(db, { staff: 'horn', level: 2 }).spells.length, 5); assert.equal(trainingSet(db, { staff: 'oak', spells: ['beam'] }).spells, null);
+  for (const q of db.combat.staffs.filter((x) => x.book)) for (const id of q.book) { const S = db.combat.spell[id]; assert.ok(S, id); assert.ok(Math.max(...Object.values(S.cost)) <= q.hold[0], id); }
+});

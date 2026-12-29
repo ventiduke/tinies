@@ -4,8 +4,10 @@
 
 import { createMelee } from './melee.js';
 import { createRanged } from './ranged.js';
+import { createMovement } from './movement.js';
+import { createCasting } from './casting.js';
 
-const MAKE = { melee: createMelee, ranged: createRanged };
+const MAKE = { melee: createMelee, ranged: createRanged, movement: createMovement, casting: createCasting };
 export const KEYS = ['strike', 'alt', 'guard'];
 
 export function createCombat(sim, mode, F) {

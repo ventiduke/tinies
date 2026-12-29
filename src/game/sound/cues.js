@@ -26,6 +26,10 @@ const DAY = { meadow: [['birdA', 5], ['birdB', 3], ['birdD', 3], ['cuckoo', 0.6]
 const NIGHT = { meadow: [['owl', 1.2], ['frog', 1]], forest: [['owl', 3], ['farHowl', 0.7], ['creak', 2]], autumn: [['owl', 2], ['farHowl', 0.7]], pine: [['owl', 1.6], ['farHowl', 1.4], ['creak', 2]], snow: [['farHowl', 1.4]], coast: [], desert: [['farHowl', 0.8]], marsh: [['frog', 11], ['owl', 0.8]], ash: [['farStone', 2.4]], city: [['owl', 1.8], ['farStone', 5], ['creak', 2]] };
 const TREES = { forest: 1, autumn: 0.9, pine: 0.7, meadow: 0.25, marsh: 0.3, city: 0.3 }, DARK = ['dusk', 'nightfall', 'night', 'deep', 'early'], BUGS = { meadow: 1, forest: 0.7, autumn: 0.5, marsh: 0.9, city: 0.5, coast: 0.3, desert: 0.25 };
 
+/** The sound of each spell of combat mode: [sound, how loud, how fast]. */
+const SPELL = { lights: ['starFall', 0.6, 1.3], frost: ['iceBurst', 1], wave: ['wave', 1.1], roots: ['dugUp', 1.1, 0.8], mend: ['mend'], ward: ['ward', 1.2], beam: ['thunder', 0.9, 1.4], dread: ['gust', 1.2, 0.6], hole: ['smoke', 1.2, 0.5], blight: ['poisonBurst'], stars: ['starFall', 1.2, 0.8] };
+const after = (s, f) => setTimeout(f, s * 1000);
+
 export function createCues(sound, { db, sim, view }) {
   const r = dice(4211), T = db.trip, HEARTH = T.home?.stations?.find((s) => s.id === 'hearth')?.pos || [0, 1]; const blow = drift(4219, 9); let now = 0, wait = {}, beat = 0, far = 0, stepped = 0, flash = 0, seaAt = 0, water = { river: 0, sea: 0, pan: 0 }, was = 'home';
   const voice = (who, word, more = {}) => { const id = VOICES.includes(who) ? `${who}.${word}` : `any.${word}`; sound.play(id, { near: 9, gap: 0.5, ...more }); };
@@ -40,12 +44,28 @@ export function createCues(sound, { db, sim, view }) {
       case 'blowLands': if (e.id === 'slam') sound.play('slam', { near: 14, gain: 0.8 }); else if (e.heavy && e.hits) sound.play(e.id === 'cuts' ? 'strikeSickle' : 'hitDull', { gap: 0.05 }); return;
       case 'guarded': sound.play(e.perfect ? 'onMetal' : 'onWood', { gap: 0.05, gain: e.perfect ? 1.2 : 1 }); if (e.perfect) sound.play('hitGood', { after: 0.04 }); return;
       case 'drawn': sound.play('creak', { gain: 0.5, rate: 1.6, gap: 0.2 }); return;
+      case 'dashed': sound.play('throw', { gap: 0.08, gain: 0.8, rate: 0.8 }); return;
+      case 'ranInto': sound.play('hitGood', { pos: at, near: 14, gap: 0.05, gain: 0.8 }); return;
+      case 'stomp': sound.play('hitGood', { pos: at, near: 14, gap: 0.05, rate: 0.7 }); return;
+      case 'circuit': if (e.closed) sound.play('strikeRod', { gain: 1.3, rate: 0.75 }); else if (e.how === 'snapped') sound.play('strikeRod', { gain: 0.7, rate: 1.4 }); return;
+      case 'phaseTag': sound.play('ward', { gap: 0.04, gain: 0.45, rate: 1 + Math.min(1, e.n * 0.12) }); return;
+      case 'tagBurst': sound.play('hitGood', { pos: at, near: 20, gap: 0.05, rate: 0.85 + e.n * 0.05 }); return;
+      case 'mana': sound.play('foraged', { gap: 0.03, gain: 0.5, rate: { blue: 1.2, green: 1, white: 1.45, black: 0.75 }[e.color] }); return;
+      case 'wheel': sound.play(e.on ? 'open' : 'close', { gain: 0.5 }); return;
+      case 'spellNot': sound.play('no', { gain: 0.8 }); return;
+      case 'spell': { const [id, gain = 1, rate = 1] = SPELL[e.id] || ['ward']; sound.play(STAFF[e.item], { gap: 0.05, gain: 0.7, rate: 1 + 0.12 * (e.song || 0) + (e.again ? 0.2 : 0) }); if (e.wait) after(e.wait, () => sound.play(id, { gain, rate })); else sound.play(id, { gain, rate }); return; }
+      case 'spellEnds': sound.play('explosion', { gain: 0.9, rate: 0.7 }); return;
+      case 'starLands': sound.play('hitGood', { pos: at || e.at, near: 20, gap: 0.05, rate: 1.3 }); return;
+      case 'lightLands': sound.play('hitGood', { pos: at, near: 16, gap: 0.04, gain: 0.7, rate: 1.5 }); return;
+      case 'toll': sound.play('strikeBell', { gain: 1.2, rate: 0.6 }); return;
+      case 'warded': sound.play('onCrystal', { gap: 0.05 }); return;
+      case 'wardEnds': sound.play('shatter', { gain: 0.6 }); return;
       case 'loose': sound.play(e.alt && e.item === 'sling' ? 'snap' : 'throw', { gap: 0.05, gain: e.alt ? 1.1 : 0.55 + 0.35 * e.power, rate: e.item === 'torch' ? 1.4 : 1.15 }); if (e.item === 'torch') sound.play('strikeTorch', { gap: 0.2, gain: 0.6, rate: 1.3 }); return;
       case 'arrowHit': if (e.crit) sound.play('hitGood', { pos: at, near: 20, gap: 0.04, rate: 1.15 }); return;
       case 'arrowStop': sound.play('hitDull', { pos: at, gain: 0.5, gap: 0.08 }); return;
       case 'arrowBurst': sound.play('fireBurst', { pos: at, near: 14, gap: 0.12, gain: 0.7 }); return;
       case 'altReady': sound.play('level', { gain: 0.6 }); return;
-      case 'alt': sound.play(e.on ? (e.item === 'torch' ? 'fireBurst' : 'ward') : 'stand', { gain: 0.8 }); return;
+      case 'alt': if (!e.quiet) sound.play(e.on ? (e.item === 'torch' ? 'fireBurst' : 'ward') : 'stand', { gain: 0.8 }); return;
       case 'guardBroken': sound.play('snap'); sound.play('hitDull'); return;
       case 'combat': sound.play(e.on ? 'ward' : 'stand', { gain: 0.8 }); return;
       case 'trainingUp': sound.play('mend'); return;

@@ -58,7 +58,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   const quiet = tapped('KeyC', h('div', 'order quiet-order', h('span', 'order-icon', icon('eye'), h('i')), h('b', '', 'Sneak'), h('kbd', '', 'C'))); cmd.row.append(quiet);
   const mixer = tapped('KeyY', h('div', 'order quiet-order', h('span', 'order-icon', icon('flask'), h('i')), h('b', '', 'Mix'), h('kbd', '', 'Y'))); cmd.row.append(mixer); // lit when there is something to mix
   const drunk = h('div', 'drunk', icon('flask'), h('b'), h('i'));
-  low.querySelector('.sack-side').prepend(drunk); const fight = createCombatHud({ db, sim, setClass, setVar, when, point }); low.append(fight.el); side.append(fight.box);
+  low.querySelector('.sack-side').prepend(drunk); const fight = createCombatHud({ db, sim, setClass, setVar, when, point }); low.append(fight.el); side.append(fight.spells); side.append(fight.box);
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
   const gem = (id) => { const url = view.pictures.treasure(id), box = h('span', 'portrait gem'); box.style.setProperty('--dom', db.treasures.treasure[id].color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
@@ -188,8 +188,9 @@ export function tripWords(e, db, say) {
   else if (e.what === 'chestHeard') say('Somebody heard that', 1.6);
   else if (e.what === 'trainingUp') say('Up again', 1.2);
   else if (e.what === 'combat') say(e.on ? `Combat mode: ${db.combat.type[e.type].name.toLowerCase()}` : 'Out of combat mode', 1.6);
+  else if (e.what === 'spellNot') say(`Not enough mana: ${e.less.join(' and ')} is missing`, 1.5);
   else if (e.what === 'altReady') say('Charged. Press Shift', 1.8);
-  else if (e.what === 'altNot') say('Not charged yet. Hits charge it', 1.4);
+  else if (e.what === 'altNot') say(e.why === 'cool' ? 'Not yet, it has to gather' : sim.mode?.combat?.type === 'movement' ? 'Not charged yet. Move through them' : 'Not charged yet. Hits charge it', 1.4);
   else if (e.what === 'guardBroken') say('Your guard is broken', 1.4);
   else if (e.what === 'again') say('The spare core lights up. You get up again', 3);
   else if (['opening', 'chestOpen', 'starTaken'].includes(e.what)) return true;
