@@ -260,7 +260,7 @@ export function createAbilities(sim, F, friends, kit) {
       if (f.def.big || f.def.still || f.aloft) continue; f.drag = { k: L.slow, left: 0.2 }; if ((f.slideIn = (f.slideIn ?? sim.rng.range(0.2, L.every)) - dt) > 0) continue; f.slideIn = L.every * sim.rng.range(0.8, 1.3); if (sim.rng.next() < L.chance * (f.def.heavy ? 0.5 : 1)) { f.stun = Math.max(f.stun, L.stun); say('slipped', { id: f.id, pos: spot(f) }); }
     } }
     for (const h of A.hives) { h.left -= dt; if ((h.next -= dt) <= 0 && h.left > 1 && swarmOf(h.g).filter((o) => o.hived).length < h.a.most) { h.next = h.a.each; const b = sendOut(h.g, h.pos, { left: 9 }); if (b) b.hived = true; } } A.hives = A.hives.filter((h) => h.left > 0);
-    F.quick = quick;
+    F.quick = quick * (sim.mode.brews?.quick() || 1);
   };
   return A;
 }

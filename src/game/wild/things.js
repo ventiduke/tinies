@@ -20,8 +20,15 @@ const SHAPES = {
   berries(K) { for (const [x, z, s] of [[0, 0, 0.26], [0.2, 0.06, 0.19], [-0.19, 0.08, 0.2], [0.02, -0.2, 0.18], [0.03, 0.21, 0.17]]) K.rock([s, s * 1.05, s], '#4f8f45', { at: [x, 0, z], turn: [0, x * 9 + z, 0], sides: 7, rows: 4, vary: 0.3, wonk: 0.2 }); K.lit(0.55, () => { for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.2 + 0.13 * speck(i, 2), y = 0.12 + 0.3 * speck(i, 5); K.ball(0.042, i % 4 ? '#ff4f6a' : '#ff8a5c', { at: [Math.sin(a) * (r + 0.06), y, Math.cos(a) * (r + 0.06)], sides: 5, rows: 3 }); } }); },
   bristlePlate(K) { for (let i = 0; i < 3; i++) K.within(K.place([(i - 1) * 0.13, 0, (i % 2) * 0.08], [0.3 * (i - 1), i, 0.25 * (1 - i)]), () => K.box([0.22, 0.42, 0.07], '#a5502c', { taper: 0.75, wonk: 0.05, vary: 0.24 })); },
   puddlerJelly(K) { K.lit(0.3, () => { K.rock([0.24, 0.24, 0.24], '#2f9a92', { sides: 7, rows: 5, vary: 0.3, wonk: 0.2 }); K.rock([0.12, 0.12, 0.12], '#6fd0c0', { at: [0.2, 0, 0.12], sides: 6, rows: 4 }); }); },
+  giantMoss(K) { K.rock([0.27, 0.3, 0.25], '#8b8a86', { sides: 7, rows: 5, vary: 0.24, wonk: 0.2 }); K.lit(0.6, () => { for (let i = 0; i < 7; i++) { const a = i * 0.9; K.rock([0.13, 0.08, 0.12], i % 2 ? '#5fae5a' : '#8fd06a', { at: [Math.sin(a) * 0.15, 0.33 + 0.05 * (i % 3), Math.cos(a) * 0.15], sides: 6, rows: 3 }); } }); K.lit(1.3, () => { for (let i = 0; i < 3; i++) K.ball(0.035, '#e8ffb0', { at: [Math.sin(i * 2.1) * 0.13, 0.5, Math.cos(i * 2.1) * 0.13], sides: 5, rows: 3 }); }); },
+  wyvernScale(K) { K.lit(0.35, () => { for (let i = 0; i < 3; i++) K.within(K.place([(i - 1) * 0.12, 0.02, (i % 2) * 0.09], [0.22, 0.3 * (i - 1), 0.2 * (1 - i)]), () => K.skinRows([[0.6 - 0.08 * i, 0.01], [0.42, 0.15], [0.2, 0.18], [0, 0.05]].map(([y, r]) => Array.from({ length: 6 }, (_, q) => new THREE.Vector3(Math.sin((q / 6) * 6.283) * r, y, Math.cos((q / 6) * 6.283) * r * 0.3))), (r, q) => shade(['#c2452e', '#e07a34', '#8a3040'][i], 0.4 * speck(r, q, i) - 0.15))); }); K.lit(1.2, () => K.ball([0.05, 0.05, 0.03], '#ffc46a', { at: [0, 0.3, 0.13], sides: 5, rows: 3 })); },
+  oldCog(K) { K.within(K.place([0, 0.32, 0], [Math.PI / 2, 0, 0.2]), () => { K.drum([[-0.06, 0.24], [0.06, 0.24]], '#b58a4a', { sides: 12 }); for (let i = 0; i < 8; i++) { const a = i * 0.785; K.box([0.12, 0.11, 0.1], '#9a7038', { at: [Math.sin(a) * 0.27, -0.055, Math.cos(a) * 0.27], turn: [0, a, 0] }); } K.drum([[0.06, 0.12], [0.1, 0.1]], '#6d5a48', { sides: 8 }); }); K.lit(1.4, () => K.ball([0.07, 0.07, 0.12], '#7fe8ff', { at: [0, 0.32, 0], sides: 7, rows: 4 })); },
   nibblerTeeth(K) { for (let i = 0; i < 5; i++) { const a = i * 1.26; K.within(K.place([Math.sin(a) * 0.14, 0, Math.cos(a) * 0.14], [0.35, a, 0]), () => K.drum([[0, 0.065], [0.14, 0.055], [0.32, 0.004]], '#f6efdc', { sides: 5, vary: 0.16 })); } K.rock([0.15, 0.08, 0.15], '#a8447e', { sides: 6, rows: 3 }); },
 };
+
+/** Something mixed: a slim bottle to drink from, a round jar to throw. What is in it glows in its own colour. */
+function bottle(K, color) { K.lit(0.55, () => K.drum([[0, 0.15], [0.05, 0.19], [0.26, 0.18], [0.36, 0.08]], (r, i) => shade(color, 0.3 * speck(r, i) - 0.1), { sides: 9 })); K.drum([[0.36, 0.08], [0.54, 0.065]], '#e4efe9', { sides: 8 }); K.drum([[0.53, 0.09], [0.57, 0.09]], '#c8d8d0', { sides: 8 }); K.drum([[0.56, 0.055], [0.67, 0.065]], '#a9713e', { sides: 7, wonk: 0.1 }); K.drum([[0.38, 0.1], [0.41, 0.1]], '#e6cf9a', { sides: 8 }); K.box([0.17, 0.12, 0.02], '#f3e6c4', { at: [0, 0.13, 0.185], wonk: 0.05 }); }
+function jar(K, color) { K.lit(0.7, () => K.drum([[0, 0.14], [0.08, 0.25], [0.26, 0.28], [0.4, 0.2]], (r, i) => shade(color, 0.36 * speck(r, i) - 0.12), { sides: 9 })); K.drum([[0.4, 0.2], [0.45, 0.17], [0.5, 0.21]], '#8a6a4a', { sides: 9, vary: 0.16 }); K.drum([[0.49, 0.2], [0.53, 0.2], [0.56, 0.02]], '#d9c08a', { sides: 9, wonk: 0.08 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4; K.beam([Math.sin(a) * 0.17, 0.03, Math.cos(a) * 0.17], [Math.sin(a) * 0.21, 0.42, Math.cos(a) * 0.21], 0.016, '#6b4a2b', { sides: 3 }); K.beam([Math.sin(a) * 0.21, 0.42, Math.cos(a) * 0.21], [Math.sin(a) * 0.29, 0.22, Math.cos(a) * 0.29], 0.014, '#6b4a2b', { sides: 3 }); } K.beam([0, 0.54, 0], [0.08, 0.7, 0.03], 0.02, '#4a3626', { sides: 4 }); K.lit(1.5, () => K.ball(0.035, '#fff0c0', { at: [0.08, 0.71, 0.03], sides: 5, rows: 3 })); }
 
 export function createMaterials(db) {
   const mat = matt(), shapes = {};
@@ -30,8 +37,8 @@ export function createMaterials(db) {
     /** A piece of a material as a mesh. Unknown ones get a plain gem in their colour. */
     make(id) {
       if (!shapes[id]) {
-        const K = createKit(700 + Object.keys(shapes).length), color = FUND_COLORS[dominant(db.materials[id].composition)];
-        if (SHAPES[id]) SHAPES[id](K); else K.lit(0.35, () => K.drum([[0, 0.01], [0.25, 0.22], [0.5, 0.01]], color, { sides: 6 }));
+        const K = createKit(700 + Object.keys(shapes).length), brew = db.recipes?.brew[id], color = brew?.color || FUND_COLORS[dominant(db.materials[id].composition)];
+        if (SHAPES[id]) SHAPES[id](K); else if (brew) (brew.kind === 'drink' ? bottle : jar)(K, color); else K.lit(0.35, () => K.drum([[0, 0.01], [0.25, 0.22], [0.5, 0.01]], color, { sides: 6 }));
         shapes[id] = K.geometry();
       }
       const mesh = new THREE.Mesh(shapes[id], mat);

@@ -3,7 +3,7 @@
 
 import { sum } from './vec.js';
 
-export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'city', 'mountain', 'builds', 'treasures'];
+export const DATA_FILES = ['tuning', 'effects', 'traits', 'species', 'materials', 'patches', 'world', 'home', 'modes', 'trip', 'buildings', 'lands', 'towns', 'city', 'mountain', 'builds', 'treasures', 'recipes'];
 
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
@@ -33,6 +33,10 @@ export function createDb(raw) {
     treasures: raw.treasures ? { ...raw.treasures, treasure: byId(raw.treasures.treasures) } : null,
     buildings: raw.buildings ? { ...raw.buildings, land_: byId(raw.buildings.lands), building: byId(raw.buildings.buildings) } : null,
   };
+  if (raw.recipes) { // what is mixed is carried, packed and thrown like a find, but it is none: it is on no list of finds
+    db.recipes = { ...raw.recipes, brew: byId(raw.recipes.brews) };
+    for (const b of raw.recipes.brews) { db.materials[b.id] = { id: b.id, name: b.name, like: null, brew: true }; if (db.trip) db.trip.throwOf[b.id] = { gain: 0, damage: 0, radius: 0, seconds: 0, status: null, ...b, drink: b.kind === 'drink', big: b.kind === 'throw' }; }
+  }
   db.statusEffects = raw.effects.filter((e) => e.kind === 'status' || e.kind === 'control');
   db.selfEffects = raw.effects.filter((e) => e.kind === 'self');
   db.reactions = raw.effects.filter((e) => e.kind === 'reaction');
@@ -136,6 +140,18 @@ export function validate(db) {
     for (const t of L.tiers) if (!t.start || Object.keys(t.start).some((id) => !db.materials[id])) problems.push(`lands: a start in ${t.id} costs something unknown`);
     if (L.tiers.some((t, i) => i && !(t.from > L.tiers[i - 1].from && t.tough >= L.tiers[i - 1].tough))) problems.push('lands: farther must be harder');
     if ((db.tuning.world.arenaHalfSize / L.cell) % 1) problems.push('lands: the middle must be a whole number of squares');
+  }
+  if (db.recipes) {
+    const all = new Set();
+    for (const b of db.recipes.brews) {
+      const key = Object.entries(b.needs).sort().join(); if (all.has(key)) problems.push(`recipes: ${b.id} is made of the same as another`); all.add(key);
+      if (Object.values(b.needs).reduce((n, k) => n + k, 0) !== 3) problems.push(`recipes: ${b.id} must take three finds`);
+      for (const id of Object.keys(b.needs)) if (!db.materials[id] || db.materials[id].brew) problems.push(`recipes: ${b.id} needs unknown ${id}`);
+      if (!['drink', 'throw'].includes(b.kind)) problems.push(`recipes: ${b.id} is neither a drink nor something to throw`);
+      if (b.status && !db.effects[b.status]) problems.push(`recipes: ${b.id} has an unknown status`);
+    }
+    for (const [id, needs] of Object.entries(db.recipes.staffs)) if (!db.trip?.staffOf[id] || !db.materials[needs]?.rare) problems.push(`recipes: the last step of the ${id} is not known`);
+    for (const id of db.recipes.start) if (!db.recipes.brew[id]) problems.push(`recipes: unknown start ${id}`);
   }
   if (db.buildings) {
     const B = db.buildings, sorts = new Set(B.sorts.map((s) => s.id));

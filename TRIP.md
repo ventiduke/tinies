@@ -29,7 +29,22 @@ Every find has **a use out there and a use at home**. That is the heart of it: t
 | **Basket of food** | Thrown: everyone eats, near or far | Grown by a food field, 2 with every trip | At home |
 | **Treasures**, 23 of them, each once | An effect that lasts, for the two or three that come along | They stand on the shelf beside the cottage | In golden chests, two in every kind of country, and one with each of the big foes |
 
+| **Rare finds** (giant's moss, wyvern scale, old cog) | Nothing | One for the last step of each staff | Two with each big foe. Now and then in chests of the far wild |
+| **Pages** | A recipe, known for good, also after a fall. Take no place | The same | See "Recipes" |
+
 **The sack is small on purpose** (8 places, 12 at most). A full sack is a question: throw it, drop it (X), or go home.
+
+## Recipes
+
+Three finds make one stronger thing. `data/recipes.json` has all of them, `src/core/trip/brews.js` the rules.
+
+- **Two kinds, and no more.** A *drink* works for 10 to 30 seconds, one at a time (Q drinks it at once). A *big throw* works once.
+- **Pages** teach a recipe: about every second chest has one, golden ones and the hoards of big foes always. The first chest of all has one too. Farther out lie the
+  stronger ones. A page is known for good, even after a fall: that trip was not for nothing.
+- **Mixing** with Y, out of the sack, when nobody is after you. Three finds become one, so the sack gets emptier, and what it holds gets better.
+- **The research station** at home mixes from the stores. It also tries any three finds together: they are used up, and maybe a recipe comes of it without its page.
+- **The last step of each staff** needs its own page and one rare find. Golden chests out of the near country and big foes give the page of the staff you carry first.
+- No recipe tells which statuses react with each other. That stays a discovery.
 
 ## What we are looking for
 
@@ -231,7 +246,7 @@ Numbers: `data/mountain.json`. Rules: `src/core/trip/mountain.js` (the map), `ca
 | Hearth | The long goal: five levels, each a lasting help |
 | Gate | Pack, choose day or night, go |
 | The land around | Five pieces, cleared with materials in any order. Each has three lots |
-| Buildings | Useful: food field, map room, resting place. For creatures: lily pond, climbing rock, sand bath. Pretty, anywhere: lamps, flowers, stepping stones |
+| Buildings | Useful: food field, map room, research station, resting place. For creatures: lily pond, climbing rock, sand bath. Pretty, anywhere: lamps, flowers, stepping stones |
 
 **The hearth helps you, buildings help your friends.** Each kind loves some of them, goes there, and gets a little health or faster learning from it, with a limit (`data/buildings.json`).
 

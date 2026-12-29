@@ -10,5 +10,8 @@
   { "id": "nibblerTeeth", "name": "Nibbler teeth", "like": null, "composition": [0.30, 0.25, 0.10, 0.35], "weight": 0.3, "foundIn": "defeated Nibbler swarms" },
   { "id": "heartstone", "name": "Heartstone", "like": null, "composition": [0.20, 0.35, 0.40, 0.05], "weight": 1.0, "foundIn": "broken nests" },
   { "id": "basket", "name": "Basket of food", "like": null, "composition": [0.60, 0.10, 0.10, 0.20], "weight": 0.5, "foundIn": "the food field at home" },
-  { "id": "berries", "name": "Berries", "like": null, "composition": [0.55, 0.05, 0.05, 0.35], "weight": 0.2, "foundIn": "bushes everywhere" }
+  { "id": "berries", "name": "Berries", "like": null, "composition": [0.55, 0.05, 0.05, 0.35], "weight": 0.2, "foundIn": "bushes everywhere" },
+  { "id": "giantMoss", "name": "Giant's moss", "like": null, "composition": [0.6, 0, 0.35, 0.05], "weight": 0.5, "foundIn": "the Stone giant", "rare": true },
+  { "id": "wyvernScale", "name": "Wyvern scale", "like": null, "composition": [0.05, 0.6, 0.3, 0.05], "weight": 0.5, "foundIn": "the Ash wyvern", "rare": true },
+  { "id": "oldCog", "name": "Old cog", "like": null, "composition": [0, 0.2, 0.7, 0.1], "weight": 0.8, "foundIn": "the Old guardian", "rare": true }
 ]

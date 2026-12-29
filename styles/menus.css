@@ -346,3 +346,12 @@ em.gift { flex-wrap: wrap; } em.gift > span { display: inline-flex; align-items:
 .lead-end { display: flex; align-items: center; gap: 9px; padding: 8px 13px 9px; border-radius: 11px; background: #223d45; } .lead-end .icon { font-size: 21px; color: var(--mist); } .lead-end.won { background: #35502f; } .lead-end.won .icon { color: #a8f08a; } .tile.gold { box-shadow: 0 0 0 3px var(--amber), 0 4px 0 3px #a86a00; } .tile.gold.mini { width: 150px; }
 /* Starting gates */
 .start-card { grid-template-columns: 74px minmax(0, 1fr); } .start-card > .lead-mark { width: auto; height: 100%; min-height: 96px; border-radius: 0; font-size: 34px; } .start-card.not > .lead-mark { color: #8fa3a8; } .build-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; width: 100%; }
+
+/* Recipes: mixing on a trip, and the research station. */
+.staff-card.brew { box-shadow: inset 4px 0 0 var(--dom, #48646b); } .staff-card.brew b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .staff-card.brew p em { font-style: normal; color: var(--mist); }
+.kind { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 7px; font: 600 12px/1 var(--display); color: #bfeadb; background: #1f4a45; } .kind.throw { color: #ffd9b0; background: #55371f; }
+.brew.secret { opacity: .62; } .brew.secret .portrait { display: grid; place-items: center; font-size: 34px; color: #6d5a3c; } .hint.warn { color: #ffb3a4; font-size: 15px; font-weight: 600; }
+.mixing .side { display: flex; flex-direction: column; gap: 12px; } .mixing .about-side { display: block; } .mixing .about-side .staff-cards.two { grid-template-columns: minmax(0, 1fr); }
+.try { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: var(--well); } .pot { display: flex; gap: 9px; } .pot .bag-slot { width: 62px; height: 62px; } .part-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.page-found { display: grid; grid-template-columns: 34px auto minmax(0, 1fr); align-items: center; gap: 10px; } .page-found .portrait { width: 34px; height: 34px; border-radius: 8px; }
+.no-page { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; color: #f0d9a0; } .no-page .icon { flex: none; font-size: 20px; }

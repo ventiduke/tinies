@@ -62,6 +62,13 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     // Old gates: a light under those that are awake, and the same stir as in the ring while one wakes.
     for (const g of mode.wilds.gates) { if (Math.hypot(g.pos[0] - me[0], g.pos[2] - me[2]) > 90) continue; const k = w?.gate === g ? w.t / T.ring.seconds : 0; if (k || g.awake) stir(g.pos[0], g.pos[2], db.lands.gates.reach, k, t); }
     for (const o of mode.open) { shows.keep(`way${o.at[0]}`, 'portal', o.at, { size: 1.5, tint: '#8fe8ff' }); stir(o.at[0], o.at[2], o.reach, 0.8, t); } // it stands open
+    // What was drunk shows around the player, and what was thrown stays while it works.
+    const W = mode.brews, b = W.drunk, q = sim.player.pos; if (b) {
+      const k = Math.min(1, W.left / 2), [x, y, z] = q; D.glow(x, y + 0.7, z, 1.5, b.color, 0.28 * k); for (let i = 0; i < 5; i++) { const f = (t * 0.8 + i / 5) % 1, a = i * 2.4 + t * 1.6; D.sprite('ember', x + Math.sin(a) * 0.55, y + 0.15 + f * 1.3, z + Math.cos(a) * 0.55, 0.06, 0.06, b.color, { fade: Math.sin(f * 3.14) * k }); }
+      if (b.chill) { floor.mark('ring', x, z, b.chill.radius, b.color, { strength: 0.75 * k }); for (let i = 0; i < 10; i++) { const a = i * 0.628 + t * 0.7, r = b.chill.radius * (0.6 + 0.35 * Math.sin(i * 7 + t)); D.sprite('ember', x + Math.sin(a) * r, y + 0.3 + 0.25 * Math.sin(t * 2 + i), z + Math.cos(a) * r, 0.05, 0.05, '#e6f8ff', { fade: k }); } }
+      if (W.blows) for (let i = 0; i < W.blows; i++) { const a = t * 1.8 + (i / W.blows) * 6.283; D.draw('chunk', x + Math.sin(a) * 0.95, y + 0.75 + 0.08 * Math.sin(t * 3 + i), z + Math.cos(a) * 0.95, [0.3, 0.38, 0.22], '#b7a58a', [t, a, 0.4]); }
+    }
+    for (const c of W.clouds) { const k = Math.min(1, c.left / 0.6), at = c.pos; floor.mark('ring', at[0], at[2], c.radius, c.b.color, { strength: 0.8 * k }); if (c.b.pulls) shows.keep(`cloud${at[0]}`, 'whirlpool', at, { size: c.radius / 1.8 }); else { for (let i = 0; i < 7; i++) { const a = i * 0.9 + t * 0.25, r = c.radius * (0.2 + 0.6 * ((i * 0.37) % 1)); D.sprite('smoke', at[0] + Math.sin(a) * r, 4 + 0.3 * Math.sin(t + i), at[2] + Math.cos(a) * r, 1.7, 1.1, '#5d6b8c', { fade: 0.75 * k }); } shows.keep(`cloud${at[0]}`, 'staticfield', at, { size: c.radius / 2 }); } }
     for (const s of mode.sites) {
       const c = s.captive; if (!c || c.captive === 'taken') continue;
       const [x, y, z] = c.pos, r = Math.max(0.62, c.radius * 1.55), eyes = mode.drone.eyes().pos, near = Math.hypot(x - eyes[0], z - eyes[2]);
@@ -90,6 +97,17 @@ export function createTripView(scene, db, { D, floor, bursts, jolt }) {
     } else if (e.what === 'knack') {
       bursts.hoop(p, e.radius, color, 0.34); if (shows.area(e.status || 'smash', p, e.radius)) { jolt(0.2 * close); return; } if (e.status) bursts.status(e.status, [p[0], 0.5, p[2]]); landing(e.status, !e.status, p, e.radius * 0.75); jolt(0.2 * close);
     } else if (e.what === 'tossed') { bursts.hoop(p, e.radius, color, 0.36); if (!shows.area(e.smash ? 'smash' : e.status, p, e.radius) || e.status === 'wet' || e.status === 'charged') landing(e.status, e.smash, p, e.radius); jolt((e.smash ? 0.5 : 0.25) * close); }
+    else if (e.what === 'page') { if (!shows.play('sunbeam', p, { size: 0.6, tint: '#ffe9b0' })) bursts.twinkle(p, '#fff0b0'); bursts.hoop(p, 2.4, '#ffe9b0', 0.6); }
+    else if (e.what === 'drank') { if (!shows.play('heal', p, { size: 0.9, tint: e.color })) bursts.twinkle(p, e.color); bursts.hoop(p, 1.8, e.color, 0.45); }
+    else if (e.what === 'mixed') bursts.twinkle(p, '#b8ffd8');
+    else if (e.what === 'bounced') { if (!shows.play('block', p, { up: 0.6 })) bursts.hoop(p, 1.2, '#e6d8b8', 0.3); bursts.spray(8, 'chunk', [p[0], 0.8, p[2]], 3, 3, () => ({ from: 0.1, to: 0.03, life: 0.6, pull: 12, spin: 9, floor: true, color: '#b7a58a' })); jolt(0.2); }
+    else if (e.what === 'bigThrow') {
+      const b = db.recipes.brew[e.id]; bursts.hoop(p, e.radius, b.color, 0.5); bursts.hoop(p, e.radius * 0.6, '#ffffff', 0.35);
+      if (e.id === 'resinBomb') { if (!shows.play('explosion', p, { size: e.radius / 2.6 })) landing('burning', true, p, e.radius); shows.area('burning', p, e.radius); jolt(1 * close); }
+      else if (e.id === 'iceStone') { if (!shows.area('frozen', p, e.radius)) landing('frozen', false, p, e.radius); shows.play('snowburst', p, { size: e.radius / 1.5 }); jolt(0.4 * close); }
+      else if (e.id === 'dreamPowder') { if (!shows.play('toxiccloud', p, { size: e.radius / 2, tint: b.color })) landing('toxic', false, p, e.radius); bursts.twinkle(p, b.color); }
+      else { shows.area('wet', p, e.radius * 0.7); jolt(0.3 * close); }
+    } else if (e.what === 'iceBreaks') { landing('frozen', false, p, e.radius); if (!shows.play('iceshards', p, { size: e.radius / 2 })) bursts.strong([p[0], 0.6, p[2]]); shows.area('smash', p, e.radius); jolt(0.7 * close); }
     else if (e.what === 'levelLost') { bursts.hoop(p, 1.3, '#ff8a7a', 0.36); bursts.spray(12, 'ember', [p[0], 0.6, p[2]], 2.2, 2.6, () => ({ from: 0.07, to: 0.01, life: 0.5 + rand() * 0.3, drag: 1.5, pull: 5, color: rand() > 0.5 ? '#ff8a7a' : '#ffd28a' }), 0.3); bursts.spray(5, 'smoke', [p[0], 0.4, p[2]], 1, 0.7, { from: 0.15, to: 0.5, life: 0.5, drag: 3, color: '#e8d8c8', fade: 0.6 }); jolt(0.25 * close); }
     else if (e.what === 'outCold') { bursts.hoop(p, 2, '#ff8a7a', 0.5); bursts.spray(12, 'smoke', [p[0], 0.4, p[2]], 1.6, 1, { from: 0.2, to: 0.8, life: 0.8, drag: 3, color: '#b8a8a0', fade: 0.7 }); jolt(0.45 * close); }
     else if (e.what === 'awake' && shows.play('heal', p)) return;
