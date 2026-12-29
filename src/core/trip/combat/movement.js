@@ -30,7 +30,7 @@ export function createMovement(sim, mode, F, C) {
     if (!p.onGround && p.vel[1] < -1) { // down on somebody's head
       const f = F.foes.find((q) => touching(q, 0.35) && p.pos[1] < q.size + 0.15 && p.pos[1] > Math.min(q.size * 0.4, 0.6)); if (!f) return; const B = T.stomp;
       p.vel[1] = B.up; p.safe = Math.max(p.safe || 0, 0.25); p.dash = null; M.dashes = Math.min(D.count, M.dashes + 1); if (p.gift) p.gift.used = false;
-      for (const q of F.foes.slice()) if (q === f || (open(q) && flat(q.pos, p.pos) - q.radius < B.radius)) strike(q, B.power * (q === f ? 1 : 0.5) * (S.power || 1), { stun: B.stun, smash: true }); fill(X.stomp || 0); F.say('stomp', { id: f.id, pos: p.pos.slice(), item: S.id, radius: B.radius });
+      for (const q of F.foes.slice()) if (q === f || (open(q) && flat(q.pos, p.pos) - q.radius < B.radius)) strike(q, B.power * (q === f ? 1 : 0.5) * (S.power || 1), { stun: B.stun, smash: true }); fill(X.stomp || 0); C.spirit.gain('stomp'); F.say('stomp', { id: f.id, pos: p.pos.slice(), item: S.id, radius: B.radius });
     }
   }
 
@@ -47,7 +47,7 @@ export function createMovement(sim, mode, F, C) {
       const c = M.chain; M.chain = null; M.cool = how === 'closed' ? X.cool.closed : X.cool.open; let hits = 0;
       const list = F.foes.filter((f) => open(f) && !f.far && (ring ? within(ring, f.pos) || near(ring, f, X.edge, true) : near(c.points, f, X.edge)));
       if (how !== 'over') for (const f of list) { hits += 1; strike(f, (ring ? X.power + X.more * (list.length - 1) : X.snap) * (S.power || 1), { stun: ring ? X.stun : X.stun * 0.4, smash: false }); }
-      F.say('circuit', { how, ring: (ring || c.points).map((q) => q.slice()), closed: !!ring, hits, pos: middle(ring || c.points) }); F.say('alt', { on: false, item: S.id, id: X.id, quiet: true, pos: p.pos.slice() });
+      if (ring && hits) C.spirit.gain('loop', Math.min(3, hits)); F.say('circuit', { how, ring: (ring || c.points).map((q) => q.slice()), closed: !!ring, hits, pos: middle(ring || c.points) }); F.say('alt', { on: false, item: S.id, id: X.id, quiet: true, pos: p.pos.slice() });
     },
     step(dt) {
       M.cool = Math.max(0, M.cool - dt); const c = M.chain; if (!c) return; c.left -= dt; const last = c.points[c.points.length - 1], gap = flat(last, p.pos);
@@ -71,7 +71,7 @@ export function createMovement(sim, mode, F, C) {
   const phase = {
     start() { if (M.charge < X.needs) { F.say('altNot', { left: X.needs - M.charge }); return; } M.charge = 0; M.phase = { left: X.seconds, total: 0 }; M.tags.clear(); M.inside.clear(); F.say('alt', { on: true, item: S.id, id: X.id, pos: p.pos.slice() }); },
     end(paid = true) {
-      const total = M.phase.total, list = [...M.tags].filter(([f]) => !f.dead); M.phase = null; if (paid) list.forEach(([f, n], i) => F.after(0.1 + i * 0.06, () => { if (f.dead) return; strike(f, (n * X.own + total * X.all) * (S.power || 1), { stun: 0.6 }); F.say('tagBurst', { id: f.id, n, total, pos: [f.pos[0], f.size * 0.6, f.pos[2]] }); }));
+      const total = M.phase.total, list = [...M.tags].filter(([f]) => !f.dead); M.phase = null; if (paid && list.length) C.spirit.gain('tags', Math.min(3, total / 3)); if (paid) list.forEach(([f, n], i) => F.after(0.1 + i * 0.06, () => { if (f.dead) return; strike(f, (n * X.own + total * X.all) * (S.power || 1), { stun: 0.6 }); F.say('tagBurst', { id: f.id, n, total, pos: [f.pos[0], f.size * 0.6, f.pos[2]] }); }));
       M.tags = new Map(); p.safe = Math.max(p.safe || 0, 0.6); F.say('alt', { on: false, item: S.id, id: X.id, total, hits: list.length, pos: p.pos.slice() });
     },
     step(dt) {
@@ -87,6 +87,7 @@ export function createMovement(sim, mode, F, C) {
     meter: { get: () => (!C.path ? null : X.id === 'chain' ? { k: M.chain ? M.chain.left / X.seconds : 1 - M.cool / X.cool.closed, runs: !!M.chain, ready: !M.chain && M.cool <= 0, name: X.name } : { k: M.phase ? M.phase.left / X.seconds : M.charge / X.needs, runs: !!M.phase, ready: !M.phase && M.charge >= X.needs, name: M.phase ? `${X.name}, ${M.phase.total} tags` : X.name }) },
   });
   return Object.assign(M, {
+    busy: () => !!running(),
     leave() { if (M.phase) phase.end(false); if (M.chain) { M.chain = null; M.cool = X.cool.open; } M.wish = 0; M.kind = null; p.swift = null; p.through = false; },
     step(dt, input, now, first) {
       if (p.state !== 'active') { M.leave(); return input; }

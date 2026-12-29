@@ -1,5 +1,6 @@
-// Casting: coloured mana floats about. The main button draws in what is in front (out of a foe as well, a little at a
-// time), walking through it takes it too. Holding Shift opens the wheel of spells and slows the world; letting go
+// Casting: the player floats, and coloured mana floats about. Holding the main button draws in what is in front (out of a foe
+// as well, a little at a time), walking through it takes it too. What was caught circles the player; a short press
+// throws the one caught last, and each colour does something of its own. Holding Shift opens the wheel of spells and slows the world; letting go
 // casts the one that was picked, a short press the same one again. Which spells come along is chosen before going out.
 //   song   (horn) another spell soon after the last one is stronger, up to three times over
 //   toll   (bell) every third spell rings twice
@@ -14,7 +15,7 @@ export function spellsOf(db, staff, level, picked = null) {
 
 export function createCasting(sim, mode, F, C) {
   const p = sim.player, S = C.def, T = C.rule, B = sim.db.combat, A = () => mode.abilities, level = mode.kit.level || 1, list = spellsOf(sim.db, S.id, level, mode.kit.spells).map((id) => B.spell[id]);
-  const M = { spells: list, hold: S.hold[Math.min(level, S.hold.length) - 1], mana: { blue: 0, green: 0, white: 0, black: 0 }, motes: [], lights: [], works: [], wheel: null, last: 0, held: 0, cd: 0, cast: null, drawing: false, from: null, ward: null, song: 0, since: 99, before: null, count: 0, fresh: 0, drip: 0 };
+  const M = { spells: list, hold: S.hold[Math.min(level, S.hold.length) - 1], mana: { blue: 0, green: 0, white: 0, black: 0 }, motes: [], lights: [], works: [], wheel: null, last: 0, held: 0, press: 0, throwCd: 0, ring: [], cd: 0, cast: null, drawing: false, from: null, ward: null, song: 0, since: 99, before: null, count: 0, fresh: 0, drip: 0 };
   const near = (a, b) => flat(a, b), roll = (a, b) => sim.rng.range(a, b), power = () => T.base * A().mine() * (1 + M.song * (S.song?.more || 0));
   const foes = () => F.foes.filter((f) => open(f) && !f.far);
 
@@ -26,7 +27,8 @@ export function createCasting(sim, mode, F, C) {
   const room = (c) => M.mana[c] < M.hold;
   function stepMotes(dt) {
     const Q = T.motes, D = T.draw; let best = null;
-    if ((M.fresh -= dt) <= 0) { M.fresh = Q.every; if (M.motes.length < Q.around) { const a = roll(0, 6.28), r = roll(Q.from, Q.to), at = [p.pos[0] + Math.sin(a) * r, roll(0.7, 1.7), p.pos[2] + Math.cos(a) * r]; mote(at, bag[Math.floor(roll(0, bag.length))]); } }
+    const come = () => { const a = roll(0, 6.28), r = roll(Q.from, Q.to), at = [p.pos[0] + Math.sin(a) * r, roll(0.7, 1.7), p.pos[2] + Math.cos(a) * r]; mote(at, bag[Math.floor(roll(0, bag.length))]); };
+    if (!M.began) { M.began = true; for (let i = 0; i < Q.first; i++) come(); } if ((M.fresh -= dt) <= 0) { M.fresh = Q.every; if (M.motes.length < Q.around) come(); }
     for (const m of M.motes) {
       m.left -= dt; m.age += dt; const dx = p.pos[0] - m.pos[0], dz = p.pos[2] - m.pos[2], d = Math.hypot(dx, dz) || 1, pull = room(m.color) && (d < D.touch || (M.drawing && d < D.range && Math.abs(turnOf(Math.atan2(-dx, -dz) - p.yaw)) < D.arc));
       m.drawn = pull; const want = pull ? D.speed : 0; for (const [i, v] of [[0, (dx / d) * want], [2, (dz / d) * want]]) m.vel[i] += (v - m.vel[i]) * Math.min(1, dt * (pull ? 7 : 2)); const up = pull ? p.pos[1] + 1.1 : m.up; m.pos[1] += (up - m.pos[1]) * Math.min(1, dt * 5); m.pos[0] += m.vel[0] * dt; m.pos[2] += m.vel[2] * dt; if (pull) m.left = Math.max(m.left, 1);
@@ -42,11 +44,20 @@ export function createCasting(sim, mode, F, C) {
   /** The step (trip.js) puts its own there after this one was made, so it is laid on top the first time it is needed. */
   const felled = (f, who) => { felled.was?.(f, who); if (C.on) spill(f); };
 
+  // ---- Throwing what was caught ----------------------------------------------------------------------------
+  /** What circles the player, in the order it was caught: always as many of each colour as there is mana. */
+  function order() { const n = { ...M.mana }; M.ring = M.ring.filter((c) => n[c]-- > 0); for (const c of COLORS) for (; n[c] > 0; n[c]--) M.ring.push(c); }
+  function hurl() {
+    order(); const color = M.ring.pop(); if (!color) { F.say('hurlNot', {}); return; } M.mana[color] -= 1; M.throwCd = T.hurl.every; F.sinceAttack = 0; mode.sneak?.reveal();
+    const to = aim(T.hurl.range, T.hurl.wide), s = T.hurl.of[color], side = M.ring.length % 2 ? 1 : -1, y = p.yaw; M.lights.push({ id: sim.nextId++, s: { ...T.hurl, ...s, name: A().staff.strike.name, orb: color }, k: 1, f: to.f, at: to.at, pos: [p.pos[0] + Math.cos(y) * 0.5 * side, p.pos[1] + 1.8, p.pos[2] - Math.sin(y) * 0.5 * side], vel: [Math.sin(y) * 9 + Math.cos(y) * 3 * side, 2, Math.cos(y) * 9 - Math.sin(y) * 3 * side], t: 0 });
+    M.thrown = 0; F.say('hurled', { color, pos: p.pos.slice(), item: S.id });
+  }
+
   // ---- Spells ---------------------------------------------------------------------------------------------------
   const lacks = (s) => COLORS.filter((c) => (s.cost[c] || 0) > M.mana[c]);
   /** Where the look meets the ground, not farther than this, or somebody close to that line. */
-  function aim(range) {
-    let best = null; for (const f of foes()) { const d = near(f.pos, p.pos), off = Math.abs(turnOf(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw)) * d; if (d < range + 2 && off < 1.6 + f.radius && (d > 0.3) && Math.abs(turnOf(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw)) < 0.7 && (!best || off + d * 0.15 < best.k)) best = { f, k: off + d * 0.15 }; }
+  function aim(range, wide = 0) {
+    let best = null; for (const f of foes()) { const d = near(f.pos, p.pos), off = Math.abs(turnOf(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw)) * d; if (d < range + 2 && off < 1.6 + f.radius + d * wide && (d > 0.3) && Math.abs(turnOf(Math.atan2(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) - p.yaw)) < 0.7 && (!best || off + d * 0.15 < best.k)) best = { f, k: off + d * 0.15 }; }
     if (best) return { f: best.f, at: [best.f.pos[0], 0, best.f.pos[2]] };
     const E = C.eye, down = -Math.tan(p.pitch), d = Math.max(2.5, Math.min(range, down > 0.02 ? (E.height + p.pos[1]) / down : range)); return { f: null, at: [p.pos[0] + Math.sin(p.yaw) * d, 0, p.pos[2] + Math.cos(p.yaw) * d] };
   }
@@ -71,7 +82,7 @@ export function createCasting(sim, mode, F, C) {
   function begin(i) {
     const s = list[i]; if (!s) return false; M.last = i; const less = lacks(s); if (less.length) { F.say('spellNot', { id: s.id, less }); return false; }
     for (const c in s.cost) M.mana[c] -= s.cost[c]; M.cast = { s, t: 0, done: false }; M.cd = T.rest; F.sinceAttack = 0; mode.sneak?.reveal();
-    if (S.song && C.path) { M.song = M.since < S.song.seconds && M.before !== s.id ? Math.min(S.song.most, M.song + 1) : 0; } M.before = s.id; M.since = 0; M.count += 1; return true;
+    if (S.song && C.path) { M.song = M.since < S.song.seconds && M.before !== s.id ? Math.min(S.song.most, M.song + 1) : 0; } if (M.before !== s.id) C.spirit.gain('spell'); M.before = s.id; M.since = 0; M.count += 1; return true;
   }
   function go(s, again = false) { const to = aim(s.range || 8), yaw = to.f ? Math.atan2(to.at[0] - p.pos[0], to.at[2] - p.pos[2]) : p.yaw; F.say('spell', { id: s.id, kind: s.kind, pos: p.pos.slice(), at: to.at.slice(), yaw, radius: s.radius || 0, range: s.range || 0, seconds: s.seconds || 0, wait: s.wait || 0, item: S.id, again, song: M.song }); DO[s.kind](s, again ? T.again : 1, to.at, to.f); }
 
@@ -84,16 +95,16 @@ export function createCasting(sim, mode, F, C) {
     M.works = M.works.filter((w) => w.left > 0);
     for (const l of M.lights) {
       l.t += dt; if (l.f && (l.f.dead || l.f.under)) l.f = null; const to = l.f ? [l.f.pos[0], (l.f.hop || 0) + l.f.size * 0.6, l.f.pos[2]] : [l.at[0], 0.4, l.at[2]], d = [0, 1, 2].map((i) => to[i] - l.pos[i]), n = Math.hypot(...d) || 1, k = Math.min(1, dt * (2 + l.t * 12)); for (let i = 0; i < 3; i++) { l.vel[i] += ((d[i] / n) * l.s.speed - l.vel[i]) * k; l.pos[i] += l.vel[i] * dt; }
-      if (n < 0.35 + (l.f?.radius || 0) || l.t > 3) { l.done = true; F.say('lightLands', { pos: l.pos.slice(), hit: !!l.f }); if (l.f) strike(l.f, l.s, l.k); }
+      if (n < 0.35 + (l.f?.radius || 0) || l.t > 3) { l.done = true; F.say('lightLands', { pos: l.pos.slice(), hit: !!l.f, orb: l.s.orb || null }); if (l.f) { strike(l.f, l.s, l.k); if (l.s.mends) A().mend(l.s.mends, 'orb'); } }
     }
     M.lights = M.lights.filter((l) => !l.done);
   }
   Object.defineProperties(M, { pips: { get: () => (!C.path ? null : S.song ? { n: M.since < S.song.seconds ? M.song : 0, of: S.song.most } : { n: M.count % 3, of: 3, next: M.count % 3 }) }, slow: { get: () => (M.wheel ? T.slow : 1) } });
   return Object.assign(M, {
-    lacks,
+    lacks, busy: () => !!M.wheel || !!M.cast || M.works.length > 0,
     /** Pick a spell on the open wheel by its number. */
     choose(i) { if (M.wheel && list[i]) M.wheel.pick = i; return !!M.wheel; },
-    leave() { M.wheel = null; M.held = 0; M.drawing = false; M.from = null; M.cast = null; M.works = []; M.lights = []; M.motes = []; M.ward = null; M.song = 0; p.swift = null; },
+    leave() { M.wheel = null; M.held = 0; M.drawing = false; M.from = null; M.cast = null; M.works = []; M.lights = []; M.motes = []; M.ward = null; M.song = 0; M.press = 0; M.began = false; p.swift = null; p.drift = null; },
     step(dt, input, now, first) {
       if (F.onFelled !== felled) { felled.was = F.onFelled; F.onFelled = felled; }
       if (p.state !== 'active') { M.leave(); return input; } const able = !(p.rt.stun > 0); M.cd = Math.max(0, M.cd - dt); M.since += dt; if (M.since > (S.song?.seconds || 0)) M.song = 0;
@@ -101,11 +112,13 @@ export function createCasting(sim, mode, F, C) {
       if (now.alt && (first.alt || M.held > 0)) { M.held += dt; if (M.held > T.open && !M.wheel) { M.wheel = { pick: -1 }; F.say('wheel', { on: true }); } if (M.wheel && input.pick) { const { x, y } = input.pick; if (Math.hypot(x, y) > 24) { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; M.wheel.pick = Math.round((a / (Math.PI * 2)) * list.length) % list.length; } } }
       else if (M.held > 0) { const i = M.wheel ? M.wheel.pick : M.last; M.held = 0; if (M.wheel) { M.wheel = null; F.say('wheel', { on: false }); } if (i >= 0 && able && M.cd <= 0 && !M.cast) begin(i); }
       if (M.cast) { M.cast.t += dt; if (!M.cast.done && M.cast.t >= T.cast) { const s = M.cast.s; M.cast.done = true; go(s); if (S.toll && C.path && M.count % 3 === 0) { F.say('toll', { pos: p.pos.slice() }); F.after(S.toll.wait, () => { if (C.on && p.state === 'active') go(s, true); }); } } if (M.cast.t > T.cast + 0.25) M.cast = null; }
-      M.drawing = now.strike && able && !M.wheel && !M.cast; stepMotes(dt); stepWorks(dt); if (M.ward && ((M.ward.left -= dt) <= 0 || M.ward.soak <= 0)) { F.say('wardEnds', { pos: p.pos.slice() }); M.ward = null; }
-      p.swift = M.drawing ? T.pace.draw : 1; return { ...input, sprint: false, dodge: now.guard };
+      // The main button: held, it draws in; a short press throws.
+      M.thrown = (M.thrown ?? 9) + dt; M.throwCd = Math.max(0, M.throwCd - dt); if (now.strike && (first.strike || M.press > 0)) M.press += dt; else { if (M.press > 0 && M.press <= T.hurl.tap && able && !M.wheel && M.throwCd <= 0) hurl(); M.press = 0; }
+      M.drawing = now.strike && M.press > T.hurl.tap && able && !M.wheel && !M.cast; order(); stepMotes(dt); stepWorks(dt); if (M.ward && ((M.ward.left -= dt) <= 0 || M.ward.soak <= 0)) { F.say('wardEnds', { pos: p.pos.slice() }); M.ward = null; }
+      p.swift = M.drawing ? T.pace.draw : T.pace.free; p.drift = T.float; return { ...input, sprint: false, dodge: now.guard };
     },
     /** The ward takes what it can. */
     harm(n) { if (!M.ward) return n; const took = Math.min(n, M.ward.soak); M.ward.soak -= took; F.say('warded', { pos: p.pos.slice() }); return n - took; },
-    pose: () => ({ cast: M.cast ? { k: Math.min(1, M.cast.t / T.cast), after: Math.max(0, M.cast.t - T.cast) } : null, draws: M.drawing }),
+    pose: () => ({ cast: M.cast ? { k: Math.min(1, M.cast.t / T.cast), after: Math.max(0, M.cast.t - T.cast) } : null, draws: M.drawing, floats: true, hurls: M.thrown < 0.25 ? M.thrown / 0.25 : null }),
   });
 }

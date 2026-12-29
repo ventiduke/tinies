@@ -9,7 +9,7 @@ import { SPELL_ICON, costOf } from './combatHud.js';
 import { keysOf } from '../core/trip/combat/combat.js';
 
 const KEEP = 'tinies.training';
-const FLAGS = [['immune', 'shield', 'Nothing hurts you', 'Hits, fire and poison do no harm'], ['respawn', 'heal', 'Up again after a fall', 'On your feet at once, and the fight goes on'], ['again', 'multiply', 'They come again', 'A new round once all of them are gone'], ['still', 'stun', 'They stand still', 'To try things out in peace'], ['friend', 'paw', 'A friend comes along', 'The first of those who go with you']];
+const FLAGS = [['immune', 'shield', 'Nothing hurts you', 'Hits, fire and poison do no harm'], ['respawn', 'heal', 'Up again after a fall', 'On your feet at once, and the fight goes on'], ['again', 'multiply', 'They come again', 'A new round once all of them are gone'], ['still', 'stun', 'They stand still', 'To try things out in peace'], ['free', 'smash', 'Combat mode is always ready', 'It need not be earned, and it does not run out'], ['friend', 'paw', 'A friend comes along', 'The first of those who go with you']];
 
 export function createTrainView(root, { db, pictures, picture, ready = () => true, onStart, onHome, onRobot }) {
   const R = db.combat.training, over = h('div', 'over'); over.id = 'training'; over.hidden = true; root.append(over); let set, running = false, fell = null, changed = false;

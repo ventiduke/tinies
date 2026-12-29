@@ -160,7 +160,7 @@ export function startTrip(sim, kit) {
     sneak: () => p.state === 'active' && p.onGround && !drone.flying && sneak.toggle(),
     attack: () => !combat.on && !combat.turning && abilities.attack(),
     /** Into combat mode or out of it. */
-    combat: () => combat.toggle(),
+    combat: () => combat.ask(),
     gather() {
       const near = mode.near(); if (!near) return null;
       if (near.creature) {

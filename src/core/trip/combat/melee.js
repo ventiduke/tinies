@@ -36,7 +36,7 @@ export function createMelee(sim, mode, F, C) {
       const hit = { from: p.pos, status: it.status || null, gain: (it.gain || 0) * Math.min(1, def.power), smash: !!def.smash, knock: def.knock || 0, harvest: it.harvest || 1, who: it.name };
       b.met.add(f); n += 1; F.hurtFoe(f, much, hit); F.onStruck?.(f, it, hit); if (def.stun && !f.def.big && !f.dead) f.stun = Math.max(f.stun, def.stun);
     }
-    b.hits += n;
+    b.hits += n; if (n && b.heavy && !b.paid) { b.paid = true; C.spirit.gain('heavy', Math.min(3, n)); }
     if (n || !def.through) F.say('blowLands', { id: def.id, how: b.how, heavy: b.heavy, hits: n, yaw: b.yaw, item: S.id, range: reach, arc: def.arc, pos: p.pos.slice() });
     if (def.heal && n && !b.healed) { b.healed = true; A().mend(p.rt.maxHp * def.heal * Math.min(3, n), 'blow'); for (const u of F.units) if (!u.dead) { u.hp = Math.min(u.max, u.hp + u.max * def.friends); F.say('mended', { pos: [u.pos[0], u.size, u.pos[2]] }); } }
     return n;
@@ -60,6 +60,7 @@ export function createMelee(sim, mode, F, C) {
 
   Object.defineProperties(M, { pips: { get: () => ({ n: M.blow ? M.blow.n + 1 : M.count, of: 3, next: M.open > 0 ? 2 : M.blow ? M.blow.n + 1 : M.count, big: true }) } });
   return Object.assign(M, {
+    busy: () => !!M.blow,
     leave() { M.blow = null; M.count = 0; M.left = M.wish = M.open = 0; M.guard.up = false; p.through = false; },
     step(dt, input, now, first) {
       if (p.state !== 'active') { M.leave(); return input; }
@@ -78,7 +79,7 @@ export function createMelee(sim, mode, F, C) {
       const g = M.guard; if (!g.up || !from || p.safe > 0) return amount;
       if (Math.abs(turnOf(Math.atan2(from[0] - p.pos[0], from[2] - p.pos[2]) - g.yaw)) > G.arc) return amount;
       p.safe = Math.max(p.safe || 0, 0.05); g.calm = 0;
-      if (g.t <= G.perfect) { g.left = Math.min(G.most, g.left + G.back); M.open = G.open; if (foe && !foe.dead) { if (foe.def.big) F.shake(foe, G.shake); else if (!foe.def.still) { foe.stun = Math.max(foe.stun, G.stun); } } F.say('guarded', { perfect: true, pos: p.pos.slice(), yaw: g.yaw, id: foe?.id }); return 0; }
+      if (g.t <= G.perfect) { g.left = Math.min(G.most, g.left + G.back); M.open = G.open; if (foe && !foe.dead) { if (foe.def.big) F.shake(foe, G.shake); else if (!foe.def.still) { foe.stun = Math.max(foe.stun, G.stun); } } C.spirit.gain('perfect'); F.say('guarded', { perfect: true, pos: p.pos.slice(), yaw: g.yaw, id: foe?.id }); return 0; }
       g.left -= amount; if (g.left > 0) { F.say('guarded', { perfect: false, pos: p.pos.slice(), yaw: g.yaw }); return 0; }
       const rest = Math.min(amount, -g.left); g.left = 0; g.up = false; g.broken = G.broken; p.safe = 0; p.rt.stun = Math.max(p.rt.stun, G.daze); F.say('guardBroken', { pos: p.pos.slice() }); return rest;
     },

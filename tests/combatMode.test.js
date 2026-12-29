@@ -70,6 +70,25 @@ test('at level 1 a staff has no path yet: Shift does nothing where it belongs to
   const w = ground({ staff: 'horn', level: 1, spells: ['wave', 'frost'] }); for (const id of ['wave', 'frost']) { full(w); cast(w, id, 0.6); } assert.equal(w.C.way.song, 0, 'no song without the path');
 });
 
+// ---- Spirit: combat mode is earned, and it runs out ------------------------------------------------------
+const SP = db.combat.spirit;
+test('spirit: B needs a full one; fighting the plain way fills it, standing about does not', () => {
+  const w = ground({ immune: true }, { on: false }); assert.equal(w.C.spirit.k, SP.training); w.mode.act.combat(); assert.ok(!w.C.on); assert.equal(w.sim.drainEvents().filter((e) => e.what === 'combatNot').length, 1); w.run(3); assert.equal(w.C.spirit.k, SP.training);
+  const f = w.foe('dummy', 1.6); let t = 0; for (; t < 90 && !w.C.spirit.ready; t += STEP) { if (f.hp < f.max / 2) f.hp = f.max; w.mode.act.attack(); w.run(STEP); } assert.ok(t > SP.need * (1 - SP.training) / SP.pace - 1 && t < SP.need, `${t}`); assert.equal(w.said('spiritFull').length, 1); w.mode.act.combat(); assert.ok(w.C.on);
+});
+test('spirit: healing and what the staff can do fill it too, burning by itself does not', () => {
+  const w = ground({ staff: 'horn' }, { on: false }), f = w.foe('dummy', 9), k = () => w.C.spirit.k; let was = k(); w.F.hurtFoe(f, 50, { quiet: true, who: w.mode.abilities.staff.strike.name }); w.run(0.1); assert.equal(k(), was);
+  w.p.rt.hp = 20; w.run(0.1); was = k(); w.mode.abilities.mend(40); w.run(0.1); assert.ok(k() > was, 'healing'); was = k(); w.run(2); w.p.rt.hp = w.p.rt.maxHp; w.run(0.5); was = k(); assert.ok(w.F.orders.some((o) => o.id === 'wash')); w.F.command('wash'); w.run(1); assert.ok(k() > was, 'an ability');
+});
+test('spirit: it runs out by itself, what Shift began may end first, and leaving early keeps a part', () => {
+  const w = ground({ staff: 'veil' }), all = SP.seconds.movement; assert.equal(w.C.spirit.k > 0.99, true); w.run(all - 1); assert.ok(w.C.on); assert.equal(w.said('spiritLow').length, 1); w.C.way.charge = 100; w.tap('alt'); w.run(3); assert.ok(w.C.on && w.C.way.phase, 'the phase goes on'); w.run(4); assert.ok(!w.C.on); assert.equal(w.said('combat').at(-1).spent, true); assert.equal(w.C.spirit.k, 0); w.run(db.combat.turn.spent + 0.1); assert.equal(w.C.turning, null);
+  const v = ground({ staff: 'oak' }); v.run(SP.seconds.melee / 2); v.mode.act.combat(); assert.ok(!v.C.on); assert.ok(Math.abs(v.C.spirit.k - 0.5 * SP.keep) < 0.03, `${v.C.spirit.k}`);
+});
+test('spirit: fighting well gives time back, but never without end', () => {
+  const w = ground({ staff: 'oak' }), S = w.C.spirit; w.run(8); const was = S.left; for (let i = 0; i < 3; i++) { const f = w.foe('shard', 3); w.F.hurtFoe(f, 9999, { who: 'x' }); } assert.ok(S.left > was + 1); for (let i = 0; i < 500; i++) { S.k = 0.3; S.gain('large', 3); } assert.ok(S.given <= S.seconds * SP.most + 1e-6);
+  const free = ground({ staff: 'oak', free: true }, { on: false }); free.mode.act.combat(); free.run(60); assert.ok(free.C.on, 'the rule of the training ground');
+});
+
 // ---- Melee -------------------------------------------------------------------------------------------
 test('melee: three clicks are two blows and a heavy one, and holding the button is only one', () => {
   for (const staff of ['oak', 'sickle']) {
@@ -121,6 +140,10 @@ test('ranged: every kind of foe has a weak spot that can be hit, some only from 
 
 test('ranged: a short pull is a weak shot', () => {
   const pull = (s) => { const w = ground({ staff: 'sling' }), f = w.foe('dummy', 7, 0.5); w.run(0.1); lookAt(w, [f.pos[0], w.C.way.spotOf(f).at[1] - 0.9, f.pos[2]]); w.run(STEP); const hp = f.hp; shoot(w, s); return hp - f.hp; }; const weak = pull(0.05), full = pull(0.8); assert.ok(weak > 0 && full > weak * 2.5, `${weak} ${full}`);
+});
+
+test('ranged: the slow bow says once when it is fully drawn, and the look comes closer', () => {
+  const w = ground({ staff: 'sling' }), fov = w.C.eye.fov; assert.equal(w.C.way.drawn, 0); w.run(0.3, { strike: true }); assert.ok(w.C.way.drawn > 0.3 && w.C.way.drawn < 1); assert.equal(w.said('drawnFull').length, 0); w.run(1.2, { strike: true }); assert.equal(w.said('drawnFull').length, 1); assert.ok(w.C.eye.fov < fov - 5); w.run(0.1); assert.equal(w.C.way.arrows[0]?.look, 'full'); assert.equal(w.C.eye.fov, fov); assert.equal(ground({ staff: 'torch' }).C.way.drawn, null);
 });
 
 test('ranged: charged, Shift is the sharp eye of the sling: a few shots through everybody', () => {
@@ -188,6 +211,15 @@ test('casting: it can be drawn out of a foe, and who falls lets go of some', () 
 test('casting: holding Shift opens the wheel, letting go casts the picked one, and it costs what it says', () => {
   const w = ground({ staff: 'horn' }), M = w.C.way, i = 3; full(w); w.run(0.4, { alt: true, pick: { x: Math.sin((i / M.spells.length) * 6.283) * 60, y: -Math.cos((i / M.spells.length) * 6.283) * 60 } }); assert.ok(M.wheel && M.slow < 0.5); assert.equal(M.wheel.pick, i); w.run(0.5); assert.ok(!M.wheel); assert.equal(w.said('spell')[0].id, M.spells[i].id); for (const c in M.spells[i].cost) assert.equal(M.mana[c], M.hold - M.spells[i].cost[c]);
   for (const c in M.mana) M.mana[c] = 0; w.tap('alt', {}, 0.5); assert.equal(w.said('spell').length, 1); assert.equal(w.said('spellNot').length, 1);
+});
+
+test('casting: a short press throws what was caught last, and each colour does its own', () => {
+  const w = ground({ staff: 'horn', still: true, who: {} }), M = w.C.way; w.tap('strike', {}, 0.2); assert.equal(w.said('hurlNot').length, 1);
+  for (const [c, check] of [['blue', (f) => f.status.wet], ['green', (f) => f.status.toxic], ['white', () => true], ['black', (f) => f.stun > 0]]) { const f = w.foe('wolf', 6); f.hp = f.max = 900; M.motes.length = 0; for (const q in M.mana) M.mana[q] = 0; M.mana[c] = 2; w.run(STEP); assert.deepEqual(M.ring, [c, c]); w.tap('strike', {}, 0.45); assert.ok(f.hp < f.max && check(f), c); assert.equal(M.mana[c] <= 2, true); assert.equal(w.said('hurled').at(-1).color, c); f.dead = true; w.run(0.1); }
+  const n = w.said('hurled').length; full(w); w.run(1, { strike: true }); w.run(0.2); assert.equal(w.said('hurled').length, n, 'held down it draws in, and throws nothing');
+});
+test('casting: the player floats: a jump that is held hangs in the air, and afterwards everything is as before', () => {
+  const air = (staff) => { const w = ground({ staff }); let t = 0; w.run(0.1, { jump: true }); while (!w.p.onGround && t < 9) { w.run(STEP, { jump: true }); t += STEP; } return [t, w]; }; const [t, w] = air('horn'), [plain] = air('oak'); assert.ok(t > plain * 1.4, `${t} ${plain}`); w.C.toggle(false, true); assert.equal(w.p.drift, null);
 });
 
 test('casting: every spell of every book does what it is for', () => {
