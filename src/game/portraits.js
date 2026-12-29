@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { createMotion } from './creatures/motion.js';
 import { seeded } from './scenery/kit.js';
-import { createPlayer } from './player.js';
+import { createPlayer } from './players/index.js';
+import { readLook } from './players/look.js';
 import { matt } from './scenery/kit.js';
 import { shapeOf, itemShape } from './modes/shapes.js';
 import { treasureShape } from './trip/treasureShapes.js';
@@ -83,6 +84,7 @@ export function createPortraits(renderer, db, bodiesOf, materials, wearForm = nu
     }
     return made.get(key);
   }
+  const still = (look) => { const one = createPlayer(look); for (let i = 0; i < 40; i++) one.pose({ time: i / 60 + 0.5, dt: 1 / 60, vel: [0, 0, 0], up: 0, yaw: 0, charge: null, load: 0.45, upset: 0, hurt: 9 }); return one; };
   const single = (object, turn = 0) => { const g = new THREE.Group(); object.rotation.y = turn; g.add(object); return g; };
   return {
     creature: (speciesId, color, form = null) => kept(`${speciesId} ${color} ${form || ''}`, () => creature(speciesId, color, form)),
@@ -97,6 +99,8 @@ export function createPortraits(renderer, db, bodiesOf, materials, wearForm = nu
     /** A treasure (data/treasures.json). */
     treasure: (id) => kept(`treasure ${id}`, () => shoot(single(new THREE.Mesh(treasureShape(id), matt()), 0.35), 0.3, 1.02)),
     /** The player lying flat, for the walk home after a fall. */
-    fallen: () => kept('player', () => { const { view, pose } = createPlayer(), g = single(view); pose({ time: 0, dt: 0.016, vel: [0, 0, 0], up: 0, yaw: 0, charge: null, load: 0, upset: 0, hurt: 9 }); view.traverse((o) => { if (o.isBone && o.name === 'sack') o.scale.setScalar(0.001); }); view.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ'); return shoot(g, 0.12, 1.65); }),
+    fallen: () => { const look = readLook(); return kept(`fallen ${Object.values(look)}`, () => { const one = still(look), g = single(one.view); if (one.joints.sack) one.joints.sack.scale.setScalar(0.001); one.view.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ'); const url = shoot(g, 0.12, 1.65); one.dispose(); return url; }); },
+    /** One of the player's robots in its colours, for choosing. */
+    robot: (look) => kept(`robot ${look.body} ${look.main} ${look.second}`, () => { const one = still(look), g = single(one.view, 0.5), url = shoot(g, 0.2, look.body === 'tracks' ? 1.16 : 1.03, []); one.dispose(); return url; }),
   };
 }

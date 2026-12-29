@@ -15,12 +15,13 @@ import { landscape } from './landscape.js';
 import { createMapView } from './mapView.js';
 import { createMountainView } from './mountainView.js';
 import { createBrewView } from './brewView.js';
+import { createRobotView } from './robotView.js';
 import * as M from '../core/trip/mountain.js';
 import { takes } from '../core/trip/treasures.js';
 
 const PATH = { grow: ['grow', 'Grows bigger with every level'], split: ['multiply', 'One more of them with every level'] };
 
-/** @param ctx { db, pictures, getCamp(), getJournal(), onChange(), onGo(time), onJournal(), onReset(), onGiveUp(), onBuilt(at, size), onCarry(kind), getTrip(), getPlayer(), onFlag(at) } */
+/** @param ctx { db, pictures, getCamp(), getJournal(), onChange(), onGo(time), onJournal(), onReset(), onGiveUp(), onBuilt(at, size), onCarry(kind), robot (robotView.js), getTrip(), getPlayer(), onFlag(at) } */
 export function createCampView(parent, ctx) {
   const { db, pictures } = ctx, T = db.trip;
   const root = h('div', 'over'), welcome = h('div', 'welcome');
@@ -31,7 +32,7 @@ export function createCampView(parent, ctx) {
   const close = () => { if (root.hidden) return; root.hidden = true; current = null; ctx.onClose?.(); };
   /** Leave a panel: to the one that sent the player here (what to do next), or out. */
   const back = () => { if (!current?.from) { close(); return; } current = { kind: current.from }; erase = false; spot = null; render(); };
-  const go = (kind, id = null) => { const from = ['result', 'cottage', ...(kind === 'treasures' || kind === 'starts' ? ['gate'] : [])].includes(current?.kind) ? current.kind : null; current = { kind, any: true, from }; spot = null; if (id != null) picked = id; render(); };
+  const go = (kind, id = null) => { const from = ['result', 'cottage', ...(kind === 'robot' ? ['pause'] : []), ...(kind === 'treasures' || kind === 'starts' ? ['gate'] : [])].includes(current?.kind) ? current.kind : null; current = { kind, any: true, from }; spot = null; if (id != null) picked = id; render(); };
   const sheet = (title, sub, cls, more = {}) => panel(title, sub, back, cls, { out: current?.from ? 'Back' : 'Close', ...more });
   /** Say something for a moment at the bottom of the panel: good news in green, a no in red. */
   const tell = (text, good = true) => { message = text; glad = good; };
@@ -255,6 +256,8 @@ export function createCampView(parent, ctx) {
   }
   const nextList = (list) => h('div', 'todo', list.map((x, i) => button([h('span', 'head-mark', icon(x.mark)), h('span', 'todo-words', h('b', '', x.name), h('span', '', x.what), x.needs ? cost(x.needs) : null), icon('arrow')], () => go(x.kind, x.id), `${x.needs ? 'goal' : ''} ${!i && !x.needs ? 'first' : ''}`.trim(), { todo: x.kind, n: i })));
 
+  const robot = createRobotView({ pictures, robot: ctx.robot, sheet: (...a) => sheet(...a), render: () => render(), showing: () => !root.hidden && current?.kind === 'robot' }), robotButton = (cls = '') => button([icon('robot'), 'Your robot'], () => go('robot'), cls, { torobot: '' });
+
   // ---- The cottage -----------------------------------------------------------------------------------------
   const haul = (r) => [...(r.treasures || []).map((id) => tile('mini gold', gem(id), X.treasure[id].name, X.treasure[id].does, h('span', 'tile-count', 'Treasure'))), ...(r.newcomers || []).map((n) => { const t = tile('mini', face(n.species), db.species[n.species].name, n.first ? (n.guest ? 'Holding pen' : null) : `Left ${T.thanks.heartstone} heartstones`, n.first ? h('span', 'tile-count', 'New') : null); return t; }), ...Object.entries(r.bag.things).map(([id, n]) => tile('mini stuff', materialPicture(pictures, id), db.materials[id].name, null, h('span', 'tile-count', `×${n}`)))].map(still);
   /** A tile that only shows something. */
@@ -271,7 +274,7 @@ export function createCampView(parent, ctx) {
     const facts = h('dl', 'facts home-facts', [['paw', 'Kinds found', `${kinds} of ${T.friends.length}`], T.evolution ? ['stones', 'Evolutions', learnt.length ? `${learnt.length}${Math.max(...learnt) ? `, up to ${db.mountain.floors[Math.max(...learnt)].name.toLowerCase()}` : ''}` : 'None yet'] : ['hammer', 'Best staff', (([id, n]) => `${db.modes.item[id].name}, level ${n}`)(Object.entries(c.staffs).sort((p, q) => q[1] - p[1] || (q[0] === c.staff) - (p[0] === c.staff))[0])], ['book', 'Reactions seen', `${known} of ${db.reactions.length}`], ['treasure', 'Treasures', `${c.treasures.length} of ${X.treasures.length}`], ['burning', 'Hearth', `${c.hearth} of ${T.hearth.length}`], ['gate', 'Trips', String(c.trips)]].map(([mark, k, v]) => h('div', '', h('dt', '', icon(mark), k), h('dd', '', v))));
     const reset = erase ? h('div', 'row ask', h('span', '', 'Erase every creature, the stores and the journal?'), button('Erase everything', () => { erase = false; last = null; ctx.onReset(); }, 'danger', { erase: '' }), button('Keep it', () => { erase = false; render(); }, '', { keep: '' })) : button('Start over', () => { erase = true; render(); }, 'quiet', { over: '' });
     const list = nexts().slice(0, 4);
-    s.body.classList.add('two', 'even'); s.body.append(h('div', 'side', h('h4', '', 'What next'), nextList(list), h('div', 'row side-foot', button([icon('gate'), c.trips ? 'Set out again' : 'Set out'], () => go('gate'), 'main', { togate: '' }), journal)), h('div', 'side', h('h4', '', 'So far'), facts, ...report(), h('div', 'side-foot', reset)));
+    s.body.classList.add('two', 'even'); s.body.append(h('div', 'side', h('h4', '', 'What next'), nextList(list), h('div', 'row side-foot', button([icon('gate'), c.trips ? 'Set out again' : 'Set out'], () => go('gate'), 'main', { togate: '' }), journal, robotButton())), h('div', 'side', h('h4', '', 'So far'), facts, ...report(), h('div', 'side-foot', reset)));
     return s.el;
   }
 
@@ -296,7 +299,7 @@ export function createCampView(parent, ctx) {
   }
   function pause() {
     const s = sheet('Out in the wild', 'The world waits until you go on.', 'pause', { mark: 'land' }), keys = [['Click or F', 'strike what is near, or what you look at'], ['Q', 'hold to aim, let go to throw what is chosen in the sack'], ['Wheel', 'choose in the sack'], ['1', 'To me: it comes back to you'], ['2', 'Get it: it goes for what you look at'], ['3', 'Your turn: it does its special thing'], ['4 and 5', 'what your staff can do'], ['Right button', 'hold it to choose from all of these'], ['C', 'sneak: they notice you much later, most of all from behind'], ['T', 'let a friend change, when it can'], ['E', 'pick up, free a creature, wake the ring'], ['Food', 'heals first, then counts towards a level'], ['Y', 'mix finds from the sack into something stronger'], ['X', 'drop what is chosen, or let it out'], ['R', 'send up the drone, or call it back'], ['Space', 'jump'], ['V', 'the move of your staff. Or Space again in the air'], ['Shift', 'dodge, and hold to sprint'], ['Z', 'keep a foe in view, or let it go. Or the middle mouse button'], ['Tab', 'map'], ['J', 'journal']];
-    const ask = erase ? h('div', 'row ask', h('span', '', 'Give up? The sack is lost, as in a fall.'), button('Give up', () => { erase = false; close(); ctx.onGiveUp(); }, 'danger', { giveup: '' }), button('Stay', () => { erase = false; render(); }, '', { stay: '' })) : h('div', 'row', button('Go on', close, 'main', { goon: '' }), button('Give up', () => { erase = true; render(); }, 'quiet', { giveup: '' }));
+    const ask = erase ? h('div', 'row ask', h('span', '', 'Give up? The sack is lost, as in a fall.'), button('Give up', () => { erase = false; close(); ctx.onGiveUp(); }, 'danger', { giveup: '' }), button('Stay', () => { erase = false; render(); }, '', { stay: '' })) : h('div', 'row', button('Go on', close, 'main', { goon: '' }), button('Give up', () => { erase = true; render(); }, 'quiet', { giveup: '' }), robotButton('quiet'));
     const L = ctx.look(), slide = h('input'); Object.assign(slide, { type: 'range', min: 0.4, max: 2.4, step: 0.1, value: L.speed }); slide.setAttribute('aria-label', 'How fast the camera turns'); slide.addEventListener('input', () => ctx.look({ speed: Number(slide.value) }));
     const flip = button(L.invert ? 'Up is down: on' : 'Up is down: off', () => { ctx.look({ invert: !L.invert }); render(); }, 'quiet', { invert: '' });
     s.body.append(h('div', 'keys all', keys.map(([k, what]) => h('div', '', h('kbd', '', k), h('span', '', what)))), soundRow(ctx.sound, ctx.onSound), ask); if (!erase) ask.append(h('div', 'row look-row turns', h('span', '', 'Camera speed'), slide, flip));
@@ -315,7 +318,7 @@ export function createCampView(parent, ctx) {
   const brews = createBrewView({ db, pictures, camp, changed, render: () => render(), sheet, stores, buy, tell, trip: ctx.getTrip, close });
   const { mix } = brews, research = () => brews.research(spot ? button('Change this lot', () => { current = { kind: 'lot' }; render(); }, 'quiet', { lot: '' }) : null);
 
-  const PANELS = { mix, research, pack, choose, map, land, lot, gate, starts, treasures, stables, stones, bench, hearth, cottage, result, pause };
+  const PANELS = { robot, mix, research, pack, choose, map, land, lot, gate, starts, treasures, stables, stones, bench, hearth, cottage, result, pause };
   function render() {
     if (!current) return;
     const el = PANELS[current.kind](); if (!el) { close(); return; }
@@ -326,7 +329,7 @@ export function createCampView(parent, ctx) {
   return {
     get open() { return !root.hidden; },
     get kind() { return current?.kind ?? null; },
-    /** Open a panel: gate, stables (with an animal), stones, bench, hearth, cottage, pause, or land and lot with where it is. */
+    /** Open a panel: gate, stables (with an animal), stones, bench, hearth, cottage, robot, pause, or land and lot with where it is. */
     show(kind, animal = null) { current = { kind }; if (kind === 'map') paper.fresh(); brews.forget(); if (kind === 'land' || kind === 'lot' || kind === 'map' || kind === 'research') spot = animal; else if (animal != null) picked = animal; erase = false; welcome.hidden = true; root.hidden = false; render(); },
     hide: close, render, canChoose: () => evo.canChoose(),
     result(summary) { last = summary; this.show('result'); },

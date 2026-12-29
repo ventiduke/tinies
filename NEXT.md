@@ -16,6 +16,12 @@ request of its own. Numbers are starting points. When a step is done, tick it he
 
 **At the same time?** 2, 5 and 6 go beside anything. 1 and 3 both change trips, and 3 and 4 both change the land: one after the other.
 
+## 14. Three robots and their colours (2026-12-28)
+
+From the designer: two more robots to play, after pictures of their own, and highlight colours to choose from for all of them. **Done:** on tracks and on a wheel, made in
+Blender (`ASSETS.md`, "Another robot for the player"), nine colours in two places, chosen at the cottage or in the pause. Looks only. B194 to B197.
+**Open:** the designer looks at them out there. Are they easy to find at night in every colour? Should a robot also play differently one day? *Not planned*
+
 ## 13. Recipes, and a fight that is more than clicking (2026-12-29)
 
 From the designer: what we collect should mix into something stronger, and be found as recipes. Then the player's own attack: four types of staff, each with a

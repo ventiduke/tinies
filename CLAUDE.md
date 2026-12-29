@@ -12,7 +12,7 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 - `node tools/balance.js`: the usual scripted trips, about half a minute, with what each is meant to be.
 - `node tools/page.js [OUTDIR]`: plays through the real page and reports what broke. After any change to menus, controls or saving.
 - `npm run serve`: http://localhost:8080
-- `node tools/shots.js OUTDIR [only=home,day,night,fight,effects,player,creatures]`: the fixed
+- `node tools/shots.js OUTDIR [only=home,day,night,fight,effects,player,robots,creatures]`: the fixed
   pictures, always from the same places. `node tools/shots.js OUTDIR perf`: frame time and draw
   calls; `cost` counts draw calls and triangles without a graphics card; `against=DIR` makes before-and-after sheets. These and `page.js` need `playwright-core` outside the repo: `tools/browser.js` says how.
 - `node tools/nature.js OUTDIR`: pictures of the nature library, and a check of every place. `OUTDIR effects`: every group of effects.
@@ -31,7 +31,8 @@ serves `main` at https://ventiduke.github.io/tinies/, so **a merge is a release*
 | `src/game/nature/`, `assets/nature/`, `nature.html` | **The nature library**: 277 trees, plants, rocks, ruins, homes, village things, relics, lairs and sky pieces, weather, water, seventeen places. The big wild is made of it. `NATURE.md` says how to use it. Shapes: `art/blender/nature/`, built with `tools/art/nature.js` |
 | `src/game/beasts/`, `assets/beasts/`, `creatures.html` | **38 more creatures, monsters and machines** that walk, fight, sleep and cheer by themselves. Ten are foes on trips. `CREATURES.md` says how to use one or put it in |
 | `src/game/fx/`, `effects.html` | **128 more effects**: hits, fire, water, storm, earth, light, dark, machines, finds. `trip/shows.js` plays some of them on trips. `EFFECTS.md` says how to play one or make one |
-| `src/game/creatures/`, `player.js`, `cape.js` | Bodies made in code, and how everything moves. The player is a robot on one ball |
+| `src/game/creatures/`, `player.js`, `cape.js` | Bodies made in code, and how everything moves |
+| `src/game/players/`, `assets/players/`, `src/ui/robotView.js` | **The player's three robots** (ball, tracks, wheel) and their two highlight colours: `look.js` what there is, `motion.js` how they move, `hue.js` and `paint.js` the colours. The ball is `player.js`, the others are made in Blender (`art/blender/nature/players.py`). `ASSETS.md` says how to make another |
 | `src/game/effects/` | Realistic effects: `sprites.js` fire, smoke, bolts, drops; `pieces.js` ice, honey, rubble; `marks.js` the ground; `air.js` shared noise and light; then `statuses.js`, `bursts.js` (reactions, hits), `zones.js`, `floor.js` (rings) |
 | `src/game/sound/`, `src/ui/soundView.js`, `sounds.html` | **Sound**, all of it made in code: `recipes.js` what each is made of and how loud it is, `cues.js` what makes which, `engine.js` how it is played. `sounds.html` plays every one, before and now. `SOUND.md` says how to add one |
 | `src/game/models.js` | Loads the models listed in `data/models.json` |
@@ -92,7 +93,7 @@ Read `NATURE.md` before making scenery or buildings, `CREATURES.md` before makin
   (`renderOrder` -8.4 to -7.8), so creatures always stand in front of them.
 - Add-ons go in `vendor/addons/`, from the same Three.js version. 0.188 removed several old
   post-processing passes, so check before copying an example.
-- `?trip=day` or `?trip=night` skips home. `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `?train` the training ground, `&time=night` by night.
+- `?trip=day` or `?trip=night` skips home. `?mode=swarm` (or `card`, `friend`, `line`, `rounds`) starts a test mode at once, `?train` the training ground, `&time=night` by night. `?robot=wheel,orange,white` shows another robot in other colours.
 - On trips the light changes all the time (`hours.js`, `air.hour`). For pictures hold it: `tinies.view.sky = { hour: 'sunset', front: 0.9 }` (0 clear, 1 storm), `null` lets it go again.
 - `globalThis.tinies` and `globalThis.__game` are there for checks and the console.
 
