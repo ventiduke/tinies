@@ -57,6 +57,12 @@ export function createCues(sound, { db, sim, view }) {
       case 'hatched': sound.play('hatch', { pos: at, gap: 0.15 }); return;
       case 'thud': sound.play('land', { pos: at, gap: 0.15 }); return;
       case 'tossed': if (e.id && T.throwOf[e.id]) { const t = T.throwOf[e.id]; sound.play(t.food ? 'foodDrop' : t.smash ? 'stoneBurst' : BURST[t.status] || 'smoke', { pos: at, near: 14, wet: 0.25 }); } else sound.play('gust', { pos: at, gain: 0.5, rate: 1.4 }); return;
+      case 'page': sound.play('place'); sound.play('found', { after: 0.15 }); return;
+      case 'mixed': sound.play('waterBurst', { gain: 0.5, rate: 1.5 }); sound.play('mend', { after: 0.25, gain: 0.7 }); return;
+      case 'drank': sound.play('ate'); sound.play('mend', { after: 0.12, gain: 0.8 }); return;
+      case 'bounced': sound.play('hitDull', { gap: 0.1 }); return;
+      case 'bigThrow': sound.play({ resinBomb: 'fireBurst', stormJar: 'waterBurst', iceStone: 'iceBurst', whirlJar: 'gust', dreamPowder: 'smoke' }[e.id] || 'smoke', { pos: at, near: 22, wet: 0.35 }); if (e.id === 'resinBomb') sound.play('slam', { pos: at, near: 24 }); return;
+      case 'iceBreaks': sound.play('iceBurst', { pos: at, near: 20, rate: 0.8 }); sound.play('stoneBurst', { pos: at, near: 18, gain: 0.7 }); return;
       case 'solid': sound.play('iceBurst', { pos: at, gain: 0.8, rate: 1.2 }); return;
       case 'jump': sound.play('jumpSpark', { pos: e.to || e.from, gap: 0.08 }); return;
       case 'bigBolt': sound.play('thunder', { pos: at || e.to, gain: 0.7, gap: 0.4 }); return;

@@ -55,6 +55,9 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
   const bigHp = h('i'), bigWas = h('em'), bigPoise = h('i'), bigName = h('b'), bigSay = h('span'), bigBar = h('div', 'big-bar', h('div', 'big-name', bigName, bigSay), h('div', 'big-hp', bigWas, bigHp), h('div', 'big-poise', bigPoise)); side.append(bigBar); let lastHp = 1; cmd.row.prepend(fly); let flown = false; fly.dataset.key = 'KeyR';
   const M1 = T.staffOf[sim.mode.kit.staff]?.move, wait = h('i'), gift = M1 ? h('div', 'order gift-order', h('span', 'order-icon', icon(M1.id), wait), h('b', '', M1.name), h('kbd', '', 'V')) : null; if (gift) cmd.row.prepend(gift); // the staff's own move
   const quiet = tapped('KeyC', h('div', 'order quiet-order', h('span', 'order-icon', icon('eye'), h('i')), h('b', '', 'Sneak'), h('kbd', '', 'C'))); cmd.row.append(quiet);
+  const mixer = tapped('KeyY', h('div', 'order quiet-order', h('span', 'order-icon', icon('flask'), h('i')), h('b', '', 'Mix'), h('kbd', '', 'Y'))); cmd.row.append(mixer); // lit when there is something to mix
+  const drunk = h('div', 'drunk', icon('flask'), h('b'), h('i'));
+  low.querySelector('.sack-side').prepend(drunk);
   const face = (species, form) => { const color = FUND_COLORS[baseCard(db, species).dominant], url = view.pictures.creature(species, color, form), box = h('span', 'portrait'); box.style.setProperty('--dom', color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
 
   const gem = (id) => { const url = view.pictures.treasure(id), box = h('span', 'portrait gem'); box.style.setProperty('--dom', db.treasures.treasure[id].color); if (url) { const i = h('img'); i.src = url; i.alt = ''; box.append(i); } return box; };
@@ -112,6 +115,7 @@ export function tripLayout({ db, sim, view, low, mid, side, orders, setClass, se
     when(name, `${it ? it.id || it.species : ''}`, () => (it ? [def?.status ? badge(db, def.status, { size: 20 }) : null, h('b', '', it.kind === 'creature' ? db.species[it.species].name : db.materials[it.id].name), def ? h('span', '', h('kbd', '', 'Q'), def.does) : h('span', '', 'To bring home')] : [h('span', '', 'Your sack is empty')]));
     setVar(sack, '--wait', (mode.throwCd / T.throwing.every).toFixed(2));
     cmd.update(F, turn); setClass(cmd.row.querySelector('[data-key=Digit1]'), 'now', heavyComing(F));
+    const W = mode.brews; setClass(mixer, 'can', db.recipes.brews.some((b) => !W.whyNot(b.id))); setClass(drunk, 'on', !!W.drunk); if (W.drunk) { setText(drunk.children[1], `${W.drunk.name}${W.blows ? ` ×${W.blows}` : ''}`); setVar(drunk, '--k', (W.left / W.drunk.seconds).toFixed(3)); setVar(drunk, '--c', W.drunk.color); }
     // What the trip is for, what was found for it, and how much more everything holds by now.
     const H = mode.hunt, lead = H.lead, more = H.more(); when(rich, String(more), () => (more ? [`+${more}`, materialPicture(view.pictures, 'heartstone')] : [])); rich.title = 'More heartstones in every nest, chest and star';
     when(goal, lead ? `${lead.id} ${lead.count} ${lead.done}` : '', () => (lead ? [icon(lead.done ? 'check' : lead.icon), h('span', '', h('b', '', lead.name), lead.done ? 'Done. Now get home' : lead.n > 1 ? `${lead.count} of ${lead.n}` : lead.at ? 'Follow the golden sign' : null)] : [])); setClass(goal, 'done', !!lead?.done);
@@ -195,6 +199,10 @@ export function tripWords(e, db, say) {
   else if (e.what === 'nobody') say('Nobody close enough', 1);
   else if (e.what === 'choose') say(`${e.name} can change. Press T`, 3);
   else if (e.what === 'evolved') say(e.same ? `${e.name}, stronger than before` : e.twist ? `${e.name}. ${e.twist.name}: ${e.twist.text.charAt(0).toLowerCase()}${e.twist.text.slice(1)}` : e.name, e.twist ? 4 : 2.2);
+  else if (e.what === 'page') say(e.staff ? `A page: the last step of the ${db.modes.item[e.staff].name.toLowerCase()}. The workbench can make it` : `A page: how to make ${e.name.toLowerCase()}. Press Y to mix`, 3.6);
+  else if (e.what === 'mixed') say(e.name, 1.6);
+  else if (e.what === 'wornOff') say(`The ${e.name.toLowerCase()} has worn off`, 1.6);
+  else if (e.what === 'bounced') say(e.left ? `It bounces off. ${e.left} more` : 'It bounces off. That was the last', 1.4);
   else if (e.what === 'plainCards') say(`${e.name} catches its breath`, 2);
   else if (e.what === 'awake') say(`${e.name} is back on its feet`, 2);
   else if (e.what === 'stolen') say(e.got === 'creature' ? `The ${e.name} is free. Quick, before they notice` : 'A heartstone. Quick, before they notice', 2.6);

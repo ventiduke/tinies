@@ -185,7 +185,7 @@ async function boot() {
     slot = Math.max(0, Math.min(slot, n - 1));
     if (input.holding() || input.attacking()) m.act.attack();
     const it = m.bag.items[slot], can = it && db.trip.throwOf[it.id];
-    if (pressed.has('KeyQ')) { if (can) aimed = true; else hud.toast(it ? 'That one goes home with you' : 'Nothing to throw', 1); aimAt = aimed && touch.on ? m.act.aimHelp() : null; }
+    if (pressed.has('KeyQ')) { if (can?.drink) m.act.toss(slot); else if (can) aimed = true; else hud.toast(it ? 'That one goes home with you' : 'Nothing to throw', 1); aimAt = aimed && touch.on ? m.act.aimHelp() : null; }
     if (aimed && !input.down('KeyQ')) { aimed = false; if (can) m.act.toss(slot); }
     m.act.aim(aimed);
     if (pressed.has('KeyX')) m.act.drop(slot);
@@ -206,7 +206,7 @@ async function boot() {
   // ---- Home: what one stands next to, and carrying something small about
   function hintFor(near, friend) {
     if (near.land) return `E ${near.land.name}: clear it`;
-    if (near.lot) return near.lot.building ? `E ${db.buildings.building[near.lot.building.kind].name}${near.lot.building.kind === 'mapRoom' ? ': look at the map' : ''}` : 'E Free lot: build here';
+    if (near.lot) return near.lot.building ? `E ${db.buildings.building[near.lot.building.kind].name}${({ mapRoom: ': look at the map', research: ': mix and try things out' })[near.lot.building.kind] || ''}` : 'E Free lot: build here';
     if (near.built) return `E ${near.built.def.name}: move it`;
     return near.animal != null ? `E ${friend.card.name}` : `E ${near.station.name}${near.station.prompt ? `: ${near.station.prompt}` : ''}`;
   }
@@ -302,7 +302,7 @@ async function boot() {
   function moment(e) {
     if (!game.slowMoments || mode !== 'run' || !e.pos || Math.hypot(e.pos[0] - sim.player.pos[0], e.pos[2] - sim.player.pos[2]) > 16) return;
     if (e.type === 'fuse' && sinceSlow > 4) { slow = 0.75; sinceSlow = 0; }
-    if (e.type === 'field') { if (e.what === 'dodged' && e.big && sinceSlow > 2) { slow = 0.55; sinceSlow = 0; } else if (e.what === 'toppled') { stop = Math.max(stop, 0.12); slow = 0.5; } else if (e.what === 'bigFelled') { stop = 0.16; slow = 1.1; } return; }
+    if (e.type === 'field') { if (e.what === 'dodged' && e.big && sinceSlow > 2) { slow = 0.55; sinceSlow = 0; } else if (e.what === 'bigThrow' && (e.id === 'resinBomb')) stop = Math.max(stop, 0.09); else if (e.what === 'toppled') { stop = Math.max(stop, 0.12); slow = 0.5; } else if (e.what === 'bigFelled') { stop = 0.16; slow = 1.1; } return; }
     if (e.type === 'reaction') stop = Math.max(stop, slow > 0 ? 0.09 : 0.04);
   }
   function pace(dt) {
@@ -332,6 +332,7 @@ async function boot() {
     if (fighting && pressed.has('KeyM')) { if (out) campView.show('pause'); else modesView.show(true); input.releaseLock(); }
     if (fighting && out && pressed.has('KeyC') && !sim.mode.drone.flying) sim.mode.act.sneak();
     if (fighting && out && pressed.has('KeyT') && !sim.mode.drone.flying && campView.canChoose()) { campView.show('choose'); input.releaseLock(); }
+    if (fighting && out && pressed.has('KeyY') && !sim.mode.drone.flying) { campView.show('mix'); input.releaseLock(); }
     if (fighting && out && pressed.has('Tab') && !sim.mode.drone.flying) { campView.show('map'); input.releaseLock(); }
     if (fighting && out && pressed.has('KeyG')) pinAhead();
     if (testing && !out && sim.mode.state !== 'play' && sim.mode.after > 1.8 && !modesView.open) { modesView.result(sim.mode); input.releaseLock(); }
@@ -344,7 +345,7 @@ async function boot() {
       if (near) homeHint = hintFor(near, friend);
       if (friend) homeHint += `${homeHint ? ' · ' : ''}T pet${near?.animal != null ? '' : ` ${friend.card.name}`}`;
       if (pressed.has('KeyE') && near?.built) { carry(db, sim, near.built.kind, near.built.id); homeHint = ''; }
-      else if (pressed.has('KeyE') && near) { if (near.land || near.lot) campView.show(near.land ? 'land' : near.lot.building?.kind === 'mapRoom' ? 'map' : 'lot', (near.land || near.lot).id); else campView.show(near.station?.kind || 'stables', near.animal ?? null); input.releaseLock(); }
+      else if (pressed.has('KeyE') && near) { if (near.land || near.lot) campView.show(near.land ? 'land' : ({ mapRoom: 'map', research: 'research' })[near.lot.building?.kind] || 'lot', (near.land || near.lot).id); else campView.show(near.station?.kind || 'stables', near.animal ?? null); input.releaseLock(); }
       if (pressed.has('KeyT')) pet(db, sim);
     }
     if (playing) {

@@ -102,6 +102,7 @@ export function createHunt(sim, mode, world, luck, make) {
     const H = c.holds, star = c.kind === 'star', n = (H.hearts || 0) + (star ? 0 : hunt.more()), list = [...Array.from({ length: n }, () => 'heartstone'), ...(H.finds || [])];
     c.open = true; c.at = sim.time; hunt.opening = null; if (star) { hunt.caught += 1; hunt.star = null; hunt.next = wait(St.every); } else hunt.opened += 1;
     F.say(star ? 'starTaken' : 'chestOpen', { pos: c.pos.slice(), hearts: n, treasure: !!H.treasure }); treasure(H.treasure, c.pos);
+    if (!star) mode.brews?.found(c.pos, !!H.treasure); // a page of a recipe
     list.forEach((id, i) => { const a = c.yaw + ((i + 0.5) / list.length - 0.5) * 3.6, d = 1.5 + (i % 2) * 0.6; make.find(id, [c.pos[0] + Math.sin(a) * d, 0, c.pos[2] + Math.cos(a) * d], 1); });
     score(star ? 'stars' : 'chests');
   }

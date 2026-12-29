@@ -15,6 +15,7 @@ import { createWorld } from './world.js';
 import { createWilds } from './wilds.js';
 import { createMap } from './map.js';
 import { boonOf, createHunt } from './treasures.js';
+import { createBrews } from './brews.js';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), flat = (at) => [at[0], 0, at[1]];
 
@@ -85,6 +86,9 @@ export function startTrip(sim, kit) {
     F.say('found', { id: f.id, count: got, pos: f.pos }); return f;
   }
   const abilities = mode.abilities = createAbilities(sim, F, friends, { ...kit, boon, pick, find: (pos, id = null) => find(id || T.early.ids[Math.floor(sim.rng.next() * T.early.ids.length)], [pos[0] + sim.rng.range(-0.8, 0.8), 0, pos[2] + sim.rng.range(-0.8, 0.8)], 1) }); // what the creature and the staff can do
+  const brews = mode.brews = createBrews(sim, mode, kit.recipes || db.recipes.start); // recipes: pages, mixing, drinks and big things to throw
+  mode.leave = (id, pos, n) => find(id, [pos[0] + sim.rng.range(-1.2, 1.2), 0, pos[2] + sim.rng.range(-1.2, 1.2)], n);
+  { const favour = F.favour, harm = F.onHarm; F.favour = (f, how) => favour(f, how) * brews.power(how.who); F.onHarm = (o, n, foe, from) => (o.player && n > 0 && !(p.safe > 0) && brews.bounces() ? 0 : harm(o, n, foe, from)); }
   F.team = () => [friends.groups.length, Math.max(1, ...friends.groups.map((g) => g.level))]; // how many friends, and how grown the best of them is
   F.onMorsel = () => friends.feed(1);
   F.onReact = (r, f, on, by) => {
@@ -95,7 +99,7 @@ export function startTrip(sim, kit) {
   F.onFelled = (f, who) => {
     abilities.felled(f, who);
     if (f.def.big) { // its hoard is worth the fight
-      mode.beaten.push(f.kind); mode.raidIn = Math.max(mode.raidIn, 20); F.say('bigFelled', { id: f.id, foe: f.kind, name: f.def.name, pos: f.pos.slice() }); hunt.beaten(f);
+      mode.beaten.push(f.kind); mode.raidIn = Math.max(mode.raidIn, 20); F.say('bigFelled', { id: f.id, foe: f.kind, name: f.def.name, pos: f.pos.slice() }); hunt.beaten(f); brews.beaten(f);
       for (let i = 0; i < f.hearts; i++) { const a = (i / f.hearts) * 6.283; find('heartstone', [f.pos[0] + Math.sin(a) * 2.6, 0, f.pos[2] + Math.cos(a) * 2.6], 1); }
       return;
     }
@@ -178,11 +182,13 @@ export function startTrip(sim, kit) {
     toss(index) {
       const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null;
       if (!def || mode.throwCd > 0 || F.twirl || p.state !== 'active') return false;
+      if (def.drink) { takeOne(mode.bag, index); mode.throwCd = T.throwing.every; brews.drink(db.recipes.brew[def.id]); return true; }
       const twice = abilities.toss(def); // the sling: { power, wider } if this one counts twice
       takeOne(mode.bag, index); mode.throwCd = T.throwing.every; sim.facePlayer(p.yaw);
       const name = db.materials[def.id].name;
       sim.emit({ type: 'throw', thing: def.id }); const reach = def.radius * twice.wider * boon.wide, hurt = def.damage * twice.power;
-      F.lob([p.pos[0], 1.6, p.pos[2]], sim.throwLanding(1), T.throwing.flight, { side: 'own', thing: def.id, status: def.status, color: def.color, size: 0.24, land: (q) => {
+      F.lob([p.pos[0], 1.6, p.pos[2]], sim.throwLanding(1), T.throwing.flight, { side: 'own', thing: def.id, brew: !!def.big, status: def.status, color: def.color, size: 0.24, land: (q) => {
+        if (def.big) { brews.land(db.recipes.brew[def.id], q, twice); return; }
         F.say('tossed', { id: def.id, pos: q, radius: reach, status: def.status, smash: !!def.smash });
         if (def.food) { friends.feed(def.food * twice.power); return; } // everyone eats, wherever they are
         if (def.status && F.setOff(def.status, q, reach, name, true)) return; // it met an area it reacts with
@@ -199,11 +205,12 @@ export function startTrip(sim, kit) {
   const bigNear = () => F.foes.find((f) => f.def.big && !f.dead && !f.asleep && d2(f.pos, p.pos) < T.focus.reach) || null;
 
   /** Who of ours a throw out of a place in the sack would hit, landing there: { units, me }, or null for nobody. */
-  mode.caught = (index, land) => { const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null; if (!def || def.food) return null; const c = F.caught(land, def.radius, def.status); return c.me || c.units.length ? c : null; };
+  mode.caught = (index, land) => { const it = mode.bag.items[index], def = it?.kind === 'thing' ? T.throwOf[it.id] : null; if (!def || def.food || def.drink || (def.big && !def.all)) return null; const c = F.caught(land, def.radius, def.status); return c.me || c.units.length ? c : null; };
 
   // Whoever flies the drone does nothing else.
   mode.act.choose = (g, i) => friends.take(g, i);
-  for (const what of ['command', 'attack', 'gather', 'drop', 'toss']) { const run = mode.act[what]; mode.act[what] = (...x) => (drone.flying ? false : run(...x)); }
+  mode.act.mix = (id) => brews.mix(id);
+  for (const what of ['command', 'attack', 'gather', 'drop', 'toss', 'mix']) { const run = mode.act[what]; mode.act[what] = (...x) => (drone.flying ? false : run(...x)); }
   Object.assign(mode.act, { launch: () => { const up = drone.launch(); if (up) mode.act.aim(false); return up; }, recall: () => drone.back(), tag: () => drone.tag() });
 
   // ---- What comes after the player ------------------------------------------------------------------
@@ -233,9 +240,9 @@ export function startTrip(sim, kit) {
   mode.gloom = () => Math.min(1, mode.clock / T.danger.full);
 
   function end(outcome, way = null) {
-    if (mode.state !== 'play') return;
+    if (mode.state !== 'play') return; brews.stop();
     drone.back('over'); mode.state = outcome; sim.wild.ended = outcome === 'home' ? 'return' : 'death';
-    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, harm: { ...F.tally }, seen: mode.visited.size, bag: contents(mode.bag), trove: [...hunt.trove], lead: hunt.lead, chests: hunt.opened, stars: hunt.caught, kept: outcome === 'home' ? null : contents({ items: mode.bag.items.slice(0, boon.keep) }), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out, form: g.def.form })), time: kit.time, woke: mode.woke, beaten: mode.beaten, places: map.fresh, farthest: Math.round(mode.farthest) };
+    mode.result = { outcome, way, seconds: mode.time, nests: mode.goal.done, felled: F.felled, reactions: F.react, harm: { ...F.tally }, seen: mode.visited.size, bag: contents(mode.bag), trove: [...hunt.trove], pages: [...brews.pages], mixed: brews.made, lead: hunt.lead, chests: hunt.opened, stars: hunt.caught, kept: outcome === 'home' ? null : contents({ items: mode.bag.items.slice(0, boon.keep) }), levels: friends.groups.map((g) => ({ animal: g.animal, level: g.level, best: g.best, out: g.out, form: g.def.form })), time: kit.time, woke: mode.woke, beaten: mode.beaten, places: map.fresh, farthest: Math.round(mode.farthest) };
     sim.emit({ type: 'tripEnd', outcome });
   }
   mode.finish = (won) => end(won ? 'home' : 'fell');
@@ -282,7 +289,7 @@ export function startTrip(sim, kit) {
     if (p.state !== 'active') { end('fell'); return; }
     if ((glance -= dt) <= 0) { glance = 0.4; map.look(p.pos); if (drone.flying) map.look(drone.pos, true); }
     if (sim.focus && (sim.focus.dead || drone.flying || d2(sim.focus.pos, p.pos) > T.focus.lose)) sim.focus = null;
-    wilds.step(dt); lookOut(); newPlace(); deeper(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); hunt.step(dt); drone.step(dt, input);
+    wilds.step(dt); lookOut(); newPlace(); deeper(); trail(); rest(dt); mode.farthest = Math.max(mode.farthest, d2(p.pos, began)); danger(dt); F.step(dt); friends.step(dt); sneak.step(dt); abilities.step(dt); brews.step(dt); hunt.step(dt); drone.step(dt, input);
     // Sent somewhere or after somebody, they come back when it is quiet there, or when the player walks on without them.
     if (F.order.id === 'attack') { const at = F.mark?.pos || F.spot; mode.idle = !at ? 9 : F.mark || F.foes.some((f) => !f.dead && d2(f.pos, at) < 7) ? 0 : (mode.idle || 0) + dt; if (mode.idle > 3 || !at || d2(at, p.pos) > T.callBack) { mode.idle = 0; F.release(); } }
     const out = friends.show();

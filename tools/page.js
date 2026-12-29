@@ -1,7 +1,7 @@
 // Plays the game through the real page and says whether it still works: home, its menus, a trip,
 // both endings, saving, older saves, the camera, and the test area. It starts its own server.
 //
-//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt] [url=...]
+//   node tools/page.js [OUTDIR] [only=trips,home,camera,touch,area,big,attacks,saves,land,wild,map,builds,evolve,hunt,brews] [url=...]
 //
 // With OUTDIR it also saves pictures (at half the size without a graphics card).
 //
@@ -215,6 +215,15 @@ async function hunt() {
   await p.evaluate(() => { tinies.sim.player.pos = [5.3, 0, -9.9]; }); await frames(p, 6); await key(p, 'KeyE'); await until(p, 'the shelf shows it', () => tinies.campView.kind === 'treasures' && !!document.querySelector('[data-treasure].chosen')); await shot(p, 'hunt-shelf'); await p.click('[data-treasure].chosen'); say('and it can stay home', await p.evaluate(() => tinies.camp.along.length === 0)); await p.close();
 }
 
+async function brews() {
+  const p = await open('?trip=day&seed=1'); await p.evaluate(() => { const { sim, game } = tinies, m = sim.mode; game.godMode = true; m.raidIn = 1e9; m.field.foes = []; m.bag.items = [{ kind: 'thing', id: 'ash', n: 2 }, { kind: 'thing', id: 'marshWater', n: 1 }, { kind: 'thing', id: 'bitterroot', n: 1 }]; m.brews.learn(tinies.db.recipes.brew.emberTea, sim.player.pos); });
+  await until(p, 'a page is found, and Mix lights up', () => document.querySelector('[data-key=KeyY]').classList.contains('can')); await key(p, 'KeyY'); await until(p, 'Y opens mixing', () => tinies.campView.kind === 'mix'); await p.click('[data-mix=emberTea]'); await until(p, 'three finds make one drink', () => tinies.sim.mode.bag.items.some((it) => it.id === 'emberTea')); await shot(p, 'brew-mix'); await key(p, 'KeyY'); await until(p, 'Y closes it', () => !tinies.campView.open);
+  await p.evaluate(() => { tinies.sim.mode.bag.items = [{ kind: 'thing', id: 'emberTea', n: 1 }]; }); await frames(p); await key(p, 'KeyQ'); await until(p, 'Q drinks it', () => tinies.sim.mode.brews.drunk?.id === 'emberTea' && !!document.querySelector('.drunk.on')); await shot(p, 'brew-drunk');
+  await p.evaluate(() => tinies.sim.mode.finish(false)); await until(p, 'the page comes home after a fall', () => tinies.campView.kind === 'result' && !!document.querySelector('.page-found') && tinies.camp.recipes.includes('emberTea')); await shot(p, 'brew-home'); await key(p, 'Escape');
+  await p.evaluate(() => { const { game, camp, sim, campView } = tinies; game.giveMaterials(); campView.hideWelcome(); camp.lands.push('west'); camp.buildings.push({ id: camp.nextId++, kind: 'research', lot: 'west/0' }); game.campChanged(); const l = sim.yard.built.find((b) => b.def.id === 'research').at; sim.player.pos = [l[0] + 2.6, 0, l[1]]; sim.player.yaw = sim.player.face = -Math.PI / 2; }); await until(p, 'the station offers mixing', () => /mix/.test(document.querySelector('#prompt').textContent)); await shot(p, 'brew-station'); await key(p, 'KeyE');
+  await until(p, 'E opens it', () => tinies.campView.kind === 'research'); for (const id of ['glowResin', 'ash', 'glowResin']) await p.click(`[data-part=${id}]`); await p.click('[data-try]'); await until(p, 'trying things out finds a recipe', () => tinies.camp.recipes.includes('resinBomb') && tinies.camp.stores.resinBomb === 1); await shot(p, 'brew-found'); await p.click('[data-lot]'); await until(p, 'and the lot can be changed', () => tinies.campView.kind === 'lot'); await p.context().close();
+}
+
 async function area() {
   const p = await open('?fresh'), was = await p.evaluate(() => localStorage['tinies.trip.v1']);
   const pick = async (id) => { await p.evaluate(() => { tinies.debug.show('modes'); tinies.debug.setOpen(true); }); await p.click(`[data-area=${id}]`); };
@@ -276,7 +285,7 @@ async function sounds() {
 }
 
 // Without a graphics card every page draws on the processor, so only two at a time.
-const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
+const jobs = Object.entries({ trips, area, home: async () => { await home(); await land(); }, builds, evolve: async () => { await newcomer(); await evolve(); }, camera, touch, big, attacks, saves: async () => { await saves(); await sounds(); }, wild, map, hunt, brews, land }).filter(([name]) => (opt.only ? opt.only.split(',').includes(name) : name !== 'land')), began = Date.now();
 await Promise.all(Array.from({ length: soft ? 2 : 5 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => { failed++; console.log('FAIL', `${name}: ${e.message.split('\n')[0]}`); }); } }));
 await browser.close(); server?.removeAllListeners('exit'); server?.kill();
 const errors = [...new Set(bad)]; if (errors.length) console.log(`Errors on the page:\n${errors.slice(0, 8).join('\n')}`);

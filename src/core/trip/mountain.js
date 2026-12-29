@@ -110,4 +110,4 @@ export const tricksOf = (db, e) => e.knacks.map((t) => ({ text: db.mountain.tric
 export const twistsOf = (db, e) => e.twists.map((t) => { const c = db.builds.creature[e.of], i = c.abilities.findIndex((a) => a.kind === t.on), a = i < 0 ? c.special : c.abilities[i]; return { on: t.on, icon: a.icon, name: a.name, text: t.line, weak: t.much === 'some', level: i < 0 ? null : db.builds.learn[i] }; });
 
 /** What can be shown to a creature: the finds with something in them that pulls. */
-export const canShow = (db, id) => id === db.mountain.lift || (!!db.materials[id]?.composition && !db.trip.throwOf[id]?.food);
+export const canShow = (db, id) => id === db.mountain.lift || (!!db.materials[id]?.composition && !db.materials[id].rare && !db.trip.throwOf[id]?.food);

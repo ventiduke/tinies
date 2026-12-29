@@ -1,0 +1,19 @@
+{
+  "start": ["wildHoney"],
+  "pages": { "chest": 0.55, "calm": 16 },
+  "rare": { "giant": "giantMoss", "wyvern": "wyvernScale", "guardian": "oldCog", "leaves": 2, "far": 2, "chest": 0.3 },
+  "staffs": { "oak": "giantMoss", "sling": "giantMoss", "sickle": "giantMoss", "torch": "wyvernScale", "horn": "wyvernScale", "veil": "wyvernScale", "rod": "oldCog", "bell": "oldCog" },
+  "brews": [
+    { "id": "wildHoney", "kind": "drink", "name": "Wild honey", "from": 0, "needs": { "bitterroot": 2, "glowResin": 1 }, "does": "Your friend hits a third harder, and its special thing is ready much sooner", "color": "#ffc23a", "seconds": 25, "friend": 1.35, "special": 3, "mends": 0.35 },
+    { "id": "emberTea", "kind": "drink", "name": "Ember tea", "from": 0, "needs": { "ash": 1, "bitterroot": 1, "marshWater": 1 }, "does": "Heals you, and you leave a trail of fire behind you", "color": "#ff8a3a", "seconds": 12, "heals": 30, "trail": { "status": "burning", "radius": 1.15, "seconds": 4, "every": 1.5 } },
+    { "id": "quickDraught", "kind": "drink", "name": "Quick draught", "from": 0, "needs": { "ash": 1, "glowResin": 1, "bitterroot": 1 }, "does": "You run and strike a third faster", "color": "#c8f25a", "seconds": 18, "speed": 1.3, "quick": 1.35 },
+    { "id": "coldBreath", "kind": "drink", "name": "Cold breath", "from": 1, "needs": { "shadeMoss": 1, "marshWater": 2 }, "does": "Whoever comes close to you freezes solid", "color": "#a8e6ff", "seconds": 14, "chill": { "radius": 3, "seconds": 1.8 } },
+    { "id": "stoneBroth", "kind": "drink", "name": "Stone broth", "from": 1, "needs": { "stoneDust": 1, "shadeMoss": 1, "bitterroot": 1 }, "does": "The next four blows bounce off you", "color": "#cbb793", "seconds": 25, "blows": 4 },
+    { "id": "stormWater", "kind": "drink", "name": "Storm water", "from": 2, "needs": { "glowResin": 1, "marshWater": 1, "stoneDust": 1 }, "does": "Every hit of yours jumps on to two more", "color": "#ffe14a", "seconds": 20, "arc": { "jumps": 2, "reach": 6, "damage": 0.6, "gain": 0.5 } },
+    { "id": "resinBomb", "kind": "throw", "name": "Resin bomb", "from": 0, "needs": { "ash": 1, "glowResin": 2 }, "does": "A big explosion. Stand well back", "color": "#ff7a2e", "radius": 4.6, "damage": 78, "knock": 10, "status": "burning", "gain": 1, "all": true },
+    { "id": "stormJar", "kind": "throw", "name": "Storm jar", "from": 1, "needs": { "marshWater": 2, "glowResin": 1 }, "does": "A cloud that soaks them, and strikes again and again", "color": "#7fa8ff", "radius": 4.4, "damage": 22, "status": "wet", "gain": 1, "bolts": 8, "seconds": 5 },
+    { "id": "iceStone", "kind": "throw", "name": "Ice stone", "from": 1, "needs": { "shadeMoss": 2, "stoneDust": 1 }, "does": "Freezes everything around it, and then breaks it", "color": "#c4efff", "radius": 4.6, "damage": 24, "holds": 1.6 },
+    { "id": "whirlJar", "kind": "throw", "name": "Whirl jar", "from": 2, "needs": { "stoneDust": 2, "marshWater": 1 }, "does": "Drags them all to one place", "color": "#6fd0e0", "radius": 7.5, "damage": 5, "status": "wet", "gain": 0.3, "seconds": 3.4, "pulls": true },
+    { "id": "dreamPowder", "kind": "throw", "name": "Dream powder", "from": 2, "needs": { "bitterroot": 2, "shadeMoss": 1 }, "does": "They turn on each other for a while", "color": "#d58cff", "radius": 3.8, "damage": 0, "seconds": 9, "turns": 16 }
+  ]
+}
